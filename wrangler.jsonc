@@ -11,14 +11,25 @@
 	// and adds `scheduled` for the cron below; the adapter still builds the app.
 	// No `assets` here: @astrojs/cloudflare supplies that itself.
 	//
-	// Per-instance CLI deploys use scripts/provision-cf.sh, which renders an instance
-	// config from wrangler.template.jsonc (real ids) and restores this file after.
+	// THIS FILE IS NOW THE namtsosoul PRODUCTION INSTANCE CONFIG: real D1 id, real
+	// R2 bucket names, and the shop.enovamotion.com custom domain. `npm run deploy`
+	// (migrate → build → deploy) is therefore reproducible from here; the generic
+	// template default lives in wrangler.template.jsonc.
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "minshop",
+	"name": "namtsosoul",
 	"main": "./src/worker.ts",
 	"compatibility_date": "2026-07-20",
 	"compatibility_flags": [
 		"nodejs_compat"
+	],
+	// Production ingress. custom_domain makes `wrangler deploy` provision the DNS
+	// record and certificate for shop.enovamotion.com (zone is on this account).
+	// workers.dev stays enabled as a fallback until the domain is confirmed live.
+	"routes": [
+		{
+			"pattern": "shop.enovamotion.com",
+			"custom_domain": true
+		}
 	],
 	// Recurring jobs. Everything minshop defers was previously driven by incoming
 	// traffic (the notification sweep rides on live settlements; expired inventory
@@ -72,19 +83,20 @@
 	"d1_databases": [
 		{
 			"binding": "DB",
-			"database_name": "minshop-db",
+			"database_name": "namtsosoul-db",
+			"database_id": "3041230d-1f55-412f-9098-e2430bd85036",
 			"migrations_dir": "migrations"
 		}
 	],
 	"r2_buckets": [
 		{
 			"binding": "BUCKET",
-			"bucket_name": "minshop-images"
+			"bucket_name": "namtsosoul-images"
 		},
 		{
 			"binding": "FILES",
 			// Private deliverables: never enable r2.dev or attach a custom domain.
-			"bucket_name": "minshop-files"
+			"bucket_name": "namtsosoul-files"
 		}
 	],
 	// Optional integrations — uncomment + redeploy to enable (see README → Search,
