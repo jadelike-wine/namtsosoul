@@ -19,6 +19,13 @@ export interface ProductVariant {
   /** Overrides the product's weight in grams; NULL inherits it. An explicit 0 is a
    *  known weight, so this is `?? product.weight_grams`, never `|| `. */
   weight_grams: number | null;
+  /** Same NULL-inherits rule for the Shopify-compatible trio (migration 0040):
+   *  a variant's own compare-at price, cost basis, and barcode override the
+   *  product-level value when set. Read by the Shopify export only; the
+   *  storefront keeps using the variant price. */
+  compare_at_cents: number | null;
+  cost_cents: number | null;
+  barcode: string | null;
 }
 
 /** A checkbox add-on: a price delta on top of the line, no stock of its own. */
