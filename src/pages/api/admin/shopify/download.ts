@@ -1,0 +1,48 @@
+import type { APIRoute } from 'astro';
+import { env } from 'cloudflare:workers';
+import { getStorage } from '../../../../features/storage';
+import { fetchExportZip } from '../../../../features/shopify/export';
+
+export const prerender = false;
+
+/**
+ * GET /api/admin/shopify/download?token=… — serve a previously exported
+ * migration ZIP.
+ *
+ * The token is HMAC-signed (AUTH_SECRET) and time-limited (15 min default,
+ * see export.ts). No token, bad token, expired token, or an unknown/failed
+ * job all return 404 — a leaked link dies quietly instead of leaking data.
+ *
+ * Admin-gated like every other /api/admin/* route (src/middleware.ts), and
+ * the ZIP content is additionally protected by the token: even a logged-in
+ * admin cannot fetch an export that is not theirs to download right now.
+ */
+export const GET: APIRoute = async ({ url }) => {
+  const token = url.searchParams.get('token');
+  if (!token) return new Response('Missing download token', { status: 404 });
+
+  let result: Awaited<ReturnType<typeof fetchExportZip>>;
+  try {
+    result = await fetchExportZip(env.DB, getStorage(), env.AUTH_SECRET ?? '', token);
+  } catch (err) {
+    console.error('Export download failed:', err);
+    return new Response('Download unavailable', { status: 500 });
+  }
+  if (!result) return new Response('Download not found or expired', { status: 404 });
+
+  // Response() takes a BufferSource; a Uint8Array view is not one in the
+  // Workers type surface, so hand it the exact byte range as an ArrayBuffer.
+  const body = result.zip.buffer.slice(
+    result.zip.byteOffset,
+    result.zip.byteOffset + result.zip.byteLength,
+  ) as ArrayBuffer;
+
+  const filename = `shopify-migration-${result.jobPublicId}.zip`;
+  return new Response(body, {
+    headers: {
+      'content-type': 'application/zip',
+      'content-disposition': `attachment; filename="${filename}"`,
+      'cache-control': 'no-store',
+    },
+  });
+};
