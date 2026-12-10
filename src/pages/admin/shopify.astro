@@ -1,0 +1,293 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { runReadinessCheck } from '../../features/shopify/checks';
+import {
+  listProductSnapshots,
+  listCustomersAfterId,
+  listOrderSnapshots,
+  listUrlAliases,
+  listMetafields,
+  listExportJobs,
+} from '../../features/shopify/db';
+import { listCategories } from '../../features/categories/db';
+import { listPages } from '../../features/pages/db';
+
+async function pageAll<T extends { id: number }>(
+  fetch: (afterId: number, limit: number) => Promise<T[]>,
+): Promise<T[]> {
+  const out: T[] = [];
+  let after = 0;
+  for (;;) {
+    const page = await fetch(after, 1000);
+    if (page.length === 0) break;
+    out.push(...page);
+    if (page.length < 1000) break;
+    after = page[page.length - 1].id;
+  }
+  return out;
+}
+
+const products = await pageAll((a, l) => listProductSnapshots(env.DB, a, l));
+const customers = await pageAll((a, l) => listCustomersAfterId(env.DB, a, l));
+const orders = await pageAll((a, l) => listOrderSnapshots(env.DB, a, l));
+const [aliases, categories, pages, metafields, jobs] = await Promise.all([
+  listUrlAliases(env.DB),
+  listCategories(env.DB),
+  listPages(env.DB),
+  listMetafields(env.DB),
+  listExportJobs(env.DB, 20),
+]);
+
+const report = await runReadinessCheck({
+  products,
+  customers,
+  orders,
+  aliases,
+  categoryCount: categories.length,
+  metafields,
+});
+
+const gradeLabel: Record<typeof report.grade, string> = {
+  excellent: 'Ready to migrate',
+  good: 'Mostly ready — review info items',
+  risky: 'Needs attention before migrating',
+  blocked: 'Blocking issues found',
+};
+const gradeClass: Record<typeof report.grade, string> = {
+  excellent: 'bg-green-50 border-green-300 text-green-800',
+  good: 'bg-green-50 border-green-300 text-green-800',
+  risky: 'bg-amber-50 border-amber-300 text-amber-800',
+  blocked: 'bg-red-50 border-red-300 text-red-800',
+};
+
+const counts: Array<{ label: string; value: number }> = [
+  { label: 'Products', value: report.counts.products },
+  { label: 'Variants', value: report.counts.variants },
+  { label: 'Customers', value: report.counts.customers },
+  { label: 'Orders', value: report.counts.orders },
+  { label: 'Product images', value: report.counts.productImages },
+  { label: 'Categories', value: categories.length },
+  { label: 'Pages', value: pages.length },
+  { label: 'URL aliases', value: aliases.length },
+  { label: 'Metafields', value: metafields.length },
+];
+
+// Group findings by severity for the review list.
+const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> = {
+  error: report.findings.filter((f) => f.severity === 'error'),
+  warning: report.findings.filter((f) => f.severity === 'warning'),
+  info: report.findings.filter((f) => f.severity === 'info'),
+};
+---
+
+<AdminLayout title="Shopify Migration" active="shopify">
+  <h1 class="mb-1 font-serif text-3xl tracking-tight">Shopify Migration</h1>
+  <p class="mb-6 max-w-2xl text-sm text-gray-500">
+    Check your data's readiness for a move to Shopify, and export the full
+    migration package (Shopify-official CSVs plus intermediate JSON files).
+  </p>
+
+  <p
+    id="export-flash"
+    class="mb-6 hidden rounded-md border px-4 py-3 text-sm"
+    role="status"
+    aria-live="polite"
+  ></p>
+
+  <div class="mb-6 flex flex-wrap items-center gap-4">
+    <div class={`flex items-center gap-3 rounded-lg border px-5 py-4 ${gradeClass[report.grade]}`}>
+      <span class="font-serif text-3xl tracking-tight">{report.score}</span>
+      <span class="text-sm">
+        <strong class="block">{gradeLabel[report.grade]}</strong>
+        <span class="opacity-70">Compatibility score (computed from live data)</span>
+      </span>
+    </div>
+    <button
+      id="export-btn"
+      type="button"
+      class="rounded-md bg-brand px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-white transition hover:bg-brand-hover"
+    >
+      Export migration package (ZIP)
+    </button>
+    <a
+      class="rounded-md border border-gray-300 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-gray-700 transition hover:border-brand hover:text-brand"
+      href="https://help.shopify.com/en/manual/migrating-to-shopify"
+      target="_blank"
+      rel="noreferrer"
+    >
+      Shopify migration guide ↗
+    </a>
+    <a
+      class="rounded-md border border-gray-300 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-gray-700 transition hover:border-brand hover:text-brand"
+      href="https://shopify.dev/docs/api/admin-graphql"
+      target="_blank"
+      rel="noreferrer"
+    >
+      Admin GraphQL API ↗
+    </a>
+  </div>
+
+  <section class="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    {
+      counts.map((c) => (
+        <div class="rounded-lg border border-gray-200 bg-white p-3">
+          <p class="font-serif text-2xl tracking-tight">{c.value}</p>
+          <p class="text-xs uppercase tracking-wider text-gray-400">{c.label}</p>
+        </div>
+      ))
+    }
+  </section>
+
+  <section class="mb-8">
+    <h2 class="mb-3 text-lg font-bold">Compatibility checks</h2>
+    <ul class="grid gap-1.5 sm:grid-cols-2">
+      {
+        report.checks.map((c) => (
+          <li class="flex items-center gap-2 text-sm">
+            <span
+              class={`inline-flex size-4 items-center justify-center rounded-full text-[10px] font-bold text-white ${
+                c.passed ? 'bg-green-500' : 'bg-red-500'
+              }`}
+            >
+              {c.passed ? '✓' : '!'}
+            </span>
+            <span class={c.passed ? 'text-gray-600' : 'font-medium text-red-700'}>{c.name}</span>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="mb-8">
+    <h2 class="mb-3 text-lg font-bold">Findings</h2>
+    {report.findings.length === 0 ? (
+      <p class="rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+        No issues found — your data is ready for a Shopify migration.
+      </p>
+    ) : (
+      <div class="space-y-5">
+        {(['error', 'warning', 'info'] as const).map((sev) =>
+          bySeverity[sev].length > 0 ? (
+            <details class="rounded-lg border border-gray-200 bg-white" open={sev === 'error' || undefined}>
+              <summary class="flex cursor-pointer items-center justify-between px-4 py-3 text-sm">
+                <span class="font-medium">
+                  {sev === 'error' ? 'Must fix' : sev === 'warning' ? 'May affect migration' : 'Review manually'}
+                </span>
+                <span class="text-xs text-gray-400">{bySeverity[sev].length}</span>
+              </summary>
+              <ul class="divide-y divide-gray-100 px-4">
+                {bySeverity[sev].map((f, i) => (
+                  <li class="py-3 text-sm">
+                    <p class={f.severity === 'error' ? 'text-red-700' : f.severity === 'warning' ? 'text-amber-700' : 'text-gray-600'}>
+                      {f.message}
+                    </p>
+                    {f.suggestion && (
+                      <p class="mt-1 text-xs text-gray-500">
+                        <strong>Suggestion:</strong> {f.suggestion}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null,
+        )}
+      </div>
+    )}
+  </section>
+
+  <section class="mb-8">
+    <h2 class="mb-3 text-lg font-bold">Export history</h2>
+    {jobs.length === 0 ? (
+      <p class="text-sm text-gray-500">No exports yet. Your first export will appear here.</p>
+    ) : (
+      <table class="w-full border-collapse text-sm">
+        <thead>
+          <tr class="border-b border-gray-200 text-left text-xs uppercase tracking-wider text-gray-400">
+            <th class="py-2 pr-4">When</th>
+            <th class="py-2 pr-4">Actor</th>
+            <th class="py-2 pr-4">Status</th>
+            <th class="py-2 pr-4">Files</th>
+            <th class="py-2">Size</th>
+          </tr>
+        </thead>
+        <tbody>
+          {jobs.map((j) => (
+            <tr class="border-b border-gray-100">
+              <td class="py-2 pr-4">{j.started_at}</td>
+              <td class="py-2 pr-4">{j.actor}</td>
+              <td class="py-2 pr-4">
+                <span
+                  class={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                    j.status === 'done'
+                      ? 'bg-green-100 text-green-700'
+                      : j.status === 'failed'
+                        ? 'bg-red-100 text-red-700'
+                        : 'bg-gray-100 text-gray-600'
+                  }`}
+                >
+                  {j.status}
+                </span>
+              </td>
+              <td class="py-2 pr-4">{j.file_count ?? '—'}</td>
+              <td class="py-2">{j.zip_bytes ? `${(j.zip_bytes / 1024).toFixed(1)} KB` : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    )}
+  </section>
+
+  <script>
+    // Export flow: POST builds the ZIP server-side (paged reads), returns a
+    // signed 15-minute download URL; the anchor starts the download. The flash
+    // line is part of the markup (not created here) because the Worker type
+    // surface has no DOM lib — and a status line that exists on load is also
+    // what a screen reader can announce.
+    interface ExportResponse {
+      downloadUrl?: string;
+      error?: string;
+    }
+
+    const exportBtn = document.getElementById('export-btn') as HTMLButtonElement | null;
+    const flash = document.getElementById('export-flash');
+
+    function setFlash(kind: 'info' | 'ok' | 'error', message: string): void {
+      if (!flash) return;
+      flash.className = `mb-6 rounded-md border px-4 py-3 text-sm ${
+        kind === 'ok'
+          ? 'border-green-200 bg-green-50 text-green-700'
+          : kind === 'error'
+            ? 'border-red-200 bg-red-50 text-red-700'
+            : 'border-blue-200 bg-blue-50 text-blue-700'
+      }`;
+      flash.textContent = message;
+    }
+
+    exportBtn?.addEventListener('click', async () => {
+      const original = exportBtn.textContent;
+      exportBtn.disabled = true;
+      exportBtn.textContent = 'Preparing…';
+      setFlash('info', 'Building the migration package… this can take a moment on large stores.');
+      try {
+        const res = await fetch('/api/admin/shopify/export', { method: 'POST' });
+        const body = (await res.json()) as ExportResponse;
+        if (!res.ok || !body.downloadUrl) {
+          throw new Error(body.error ?? `HTTP ${res.status}`);
+        }
+        setFlash('ok', 'Migration package ready. ');
+        const link = document.createElement('a');
+        link.href = body.downloadUrl;
+        link.className = 'font-medium underline';
+        link.textContent = 'Download ZIP (link valid ~15 min)';
+        flash?.appendChild(link);
+      } catch (err) {
+        setFlash('error', `Export failed: ${err instanceof Error ? err.message : String(err)}`);
+      } finally {
+        exportBtn.disabled = false;
+        exportBtn.textContent = original;
+      }
+    });
+  </script>
+</AdminLayout>
