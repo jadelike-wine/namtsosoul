@@ -3,6 +3,8 @@ import { env } from 'cloudflare:workers';
 import { sweepStaleNotifications } from './features/email/outbox';
 import { releaseExpiredReservations } from './features/orders/reservations';
 import { getSetting } from './features/settings/db';
+import { getStorage } from './features/storage';
+import { cleanupExpiredExports } from './features/shopify/export';
 
 /**
  * Worker entrypoint.
@@ -47,6 +49,15 @@ async function runScheduledSweeps(): Promise<void> {
     }
   } catch (err) {
     console.error('Scheduled notification sweep failed:', err);
+  }
+  // Migration export sweep: private R2 ZIPs expire (30 days) so a leaked
+  // signed link can never outlive its usefulness and the bucket stays small.
+  // The audit row stays (status 'cleaned'); only the object is deleted.
+  try {
+    const n = await cleanupExpiredExports(env.DB, getStorage(), 30);
+    if (n > 0) console.info(`Scheduled export sweep cleaned ${n} expired ZIP(s).`);
+  } catch (err) {
+    console.error('Scheduled export sweep failed:', err);
   }
 }
 
