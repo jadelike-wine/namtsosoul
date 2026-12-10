@@ -120,7 +120,15 @@
 	// Secrets (SECRETS_KEK, AUTH_SECRET, provider keys) are set with `wrangler secret
 	// put` / the admin dashboard — never here.
 	//
-	// To forge-proof the admin gate with Cloudflare Access (src/middleware.ts), add:
+	// To forge-proof the admin gate with Cloudflare Access (src/middleware.ts):
+	//
+	//   1. In Zero Trust create ONE self-hosted application covering BOTH
+	//      <host>/admin and <host>/api/admin, with an Allow policy. Two separate
+	//      applications would give two AUD tags, and only one fits below.
+	//   2. Only then add the vars here — either one present flips the gate into
+	//      fail-closed Access mode, so setting them before the application is
+	//      live 403s every /admin and /api/admin request.
+	//
 	//   "vars": {
 	//     "CF_ACCESS_TEAM_DOMAIN": "https://<team>.cloudflareaccess.com",
 	//     "CF_ACCESS_AUD": "<your Access application's AUD tag>"
