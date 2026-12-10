@@ -1,3 +1,5 @@
+> English · [中文](./README.zh-CN.md)
+
 # minshop
 
 [![Verify](https://github.com/ddyy/minshop/actions/workflows/verify.yml/badge.svg)](https://github.com/ddyy/minshop/actions/workflows/verify.yml)
