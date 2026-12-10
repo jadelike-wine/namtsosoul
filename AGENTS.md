@@ -100,6 +100,9 @@ src/
     auth/      access (CF Access JWT) · session (admin login cookie) · turnstile · Turnstile.astro
     catalog/   serialize · http  (public API shapes for /api/products)
     cart/ categories/ customers/ media/ pages/
+    shopify/   types (official headers) · csv (codec + formula guard) · zip (STORE writer)
+               products/customers/redirects/orders (pure mappers) · mapping (whole package)
+               checks (readiness + score) — all pure · db (keyset D1 reads) · export (R2/crypto)
   pages/
     index, products/[slug], categories/[slug], pages/[slug], search, cart, checkout
     product/[slug], category/[slug] — 301s to the plural URLs; keep indefinitely
@@ -213,6 +216,18 @@ To swap/add a provider, write one adapter file + wire the factory:
 - **A search backend:** implement `SearchProvider` in `features/search/<name>.ts`;
   add a branch to `getSearchProvider()`. Semantic (`vector`) keeps the index in
   sync via `indexProduct`/`unindexProduct` called from the admin product routes.
+- **Leaving for Shopify (or changing the migration export):** the export lives in
+  `features/shopify/`, split so that everything deciding *what the bytes are* is
+  pure and unit-tested while only `db.ts` (keyset D1 reads) and `export.ts` (R2 +
+  crypto) touch the runtime — keep that split, since the CLI and the tests both
+  depend on the mappers being importable without `cloudflare:workers`. A new
+  export file = a builder in `mapping.ts` + its header constant in `types.ts` +
+  a colocated test. Three rules that bite: money is written in **major** units
+  (Shopify parses a decimal, not the stored minor units); the official column
+  ORDER is load-bearing, so read indices from `PRODUCT_CSV_HEADERS` /
+  `CUSTOMER_CSV_HEADERS` rather than listing columns by hand; and the BOM belongs
+  inside the header line, never on a line of its own. See
+  `docs/shopify-migration.md` for the operator-facing view.
 
 ## Gotchas — preflight checklist
 
