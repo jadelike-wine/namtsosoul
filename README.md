@@ -63,6 +63,7 @@ MCP dependencies. Use `--no-install` to only scaffold the files, or
 - **Order email** — confirmation email behind an `EmailProvider` seam with two adapters: **Resend** (HTTPS API, works on the Workers free plan) or **Cloudflare Email** (binding, paid plan); configured in Admin and a safe no-op until a provider is ready
 - **Pages** — merchant-authored Markdown pages at `/pages/<slug>`, with a split-view editor, live preview, and layout presets (see [Pages](#pages))
 - **Media library** — one place that owns every uploaded file; products, pages, and the logo record how each is used (see [Media library](#media-library))
+- **Shopify migration** — a readiness check that scores your data, an export package of Shopify-official CSVs plus API-migrated JSON, and a CLI that replays orders, pages, collections, and metafields into a new store (see [Shopify migration](#shopify-migration))
 - **Images** — uploaded to R2, served through the app (no public bucket required)
 - **Swappable seams** — payments and storage sit behind interfaces (see [Architecture](#architecture))
 
@@ -511,6 +512,57 @@ to 10 minutes. Publishing or editing a page purges the affected cache
 immediately; the TTL bounds staleness if a purge is rate-limited or transiently
 fails. Draft and missing pages send `no-store`, so publishing is visible even
 to someone who hit the URL beforehand.
+
+## Shopify migration
+
+An open-source store should not be a one-way door. **Admin → Shopify
+Migration** scores the live data against Shopify's import rules and exports a
+package a new store can be built from.
+
+**The readiness check** is computed from your data, not a constant: fourteen
+checks (handles, titles, prices, variant counts and group labels, tag limits,
+images, alt text, SKUs, customer emails, order amounts, countries, currencies,
+redirects) reported as `error` / `warning` / `info` with a suggested fix each.
+Any `error` blocks the grade, because those are the findings Shopify rejects or
+silently truncates.
+
+**The package** splits along Shopify's own seam — the formats it imports, and
+the data that has no import path:
+
+| Official import CSVs | API-migrated JSON |
+| --- | --- |
+| `products.csv`, `customers.csv`, `inventory.csv`, `redirects.csv` — column names and order match Shopify's own templates | `orders.jsonl`, `collections.json`, `pages.json`, `metafields.json`, `discounts.json`, plus `media-manifest.json` as a reference |
+
+Each intermediate file states in its own body which Admin GraphQL mutation
+rebuilds it, so it cannot be mistaken for something to hand-import.
+
+**The export is non-destructive.** Migration `0040` only adds nullable columns
+and new tables, and nothing in the storefront reads them — so a store can be
+exported, keep selling, and export again later. The archive itself lands in a
+**private** R2 key and is reachable only through a signed 15-minute link behind
+the admin gate; the audit row keeps its SHA-256, and a scheduled sweep deletes
+the bytes after 30 days.
+
+**The CLI** replays the intermediate files with dry-run, mock, per-phase, and
+`--since` incremental modes, checkpointing every source id → Shopify GID so a
+re-run resumes instead of duplicating:
+
+```sh
+export SHOPIFY_STORE_DOMAIN=your-store.myshopify.com
+export SHOPIFY_ADMIN_TOKEN=shpat_…
+node --experimental-strip-types tools/shopify-migrate/index.ts \
+  --dir ./migration-package --dry-run
+```
+
+Historical orders are created **paid, with no transaction and no fulfillment**,
+so nothing re-charges a card, re-allocates inventory, or emails the customer.
+What does not move at all — card data, processor tokens, discount code
+definitions, reviews, blog articles — is listed honestly in the docs.
+
+Full details: [docs/shopify-migration.md](docs/shopify-migration.md) (how it
+works and what cannot move), [docs/shopify-data-mapping.md](docs/shopify-data-mapping.md)
+(field by field), [docs/shopify-migration-checklist.md](docs/shopify-migration-checklist.md)
+(the runbook).
 
 ## Theming
 
