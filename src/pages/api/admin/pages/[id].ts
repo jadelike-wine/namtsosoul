@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { getConfig } from '../../../../config';
 import { getPageByPublicId, deletePage } from '../../../../features/pages/db';
+import { recordUrlAlias } from '../../../../features/shopify/db';
 import { parsePageForm } from '../../../../features/pages/form';
 import { uniquePageSlug } from '../../../../features/pages/slug';
 import { savePageBody, saveWarning } from '../../../../features/pages/save';
@@ -23,6 +24,17 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
 
   if (String(form.get('_action')) === 'delete') {
     // Drops the page and its media associations. The files stay in the library.
+    // Record the old URL → home so the Shopify redirect export can 301 it.
+    try {
+      await recordUrlAlias(env.DB, {
+        resource_kind: 'page',
+        resource_id: id,
+        old_url: `/pages/${existing.slug}`,
+        new_url: '/',
+      });
+    } catch (err) {
+      console.error('Record page URL alias failed:', err);
+    }
     await deletePage(env.DB, id);
     await purgeCacheTags([CACHE_TAG.shell]);
     return redirect('/admin/pages', 303);
@@ -45,6 +57,19 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
   );
 
   await purgeCacheTags([CACHE_TAG.shell]);
+  // If the slug moved, record the old URL for the redirect export (301 history).
+  if (existing.slug && slug !== existing.slug) {
+    try {
+      await recordUrlAlias(env.DB, {
+        resource_kind: 'page',
+        resource_id: id,
+        old_url: `/pages/${existing.slug}`,
+        new_url: `/pages/${slug}`,
+      });
+    } catch (err) {
+      console.error('Record page URL alias failed:', err);
+    }
+  }
   const warning = saveWarning(result);
   return back(warning ? `?warning=${encodeURIComponent(warning)}` : '?saved=1');
 };

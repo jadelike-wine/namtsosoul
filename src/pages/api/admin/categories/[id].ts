@@ -5,10 +5,12 @@ import {
   deleteCategory,
   descendantIds,
   getCategoryByPublicId,
+  getCategory,
 } from '../../../../features/categories/db';
 import { parseCategoryForm } from '../../../../features/categories/form';
 import { uniqueCategorySlug } from '../../../../features/categories/slug';
 import { parsePublicId } from '../../../../features/ids/publicId';
+import { recordUrlAlias } from '../../../../features/shopify/db';
 import { CACHE_TAG } from '../../../../features/cache/tags';
 import { purgeCacheTags } from '../../../../features/cache/purge';
 
@@ -25,7 +27,26 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
   const form = await request.formData();
 
   if (String(form.get('_action')) === 'delete') {
+    // The old URL is about to 404 — record where it should go (the parent
+    // category, or the catalog root) so the Shopify redirect export can 301 it.
+    let targetUrl = '/';
+    if (category.parent_id) {
+      const parent = await getCategory(env.DB, category.parent_id);
+      if (parent) targetUrl = `/categories/${parent.slug}`;
+    }
     await deleteCategory(env.DB, id);
+    // Awaited, not fire-and-forget: Workers can tear the request down as soon
+    // as the response is sent, which would silently lose the alias.
+    try {
+      await recordUrlAlias(env.DB, {
+        resource_kind: 'category',
+        resource_id: id,
+        old_url: `/categories/${category.slug}`,
+        new_url: targetUrl,
+      });
+    } catch (err) {
+      console.error('Record category URL alias failed:', err);
+    }
     await purgeCacheTags([CACHE_TAG.catalog]);
     return redirect('/admin/categories', 303);
   }
@@ -58,6 +79,19 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
     slug,
     parent_id: parentId,
   });
+  // If the slug moved, record the old URL for the redirect export (301 history).
+  if (category.slug && slug !== category.slug) {
+    try {
+      await recordUrlAlias(env.DB, {
+        resource_kind: 'category',
+        resource_id: id,
+        old_url: `/categories/${category.slug}`,
+        new_url: `/categories/${slug}`,
+      });
+    } catch (err) {
+      console.error('Record category URL alias failed:', err);
+    }
+  }
   await purgeCacheTags([CACHE_TAG.catalog]);
   return redirect('/admin/categories', 303);
 };

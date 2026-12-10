@@ -35,6 +35,7 @@ import { uploadDigitalFile, validateDigitalFile } from '../../../../features/pro
 import { attachmentActive } from '../../../../features/digitalDelivery/rollout.ts';
 import { indexProduct, unindexProduct } from '../../../../features/search';
 import { parsePublicId } from '../../../../features/ids/publicId';
+import { recordUrlAlias } from '../../../../features/shopify/db';
 import { CACHE_TAG } from '../../../../features/cache/tags';
 import { purgeCacheTags } from '../../../../features/cache/purge';
 
@@ -189,6 +190,21 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
   }
 
   await updateProduct(env.DB, id, { ...parsed.data, image_key, slug });
+  // If the slug moved, record the old URL so a future Shopify export can 301 it
+  // (and the sitemap's llms.txt / search indexes keep working). Fire-and-forget:
+  // a missing alias table must never break a product save.
+  if (existing.slug && slug !== existing.slug) {
+    try {
+      await recordUrlAlias(env.DB, {
+        resource_kind: 'product',
+        resource_id: id,
+        old_url: `/products/${existing.slug}`,
+        new_url: `/products/${slug}`,
+      });
+    } catch (err) {
+      console.error('Record product URL alias failed:', err);
+    }
+  }
   if (attachmentActive() && deliverable instanceof File && deliverable.size > 0) {
     await setProductFile(env.DB, id, await uploadDigitalFile(getFileStorage(), deliverable));
   } else if (attachmentActive() && form.get('remove_deliverable') != null) {
