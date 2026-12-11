@@ -112,7 +112,10 @@ describe('carrierCodeFor', () => {
     expect(carrierCodeFor('USPS')).toBe('usps');
     expect(carrierCodeFor('UPS')).toBe('ups');
     expect(carrierCodeFor('FedEx')).toBe('fedex');
-    expect(carrierCodeFor('DHL Express')).toBe('dhl');
+    // Both DHL products are recognised, and kept apart.
+    expect(carrierCodeFor('DHL Express')).toBe('dhl_express');
+    expect(carrierCodeFor('DHL eCommerce')).toBe('dhl_ecommerce');
+    expect(carrierCodeFor('DHL eCommerce Americas')).toBe('dhl_ecommerce');
     expect(carrierCodeFor('Canada Post')).toBe('other');
   });
 });

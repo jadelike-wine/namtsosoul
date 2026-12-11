@@ -4,6 +4,7 @@ import Layout from '../../layouts/Layout.astro';
 import { formatPrice, getConfig } from '../../config';
 import { getOrderByPublicId, listOrderItems } from '../../features/orders/db';
 import { orderNumber } from '../../features/orders/number';
+import { carrierName, trackingUrl } from '../../features/orders/tracking';
 import { isLegacyPublicId, publicIdToken } from '../../features/ids/publicId.ts';
 import { isAccessToken } from '../../features/ids/token.ts';
 import { resolveAccessToken } from '../../features/orders/guestAccess.ts';
@@ -50,6 +51,10 @@ const PAYMENT_LABELS: Record<string, string> = {
   demo: 'Demo (no charge)',
 };
 const paymentLabel = order?.payment_method ? PAYMENT_LABELS[order.payment_method] ?? null : null;
+// Tracking is read straight off the order (set when the merchant marks it
+// shipped, or by the Shippo label purchase). Only rendered once a number exists,
+// so a customer who lost the shipped email can always come back to this page.
+const trackUrl = order ? trackingUrl(order.tracking_carrier, order.tracking_number) : null;
 // The catalog is at / until the home page is pointed elsewhere.
 const shopHref = catalogPath(Astro.locals.settings?.homePage);
 ---
@@ -129,6 +134,29 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
                   order.currency,
                 )} still paid.`}
           </p>
+        )}
+        {order.tracking_number && (
+          <section class="mt-8 rounded-lg border border-line bg-white p-4">
+            <h2 class="font-serif text-lg">Shipping</h2>
+            <p class="mt-1 text-sm text-muted">
+              {carrierName(order.tracking_carrier)} ·{' '}
+              <span class="tabular-nums">{order.tracking_number}</span>
+            </p>
+            {trackUrl ? (
+              <a
+                href={trackUrl}
+                target="_blank"
+                rel="noopener"
+                class="mt-2 inline-block text-accent hover:underline"
+              >
+                Track your package
+              </a>
+            ) : (
+              <p class="mt-2 text-sm text-muted">
+                Use the number above on the carrier's website to follow this shipment.
+              </p>
+            )}
+          </section>
         )}
         <a href={shopHref} class="mt-6 inline-block text-accent hover:underline">
           &larr; Continue shopping

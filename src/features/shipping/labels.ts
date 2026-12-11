@@ -205,10 +205,19 @@ export function parseRates(shipment: ShippoShipment): LabelRate[] {
 }
 
 /** Map Shippo's provider name onto our tracking carrier codes ('other' = no
- *  deep link, number still shown). */
+ *  deep link, number still shown).
+ *
+ * DHL is two products with different numbers, and Shippo names them distinctly
+ * ("DHL Express" vs "DHL eCommerce" / "DHL eCommerce Americas" / "DHL Global
+ * Mail"). Recording which one was bought matters: it is what the customer is
+ * told to expect at the door.
+ */
 export function carrierCodeFor(provider: string): string {
   const p = provider.toLowerCase();
-  for (const code of ['usps', 'ups', 'fedex', 'dhl']) {
+  if (p.includes('dhl')) {
+    return /e-?commerce|global\s*mail|parcel/.test(p) ? 'dhl_ecommerce' : 'dhl_express';
+  }
+  for (const code of ['usps', 'ups', 'fedex']) {
     if (p.includes(code)) return code;
   }
   return 'other';
