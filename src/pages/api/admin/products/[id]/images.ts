@@ -18,7 +18,7 @@ import { attachMediaToProduct, getMediaByPublicId } from '../../../../../feature
 import { getStorage } from '../../../../../features/storage';
 import { parsePublicId } from '../../../../../features/ids/publicId';
 import { CACHE_TAG } from '../../../../../features/cache/tags';
-import { purgeCacheTags } from '../../../../../features/cache/purge';
+import { invalidateCacheTags } from '../../../../../features/cache/purge';
 
 export const prerender = false;
 
@@ -40,17 +40,29 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
   if (!publicId || !product) return new Response('Not found', { status: 404 });
   const id = product.id;
 
-  const back = (msg?: string) =>
-    redirect(
-      `/admin/products/${publicId}/edit${msg ? `?error=${encodeURIComponent(msg)}` : ''}#gallery`,
-      303,
-    );
+  // Every gallery write below has already committed when the cache purge runs,
+  // so a purge failure is carried back as a warning: turning it into a 500 would
+  // report a saved gallery change as a failure and invite a duplicate upload.
+  let cacheStale = false;
+
+  const back = (msg?: string) => {
+    const params = new URLSearchParams();
+    if (msg) params.set('error', msg);
+    if (cacheStale) params.set('warn', 'cache-not-refreshed');
+    const query = params.toString();
+    return redirect(`/admin/products/${publicId}/edit${query ? `?${query}` : ''}#gallery`, 303);
+  };
 
   const form = await request.formData();
   const action = String(form.get('_action'));
   const storage = getStorage();
-  const purgeProduct = () =>
-    purgeCacheTags([CACHE_TAG.catalog, CACHE_TAG.product(publicId)]);
+  const purgeProduct = async () => {
+    const cache = await invalidateCacheTags([
+      CACHE_TAG.catalog,
+      CACHE_TAG.product(publicId),
+    ]);
+    if (cache.status === 'failed') cacheStale = true;
+  };
 
   if (action === 'add') {
     const files = form.getAll('images').filter((f): f is File => f instanceof File && f.size > 0);

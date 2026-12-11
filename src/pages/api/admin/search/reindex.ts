@@ -10,7 +10,7 @@ import { getConfig } from '../../../../config';
 import { getStoreSettings } from '../../../../features/settings/db';
 import { parsePublicId } from '../../../../features/ids/publicId';
 import { CACHE_TAG } from '../../../../features/cache/tags';
-import { purgeCacheTags } from '../../../../features/cache/purge';
+import { invalidateCacheTags } from '../../../../features/cache/purge';
 
 export const prerender = false;
 
@@ -35,12 +35,13 @@ export const POST: APIRoute = async ({ request, redirect }) => {
   const wantsJson =
     request.headers.get('x-requested-with') === 'fetch' ||
     request.headers.get('accept')?.includes('application/json');
-  const back = (msg: string, cursor: string | null = null, processed = 0) => {
+  const back = (msg: string, cursor: string | null = null, processed = 0, warn = false) => {
     const query = new URLSearchParams({ msg });
     if (cursor) {
       query.set('reindex_cursor', cursor);
       query.set('reindex_processed', String(processed));
     }
+    if (warn) query.set('warn', 'cache-not-refreshed');
     return redirect(`/admin/settings?${query.toString()}#search`, 303);
   };
   const fail = (message: string, status = 400) =>
@@ -81,13 +82,26 @@ export const POST: APIRoute = async ({ request, redirect }) => {
     const nextCursor = done ? null : (batch.at(-1)?.public_id ?? cursorPublicId);
     // One purge at completion, not one per five-row batch: the Free-plan purge
     // bucket is intentionally small and reindex advances batches rapidly.
-    if (done) await purgeCacheTags([CACHE_TAG.catalog]);
+    // `null` until the run finishes — intermediate batches have not purged yet,
+    // and reporting `true` there would claim a freshness nobody established.
+    let cacheInvalidated: boolean | null = null;
+    if (done) {
+      // The index is already rebuilt and committed, so the purge reports its
+      // outcome: a cache miss must not turn a finished reindex into a 500.
+      const cache = await invalidateCacheTags([CACHE_TAG.catalog]);
+      cacheInvalidated = cache.status !== 'failed';
+    }
 
     if (wantsJson) {
-      return Response.json({ processed, total, nextCursor, done });
+      return Response.json({ processed, total, nextCursor, done, cacheInvalidated });
     }
     return done
-      ? back(`Reindexed ${processed} product(s) into the semantic search index.`)
+      ? back(
+          `Reindexed ${processed} product(s) into the semantic search index.`,
+          null,
+          0,
+          cacheInvalidated === false,
+        )
       : back(
           `Reindexed ${processed} of ${total} products. Continue to process the next batch.`,
           nextCursor,

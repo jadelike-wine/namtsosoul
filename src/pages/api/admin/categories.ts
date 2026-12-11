@@ -4,7 +4,8 @@ import { createCategory, getCategoryByPublicId } from '../../../features/categor
 import { parseCategoryForm } from '../../../features/categories/form';
 import { uniqueCategorySlug } from '../../../features/categories/slug';
 import { CACHE_TAG } from '../../../features/cache/tags';
-import { purgeCacheTags } from '../../../features/cache/purge';
+import { invalidateCacheTags } from '../../../features/cache/purge';
+import { withAdminWarnings } from '../../../features/admin/notices';
 
 export const prerender = false;
 
@@ -31,6 +32,14 @@ export const POST: APIRoute = async ({ request, redirect }) => {
     slug,
     parent_id: parentId,
   });
-  await purgeCacheTags([CACHE_TAG.catalog]);
-  return redirect('/admin/categories', 303);
+  // The row is COMMITTED here, so the purge reports instead of throwing: a cache
+  // miss must not answer a finished create with a bare 500 and invite a duplicate.
+  const cache = await invalidateCacheTags([CACHE_TAG.catalog]);
+  return redirect(
+    withAdminWarnings(
+      '/admin/categories',
+      cache.status === 'failed' ? ['cache-not-refreshed'] : [],
+    ),
+    303,
+  );
 };

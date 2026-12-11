@@ -9,7 +9,8 @@ import { setAdminPassword, adminPasswordHash } from '../../features/auth/admin';
 import { signSession } from '../../features/auth/session';
 import { catalogIsEmpty, seedDemoCatalog } from '../../features/seed/demo';
 import { CACHE_TAG } from '../../features/cache/tags';
-import { purgeCacheTags } from '../../features/cache/purge';
+import { invalidateCacheTags } from '../../features/cache/purge';
+import { withAdminWarnings } from '../../features/admin/notices';
 
 // First-run setup wizard (onboarding). Reachable unauthenticated ONLY while no
 // admin password is set yet (bootstrap — see src/middleware.ts); once a password
@@ -74,8 +75,18 @@ if (Astro.request.method === 'POST') {
       }
     }
     await setSetting(env.DB, 'setup_complete', '1');
-    await purgeCacheTags([CACHE_TAG.shell, CACHE_TAG.catalog]);
-    return Astro.redirect('/admin?msg=setup-complete', 303);
+    // Setup is persisted (settings row + admin credential + optional demo seed).
+    // Purging the storefront is the only step that can fail from here, and failing
+    // it must not bounce the operator back to this wizard as if nothing saved — the
+    // warning travels with the redirect so the dashboard explains it.
+    const cache = await invalidateCacheTags([CACHE_TAG.shell, CACHE_TAG.catalog]);
+    return Astro.redirect(
+      withAdminWarnings(
+        '/admin?msg=setup-complete',
+        cache.status === 'failed' ? ['cache-not-refreshed'] : [],
+      ),
+      303,
+    );
   }
 }
 

@@ -8,7 +8,8 @@ import { uniquePageSlug } from '../../../../features/pages/slug';
 import { savePageBody, saveWarning } from '../../../../features/pages/save';
 import { parsePublicId } from '../../../../features/ids/publicId';
 import { CACHE_TAG } from '../../../../features/cache/tags';
-import { purgeCacheTags } from '../../../../features/cache/purge';
+import { invalidateCacheTags } from '../../../../features/cache/purge';
+import { withAdminWarnings } from '../../../../features/admin/notices';
 
 export const prerender = false;
 
@@ -36,8 +37,16 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
       console.error('Record page URL alias failed:', err);
     }
     await deletePage(env.DB, id);
-    await purgeCacheTags([CACHE_TAG.shell]);
-    return redirect('/admin/pages', 303);
+    // The row is gone: a purge failure is reported on the list, never thrown —
+    // a 500 here would claim the delete failed while it already committed.
+    const cache = await invalidateCacheTags([CACHE_TAG.shell]);
+    return redirect(
+      withAdminWarnings(
+        '/admin/pages',
+        cache.status === 'failed' ? ['cache-not-refreshed'] : [],
+      ),
+      303,
+    );
   }
 
   const back = (query: string) => redirect(`/admin/pages/${publicId}/edit${query}`, 303);
@@ -56,7 +65,10 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
     { baseUrl: getConfig().images.baseUrl },
   );
 
-  await purgeCacheTags([CACHE_TAG.shell]);
+  // The save is committed above, so the purge reports its outcome instead of
+  // throwing — the merchant is told the cache was not cleared, not that the save
+  // failed.
+  const cache = await invalidateCacheTags([CACHE_TAG.shell]);
   // If the slug moved, record the old URL for the redirect export (301 history).
   if (existing.slug && slug !== existing.slug) {
     try {
@@ -71,5 +83,11 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
     }
   }
   const warning = saveWarning(result);
-  return back(warning ? `?warning=${encodeURIComponent(warning)}` : '?saved=1');
+  const saved = `/admin/pages/${publicId}/edit${
+    warning ? `?warning=${encodeURIComponent(warning)}` : '?saved=1'
+  }`;
+  return redirect(
+    withAdminWarnings(saved, cache.status === 'failed' ? ['cache-not-refreshed'] : []),
+    303,
+  );
 };

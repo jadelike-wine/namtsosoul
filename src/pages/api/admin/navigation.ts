@@ -20,7 +20,8 @@ import { getProductByPublicId } from '../../../features/products/db';
 import { getCategoryByPublicId } from '../../../features/categories/db';
 import { parsePublicId } from '../../../features/ids/publicId';
 import { CACHE_TAG } from '../../../features/cache/tags';
-import { purgeCacheTags } from '../../../features/cache/purge';
+import { invalidateCacheTags } from '../../../features/cache/purge';
+import { withAdminWarnings, type AdminWarningCode } from '../../../features/admin/notices';
 
 export const prerender = false;
 
@@ -84,7 +85,7 @@ export const POST: APIRoute = async ({ request, redirect }) => {
   // Same handler, same guarantees — only the response shape differs.
   const wantsNoContent = request.headers.get('x-partial') === '1';
 
-  const back = (msg?: string) => {
+  const back = (msg?: string, warn?: AdminWarningCode) => {
     if (wantsNoContent) {
       return msg
         ? new Response(msg, { status: 400, headers: { 'content-type': 'text/plain' } })
@@ -109,11 +110,13 @@ export const POST: APIRoute = async ({ request, redirect }) => {
     }
     if (msg) params.set('error', msg);
     else params.set('saved', '1');
-    return redirect(`/admin/navigation?${params}`, 303);
+    return redirect(withAdminWarnings(`/admin/navigation?${params}`, warn ? [warn] : []), 303);
   };
   const saved = async () => {
-    await purgeCacheTags([CACHE_TAG.shell]);
-    return back();
+    // The menu rows are written by now, so the purge reports instead of throwing;
+    // a cache miss becomes a warning on the page the merchant lands on.
+    const cache = await invalidateCacheTags([CACHE_TAG.shell]);
+    return back(undefined, cache.status === 'failed' ? 'cache-not-refreshed' : undefined);
   };
 
   if (action === 'add') {

@@ -12,7 +12,8 @@ import { uniqueCategorySlug } from '../../../../features/categories/slug';
 import { parsePublicId } from '../../../../features/ids/publicId';
 import { recordUrlAlias } from '../../../../features/shopify/db';
 import { CACHE_TAG } from '../../../../features/cache/tags';
-import { purgeCacheTags } from '../../../../features/cache/purge';
+import { invalidateCacheTags } from '../../../../features/cache/purge';
+import { withAdminWarnings } from '../../../../features/admin/notices';
 
 export const prerender = false;
 
@@ -47,8 +48,16 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
     } catch (err) {
       console.error('Record category URL alias failed:', err);
     }
-    await purgeCacheTags([CACHE_TAG.catalog]);
-    return redirect('/admin/categories', 303);
+    // The delete is COMMITTED; reporting a cache miss as a failure would make a
+    // finished delete look failed. Redirect with the warning instead.
+    const cache = await invalidateCacheTags([CACHE_TAG.catalog]);
+    return redirect(
+      withAdminWarnings(
+        '/admin/categories',
+        cache.status === 'failed' ? ['cache-not-refreshed'] : [],
+      ),
+      303,
+    );
   }
 
   const fail = (msg: string) =>
@@ -92,6 +101,14 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
       console.error('Record category URL alias failed:', err);
     }
   }
-  await purgeCacheTags([CACHE_TAG.catalog]);
-  return redirect('/admin/categories', 303);
+  // Same rule as the delete above: the update is committed, so a purge failure
+  // is a warning on the list page, never a 500 that hides the saved change.
+  const cache = await invalidateCacheTags([CACHE_TAG.catalog]);
+  return redirect(
+    withAdminWarnings(
+      '/admin/categories',
+      cache.status === 'failed' ? ['cache-not-refreshed'] : [],
+    ),
+    303,
+  );
 };

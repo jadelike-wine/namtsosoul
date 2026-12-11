@@ -46,7 +46,8 @@ import MethodToggle from '../../components/MethodToggle.astro';
 import { onDemandImageDeliveryAvailable } from '../../features/products/image';
 import { catalogIsOrphaned } from '../../features/navigation/db';
 import { CACHE_TAG } from '../../features/cache/tags';
-import { purgeCacheTags } from '../../features/cache/purge';
+import { invalidateCacheTags } from '../../features/cache/purge';
+import { withAdminWarnings } from '../../features/admin/notices';
 
 const capabilities: RuntimeCapabilities = {
   vault: vaultReady(),
@@ -303,24 +304,36 @@ if (Astro.request.method === 'POST') {
   }
   // Admin saves are deliberately coarse and infrequent. Purge both public
   // dependency roots after the write rather than risk a newly added setting
-  // silently missing its invalidation edge.
-  await purgeCacheTags([CACHE_TAG.shell, CACHE_TAG.catalog]);
+  // silently missing its invalidation edge. The settings are COMMITTED by now, so
+  // this reports instead of throwing: a cache miss must not answer a saved form
+  // with a bare 500, which the merchant would "fix" by saving again.
+  const cache = await invalidateCacheTags([CACHE_TAG.shell, CACHE_TAG.catalog]);
+  const cacheStale = cache.status === 'failed';
   // Background (JS) submit → no redirect; the client re-fetches + swaps the section.
+  // The warning banner lives in the layout, OUTSIDE the swapped node, so it cannot
+  // be delivered that way — it travels as a header the client turns into a toast.
   if (Astro.request.headers.get('x-requested-with') === 'fetch') {
     return validationError
       ? new Response(validationError, { status: 400 })
-      : new Response(null, { status: 204 });
+      : new Response(null, {
+          status: 204,
+          headers: cacheStale ? { 'x-cache-stale': '1' } : undefined,
+        });
   }
   // Invalid timezone: render the form with the error and retain the saved zone.
   if (!validationError) {
-    // No-JS path: Post/Redirect/Get with a one-time flash banner.
+    // No-JS path: Post/Redirect/Get with a one-time flash banner (and, when the
+    // committed settings could not be re-cached, the layout's warning banner).
     Astro.cookies.set('flash', 'Settings updated', {
       path: '/admin/settings',
       maxAge: 15,
       httpOnly: true,
       sameSite: 'lax',
     });
-    return Astro.redirect('/admin/settings', 303);
+    return Astro.redirect(
+      withAdminWarnings('/admin/settings', cacheStale ? ['cache-not-refreshed'] : []),
+      303,
+    );
   }
 }
 
@@ -1452,8 +1465,17 @@ const sections = [
                 if (button) button.disabled = false;
                 if (label) label.textContent = 'Reindex all products';
                 if (status) {
-                  status.textContent = 'Reindexed ' + data.processed + ' products ✓';
-                  status.className = 'text-xs font-medium text-green-600';
+                  // The index is rebuilt either way; `cacheInvalidated === false`
+                  // means the storefront's cached copy could not be cleared, so
+                  // this is not a clean success and must not carry a tick.
+                  if (data.cacheInvalidated === false) {
+                    status.textContent =
+                      'Reindexed ' + data.processed + ' products — storefront cache not cleared';
+                    status.className = 'text-xs font-medium text-amber-600';
+                  } else {
+                    status.textContent = 'Reindexed ' + data.processed + ' products ✓';
+                    status.className = 'text-xs font-medium text-green-600';
+                  }
                 }
                 return;
               }
@@ -1544,6 +1566,10 @@ const sections = [
             var isToggle = !!form.querySelector('[role="switch"]');
             var btn = form.querySelector('button[type="submit"]');
             if (btn) btn.disabled = true;
+            // The save itself succeeded; only the storefront cache purge can fail,
+            // and its banner sits outside the section this swap replaces — so the
+            // server flags it here and the toast says it instead of "Saved ✓".
+            var cacheStale = false;
             fetch(path, {
               method: 'POST',
               body: new FormData(form),
@@ -1551,6 +1577,7 @@ const sections = [
             })
               .then(function (r) {
                 if (!r.ok) throw new Error('save');
+                cacheStale = r.headers.get('x-cache-stale') === '1';
                 return fetch(path, { headers: { 'X-Requested-With': 'fetch' } });
               })
               .then(function (r) { return r.text(); })
@@ -1561,7 +1588,13 @@ const sections = [
                 if (!fresh) { location.reload(); return; }
                 section.replaceWith(fresh);
                 bind(fresh);
-                if (!isToggle) toast(fresh, 'Saved ✓', false);
+                if (!isToggle) {
+                  toast(
+                    fresh,
+                    cacheStale ? 'Saved — storefront cache not cleared' : 'Saved ✓',
+                    cacheStale,
+                  );
+                }
               })
               .catch(function () {
                 if (btn) btn.disabled = false;
