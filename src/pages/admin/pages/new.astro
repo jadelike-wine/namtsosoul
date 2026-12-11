@@ -1,17 +1,20 @@
 ---
+import { formError, localeFromCookie as adminLocaleFromCookie } from '../../../features/i18n/locale';
+const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 
 const error = Astro.url.searchParams.get('error');
 ---
 
-<AdminLayout title="New page" active="pages">
-  <a href="/admin/pages" class="text-sm text-gray-500 hover:text-brand">&larr; Back to pages</a>
-  <h1 class="mt-4 mb-6 font-serif text-3xl tracking-tight">New page</h1>
+<AdminLayout title={adminChinese ? '新建页面' : 'New page'} active="pages">
+  <a href="/admin/pages" class="text-sm text-gray-500 hover:text-brand">&larr; {adminChinese ? '返回页面' : 'Back to pages'}</a>
+  <h1 class="mt-4 mb-6 font-serif text-3xl tracking-tight">{adminChinese ? '新建页面' : 'New page'}</h1>
 
   {
     error && (
       <p class="mb-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-        {error}
+        {formError(adminChinese ? 'zh-CN' : 'en', error)}
       </p>
     )
   }
@@ -20,7 +23,7 @@ const error = Astro.url.searchParams.get('error');
       editor. Media can only be attached to a page that already has an id. */}
   <form method="POST" action="/api/admin/pages" class="max-w-xl">
     <label class="block text-xs uppercase tracking-widest text-gray-400">
-      Title
+      {adminChinese ? '标题' : 'Title'}
       <input
         type="text"
         name="title"
@@ -32,7 +35,7 @@ const error = Astro.url.searchParams.get('error');
     </label>
 
     <label class="mt-4 block text-xs uppercase tracking-widest text-gray-400">
-      URL slug <span class="normal-case tracking-normal text-gray-400">(optional)</span>
+      {adminChinese ? '网址标识' : 'URL slug'} <span class="normal-case tracking-normal text-gray-400">{adminChinese ? '（选填）' : '(optional)'}</span>
       <input
         type="text"
         name="slug"
@@ -40,7 +43,7 @@ const error = Astro.url.searchParams.get('error');
         class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
       />
       <span class="mt-1 block normal-case tracking-normal text-gray-400">
-        Leave blank to build it from the title. The page will live at /pages/&lt;slug&gt;.
+        {adminChinese ? '留空则根据标题生成。页面将位于 /pages/&lt;slug&gt;。' : 'Leave blank to build it from the title. The page will live at /pages/<slug>.'}
       </span>
     </label>
 
@@ -48,7 +51,7 @@ const error = Astro.url.searchParams.get('error');
       type="submit"
       class="mt-6 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
     >
-      Create draft
+      {adminChinese ? '创建草稿' : 'Create draft'}
     </button>
   </form>
 </AdminLayout>

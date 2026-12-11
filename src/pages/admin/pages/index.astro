@@ -1,4 +1,7 @@
 ---
+import { localeFromCookie as adminLocaleFromCookie } from '../../../features/i18n/locale';
+const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { listPages } from '../../../features/pages/db';
@@ -16,37 +19,46 @@ const dateFmt = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
 const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 'T')}Z`));
 ---
 
-<AdminLayout title="Pages" active="pages">
+<AdminLayout title={adminChinese ? '页面' : 'Pages'} active="pages">
   <div class="mb-8 flex items-center justify-between">
-    <h1 class="font-serif text-3xl tracking-tight">Pages</h1>
+    <h1 class="font-serif text-3xl tracking-tight">{adminChinese ? '页面' : 'Pages'}</h1>
     <a
       href="/admin/pages/new"
       class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
     >
-      New page
+      {adminChinese ? '新建页面' : 'New page'}
     </a>
   </div>
 
   {
     pages.length === 0 ? (
       <p class="py-12 text-center text-sm text-gray-500">
-        No pages yet. Create one for About, Shipping, Returns, or Privacy, then add it to your
-        {' '}
-        <a href="/admin/navigation" class="underline hover:text-brand">
-          navigation
-        </a>{' '}
-        so shoppers can find it.
+        {adminChinese ? (
+          <span>
+            还没有页面。可为“关于我们”“配送”“退货”或“隐私政策”建一个，然后把它加入
+            <a href="/admin/navigation" class="underline hover:text-brand">导航</a>，方便顾客找到。
+          </span>
+        ) : (
+          <span>
+            No pages yet. Create one for About, Shipping, Returns, or Privacy, then add it to your
+            {' '}
+            <a href="/admin/navigation" class="underline hover:text-brand">
+              navigation
+            </a>{' '}
+            so shoppers can find it.
+          </span>
+        )}
       </p>
     ) : (
       <div class="sm:overflow-x-auto">
         <table class="admin-table w-full text-left text-sm sm:min-w-[40rem]">
           <thead>
             <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
-              <th class="py-3 pr-4 font-normal">Title</th>
+              <th class="py-3 pr-4 font-normal">{adminChinese ? '标题' : 'Title'}</th>
               <th class="py-3 pr-4 font-normal">URL</th>
-              <th class="py-3 pr-4 font-normal">Status</th>
-              <th class="py-3 pr-4 font-normal">Updated</th>
-              <th class="py-3 text-right font-normal">Actions</th>
+              <th class="py-3 pr-4 font-normal">{adminChinese ? '状态' : 'Status'}</th>
+              <th class="py-3 pr-4 font-normal">{adminChinese ? '更新时间' : 'Updated'}</th>
+              <th class="py-3 text-right font-normal">{adminChinese ? '操作' : 'Actions'}</th>
             </tr>
           </thead>
           <tbody>
@@ -58,14 +70,14 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
                   </a>
                 </td>
                 <td data-label="URL" class="py-3 pr-4 text-gray-500">/pages/{page.slug}</td>
-                <td data-label="Status" class="py-3 pr-4">
+                <td data-label={adminChinese ? '状态' : 'Status'} class="py-3 pr-4">
                   {page.published ? (
-                    <span class="text-gray-600">Published</span>
+                    <span class="text-gray-600">{adminChinese ? '已发布' : 'Published'}</span>
                   ) : (
-                    <span class="text-gray-400">Draft</span>
+                    <span class="text-gray-400">{adminChinese ? '草稿' : 'Draft'}</span>
                   )}
                 </td>
-                <td data-label="Updated" class="py-3 pr-4 text-gray-500">
+                <td data-label={adminChinese ? '更新时间' : 'Updated'} class="py-3 pr-4 text-gray-500">
                   {formatDate(page.updated_at)}
                 </td>
                 <td class="py-3 text-right">
@@ -77,22 +89,26 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
                         rel="noopener"
                         class="text-xs uppercase tracking-widest text-gray-500 hover:text-brand"
                       >
-                        View
+                        {adminChinese ? '查看' : 'View'}
                       </a>
                     )}
                     <a
                       href={`/admin/pages/${page.public_id}/edit`}
                       class="text-xs uppercase tracking-widest text-gray-500 hover:text-brand"
                     >
-                      Edit
+                      {adminChinese ? '编辑' : 'Edit'}
                     </a>
                     <form
                       method="POST"
                       action={`/api/admin/pages/${page.public_id}`}
                       onsubmit={`return confirm('${
-                        menuRefs.has(page.id)
-                          ? 'This page is linked from your navigation. Deleting it hides that link on the storefront. Continue?'
-                          : 'Delete this page?'
+                        adminChinese
+                          ? menuRefs.has(page.id)
+                            ? '此页面已被导航引用。删除后店铺前台的该链接会被隐藏。是否继续？'
+                            : '删除此页面？'
+                          : menuRefs.has(page.id)
+                            ? 'This page is linked from your navigation. Deleting it hides that link on the storefront. Continue?'
+                            : 'Delete this page?'
                       }')`}
                     >
                       <input type="hidden" name="_action" value="delete" />
@@ -100,7 +116,7 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
                         type="submit"
                         class="text-xs uppercase tracking-widest text-red-600 hover:text-red-700"
                       >
-                        Delete
+                        {adminChinese ? '删除' : 'Delete'}
                       </button>
                     </form>
                   </span>

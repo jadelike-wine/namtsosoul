@@ -1,4 +1,7 @@
 ---
+import { formError, localeFromCookie as adminLocaleFromCookie } from '../../../../features/i18n/locale';
+const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../../layouts/AdminLayout.astro';
 import MediaPicker from '../../../../features/media/MediaPicker.astro';
@@ -12,16 +15,56 @@ import { parsePublicId } from '../../../../features/ids/publicId';
 // The route param is the page_ public ID; numeric row ids are not accepted.
 const publicId = parsePublicId(Astro.params.id, 'page');
 const page = publicId ? await getPageByPublicId(env.DB, publicId) : null;
-if (!page) return new Response('Not found', { status: 404 });
+if (!page) return new Response(adminChinese ? '未找到' : 'Not found', { status: 404 });
 
 const error = Astro.url.searchParams.get('error');
 const warning = Astro.url.searchParams.get('warning');
 const saved = Astro.url.searchParams.has('saved');
 const currentLayout = normalizePageLayout(page.layout);
 
+// Preset wording lives in features/pages/layouts.ts (the single source of truth
+// for what a preset looks like); only the label/hint shown to the merchant is
+// localized here, keyed by preset so a new preset still falls back to English.
+const layoutZh: Record<string, { label: string; hint: string }> = {
+  standard: {
+    label: '标准',
+    hint: '窄栏、标题左对齐。适合政策、配送与退货说明。',
+  },
+  editorial: {
+    label: '编辑风格',
+    hint: '窄栏、标题居中。适合“关于”与品牌故事页面。',
+  },
+  wide: {
+    label: '宽幅',
+    hint: '通栏、标题左对齐。适合尺码表、表格与图片网格。',
+  },
+};
+const layoutOptions = PAGE_LAYOUT_OPTIONS.map((option) => ({
+  ...option,
+  label: adminChinese ? layoutZh[option.key]?.label ?? option.label : option.label,
+  hint: adminChinese ? layoutZh[option.key]?.hint ?? option.hint : option.hint,
+}));
+
 // Shown only while the body is empty. Doubles as the Markdown cheat sheet for a
 // merchant who has never written any — it covers exactly what the toolbar above
 // can insert, so the buttons and the hint teach the same syntax.
+const PLACEHOLDER_ZH = `## 章节标题
+
+用 Markdown 编写页面内容。空行分隔段落。
+
+**粗体**  _斜体_  \`代码\`
+
+- 无序列表项
+- 另一项
+
+1. 有序列表项
+2. 另一项
+
+> 引用
+
+[链接](https://example.com)
+
+![描述图片](/images/media/photo.webp)`;
 const PLACEHOLDER = `## A section heading
 
 Write your page in Markdown. Blank lines separate paragraphs.
@@ -40,24 +83,28 @@ Write your page in Markdown. Blank lines separate paragraphs.
 
 ![describe the image](/images/media/photo.webp)`;
 
+const placeholder = adminChinese ? PLACEHOLDER_ZH : PLACEHOLDER;
+
 // Toolbar buttons are declarative: each carries the syntax to wrap or insert,
 // so the script stays one generic selection handler rather than nine.
+// Single-letter labels (H2, B, I, 1.) are Markdown syntax, not prose, so they
+// stay as they are; the word labels and every tooltip are localized.
 const tools = [
-  { action: 'prefix', value: '## ', label: 'H2', title: 'Heading' },
-  { action: 'wrap', value: '**', label: 'B', title: 'Bold' },
-  { action: 'wrap', value: '_', label: 'I', title: 'Italic' },
-  { action: 'link', value: '', label: 'Link', title: 'Link' },
-  { action: 'prefix', value: '- ', label: 'List', title: 'Bulleted list' },
-  { action: 'prefix', value: '1. ', label: '1.', title: 'Numbered list' },
-  { action: 'prefix', value: '> ', label: 'Quote', title: 'Blockquote' },
-  { action: 'wrap', value: '`', label: 'Code', title: 'Inline code' },
+  { action: 'prefix', value: '## ', label: 'H2', title: 'Heading', zhLabel: '', zhTitle: '标题' },
+  { action: 'wrap', value: '**', label: 'B', title: 'Bold', zhLabel: '', zhTitle: '粗体' },
+  { action: 'wrap', value: '_', label: 'I', title: 'Italic', zhLabel: '', zhTitle: '斜体' },
+  { action: 'link', value: '', label: 'Link', title: 'Link', zhLabel: '链接', zhTitle: '链接' },
+  { action: 'prefix', value: '- ', label: 'List', title: 'Bulleted list', zhLabel: '列表', zhTitle: '无序列表' },
+  { action: 'prefix', value: '1. ', label: '1.', title: 'Numbered list', zhLabel: '', zhTitle: '有序列表' },
+  { action: 'prefix', value: '> ', label: 'Quote', title: 'Blockquote', zhLabel: '引用', zhTitle: '引用块' },
+  { action: 'wrap', value: '`', label: 'Code', title: 'Inline code', zhLabel: '代码', zhTitle: '行内代码' },
 ];
 ---
 
-<AdminLayout title={`Edit ${page.title}`} active="pages">
-  <a href="/admin/pages" class="text-sm text-gray-500 hover:text-brand">&larr; Back to pages</a>
+<AdminLayout title={adminChinese ? `编辑 ${page.title}` : `Edit ${page.title}`} active="pages">
+  <a href="/admin/pages" class="text-sm text-gray-500 hover:text-brand">&larr; {adminChinese ? '返回页面' : 'Back to pages'}</a>
   <div class="mt-4 mb-6 flex flex-wrap items-center justify-between gap-4">
-    <h1 class="font-serif text-3xl tracking-tight">Edit page</h1>
+    <h1 class="font-serif text-3xl tracking-tight">{adminChinese ? '编辑页面' : 'Edit page'}</h1>
     {
       page.published !== 0 && (
         <a
@@ -66,7 +113,7 @@ const tools = [
           rel="noopener"
           class="text-sm text-accent hover:underline"
         >
-          View on store ↗
+          {adminChinese ? '查看店铺页面 ↗' : 'View on store ↗'}
         </a>
       )
     }
@@ -75,7 +122,7 @@ const tools = [
   {
     error && (
       <p class="mb-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-        {error}
+        {formError(adminChinese ? 'zh-CN' : 'en', error)}
       </p>
     )
   }
@@ -89,7 +136,7 @@ const tools = [
   {
     saved && !warning && (
       <p class="mb-6 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-        Saved.
+        {adminChinese ? '已保存。' : 'Saved.'}
       </p>
     )
   }
@@ -97,7 +144,7 @@ const tools = [
   <form method="POST" action={`/api/admin/pages/${page.public_id}`} data-page-form>
     <div class="flex flex-wrap gap-4">
       <label class="block flex-1 text-xs uppercase tracking-widest text-gray-400">
-        Title
+        {adminChinese ? '标题' : 'Title'}
         <input
           type="text"
           name="title"
@@ -108,7 +155,7 @@ const tools = [
         />
       </label>
       <label class="block flex-1 text-xs uppercase tracking-widest text-gray-400">
-        Slug
+        {adminChinese ? '网址标识' : 'Slug'}
         <input
           type="text"
           name="slug"
@@ -128,7 +175,7 @@ const tools = [
         data-modes
         hidden
         role="group"
-        aria-label="Editor view"
+        aria-label={adminChinese ? '编辑器视图' : 'Editor view'}
         class="flex items-center gap-1 border-b border-line px-2 py-2"
       >
         <button
@@ -137,7 +184,7 @@ const tools = [
           class="rounded px-3 py-1.5 text-xs uppercase tracking-widest text-gray-500"
           aria-pressed="false"
         >
-          Markdown
+          {adminChinese ? 'Markdown 源码' : 'Markdown'}
         </button>
         <button
           type="button"
@@ -145,7 +192,7 @@ const tools = [
           class="rounded px-3 py-1.5 text-xs uppercase tracking-widest text-gray-500"
           aria-pressed="false"
         >
-          Split
+          {adminChinese ? '分栏' : 'Split'}
         </button>
         <button
           type="button"
@@ -153,7 +200,7 @@ const tools = [
           class="rounded px-3 py-1.5 text-xs uppercase tracking-widest text-gray-500"
           aria-pressed="false"
         >
-          Preview
+          {adminChinese ? '预览' : 'Preview'}
         </button>
       </div>
 
@@ -174,10 +221,10 @@ const tools = [
                   type="button"
                   data-tool={tool.action}
                   data-value={tool.value}
-                  title={tool.title}
+                  title={adminChinese ? tool.zhTitle : tool.title}
                   class="rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 hover:text-brand"
                 >
-                  {tool.label}
+                  {adminChinese && tool.zhLabel ? tool.zhLabel : tool.label}
                 </button>
               ))
             }
@@ -187,7 +234,7 @@ const tools = [
                 preview in split view. */}
             <MediaPicker
               id="page-body"
-              label="Image"
+              label={adminChinese ? '图片' : 'Image'}
               buttonClass="rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 hover:text-brand"
             />
           </div>
@@ -204,7 +251,7 @@ const tools = [
             data-editor
             rows="24"
             spellcheck="true"
-            placeholder={PLACEHOLDER}
+            placeholder={placeholder}
             class="block w-full flex-1 resize-none overflow-hidden border-0 px-4 py-3 font-mono text-sm leading-relaxed focus:outline-none"
             >{page.body_markdown}</textarea
           >
@@ -217,7 +264,7 @@ const tools = [
           <div
             class="flex h-11 items-center justify-between border-b border-line px-4 text-xs uppercase tracking-widest text-gray-400"
           >
-            <span>Preview <span class="normal-case tracking-normal">· click to find the source</span></span>
+            <span>{adminChinese ? '预览' : 'Preview'} <span class="normal-case tracking-normal">{adminChinese ? '· 点击可定位到源码位置' : '· click to find the source'}</span></span>
             {/* Reserved space, so the row doesn't reflow each time it renders. */}
             <span data-preview-status class="text-gray-300"></span>
           </div>
@@ -232,14 +279,14 @@ const tools = [
     {/* Options are generated from features/pages/layouts.ts — adding a preset
         there adds it here with no change to this file. */}
     <label class="mt-6 block max-w-sm text-xs uppercase tracking-widest text-gray-400">
-      Layout
+      {adminChinese ? '版式' : 'Layout'}
       <select
         name="layout"
         data-layout-select
         class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
       >
         {
-          PAGE_LAYOUT_OPTIONS.map((option) => (
+          layoutOptions.map((option) => (
             <option
               value={option.key}
               data-hint={option.hint}
@@ -251,30 +298,32 @@ const tools = [
         }
       </select>
       <span data-layout-hint class="mt-1 block normal-case tracking-normal text-gray-400">
-        {PAGE_LAYOUT_OPTIONS.find((o) => o.key === currentLayout)?.hint}
+        {layoutOptions.find((o) => o.key === currentLayout)?.hint}
       </span>
     </label>
 
     <div class="mt-6 flex flex-wrap items-center gap-4">
       <label class="flex items-center gap-2 text-sm text-gray-700">
         <input type="checkbox" name="published" checked={page.published !== 0} class="rounded" />
-        Published
+        {adminChinese ? '已发布' : 'Published'}
       </label>
       <button
         type="submit"
         class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
       >
-        Save
+        {adminChinese ? '保存' : 'Save'}
       </button>
       <span class="text-xs text-gray-400">
-        Published pages appear in the footer and sitemap. Storefront caching means a change
-        can take up to a minute to appear.
+        {adminChinese ? '已发布的页面会出现在页脚和站点地图中。店铺前台有缓存，因此更改最多可能需要一分钟才会显示。' : 'Published pages appear in the footer and sitemap. Storefront caching means a change can take up to a minute to appear.'}
       </span>
     </div>
   </form>
 </AdminLayout>
 
 <script>
+  // The layout sets <html lang>, so the script reads the active interface
+  // language from there rather than a second serialized copy.
+  const zh = document.documentElement.lang === 'zh-CN';
   const form = document.querySelector<HTMLFormElement>('[data-page-form]');
   const editor = form?.querySelector<HTMLTextAreaElement>('[data-editor]');
   const preview = form?.querySelector<HTMLElement>('[data-preview]');
@@ -306,7 +355,7 @@ const tools = [
         const body = (text || '').split('\n').map((line) => `${value}${line}`).join('\n');
         replaceSelection(body, 0, body.length);
       } else if (kind === 'link') {
-        const label = text || 'link text';
+        const label = text || (zh ? '链接文字' : 'link text');
         const md = `[${label}](https://)`;
         // Put the caret in the URL, which is the part that still needs typing.
         replaceSelection(md, md.length - 1, md.length - 1);
@@ -318,7 +367,7 @@ const tools = [
     // and the filename is rarely a good description.
     document.addEventListener('media:selected', (event) => {
       const detail = (event as CustomEvent).detail as { imageKey: string; url: string };
-      const raw = window.prompt('Describe this image for screen readers:', '') ?? '';
+      const raw = window.prompt(zh ? '请为屏幕阅读器描述这张图片：' : 'Describe this image for screen readers:', '') ?? '';
       // Escape \ [ and ]. A lone ] closes the alt span early; a lone [ opens a
       // link, so "Photo of [blue shirt" turns the rest into a link instead of
       // an image. The backslash has to be escaped too or it eats the next char.
@@ -362,7 +411,7 @@ const tools = [
       inFlight?.abort();
       const controller = new AbortController();
       inFlight = controller;
-      if (status) status.textContent = 'Rendering…';
+      if (status) status.textContent = zh ? '正在渲染…' : 'Rendering…';
 
       const body = new FormData();
       body.append('body_markdown', markdown);
@@ -375,7 +424,7 @@ const tools = [
           body,
           signal: controller.signal,
         });
-        if (!res.ok) throw new Error(`Preview failed (${res.status})`);
+        if (!res.ok) throw new Error(zh ? `预览失败（${res.status}）` : `Preview failed (${res.status})`);
         // Server-rendered by the same renderer the storefront uses, with raw
         // HTML disabled, so this is the storefront's own escaped output.
         preview.innerHTML = await res.text();
@@ -384,7 +433,7 @@ const tools = [
       } catch (err) {
         if (controller.signal.aborted) return; // superseded, not a failure
         if (status) status.textContent = '';
-        preview.textContent = err instanceof Error ? err.message : 'Preview failed.';
+        preview.textContent = err instanceof Error ? err.message : zh ? '预览失败。' : 'Preview failed.';
       } finally {
         if (inFlight === controller) inFlight = null;
       }

@@ -1,4 +1,7 @@
 ---
+import { localeFromCookie as adminLocaleFromCookie } from '../../../../features/i18n/locale';
+const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../../layouts/AdminLayout.astro';
 import MediaPicker from '../../../../features/media/MediaPicker.astro';
@@ -23,7 +26,7 @@ const publicId = parsePublicId(Astro.params.id, 'product');
 const product = publicId ? await getProductByPublicId(env.DB, publicId) : null;
 
 if (!product) {
-  return new Response('Not found', { status: 404 });
+  return new Response(adminChinese ? '未找到' : 'Not found', { status: 404 });
 }
 
 const categoryOptions = flattenTree(buildTree(await listCategories(env.DB)));
@@ -59,22 +62,22 @@ const weightUnit = Astro.locals.settings?.weightUnit ?? 'g';
 const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).config);
 ---
 
-<AdminLayout title={`Edit ${product.name}`} active="products">
-  <a href="/admin/products" class="text-sm text-gray-500 hover:text-brand">&larr; Back to products</a>
+<AdminLayout title={adminChinese ? `编辑 ${product.name}` : `Edit ${product.name}`} active="products">
+  <a href="/admin/products" class="text-sm text-gray-500 hover:text-brand">&larr; {adminChinese ? '返回商品' : 'Back to products'}</a>
   <div class="mt-4 mb-6 flex items-center justify-between gap-4">
-    <h1 class="text-2xl font-bold">Edit product</h1>
+    <h1 class="text-2xl font-bold">{adminChinese ? '编辑商品' : 'Edit product'}</h1>
     <a
       href={`/products/${product.slug}`}
       target="_blank"
       rel="noopener"
       class="text-sm text-accent hover:underline"
     >
-      View on store ↗
+      {adminChinese ? '查看店铺页面 ↗' : 'View on store ↗'}
     </a>
   </div>
   <ProductForm
     action={`/api/admin/products/${product.public_id}`}
-    submitLabel="Save changes"
+    submitLabel={adminChinese ? '保存更改' : 'Save changes'}
     product={product}
     categoryOptions={categoryOptions}
     selectedCategoryIds={selectedCategoryIds}
@@ -87,8 +90,8 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
 
   <section id="gallery" class="mt-12 scroll-mt-20 border-t border-line pt-8">
     <div class="mb-4 flex items-baseline justify-between gap-3">
-      <h2 class="text-xs uppercase tracking-widest text-gray-400">Images</h2>
-      <span class="text-xs text-gray-400">Changes here save automatically</span>
+      <h2 class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '图片' : 'Images'}</h2>
+      <span class="text-xs text-gray-400">{adminChinese ? '此处的更改会自动保存' : 'Changes here save automatically'}</span>
     </div>
 
     <form
@@ -109,7 +112,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
         type="submit"
         class="rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
       >
-        Add images
+        {adminChinese ? '添加图片' : 'Add images'}
       </button>
     </form>
 
@@ -117,7 +120,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
         form above — it posts its own attach request, and a nested form would be
         invalid HTML. */}
     <div class="mb-6">
-      <MediaPicker id="product-gallery" label="Choose from Media" />
+      <MediaPicker id="product-gallery" label={adminChinese ? '从媒体库选择' : 'Choose from Media'} />
       <form
         method="POST"
         action={`/api/admin/products/${product.public_id}/images`}
@@ -157,7 +160,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                   <input type="hidden" name="_action" value="move" />
                   <input type="hidden" name="direction" value="up" />
                   <input type="hidden" name="image_id" value={img.public_id} />
-                  <button type="submit" data-up aria-label="Move up" class="block px-1 hover:text-brand">
+                  <button type="submit" data-up aria-label={adminChinese ? '上移' : 'Move up'} class="block px-1 hover:text-brand">
                     ↑
                   </button>
                 </form>
@@ -165,7 +168,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                   <input type="hidden" name="_action" value="move" />
                   <input type="hidden" name="direction" value="down" />
                   <input type="hidden" name="image_id" value={img.public_id} />
-                  <button type="submit" data-down aria-label="Move down" class="block px-1 hover:text-brand">
+                  <button type="submit" data-down aria-label={adminChinese ? '下移' : 'Move down'} class="block px-1 hover:text-brand">
                     ↓
                   </button>
                 </form>
@@ -183,7 +186,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 />
                 <span
                   data-primary-badge
-                  title="Primary image"
+                  title={adminChinese ? '封面图' : 'Primary image'}
                   class="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-[11px] text-white ring-2 ring-paper"
                 >
                   ★
@@ -203,14 +206,14 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                   name="alt"
                   value={img.alt ?? ''}
                   draggable="false"
-                  placeholder="Alt text — describe the image"
+                  placeholder={adminChinese ? '替代文本 — 描述这张图片' : 'Alt text — describe the image'}
                   class="w-full border-b border-line bg-transparent py-1 text-sm focus:border-brand focus:outline-none"
                 />
                 <button
                   type="submit"
                   class="shrink-0 text-xs uppercase tracking-widest text-gray-400 hover:text-brand"
                 >
-                  Save
+                  {adminChinese ? '保存' : 'Save'}
                 </button>
               </form>
 
@@ -219,14 +222,14 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                   <input type="hidden" name="_action" value="primary" />
                   <input type="hidden" name="image_id" value={img.public_id} />
                   <button type="submit" data-make-primary class="text-accent hover:underline">
-                    Make primary
+                    {adminChinese ? '设为封面' : 'Make primary'}
                   </button>
                 </form>
                 <form data-js-action="delete" method="POST" action={`/api/admin/products/${product.public_id}/images`}>
                   <input type="hidden" name="_action" value="delete" />
                   <input type="hidden" name="image_id" value={img.public_id} />
                   <button type="submit" class="text-red-600 hover:underline">
-                    Delete
+                    {adminChinese ? '删除' : 'Delete'}
                   </button>
                 </form>
               </div>
@@ -239,26 +242,31 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
 
   <section id="options" class="mt-12 scroll-mt-20 border-t border-line pt-8">
     <div class="mb-5">
-      <h2 class="text-xs uppercase tracking-widest text-gray-400">Variants &amp; add-ons</h2>
-      <p class="mt-1 max-w-prose text-xs text-gray-500">
-        Optional. <strong class="font-medium text-gray-700">Variants</strong> are pickable options
+      <h2 class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '规格与附加选项' : 'Variants & add-ons'}</h2>
+      <p class="mt-1 max-w-prose text-xs text-gray-500">{adminChinese ? (
+        <span>可选。<strong class="font-medium text-gray-700">规格</strong>是可以挑选的选项，拥有自己的价格和库存
+        （例如“尺寸”）——顾客选择其中一个，该规格即成为库存单位。<strong class="font-medium text-gray-700">附加选项</strong>
+        是会增加行项目价格的勾选式附加项（例如礼品包装），自身没有库存。此处的所有内容都会随顶部的
+        <strong class="font-medium text-gray-700">保存更改</strong>按钮一起保存。</span>
+      ) : (
+        <span>Optional. <strong class="font-medium text-gray-700">Variants</strong> are pickable options
         with their own price &amp; stock (e.g. Size) — the buyer chooses one, and the variant becomes
         the inventory unit. <strong class="font-medium text-gray-700">Add-ons</strong> are checkbox
         extras that add to the line price (e.g. Gift wrap), with no stock of their own. Everything
         here saves together with the <strong class="font-medium text-gray-700">Save changes</strong>
-        button at the top.
-      </p>
+        button at the top.</span>
+      )}</p>
     </div>
 
     {/* Variant group label (e.g. "Size") — submits with the product form. */}
     <label class="mb-8 flex max-w-xs flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-      Variant group label
+      {adminChinese ? '规格分组名称' : 'Variant group label'}
       <input
         form="product-form"
         type="text"
         name="variant_group_label"
         value={product.variant_label ?? ''}
-        placeholder="e.g. Size, Color"
+        placeholder={adminChinese ? '例如：尺寸、颜色' : 'e.g. Size, Color'}
         class="w-48 rounded-md border border-line bg-transparent px-3 py-1.5 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
       />
     </label>
@@ -266,7 +274,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
     {/* Variants — one inline blank row is always present (no-JS can add one per
         save); "+ Add variant" clones it for adding several at once. All inputs use
         form="product-form" so they submit with the product's Save changes. */}
-    <h3 class="mb-3 text-sm font-medium">Variants</h3>
+    <h3 class="mb-3 text-sm font-medium">{adminChinese ? '规格' : 'Variants'}</h3>
     <div data-variant-rows data-default-price={major(product.price_cents)} class="space-y-3">
       {
         [...variants, null].map((v) => (
@@ -283,7 +291,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                   <button
                     type="button"
                     data-photo-trigger
-                    aria-label="Choose variant photo"
+                    aria-label={adminChinese ? '选择规格图片' : 'Choose variant photo'}
                     class="relative block h-14 w-14 shrink-0 overflow-hidden rounded border border-line hover:border-brand"
                   >
                     <img
@@ -299,7 +307,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                         (sel || mainPhoto) && 'hidden',
                       ]}
                     >
-                      Add photo
+                      {adminChinese ? '添加图片' : 'Add photo'}
                     </span>
                   </button>
 
@@ -313,7 +321,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                         data-thumb=""
                         data-src={mainPhoto ?? ''}
                         aria-pressed={!v?.image_id ? 'true' : 'false'}
-                        title="Use the main product photo"
+                        title={adminChinese ? '使用商品主图' : 'Use the main product photo'}
                         class:list={[
                           'relative flex h-12 w-12 items-center justify-center overflow-hidden rounded border border-line text-center text-[8px] uppercase leading-tight tracking-widest text-gray-400 hover:border-brand',
                           !v?.image_id && 'ring-2 ring-brand',
@@ -322,7 +330,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                         {mainPhoto ? (
                           <img src={mainPhoto} alt="" class="h-full w-full object-cover opacity-70" />
                         ) : null}
-                        <span class="absolute inset-0 flex items-center justify-center bg-white/60">Main</span>
+                        <span class="absolute inset-0 flex items-center justify-center bg-white/60">{adminChinese ? '主图' : 'Main'}</span>
                       </button>
                       {imageViews.map((img, idx) => (
                         <button
@@ -330,7 +338,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                           data-thumb={img.public_id}
                           data-src={img.sources.src}
                           aria-pressed={!!v && img.id === v.image_id ? 'true' : 'false'}
-                          title={img.alt?.trim() || `Image ${idx + 1}`}
+                          title={img.alt?.trim() || (adminChinese ? `图片 ${idx + 1}` : `Image ${idx + 1}`)}
                           class:list={[
                             'h-12 w-12 overflow-hidden rounded border border-line hover:border-brand',
                             !!v && img.id === v.image_id && 'ring-2 ring-brand',
@@ -341,7 +349,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                       ))}
                       {images.length === 0 && (
                         <span class="px-1 py-2 text-[10px] normal-case text-gray-400">
-                          Add gallery images first
+                          {adminChinese ? '请先添加图片库图片' : 'Add gallery images first'}
                         </span>
                       )}
                     </div>
@@ -350,18 +358,18 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
               );
             })()}
             <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
-              Label
+              {adminChinese ? '名称' : 'Label'}
               <input
                 form="product-form"
                 type="text"
                 name="v_label"
                 value={v?.label ?? ''}
-                placeholder="e.g. Large"
+                placeholder={adminChinese ? '例如：大号' : 'e.g. Large'}
                 class="w-40 rounded-md border border-line bg-transparent px-3 py-1.5 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
               />
             </label>
             <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
-              Price ({product.currency.toUpperCase()})
+              {adminChinese ? '价格' : 'Price'} ({product.currency.toUpperCase()})
               <input
                 form="product-form"
                 type="number"
@@ -374,7 +382,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
               />
             </label>
             <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
-              Stock
+              {adminChinese ? '库存' : 'Stock'}
               <input
                 form="product-form"
                 type="number"
@@ -392,12 +400,12 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 type="text"
                 name="v_sku"
                 value={v?.sku ?? ''}
-                placeholder="optional"
+                placeholder={adminChinese ? '选填' : 'optional'}
                 class="w-32 rounded-md border border-line bg-transparent px-3 py-1.5 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
               />
             </label>
             <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
-              Weight ({weightUnit})
+              {adminChinese ? '重量' : 'Weight'} ({weightUnit})
               <input
                 form="product-form"
                 type="text"
@@ -407,9 +415,13 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 placeholder={
                   product.weight_grams != null
                     ? formatWeightValue(product.weight_grams, weightUnit)
-                    : 'inherits'
+                    : adminChinese
+                      ? '继承'
+                      : 'inherits'
                 }
-                title="Blank inherits the product weight. Enter 0 for a weightless variant."
+                title={adminChinese
+                  ? '留空则继承商品重量。输入 0 表示该规格不计重量。'
+                  : 'Blank inherits the product weight. Enter 0 for a weightless variant.'}
                 class="w-24 rounded-md border border-line bg-transparent px-3 py-1.5 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
               />
             </label>
@@ -424,7 +436,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
               data-remove-row
               class="hidden pb-1.5 text-xs uppercase tracking-widest text-red-600 hover:underline"
             >
-              Remove
+              {adminChinese ? '移除' : 'Remove'}
             </button>
           </div>
         ))
@@ -435,29 +447,29 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
       data-add-variant
       class="mt-3 mb-8 hidden rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
     >
-      + Add variant
+      {adminChinese ? '+ 添加规格' : '+ Add variant'}
     </button>
 
     {/* Add-ons — same single-save pattern as variants. */}
-    <h3 class="mb-3 text-sm font-medium">Add-ons</h3>
+    <h3 class="mb-3 text-sm font-medium">{adminChinese ? '附加选项' : 'Add-ons'}</h3>
     <div data-extra-rows class="space-y-3">
       {
         [...extras, null].map((ex) => (
           <div data-extra-row data-blank={ex ? undefined : ''} class="flex flex-wrap items-end gap-3 border-b border-line pb-3">
             <input form="product-form" type="hidden" name="e_id" value={ex?.public_id ?? ''} />
             <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
-              Label
+              {adminChinese ? '名称' : 'Label'}
               <input
                 form="product-form"
                 type="text"
                 name="e_label"
                 value={ex?.label ?? ''}
-                placeholder="e.g. Gift wrap"
+                placeholder={adminChinese ? '例如：礼品包装' : 'e.g. Gift wrap'}
                 class="w-48 rounded-md border border-line bg-transparent px-3 py-1.5 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
               />
             </label>
             <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
-              Price delta ({product.currency.toUpperCase()})
+              {adminChinese ? '价格增量' : 'Price delta'} ({product.currency.toUpperCase()})
               <input
                 form="product-form"
                 type="number"
@@ -488,7 +500,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
       data-add-extra
       class="mt-3 hidden rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
     >
-      + Add add-on
+      {adminChinese ? '+ 添加附加选项' : '+ Add add-on'}
     </button>
 
     {/* Submits the product form too (via form="product-form"), so changes here can
@@ -499,7 +511,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
         form="product-form"
         class="rounded-md bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover"
       >
-        Save changes
+        {adminChinese ? '保存更改' : 'Save changes'}
       </button>
     </div>
   </section>
@@ -510,6 +522,9 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
       auto-update as rows reorder. */}
   <script>
     // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
+    // The layout sets <html lang>, so the script reads the active interface
+    // language from there instead of serialising a second copy into the markup.
+    const zh = document.documentElement.lang === 'zh-CN';
     const list = document.querySelector('[data-gallery]');
     if (list instanceof HTMLElement) {
       const action = list.dataset.action || '';
@@ -569,7 +584,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
           list.insertBefore(li, list.firstElementChild);
           await persistOrder();
         } else if (type === 'delete') {
-          if (!confirm('Delete this image?')) return;
+          if (!confirm(zh ? '删除这张图片？' : 'Delete this image?')) return;
           await send({ _action: 'delete', image_id: li.dataset.imageId });
           li.remove();
         } else if (type === 'alt') {
@@ -577,7 +592,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
           const btn = form.querySelector('button[type="submit"]');
           if (btn) {
             const original = btn.textContent;
-            btn.textContent = 'Saved';
+            btn.textContent = zh ? '已保存' : 'Saved';
             setTimeout(() => {
               btn.textContent = original;
             }, 1200);
