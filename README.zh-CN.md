@@ -91,7 +91,7 @@ npm run dev
 
 ## 快速开始（本地）
 
-> **需要 Node ≥ 22.12** —— 请使用 Node 22，这是经过测试、受支持的版本线。
+> **需要 Node ≥ 22.12** —— 请使用 Node 26，这是 `.nvmrc` 中的项目默认版本。
 
 ```sh
 npm install
@@ -503,7 +503,7 @@ Minshop 提供可选的**主题** —— 和其它平台一样可选，区别在
 
 构建过程中踩出来的（那种一踩就搭进去一下午的坑）：
 
-- **要求 Node ≥ 22.12** —— 请使用 Node 22，这是经过测试、受支持的版本线。
+- **要求 Node ≥ 22.12** —— 请使用 Node 26，这是 `.nvmrc` 中的项目默认版本。
 - **通过 `import { env } from 'cloudflare:workers'` 访问 binding** —— `Astro.locals.runtime.env` 在 Astro v6 中已被移除。
 - **`wrangler.jsonc` 里不要写 `main` / `assets`** —— Cloudflare 适配器自己会提供 worker 入口，设置 `main` 会破坏干净构建。
 - **CSRF 默认开启** —— Astro 会拒绝跨源表单 POST（403）。真实浏览器会自动带上 `Origin` 从而通过；只有脚本发起的请求需要手动设置。

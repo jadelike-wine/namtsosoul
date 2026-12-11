@@ -93,7 +93,7 @@ A few decisions in here are worth reading even if you never deploy a store:
 
 ## Quick start (local)
 
-> **Requires Node ≥ 22.12** — use Node 22, the tested/supported release line.
+> **Requires Node ≥ 22.12** — use Node 26, the project default in `.nvmrc`.
 
 ```sh
 npm install
@@ -634,7 +634,7 @@ These generate the `bg-brand` / `border-brand` / `text-accent` utilities used ac
 
 Collected while building (the kind of thing that costs an afternoon):
 
-- **Node ≥ 22.12 required** — use Node 22, the tested/supported release line.
+- **Node ≥ 22.12 required** — use Node 26, the project default in `.nvmrc`.
 - **Bindings via `import { env } from 'cloudflare:workers'`** — `Astro.locals.runtime.env` was removed in Astro v6.
 - **No `main` / `assets` in `wrangler.jsonc`** — the Cloudflare adapter supplies the worker entry itself; setting `main` breaks a clean build.
 - **CSRF is on by default** — Astro rejects cross-origin form POSTs (403). Real browsers send `Origin` and pass; only scripted requests need to set it.
