@@ -1,4 +1,7 @@
 ---
+import { localeFromCookie as adminLocaleFromCookie } from '../../features/i18n/locale';
+const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import {
@@ -49,6 +52,19 @@ const truncated = OBJECT_TYPES.filter((t) => choices[t].remaining > 0);
 
 const isSingletonType = pickerType === 'home' || pickerType === 'catalog';
 
+// Chinese counterpart of SINGLETON_LABELS, kept beside this page's use of it (the
+// catalogue module stays the English source of truth for the stored values).
+const SINGLETON_LABELS_ZH: Record<'home' | 'catalog', string> = { home: '首页', catalog: '商店' };
+// Chinese counterpart of TARGET_TYPE_LABELS, for the picker's type dropdown. Kept
+// here rather than in the module so the stored target types never change.
+const TARGET_TYPE_LABELS_ZH: Record<MenuTargetType, string> = {
+  home: '首页',
+  catalog: '商店',
+  page: '页面',
+  product: '商品',
+  category: '分类',
+};
+
 // "Search all" only matters when the list is capped — below the cap the live
 // filter is already complete. Rendered hidden from the server in that case:
 // the script used to hide it on load instead, which flashed the button into
@@ -59,11 +75,14 @@ const searchAllNeeded = !isSingletonType && choices[pickerType].remaining > 0;
 // already correct without JavaScript; the script keeps it in step as the live
 // filter narrows the list.
 const nothingToAdd = !isSingletonType && choices[pickerType].options.length === 0;
+const unavailableReasonZh: Record<string, string> = { 'Target no longer exists': '目标已不存在', 'Draft — hidden on the storefront': '草稿 — 不在商店显示', 'Inactive — hidden on the storefront': '未启用 — 不在商店显示', 'Unavailable': '不可用' };
 
 // What a blank label will fall back to, for the placeholder. Server-rendered for
 // the initial selection; the script keeps it in step as the merchant picks.
 const initialDefaultLabel = isSingletonType
-  ? SINGLETON_LABELS[pickerType]
+  ? adminChinese
+    ? SINGLETON_LABELS_ZH[pickerType]
+    : SINGLETON_LABELS[pickerType]
   : (choices[pickerType].options[0]?.name ?? '');
 
 // Home and Catalog both resolve to '/' until the home page is pointed elsewhere,
@@ -78,19 +97,26 @@ const bothRootLinks = (loc: MenuLocation) =>
 const locations: { key: MenuLocation; title: string; note: string }[] = [
   {
     key: 'header',
-    title: 'Header',
-    note: `Up to ${MENU_CAPS.header} items — the header also holds your logo, search, and cart.`,
+    title: adminChinese ? '页眉' : 'Header',
+    note: adminChinese
+      ? `最多 ${MENU_CAPS.header} 个项目 — 页眉中还包含标志、搜索和购物车。`
+      : `Up to ${MENU_CAPS.header} items — the header also holds your logo, search, and cart.`,
   },
-  { key: 'footer', title: 'Footer', note: `Up to ${MENU_CAPS.footer} items.` },
+  {
+    key: 'footer',
+    title: adminChinese ? '页脚' : 'Footer',
+    note: adminChinese ? `最多 ${MENU_CAPS.footer} 个项目。` : `Up to ${MENU_CAPS.footer} items.`,
+  },
 ];
 ---
 
-<AdminLayout title="Navigation" active="navigation">
+<AdminLayout title={adminChinese ? '导航' : 'Navigation'} active="navigation">
   <div class="mb-8">
-    <h1 class="font-serif text-3xl tracking-tight">Navigation</h1>
+    <h1 class="font-serif text-3xl tracking-tight">{adminChinese ? '导航' : 'Navigation'}</h1>
     <p class="mt-2 text-sm text-gray-500">
-      Choose what appears in your header and footer. Changes appear on the storefront within a
-      minute.
+      {adminChinese
+        ? '选择页眉和页脚中显示的内容。'
+        : 'Choose what appears in your header and footer.'}
     </p>
   </div>
 
@@ -104,13 +130,13 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
   {
     saved && !error && (
       <p class="mb-6 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
-        Navigation updated.
+        {adminChinese ? '导航已更新。' : 'Navigation updated.'}
       </p>
     )
   }
 
   <section class="mb-10 rounded-lg border border-line bg-white/60 p-5">
-    <h2 class="mb-4 font-serif text-xl tracking-tight">Add an item</h2>
+    <h2 class="mb-4 font-serif text-xl tracking-tight">{adminChinese ? '添加项目' : 'Add an item'}</h2>
 
     {/* ONE form. Every type's picker is rendered up front and revealed by CSS as
         the type <select> changes, so choosing a type costs no round trip.
@@ -131,7 +157,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
           the search, which would otherwise nudge the second row up by 2px. */}
       <div class="flex min-h-[3.65rem] flex-wrap items-end gap-3">
       <label class="text-xs uppercase tracking-wider text-gray-500">
-        Type
+        {adminChinese ? '类型' : 'Type'}
         <select
           name="target_type"
           class="mt-1 block rounded-md border border-line bg-white px-3 py-2 text-sm normal-case tracking-normal text-gray-900"
@@ -139,7 +165,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
           {
             (Object.keys(TARGET_TYPE_LABELS) as MenuTargetType[]).map((t) => (
               <option value={t} selected={t === pickerType}>
-                {TARGET_TYPE_LABELS[t]}
+                {adminChinese ? TARGET_TYPE_LABELS_ZH[t] : TARGET_TYPE_LABELS[t]}
               </option>
             ))
           }
@@ -147,14 +173,14 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
       </label>
 
       <div data-target-search class="flex-col text-xs uppercase tracking-wider text-gray-500">
-        <label for="nav-target-search">Search</label>
+        <label for="nav-target-search">{adminChinese ? '搜索' : 'Search'}</label>
         <div class="mt-1 flex gap-2">
           <input
             id="nav-target-search"
             type="search"
             name="q"
             value={pickerQuery}
-            placeholder="Filter by name"
+            placeholder={adminChinese ? '按名称筛选' : 'Filter by name'}
             class="block w-40 rounded-md border border-line px-3 py-2 text-sm normal-case tracking-normal"
           />
           <button
@@ -164,7 +190,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
             hidden={!searchAllNeeded}
             class="rounded-md border border-line px-3 py-2 text-xs uppercase tracking-wider hover:border-brand hover:text-brand"
           >
-            Search all
+            {adminChinese ? '搜索全部' : 'Search all'}
           </button>
         </div>
       </div>
@@ -180,14 +206,20 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
             data-truncated={choices[t].remaining > 0 ? '1' : '0'}
             class="flex-col text-xs uppercase tracking-wider text-gray-500"
           >
-            {TARGET_TYPE_LABELS[t]}
+            {adminChinese ? TARGET_TYPE_LABELS_ZH[t] : TARGET_TYPE_LABELS[t]}
             <select
               name={`target_id_${t}`}
               class="mt-1 block w-56 rounded-md border border-line bg-white px-3 py-2 text-sm normal-case tracking-normal text-gray-900"
             >
               {choices[t].options.length === 0 && (
                 <option value="">
-                  {pickerQuery ? 'No matches' : 'None available'}
+                  {pickerQuery
+                    ? adminChinese
+                      ? '无匹配项'
+                      : 'No matches'
+                    : adminChinese
+                      ? '暂无可选项'
+                      : 'None available'}
                 </option>
               )}
               {choices[t].options.map((o) => (
@@ -201,27 +233,33 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
 
       <div class="flex flex-wrap items-end gap-3">
         <label class="text-xs uppercase tracking-wider text-gray-500">
-        Label (optional)
+        {adminChinese ? '标签（可选）' : 'Label (optional)'}
         <input
           type="text"
           name="label"
           maxlength={MAX_MENU_LABEL}
           data-label-input
           placeholder={
-            initialDefaultLabel ? `Defaults to “${initialDefaultLabel}”` : 'Defaults to its name'
+            initialDefaultLabel
+              ? adminChinese
+                ? `默认为“${initialDefaultLabel}”`
+                : `Defaults to “${initialDefaultLabel}”`
+              : adminChinese
+                ? '默认为其名称'
+                : 'Defaults to its name'
           }
           class="mt-1 block rounded-md border border-line px-3 py-2 text-sm normal-case tracking-normal"
         />
       </label>
 
       <label class="text-xs uppercase tracking-wider text-gray-500">
-        Add to
+        {adminChinese ? '添加到' : 'Add to'}
         <select
           name="location"
           class="mt-1 block rounded-md border border-line bg-white px-3 py-2 text-sm normal-case tracking-normal text-gray-900"
         >
-          <option value="header" selected={pickerLocation === 'header'}>Header</option>
-          <option value="footer" selected={pickerLocation === 'footer'}>Footer</option>
+          <option value="header" selected={pickerLocation === 'header'}>{adminChinese ? '页眉' : 'Header'}</option>
+          <option value="footer" selected={pickerLocation === 'footer'}>{adminChinese ? '页脚' : 'Footer'}</option>
         </select>
       </label>
 
@@ -231,10 +269,16 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
         value="add"
         data-add-button
         disabled={nothingToAdd}
-        title={nothingToAdd ? 'Nothing matches — clear or widen your search' : undefined}
+        title={
+          nothingToAdd
+            ? adminChinese
+              ? '无匹配项 — 请清空或扩大搜索范围'
+              : 'Nothing matches — clear or widen your search'
+            : undefined
+        }
         class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-brand"
       >
-        Add
+        {adminChinese ? '添加' : 'Add'}
         </button>
       </div>
     </form>
@@ -243,9 +287,15 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
       truncated.length > 0 && (
         <p class="mt-3 text-xs text-gray-500">
           {truncated
-            .map((t) => `${TARGET_TYPE_LABELS[t].toLowerCase()}s: showing ${PICKER_LIMIT} of ${choices[t].options.length + choices[t].remaining}`)
+            .map((t) =>
+              adminChinese
+                ? `${TARGET_TYPE_LABELS_ZH[t]}：显示 ${PICKER_LIMIT} 项，共 ${choices[t].options.length + choices[t].remaining} 项`
+                : `${TARGET_TYPE_LABELS[t].toLowerCase()}s: showing ${PICKER_LIMIT} of ${choices[t].options.length + choices[t].remaining}`,
+            )
             .join(' · ')}
-          . Type to filter; press Search all to look beyond that.
+          {adminChinese
+            ? '。输入以筛选；按「搜索全部」查看此范围之外的项目。'
+            : '. Type to filter; press Search all to look beyond that.'}
         </p>
       )
     }
@@ -265,19 +315,30 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
 
           {bothRootLinks(loc.key) && (
             <p class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              Home and Catalog both point at <code>/</code> right now. They will differ once you
-              set a custom home page in Settings.
+              {
+                adminChinese ? (
+                  <span>
+                    「首页」和「商品目录」目前都指向 <code>/</code>。当你在设置中设定自定义首页后，两者将不同。
+                  </span>
+                ) : (
+                  <span>
+                    Home and Catalog both point at <code>/</code> right now. They will differ once
+                    you set a custom home page in Settings.
+                  </span>
+                )
+              }
             </p>
           )}
 
           {menus[loc.key].length === 0 ? (
             <p class="rounded-md border border-dashed border-line py-8 text-center text-sm text-gray-500">
-              No items yet.
+              {adminChinese ? '暂无项目。' : 'No items yet.'}
             </p>
           ) : (
             <ul data-menu-list={loc.key} class="divide-y divide-line border-y border-line">
               {menus[loc.key].map((item, index) => {
-                const reason = unavailableReason(item);
+                const rawReason = unavailableReason(item);
+                const reason = adminChinese && rawReason ? unavailableReasonZh[rawReason] ?? rawReason : rawReason;
                 return (
                   <li data-menu-item={item.publicId} class="flex min-w-0 items-start gap-3 py-3">
                     {/* Grip + grab cursor signal the row is draggable, matching the
@@ -300,10 +361,10 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                     <div class="min-w-0 flex-1">
                       <div class="flex min-w-0 flex-wrap items-center gap-2">
                         <span class="truncate text-sm font-medium">
-                          {item.text || 'Untitled'}
+                          {item.text || (adminChinese ? '未命名' : 'Untitled')}
                         </span>
                         <span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-gray-500">
-                          {TARGET_TYPE_LABELS[item.targetType]}
+                          {adminChinese ? TARGET_TYPE_LABELS_ZH[item.targetType] : TARGET_TYPE_LABELS[item.targetType]}
                         </span>
                       </div>
                       {reason ? (
@@ -319,7 +380,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                           own summary and needs no JavaScript. */}
                       <details class="admin-rename mt-1">
                         <summary class="inline-flex cursor-pointer list-none text-xs text-gray-500 hover:text-brand">
-                          Edit link text
+                          {adminChinese ? '编辑链接文本' : 'Edit link text'}
                         </summary>
                         <form
                           method="POST"
@@ -332,7 +393,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                             for={`label-${item.publicId}`}
                             class="block text-[10px] uppercase tracking-wider text-gray-500"
                           >
-                            Link text
+                            {adminChinese ? '链接文本' : 'Link text'}
                           </label>
                           <div class="mt-1 flex gap-2">
                             <input
@@ -341,19 +402,26 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                               name="label"
                               value={item.label ?? ''}
                               maxlength={MAX_MENU_LABEL}
-                              placeholder={item.targetName ?? 'Link text'}
+                              placeholder={item.targetName ?? (adminChinese ? '链接文本' : 'Link text')}
                               class="min-w-0 flex-1 rounded border border-line bg-white px-2 py-1 text-xs focus:border-brand focus:outline-none"
                             />
                             <button
                               type="submit"
                               class="rounded border border-line px-2 py-1 text-xs hover:border-brand hover:text-brand"
                             >
-                              Save
+                              {adminChinese ? '保存' : 'Save'}
                             </button>
                           </div>
                           <p class="mt-1 text-[10px] text-gray-500">
-                            Changes only what this menu shows
-                            {item.targetName ? ` — leave blank to use “${item.targetName}”` : ''}.
+                            {adminChinese
+                              ? '仅更改此菜单中显示的文本'
+                              : 'Changes only what this menu shows'}
+                            {item.targetName
+                              ? adminChinese
+                                ? ` — 留空则使用“${item.targetName}”`
+                                : ` — leave blank to use “${item.targetName}”`
+                              : ''}
+                            {adminChinese ? '。' : '.'}
                           </p>
                         </form>
                       </details>
@@ -368,7 +436,8 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                         <input type="hidden" name="direction" value="up" />
                         <button
                           type="submit"
-                          aria-label="Move up"
+                          data-move="up"
+                          aria-label={adminChinese ? '上移' : 'Move up'}
                           disabled={index === 0}
                           class="px-1 text-gray-400 hover:text-brand disabled:invisible"
                         >
@@ -381,7 +450,8 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                         <input type="hidden" name="direction" value="down" />
                         <button
                           type="submit"
-                          aria-label="Move down"
+                          data-move="down"
+                          aria-label={adminChinese ? '下移' : 'Move down'}
                           disabled={index === menus[loc.key].length - 1}
                           class="px-1 text-gray-400 hover:text-brand disabled:invisible"
                         >
@@ -394,13 +464,21 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                       <form
                         method="POST"
                         action="/api/admin/navigation"
-                        onsubmit={`return confirm('Remove ${(item.text || 'this item').replace(/'/g, "\\'")} from the ${loc.title.toLowerCase()} menu?')`}
+                        onsubmit={
+                          adminChinese
+                            ? `return confirm('确定从“${loc.title}”菜单中移除 ${(item.text || '该项目').replace(/'/g, "\\'")}？')`
+                            : `return confirm('Remove ${(item.text || 'this item').replace(/'/g, "\\'")} from the ${loc.title.toLowerCase()} menu?')`
+                        }
                       >
                         <input type="hidden" name="_action" value="remove" />
                         <input type="hidden" name="id" value={item.publicId} />
                         <button
                           type="submit"
-                          aria-label={`Remove ${item.text || 'item'}`}
+                          aria-label={
+                            adminChinese
+                              ? `移除 ${item.text || '项目'}`
+                              : `Remove ${item.text || 'item'}`
+                          }
                           class="px-1 text-gray-400 hover:text-red-600"
                         >
                           ×
@@ -433,6 +511,11 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
   // Casts rather than querySelector<T> generics: this project's global `Element`
   // resolves to the Workers HTMLRewriter Element, whose remove() returns Element
   // instead of void, so DOM element types fail that generic's constraint.
+
+  // The layout sets <html lang>, so the script reads the active interface
+  // language from there instead of serialising a second copy into the markup.
+  const zh = document.documentElement.lang === 'zh-CN';
+
   const form = document.querySelector('[data-add-item]') as HTMLFormElement | null;
   const typeSel = form?.querySelector('select[name="target_type"]') as HTMLSelectElement | null;
   const search = form?.querySelector('input[name="q"]') as HTMLInputElement | null;
@@ -466,7 +549,9 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
 
     // Mirrors SINGLETON_LABELS — Home and Catalog have no <option> to read a
     // name from, so their fallback is stated here too.
-    const singletonLabels: Record<string, string> = { home: 'Home', catalog: 'Shop' };
+    const singletonLabels: Record<string, string> = zh
+      ? { home: '首页', catalog: '商店' }
+      : { home: 'Home', catalog: 'Shop' };
 
     const syncPlaceholder = () => {
       if (!labelInput) return;
@@ -476,14 +561,23 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
             ? ''
             : (picker.select.selectedOptions[0]?.textContent ?? ''))
         : (singletonLabels[typeSel.value] ?? '');
-      labelInput.placeholder = name ? `Defaults to \u201C${name}\u201D` : 'Defaults to its name';
+      labelInput.placeholder = name
+        ? zh
+          ? `默认为\u201C${name}\u201D`
+          : `Defaults to \u201C${name}\u201D`
+        : zh
+          ? '默认为其名称'
+          : 'Defaults to its name';
     };
 
     const setAddEnabled = (enabled: boolean) => {
       if (!addButton) return;
       addButton.disabled = !enabled;
       if (enabled) addButton.removeAttribute('title');
-      else addButton.title = 'Nothing matches — clear or widen your search';
+      else
+        addButton.title = zh
+          ? '无匹配项 — 请清空或扩大搜索范围'
+          : 'Nothing matches — clear or widen your search';
     };
 
     const apply = () => {
@@ -497,7 +591,13 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
       }
       const q = search.value.trim().toLowerCase();
       const matches = q ? picker.all.filter((o) => o.text.toLowerCase().includes(q)) : picker.all;
-      const empty = picker.truncated ? 'No matches here — try Search all' : 'No matches';
+      const empty = picker.truncated
+        ? zh
+          ? '此处无匹配项 — 试试「搜索全部」'
+          : 'No matches here — try Search all'
+        : zh
+          ? '无匹配项'
+          : 'No matches';
       picker.select.replaceChildren(
         ...(matches.length === 0
           ? [new Option(empty, '')]
@@ -537,8 +637,8 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
   const refreshEnds = (list: HTMLElement) => {
     const rows = [...list.children];
     rows.forEach((row, i) => {
-      const up = row.querySelector('button[aria-label="Move up"]') as HTMLButtonElement | null;
-      const down = row.querySelector('button[aria-label="Move down"]') as HTMLButtonElement | null;
+      const up = row.querySelector('button[data-move="up"]') as HTMLButtonElement | null;
+      const down = row.querySelector('button[data-move="down"]') as HTMLButtonElement | null;
       if (up) up.disabled = i === 0;
       if (down) down.disabled = i === rows.length - 1;
     });

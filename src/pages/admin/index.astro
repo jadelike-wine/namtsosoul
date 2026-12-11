@@ -1,4 +1,7 @@
 ---
+import { localeFromCookie as adminLocaleFromCookie } from '../../features/i18n/locale';
+const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { formatPrice, getConfig } from '../../config';
@@ -22,18 +25,23 @@ const onCfg = getConfig().orderNumber;
 
 const cards = [
   {
-    label: 'Net revenue',
+    label: adminChinese ? '净收入' : 'Net revenue',
     value: formatPrice(stats.revenue_cents),
-    sub: stats.refunded_cents > 0 ? `${formatPrice(stats.refunded_cents)} refunded` : null,
+    sub:
+      stats.refunded_cents > 0
+        ? adminChinese
+          ? `已退款 ${formatPrice(stats.refunded_cents)}`
+          : `${formatPrice(stats.refunded_cents)} refunded`
+        : null,
   },
-  { label: 'Orders', value: String(stats.count), sub: null },
-  { label: 'Products', value: String(productCount), sub: null },
-  { label: 'Customers', value: String(customerCount), sub: null },
+  { label: adminChinese ? '订单' : 'Orders', value: String(stats.count), sub: null },
+  { label: adminChinese ? '商品' : 'Products', value: String(productCount), sub: null },
+  { label: adminChinese ? '客户' : 'Customers', value: String(customerCount), sub: null },
 ];
 ---
 
-<AdminLayout title="Dashboard" active="dashboard">
-  <h1 class="mb-8 font-serif text-3xl tracking-tight">Dashboard</h1>
+<AdminLayout title={adminChinese ? '仪表盘' : 'Dashboard'} active="dashboard">
+  <h1 class="mb-8 font-serif text-3xl tracking-tight">{adminChinese ? '仪表盘' : 'Dashboard'}</h1>
 
   <div class="mb-12 grid grid-cols-2 gap-4 sm:grid-cols-4">
     {
@@ -54,9 +62,9 @@ const cards = [
   <div class="grid gap-12 lg:grid-cols-2">
     <section>
       <div class="mb-3 flex items-baseline justify-between">
-        <h2 class="text-xs uppercase tracking-widest text-gray-400">Recent orders</h2>
+        <h2 class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '最近订单' : 'Recent orders'}</h2>
         <a href="/admin/orders" class="text-xs uppercase tracking-widest text-accent hover:underline">
-          View all
+          {adminChinese ? '查看全部' : 'View all'}
         </a>
       </div>
       <table class="w-full text-left text-sm">
@@ -82,7 +90,7 @@ const cards = [
           {
             recent.length === 0 && (
               <tr>
-                <td class="py-6 text-center text-gray-400">No orders yet.</td>
+                <td class="py-6 text-center text-gray-400">{adminChinese ? '暂无订单。' : 'No orders yet.'}</td>
               </tr>
             )
           }
@@ -92,12 +100,12 @@ const cards = [
 
     <section>
       <div class="mb-3 flex items-baseline justify-between">
-        <h2 class="text-xs uppercase tracking-widest text-gray-400">Low stock</h2>
+        <h2 class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '库存紧张' : 'Low stock'}</h2>
         <a
           href="/admin/products?sort=stock&dir=asc"
           class="text-xs uppercase tracking-widest text-accent hover:underline"
         >
-          View all
+          {adminChinese ? '查看全部' : 'View all'}
         </a>
       </div>
       <table class="w-full text-left text-sm">
@@ -121,7 +129,7 @@ const cards = [
           {
             lowStock.length === 0 && (
               <tr>
-                <td class="py-6 text-center text-gray-400">Everything's well-stocked.</td>
+                <td class="py-6 text-center text-gray-400">{adminChinese ? '所有商品库存充足。' : "Everything's well-stocked."}</td>
               </tr>
             )
           }

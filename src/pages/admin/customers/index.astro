@@ -1,4 +1,7 @@
 ---
+import { localeFromCookie as adminLocaleFromCookie } from '../../../features/i18n/locale';
+const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { formatPrice, formatDate, getConfig } from '../../../config';
@@ -29,24 +32,24 @@ const sortHref = (col: string) =>
 const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓') : '');
 ---
 
-<AdminLayout title="Customers" active="customers">
-  <h1 class="mb-8 font-serif text-3xl tracking-tight">Customers</h1>
+<AdminLayout title={adminChinese ? '客户' : 'Customers'} active="customers">
+  <h1 class="mb-8 font-serif text-3xl tracking-tight">{adminChinese ? '客户' : 'Customers'}</h1>
 
   <div class="sm:overflow-x-auto">
     <table class="admin-table w-full text-left text-sm sm:min-w-[40rem]">
     <thead>
       <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('email')} class="hover:text-brand">Email{arrow('email')}</a>
+          <a href={sortHref('email')} class="hover:text-brand">{adminChinese ? '邮箱' : 'Email'}{arrow('email')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('orders')} class="hover:text-brand">Orders{arrow('orders')}</a>
+          <a href={sortHref('orders')} class="hover:text-brand">{adminChinese ? '订单数' : 'Orders'}{arrow('orders')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('lifetime')} class="hover:text-brand">Lifetime value{arrow('lifetime')}</a>
+          <a href={sortHref('lifetime')} class="hover:text-brand">{adminChinese ? '累计消费' : 'Lifetime value'}{arrow('lifetime')}</a>
         </th>
         <th class="py-3 font-normal">
-          <a href={sortHref('last')} class="hover:text-brand">Last order{arrow('last')}</a>
+          <a href={sortHref('last')} class="hover:text-brand">{adminChinese ? '最近下单' : 'Last order'}{arrow('last')}</a>
         </th>
       </tr>
     </thead>
@@ -62,9 +65,9 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
                 {c.email}
               </a>
             </td>
-            <td data-label="Orders" class="py-3 pr-4 tabular-nums">{c.orders}</td>
-            <td data-label="Lifetime value" class="py-3 pr-4 tabular-nums">{formatPrice(c.lifetime_cents)}</td>
-            <td data-label="Last order" class="py-3 text-gray-500">{formatDate(c.last_order, { dateStyle: 'medium' }, timeZone)}</td>
+            <td data-label={adminChinese ? '订单数' : 'Orders'} class="py-3 pr-4 tabular-nums">{c.orders}</td>
+            <td data-label={adminChinese ? '累计消费' : 'Lifetime value'} class="py-3 pr-4 tabular-nums">{formatPrice(c.lifetime_cents)}</td>
+            <td data-label={adminChinese ? '最近下单' : 'Last order'} class="py-3 text-gray-500">{formatDate(c.last_order, { dateStyle: 'medium' }, timeZone)}</td>
           </tr>
         ))
       }
@@ -72,7 +75,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
         customers.length === 0 && (
           <tr>
             <td colspan="4" class="py-8 text-center text-gray-400">
-              No customers yet.
+              {adminChinese ? '暂无客户。' : 'No customers yet.'}
             </td>
           </tr>
         )

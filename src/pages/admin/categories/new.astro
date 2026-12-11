@@ -1,4 +1,7 @@
 ---
+import { localeFromCookie as adminLocaleFromCookie } from '../../../features/i18n/locale';
+const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import CategoryForm from '../../../features/categories/CategoryForm.astro';
@@ -8,12 +11,12 @@ const parentOptions = flattenTree(buildTree(await listCategories(env.DB)));
 const error = Astro.url.searchParams.get('error');
 ---
 
-<AdminLayout title="New category" active="categories">
-  <a href="/admin/categories" class="text-sm text-gray-500 hover:text-brand">&larr; Back to categories</a>
-  <h1 class="mt-4 mb-6 text-2xl font-bold">New category</h1>
+<AdminLayout title={adminChinese ? '新建分类' : 'New category'} active="categories">
+  <a href="/admin/categories" class="text-sm text-gray-500 hover:text-brand">&larr; {adminChinese ? '返回分类' : 'Back to categories'}</a>
+  <h1 class="mt-4 mb-6 text-2xl font-bold">{adminChinese ? '新建分类' : 'New category'}</h1>
   <CategoryForm
     action="/api/admin/categories"
-    submitLabel="Create category"
+    submitLabel={adminChinese ? '创建分类' : 'Create category'}
     parentOptions={parentOptions}
     error={error}
   />

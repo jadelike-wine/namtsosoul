@@ -1,4 +1,7 @@
 ---
+import { localeFromCookie as adminLocaleFromCookie } from '../../../features/i18n/locale';
+const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { menuReferencesFor } from '../../../features/navigation/admin';
@@ -16,14 +19,14 @@ const counts = await productCounts(env.DB);
 const menuRefs = await menuReferencesFor(env.DB, 'category', rows.map((r) => r.id));
 ---
 
-<AdminLayout title="Categories" active="categories">
+<AdminLayout title={adminChinese ? '分类' : 'Categories'} active="categories">
   <div class="mb-8 flex items-center justify-between">
-    <h1 class="font-serif text-3xl tracking-tight">Categories</h1>
+    <h1 class="font-serif text-3xl tracking-tight">{adminChinese ? '分类' : 'Categories'}</h1>
     <a
       href="/admin/categories/new"
       class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
     >
-      New category
+      {adminChinese ? '新建分类' : 'New category'}
     </a>
   </div>
 
@@ -31,10 +34,10 @@ const menuRefs = await menuReferencesFor(env.DB, 'category', rows.map((r) => r.i
     <table class="admin-table w-full text-left text-sm sm:min-w-[40rem]">
     <thead>
       <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
-        <th class="py-3 pr-4 font-normal">Name</th>
-        <th class="py-3 pr-4 font-normal">Slug</th>
-        <th class="py-3 pr-4 font-normal">Products</th>
-        <th class="py-3 text-right font-normal">Actions</th>
+        <th class="py-3 pr-4 font-normal">{adminChinese ? '名称' : 'Name'}</th>
+        <th class="py-3 pr-4 font-normal">{adminChinese ? '网址标识' : 'Slug'}</th>
+        <th class="py-3 pr-4 font-normal">{adminChinese ? '商品' : 'Products'}</th>
+        <th class="py-3 text-right font-normal">{adminChinese ? '操作' : 'Actions'}</th>
       </tr>
     </thead>
     <tbody>
@@ -51,25 +54,29 @@ const menuRefs = await menuReferencesFor(env.DB, 'category', rows.map((r) => r.i
                 {c.name}
               </a>
             </td>
-            <td data-label="Slug" class="py-3 pr-4 text-gray-500">{c.slug}</td>
-            <td data-label="Products" class="py-3 pr-4 tabular-nums text-gray-500">{counts.get(c.id) ?? 0}</td>
+            <td data-label={adminChinese ? '网址标识' : 'Slug'} class="py-3 pr-4 text-gray-500">{c.slug}</td>
+            <td data-label={adminChinese ? '商品' : 'Products'} class="py-3 pr-4 tabular-nums text-gray-500">{counts.get(c.id) ?? 0}</td>
             <td data-label="" class="py-3 text-right">
               <div class="flex justify-end gap-4 text-xs uppercase tracking-widest">
                 <a href={`/admin/categories/${c.public_id}/edit`} class="text-accent hover:underline">
-                  Edit
+                  {adminChinese ? '编辑' : 'Edit'}
                 </a>
                 <form
                   method="POST"
                   action={`/api/admin/categories/${c.public_id}`}
                   onsubmit={`return confirm('${
-                    menuRefs.has(c.id)
-                      ? 'This category is linked from your navigation. Deleting it hides that link on the storefront. Sub-categories move up to its parent. Continue?'
-                      : 'Delete this category? Sub-categories move up to its parent.'
+                    adminChinese
+                      ? menuRefs.has(c.id)
+                        ? '此分类已被导航引用。删除后店铺前台的该链接会被隐藏。子分类将上移到其父分类。是否继续？'
+                        : '删除此分类？子分类将上移到其父分类。'
+                      : menuRefs.has(c.id)
+                        ? 'This category is linked from your navigation. Deleting it hides that link on the storefront. Sub-categories move up to its parent. Continue?'
+                        : 'Delete this category? Sub-categories move up to its parent.'
                   }')`}
                 >
                   <input type="hidden" name="_action" value="delete" />
                   <button type="submit" class="text-red-600 hover:underline">
-                    Delete
+                    {adminChinese ? '删除' : 'Delete'}
                   </button>
                 </form>
               </div>
@@ -81,7 +88,7 @@ const menuRefs = await menuReferencesFor(env.DB, 'category', rows.map((r) => r.i
         rows.length === 0 && (
           <tr>
             <td colspan="4" class="py-8 text-center text-gray-400">
-              No categories yet.
+              {adminChinese ? '还没有分类。' : 'No categories yet.'}
             </td>
           </tr>
         )

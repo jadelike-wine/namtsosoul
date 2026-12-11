@@ -1,4 +1,7 @@
 ---
+import { formError, localeFromCookie as adminLocaleFromCookie } from '../../../features/i18n/locale';
+const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import Pagination from '../../../components/Pagination.astro';
@@ -29,13 +32,14 @@ function formatSize(bytes: number | null): string | null {
 }
 ---
 
-<AdminLayout title="Media" active="media">
+<AdminLayout title={adminChinese ? '媒体' : 'Media'} active="media">
   <div class="mb-8 flex flex-wrap items-center justify-between gap-4">
     <div>
-      <h1 class="font-serif text-3xl tracking-tight">Media</h1>
+      <h1 class="font-serif text-3xl tracking-tight">{adminChinese ? '媒体' : 'Media'}</h1>
       <p class="mt-1 text-sm text-gray-500">
-        {total} file{total === 1 ? '' : 's'}. Deleting here removes the file everywhere —
-        it is refused while anything still uses it.
+        {adminChinese
+          ? `共 ${total} 个文件。在这里删除会从所有位置移除该文件 — 只要仍有内容在使用，删除就会被拒绝。`
+          : `${total} file${total === 1 ? '' : 's'}. Deleting here removes the file everywhere — it is refused while anything still uses it.`}
       </p>
     </div>
   </div>
@@ -43,7 +47,7 @@ function formatSize(bytes: number | null): string | null {
   {
     error && (
       <p class="mb-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-        {error}
+        {formError(adminChinese ? 'zh-CN' : 'en', error)}
       </p>
     )
   }
@@ -66,15 +70,15 @@ function formatSize(bytes: number | null): string | null {
       type="submit"
       class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
     >
-      Upload
+      {adminChinese ? '上传' : 'Upload'}
     </button>
-    <span class="text-xs text-gray-500">JPEG, PNG, WebP, or GIF. Max 5 MB each.</span>
+    <span class="text-xs text-gray-500">{adminChinese ? '支持 JPEG、PNG、WebP 或 GIF，每张最大 5 MB。' : 'JPEG, PNG, WebP, or GIF. Max 5 MB each.'}</span>
   </form>
 
   {
     items.length === 0 ? (
       <p class="py-12 text-center text-sm text-gray-500">
-        No files yet. Upload one above, or add a product image — every upload lands here.
+        {adminChinese ? '还没有文件。可在上方上传，或添加商品图片 — 所有上传都会汇总到这里。' : 'No files yet. Upload one above, or add a product image — every upload lands here.'}
       </p>
     ) : (
       <ul class="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
@@ -108,11 +112,11 @@ function formatSize(bytes: number | null): string | null {
               </p>
               <p class="text-xs text-gray-600">
                 {unused ? (
-                  <span class="text-gray-400">Unused</span>
+                  <span class="text-gray-400">{adminChinese ? '未使用' : 'Unused'}</span>
                 ) : (
                   <Fragment>
-                    Used by{' '}
-                    {usageLinks(entry!).map((link, index) => (
+                    {adminChinese ? '使用于' : 'Used by'}{' '}
+                    {usageLinks(entry!, adminChinese ? 'zh-CN' : 'en').map((link, index) => (
                       <Fragment>
                         {index > 0 && ', '}
                         <a
@@ -133,7 +137,7 @@ function formatSize(bytes: number | null): string | null {
                   data-copy-url={url}
                   class="text-xs uppercase tracking-widest text-gray-500 hover:text-brand"
                 >
-                  Copy URL
+                  {adminChinese ? '复制链接' : 'Copy URL'}
                 </button>
                 {unused && (
                   <form method="post" action={`/api/admin/media/${m.public_id}`}>
@@ -142,7 +146,7 @@ function formatSize(bytes: number | null): string | null {
                       type="submit"
                       class="text-xs uppercase tracking-widest text-red-600 hover:text-red-700"
                     >
-                      Delete
+                      {adminChinese ? '删除' : 'Delete'}
                     </button>
                   </form>
                 )}
@@ -163,11 +167,12 @@ function formatSize(bytes: number | null): string | null {
   document.addEventListener('click', async (event) => {
     const button = (event.target as HTMLElement)?.closest<HTMLElement>('[data-copy-url]');
     if (!button) return;
+    const zh = document.documentElement.lang === 'zh-CN';
     const url = new URL(button.dataset.copyUrl!, location.origin).href;
     try {
       await navigator.clipboard.writeText(url);
       const original = button.textContent;
-      button.textContent = 'Copied';
+      button.textContent = zh ? '已复制' : 'Copied';
       setTimeout(() => {
         button.textContent = original;
       }, 1200);
