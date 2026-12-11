@@ -1,10 +1,14 @@
 ---
+import { localeFromCookie as adminLocaleFromCookie } from '../../../features/i18n/locale';
+const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { formatPrice } from '../../../config';
 import { listAllProducts, countAllProducts } from '../../../features/products/db';
 import ProductImage from '../../../features/products/ProductImage.astro';
 import { orderByClause } from '../../../features/products/sort';
+import { LOW_STOCK } from '../../../features/products/stock';
 import { paginate, queryHref } from '../../../pagination';
 import Pagination from '../../../components/Pagination.astro';
 import { menuReferencesFor } from '../../../features/navigation/admin';
@@ -56,16 +60,30 @@ const sortHref = (col: string) =>
     dir: sort === col && dir === 'asc' ? 'desc' : 'asc',
   });
 const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓') : '');
+
+// Filter option wording is interface copy; the values are what the WHERE clause reads.
+const statusOptions = PRODUCT_STATUS_OPTIONS.map((o) => ({
+  ...o,
+  label: adminChinese
+    ? ({ active: '启用', inactive: '隐藏' } as Record<string, string>)[o.value] ?? o.label
+    : o.label,
+}));
+const stockOptions = PRODUCT_STOCK_OPTIONS.map((o) => ({
+  ...o,
+  label: adminChinese
+    ? ({ in: '有货', low: `低库存（≤ ${LOW_STOCK}）`, out: '缺货' } as Record<string, string>)[o.value] ?? o.label
+    : o.label,
+}));
 ---
 
-<AdminLayout title="Products" active="products">
+<AdminLayout title={adminChinese ? '商品' : 'Products'} active="products">
   <div class="mb-8 flex items-center justify-between">
-    <h1 class="font-serif text-3xl tracking-tight">Products</h1>
+    <h1 class="font-serif text-3xl tracking-tight">{adminChinese ? '商品' : 'Products'}</h1>
     <a
       href="/admin/products/new"
       class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
     >
-      New product
+      {adminChinese ? '新建商品' : 'New product'}
     </a>
   </div>
 
@@ -73,23 +91,23 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
     action="/admin/products"
     active={filtered}
     count={matchCount}
-    noun="product"
+    noun={adminChinese ? '条结果' : 'product'}
     hidden={{ sort: sort ?? undefined, dir: dir ?? undefined }}
-    search={{ name: 'q', value: filters.q, placeholder: 'Product name' }}
+    search={{ name: 'q', value: filters.q, placeholder: adminChinese ? '商品名称' : 'Product name' }}
     selects={[
       {
         name: 'status',
-        label: 'Visibility',
-        anyLabel: 'All products',
+        label: adminChinese ? '可见性' : 'Visibility',
+        anyLabel: adminChinese ? '全部商品' : 'All products',
         value: filters.status,
-        options: PRODUCT_STATUS_OPTIONS,
+        options: statusOptions,
       },
       {
         name: 'stock',
-        label: 'Stock',
-        anyLabel: 'Any stock',
+        label: adminChinese ? '库存' : 'Stock',
+        anyLabel: adminChinese ? '全部库存' : 'Any stock',
         value: filters.stock,
-        options: PRODUCT_STOCK_OPTIONS,
+        options: stockOptions,
       },
     ]}
   />
@@ -99,21 +117,21 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
     <thead>
       <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('name')} class="hover:text-brand">Product{arrow('name')}</a>
+          <a href={sortHref('name')} class="hover:text-brand">{adminChinese ? '商品' : 'Product'}{arrow('name')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('price')} class="hover:text-brand">Price{arrow('price')}</a>
+          <a href={sortHref('price')} class="hover:text-brand">{adminChinese ? '价格' : 'Price'}{arrow('price')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('stock')} class="hover:text-brand">Stock{arrow('stock')}</a>
+          <a href={sortHref('stock')} class="hover:text-brand">{adminChinese ? '库存' : 'Stock'}{arrow('stock')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('sold')} class="hover:text-brand">Sold{arrow('sold')}</a>
+          <a href={sortHref('sold')} class="hover:text-brand">{adminChinese ? '已售' : 'Sold'}{arrow('sold')}</a>
         </th>
         <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('active')} class="hover:text-brand">Active{arrow('active')}</a>
+          <a href={sortHref('active')} class="hover:text-brand">{adminChinese ? '启用' : 'Active'}{arrow('active')}</a>
         </th>
-        <th class="py-3 text-right font-normal">Actions</th>
+        <th class="py-3 text-right font-normal">{adminChinese ? '操作' : 'Actions'}</th>
       </tr>
     </thead>
     <tbody>
@@ -134,12 +152,12 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
                 <span class="font-medium">{p.name}</span>
               </a>
             </td>
-            <td data-label="Price" class="py-3 pr-4 tabular-nums">{formatPrice(p.price_cents)}</td>
-            <td data-label="Stock" class="py-3 pr-4 tabular-nums">{p.stock}</td>
-            <td data-label="Sold" class="py-3 pr-4 tabular-nums">
+            <td data-label={adminChinese ? '价格' : 'Price'} class="py-3 pr-4 tabular-nums">{formatPrice(p.price_cents)}</td>
+            <td data-label={adminChinese ? '库存' : 'Stock'} class="py-3 pr-4 tabular-nums">{p.stock}</td>
+            <td data-label={adminChinese ? '已售' : 'Sold'} class="py-3 pr-4 tabular-nums">
               {p.sold > 0 ? p.sold : <span class="text-gray-300">0</span>}
             </td>
-            <td data-label="Active" class="py-3 pr-4">{p.active ? 'Yes' : <span class="text-gray-400">No</span>}</td>
+            <td data-label={adminChinese ? '启用' : 'Active'} class="py-3 pr-4">{p.active ? (adminChinese ? '是' : 'Yes') : <span class="text-gray-400">{adminChinese ? '否' : 'No'}</span>}</td>
             <td data-label="" class="py-3 text-right">
               <div class="flex justify-end gap-4 text-xs uppercase tracking-widest">
                 <a
@@ -148,23 +166,27 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
                   rel="noopener"
                   class="text-gray-500 hover:text-brand"
                 >
-                  View ↗
+                  {adminChinese ? '查看 ↗' : 'View ↗'}
                 </a>
                 <a href={`/admin/products/${p.public_id}/edit`} class="text-accent hover:underline">
-                  Edit
+                  {adminChinese ? '编辑' : 'Edit'}
                 </a>
                 <form
                   method="POST"
                   action={`/api/admin/products/${p.public_id}`}
                   onsubmit={`return confirm('${
-                    menuRefs.has(p.id)
-                      ? 'This product is linked from your navigation. Deleting it hides that link on the storefront. Continue?'
-                      : 'Delete this product?'
+                    adminChinese
+                      ? menuRefs.has(p.id)
+                        ? '此商品已被导航引用。删除后店铺前台的该链接会被隐藏。是否继续？'
+                        : '删除此商品？'
+                      : menuRefs.has(p.id)
+                        ? 'This product is linked from your navigation. Deleting it hides that link on the storefront. Continue?'
+                        : 'Delete this product?'
                   }')`}
                 >
                   <input type="hidden" name="_action" value="delete" />
                   <button type="submit" class="text-red-600 hover:underline">
-                    Delete
+                    {adminChinese ? '删除' : 'Delete'}
                   </button>
                 </form>
               </div>
@@ -178,7 +200,13 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
             <td colspan="6" class="py-8 text-center text-gray-400">
               {/* "No products yet" would be wrong — and confusing — when the
                   store has plenty and the filter simply excluded them all. */}
-              {filtered ? 'No products match these filters.' : 'No products yet.'}
+              {filtered
+                ? adminChinese
+                  ? '没有商品符合这些筛选条件。'
+                  : 'No products match these filters.'
+                : adminChinese
+                  ? '还没有商品。'
+                  : 'No products yet.'}
             </td>
           </tr>
         )
