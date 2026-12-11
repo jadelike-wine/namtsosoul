@@ -128,7 +128,7 @@ mapping notes side by side. The CLI rebuilds each one as a historical order:
 Orders are created rather than replayed: nothing re-charges a card, moves
 inventory, or emails the customer.
 
-## collections.json, pages.json, metafields.json, discounts.json
+## collections.json, pages.json, metafields.json, discounts.json, media-manifest.json
 
 | File | Source | Target mutation |
 | --- | --- | --- |

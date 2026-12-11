@@ -103,7 +103,8 @@ exist yet are accepted and silently ignored.
 - [ ] **Inventory** — admin → Inventory → Import → `inventory.csv`, choosing
       the location named in the export.
 - [ ] **URL redirects** — admin → Content → URL redirects → Import →
-      `redirects.csv`.
+      `redirects.csv`. This is the normal path; **do not also run
+      `--phase redirects`** (below), or every URL is created twice.
 - [ ] **Turn off staff order notifications** before the order phase.
 
 ## 5. API migration (CLI)
@@ -115,7 +116,13 @@ export SHOPIFY_ADMIN_TOKEN=shpat_…
 
 - [ ] `--dry-run` first, and read the mutations it prints.
 - [ ] `--phase collections` (after products), then `customers`, then `orders`,
-      then `pages`, then `metafields`, then `redirects`.
+      then `pages`, then `metafields`.
+      - `customers` only sets the marketing-consent fields — Shopify's customer
+        CSV cannot update consent after import, so this phase *complements* the
+        CSV rather than replacing it. Run it after step 4.
+      - `redirects` is the ALTERNATIVE to importing `redirects.csv`: it creates
+        the same rows through the API, for stores over Shopify's 100 000
+        redirect-import limit. Run it only if you skipped the CSV.
 - [ ] Watch the checkpoint file `<dir>/.shopify-migration-checkpoint.json` grow;
       if a run dies, re-run the same phase — it resumes instead of duplicating.
 - [ ] Re-enable staff order notifications.
@@ -160,7 +167,7 @@ export SHOPIFY_ADMIN_TOKEN=shpat_…
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | Shopify import reports success but inventory is zero | inventory imported before products, or rows had no SKU | re-run `inventory.csv` after products exist; add SKUs and re-export |
-| Images show as broken after import | `IMAGE_BASE_URL` was unset, so URLs were root-relative | set the base, re-export, re-import |
+| Images show as broken after import | the image host in the CSV is not publicly reachable — `CANONICAL_ORIGIN` points at the wrong host, the origin is behind Access, or a CDN base was set that does not serve media keys at its root | fix the origin (or `IMAGE_BASE_URL`), re-export, re-import |
 | Customer import skips rows | duplicate or invalid email | fix per the `customer.duplicate-email` finding |
 | Redirect import rejects a row | source is a Shopify reserved path, or a loop | the readiness check lists both as errors |
 | CLI says `customer … not on Shopify yet` | customers phase ran before `customers.csv` was imported | import customers first, then re-run the phase (it is resumable) |
