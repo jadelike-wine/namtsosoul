@@ -1,4 +1,7 @@
 ---
+import { orderStatus, shippingError, localeFromCookie as adminLocaleFromCookie } from '../../../features/i18n/locale';
+const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { formatPrice, formatDate, getConfig } from '../../../config';
@@ -32,17 +35,17 @@ const publicId = parseOrderOrLegacyPublicId(Astro.params.id, 'order');
 const order = publicId ? await getOrderByPublicId(env.DB, publicId) : null;
 
 if (!order) {
-  return new Response('Not found', { status: 404 });
+  return new Response(adminChinese ? '未找到' : 'Not found', { status: 404 });
 }
 
 // The token portion of ord_ IDs; legacy orders keep their calculated number.
 const num = orderReference(order.public_id, order.id, getConfig().orderNumber);
 // Human label for the rail the order was paid on (NULL = legacy/unknown).
 const PAYMENT_LABELS: Record<string, string> = {
-  stripe: 'Card (Stripe)',
-  lightning: 'Lightning',
-  opennode: 'Bitcoin (OpenNode)',
-  demo: 'Demo (no charge)',
+  stripe: adminChinese ? '银行卡（Stripe）' : 'Card (Stripe)',
+  lightning: adminChinese ? '闪电网络' : 'Lightning',
+  opennode: adminChinese ? '比特币（OpenNode）' : 'Bitcoin (OpenNode)',
+  demo: adminChinese ? '演示（不扣款）' : 'Demo (no charge)',
 };
 const paymentLabel = order.payment_method
   ? (PAYMENT_LABELS[order.payment_method] ?? order.payment_method)
@@ -151,17 +154,17 @@ const willEmailCustomer =
   !!(await getEmailProvider(Astro.locals.settings ?? (await getStoreSettings(env.DB))));
 ---
 
-<AdminLayout title={`Order #${num}`} active="orders">
+<AdminLayout title={adminChinese ? `订单 #${num}` : `Order #${num}`} active="orders">
   <a
     href="/admin/orders"
     class="text-xs uppercase tracking-widest text-gray-400 hover:text-brand"
   >
-    &larr; Back to orders
+    &larr; {adminChinese ? '返回订单' : 'Back to orders'}
   </a>
   {/* Refund controls all live in the Refunds panel below, so the one button
       that moves money can't sit next to bookkeeping ones that don't. */}
   <div class="mt-4 mb-8">
-    <h1 class="font-serif text-3xl tracking-tight">Order #{num}</h1>
+    <h1 class="font-serif text-3xl tracking-tight">{adminChinese ? '订单' : 'Order'} #{num}</h1>
   </div>
 
   {
@@ -181,15 +184,20 @@ const willEmailCustomer =
   {
     inventoryExceptions.some((entry) => !entry.resolved_at) && (
       <section class="mb-8 rounded-md border border-red-300 bg-red-50 p-4 text-sm text-red-900">
-        <h2 class="font-semibold">Inventory reconciliation required</h2>
-        <p class="mt-1">Payment arrived after the stock hold ended. The order remains paid, but these quantities could not be deducted automatically.</p>
+        <h2 class="font-semibold">{adminChinese ? '需要核对库存' : 'Inventory reconciliation required'}</h2>
+        <p class="mt-1">{adminChinese ? '付款在库存预留结束后到达。订单仍为已支付，但以下数量无法自动扣减。' : 'Payment arrived after the stock hold ended. The order remains paid, but these quantities could not be deducted automatically.'}</p>
         <div class="mt-4 space-y-3">
           {inventoryExceptions.filter((entry) => !entry.resolved_at).map((entry) => (
             <form method="post" action={`/api/admin/orders/${publicId}`} class="flex flex-wrap items-center justify-between gap-3 rounded border border-red-200 bg-white/60 p-3">
-              <span><strong>{items.find((item) => item.product_id === entry.product_id && item.variant_id === entry.variant_id)?.name ?? 'Order item'}</strong>: ordered {entry.requested_qty}, only {entry.consumed_qty} available at settlement ({entry.shortfall_qty} oversold).</span>
+              <span>
+                <strong>{items.find((item) => item.product_id === entry.product_id && item.variant_id === entry.variant_id)?.name ?? (adminChinese ? '订单商品' : 'Order item')}</strong>
+                {adminChinese
+                  ? `：下单 ${entry.requested_qty}，结算时仅有 ${entry.consumed_qty} 可用（超售 ${entry.shortfall_qty}）。`
+                  : `: ordered ${entry.requested_qty}, only ${entry.consumed_qty} available at settlement (${entry.shortfall_qty} oversold).`}
+              </span>
               <input type="hidden" name="_action" value="resolve_inventory_exception" />
               <input type="hidden" name="exception_id" value={entry.public_id} />
-              <button class="rounded border border-red-400 px-3 py-1.5 font-medium hover:bg-red-100">Mark reconciled</button>
+              <button class="rounded border border-red-400 px-3 py-1.5 font-medium hover:bg-red-100">{adminChinese ? '标记为已核对' : 'Mark reconciled'}</button>
             </form>
           ))}
         </div>
@@ -199,19 +207,19 @@ const willEmailCustomer =
 
   <dl class="mb-8 grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:max-w-lg">
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">Status</dt>
-      <dd class="font-medium">{order.status}</dd>
+      <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '状态' : 'Status'}</dt>
+      <dd class="font-medium">{orderStatus(adminChinese ? 'zh-CN' : 'en', order.status)}</dd>
     </div>
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">Placed</dt>
+      <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '下单时间' : 'Placed'}</dt>
       <dd>{formatDate(order.created_at, undefined, timeZone)}</dd>
     </div>
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">Email</dt>
+      <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '电子邮箱' : 'Email'}</dt>
       <dd>{order.email ?? '—'}</dd>
     </div>
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">Shipping</dt>
+      <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '配送' : 'Shipping'}</dt>
       <dd>
         {formatPrice(order.shipping_cents, order.currency)}
         {/* The snapshot taken when this order was paid. Never recomputed from the
@@ -227,7 +235,7 @@ const willEmailCustomer =
     {
       order.discount_cents > 0 && (
         <div>
-          <dt class="text-xs uppercase tracking-widest text-gray-400">Discount</dt>
+          <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '折扣' : 'Discount'}</dt>
           <dd>&minus;{formatPrice(order.discount_cents, order.currency)}</dd>
         </div>
       )
@@ -235,19 +243,19 @@ const willEmailCustomer =
     {
       order.tax_cents > 0 && (
         <div>
-          <dt class="text-xs uppercase tracking-widest text-gray-400">Tax</dt>
+          <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '税费' : 'Tax'}</dt>
           <dd>{formatPrice(order.tax_cents, order.currency)}</dd>
         </div>
       )
     }
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">Total</dt>
+      <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '总计' : 'Total'}</dt>
       <dd class="font-medium">{formatPrice(order.amount_total_cents, order.currency)}</dd>
     </div>
     {
       ship && (
         <div class="col-span-2">
-          <dt class="text-xs uppercase tracking-widest text-gray-400">Ship to</dt>
+          <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '收货地址' : 'Ship to'}</dt>
           <dd class="whitespace-pre-line">
             {[
               ship.name,
@@ -263,11 +271,11 @@ const willEmailCustomer =
       )
     }
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">Payment method</dt>
+      <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '支付方式' : 'Payment method'}</dt>
       <dd>{paymentLabel}</dd>
     </div>
     <div class="col-span-2">
-      <dt class="text-xs uppercase tracking-widest text-gray-400">Payment reference</dt>
+      <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '支付流水号' : 'Payment reference'}</dt>
       <dd class="font-mono text-xs break-all">{order.provider_session_id ?? '—'}</dd>
     </div>
   </dl>
@@ -275,25 +283,25 @@ const willEmailCustomer =
   <RefundPanel order={order} timeZone={timeZone} />
 
   <div class="mb-8 rounded-lg border border-line p-5">
-    <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-400">Fulfillment</h2>
+    <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '履约' : 'Fulfillment'}</h2>
     {
       labelUnreconciled && labelRecord && (
         <div class="mb-4 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-          <p class="mb-2 font-medium">A purchased label is not reflected on this order</p>
+          <p class="mb-2 font-medium">{adminChinese ? '已购买的运单尚未反映在此订单中' : 'A purchased label is not reflected on this order'}</p>
           <p class="mb-2">
             {labelRecord.provider} {labelRecord.service}
             {labelRecord.amount_cents != null && <> · {formatPrice(labelRecord.amount_cents)}</>}
-            {' '}· tracking <span class="tabular-nums">{labelRecord.tracking_number}</span>
-            {' '}· Shippo transaction <code class="text-xs">{labelRecord.transaction_id}</code>
+            {' '}· {adminChinese ? '物流单号' : 'tracking'} <span class="tabular-nums">{labelRecord.tracking_number}</span>
+            {' '}· {adminChinese ? 'Shippo 交易号' : 'Shippo transaction'} <code class="text-xs">{labelRecord.transaction_id}</code>
           </p>
           <p class="mb-2">
-            The order changed state (refunded or fulfilled another way) while this label was being
-            bought, so its tracking was not applied. The charge is real — void the label in Shippo
-            if it won’t be used.
+            {adminChinese
+              ? '购买运单期间订单状态已变化（已退款或以其他方式履约），因此物流单号未写入订单。这笔费用是真实的——如果不会使用该运单，请在 Shippo 中作废。'
+              : 'The order changed state (refunded or fulfilled another way) while this label was being bought, so its tracking was not applied. The charge is real — void the label in Shippo if it won’t be used.'}
           </p>
           {labelRecord.label_url && (
             <a href={labelRecord.label_url} target="_blank" rel="noopener" class="font-medium underline">
-              Label PDF
+              {adminChinese ? '运单 PDF' : 'Label PDF'}
             </a>
           )}
         </div>
@@ -303,28 +311,36 @@ const willEmailCustomer =
       !canLabel && labelUncertain && labelRecord && (
         <div class="mb-4 space-y-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           <p>
-            A label purchase for this order did not complete cleanly
-            {labelRecord.error && <> ({labelRecord.error})</>} — it <strong>may</strong> have been
-            charged (Shippo order reference <code class="text-xs">{order.public_id}</code>).
+            {adminChinese ? (
+              <span>
+                此订单的运单购买未能顺利完成
+                {labelRecord.error && <>（{shippingError(adminChinese ? 'zh-CN' : 'en', labelRecord.error)}）</>} —— <strong>可能</strong>已经扣费（Shippo 订单参考号 <code class="text-xs">{order.public_id}</code>）。
+              </span>
+            ) : (
+              <span>
+                A label purchase for this order did not complete cleanly
+                {labelRecord.error && <> ({shippingError(adminChinese ? 'zh-CN' : 'en', labelRecord.error)})</>} — it <strong>may</strong> have been
+                charged (Shippo order reference <code class="text-xs">{order.public_id}</code>).
+              </span>
+            )}
           </p>
           <form method="POST" action={`/api/admin/orders/${order.public_id}`}>
             <input type="hidden" name="_action" value="label_reconcile" />
             <button type="submit" class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover">
-              Reconcile with Shippo
+              {adminChinese ? '与 Shippo 核对' : 'Reconcile with Shippo'}
             </button>
           </form>
           <details class="text-xs text-amber-900/80">
-            <summary class="cursor-pointer">The request never reached Shippo? (risk-bearing override)</summary>
+            <summary class="cursor-pointer">{adminChinese ? '请求未到达 Shippo？（此操作存在风险）' : 'The request never reached Shippo? (risk-bearing override)'}</summary>
             <p class="mt-2">
-              Force-discarding abandons the single-purchase guarantee for this order: if the
-              lost request did reach Shippo and completes later, that label will exist only
-              in your Shippo dashboard and will not be recorded here. Reconcile first when
-              in doubt.
+              {adminChinese
+                ? '强制丢弃会放弃此订单“只购买一次”的保证：如果丢失的请求确实到达了 Shippo 并稍后完成，该运单只会存在于你的 Shippo 后台，不会记录在此。有疑问时请先核对。'
+                : 'Force-discarding abandons the single-purchase guarantee for this order: if the lost request did reach Shippo and completes later, that label will exist only in your Shippo dashboard and will not be recorded here. Reconcile first when in doubt.'}
             </p>
             <form method="POST" action={`/api/admin/orders/${order.public_id}`} class="mt-2">
               <input type="hidden" name="_action" value="label_force_discard" />
               <button type="submit" class="rounded-md border border-amber-400 px-3 py-1.5 font-medium uppercase tracking-wider hover:bg-amber-100">
-                I accept the risk — force discard
+                {adminChinese ? '我接受风险 —— 强制丢弃' : 'I accept the risk — force discard'}
               </button>
             </form>
           </details>
@@ -335,7 +351,7 @@ const willEmailCustomer =
       fulfilled ? (
         <div class="space-y-2 text-sm">
           <p>
-            <span class="font-medium text-green-700">Fulfilled</span>
+            <span class="font-medium text-green-700">{adminChinese ? '已履约' : 'Fulfilled'}</span>
             {order.fulfilled_at && <span class="text-gray-400"> · {formatDate(order.fulfilled_at, undefined, timeZone)}</span>}
           </p>
           {order.tracking_number && (
@@ -353,14 +369,14 @@ const willEmailCustomer =
           {order.label_url && (
             <p>
               <a href={order.label_url} target="_blank" rel="noopener" class="text-accent hover:underline">
-                Shipping label (PDF)
+                {adminChinese ? '配送运单（PDF）' : 'Shipping label (PDF)'}
               </a>
             </p>
           )}
           <form method="POST" action={`/api/admin/orders/${order.public_id}`}>
             <input type="hidden" name="_action" value="unfulfill" />
             <button type="submit" class="text-xs uppercase tracking-widest text-gray-400 hover:text-red-600">
-              Mark unfulfilled
+              {adminChinese ? '标记为未履约' : 'Mark unfulfilled'}
             </button>
           </form>
         </div>
@@ -368,28 +384,38 @@ const willEmailCustomer =
         <div class="space-y-6">
           {canLabel && (
             <div class="rounded-md border border-line bg-white/60 p-4 text-sm">
-              <p class="mb-3 text-xs uppercase tracking-widest text-gray-400">Buy shipping label</p>
+              <p class="mb-3 text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '购买运单' : 'Buy shipping label'}</p>
               {labelInFlight ? (
                 <p class="rounded-md border border-line bg-paper px-3 py-2 text-gray-600">
-                  A label purchase is in progress for this order. Refresh in a moment — if it
-                  doesn’t complete within a couple of minutes it can be reconciled here.
+                  {adminChinese
+                    ? '此订单正在购买运单。请稍后刷新——若几分钟内仍未完成，可以在这里核对。'
+                    : 'A label purchase is in progress for this order. Refresh in a moment — if it doesn’t complete within a couple of minutes it can be reconciled here.'}
                 </p>
               ) : labelUncertain ? (
                 <div class="space-y-3">
                   <p class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
-                    A label purchase for this order did not complete cleanly
-                    {labelRecord?.error && <> ({labelRecord.error})</>} — it <strong>may</strong> have
-                    been charged. Reconciling asks Shippo directly: a found label is recorded here
-                    and the order fulfilled; a confirmed no-purchase reopens rate fetching.
+                    {adminChinese ? (
+                      <span>
+                        此订单的运单购买未能顺利完成
+                        {labelRecord?.error && <>（{shippingError(adminChinese ? 'zh-CN' : 'en', labelRecord.error)}）</>} —— <strong>可能</strong>已经扣费。核对会直接向 Shippo 查询：查到运单就记录在此并完成履约；确认未购买则重新开放运费查询。
+                      </span>
+                    ) : (
+                      <span>
+                        A label purchase for this order did not complete cleanly
+                        {labelRecord?.error && <> ({shippingError(adminChinese ? 'zh-CN' : 'en', labelRecord.error)})</>} — it <strong>may</strong> have
+                        been charged. Reconciling asks Shippo directly: a found label is recorded here
+                        and the order fulfilled; a confirmed no-purchase reopens rate fetching.
+                      </span>
+                    )}
                   </p>
                   <form method="POST" action={`/api/admin/orders/${order.public_id}`}>
                     <input type="hidden" name="_action" value="label_reconcile" />
                     <button type="submit" class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover">
-                      Reconcile with Shippo
+                      {adminChinese ? '与 Shippo 核对' : 'Reconcile with Shippo'}
                     </button>
                   </form>
                   <details class="text-xs text-amber-900/80">
-                    <summary class="cursor-pointer">The request never reached Shippo? (risk-bearing override)</summary>
+                    <summary class="cursor-pointer">{adminChinese ? '请求未到达 Shippo？（此操作存在风险）' : 'The request never reached Shippo? (risk-bearing override)'}</summary>
                     <p class="mt-2">
                       Force-discarding abandons the single-purchase guarantee for this order: if the
                       lost request did reach Shippo and completes later, that label will exist only
@@ -399,33 +425,41 @@ const willEmailCustomer =
                     <form method="POST" action={`/api/admin/orders/${order.public_id}`} class="mt-2">
                       <input type="hidden" name="_action" value="label_force_discard" />
                       <button type="submit" class="rounded-md border border-amber-400 px-3 py-1.5 font-medium uppercase tracking-wider hover:bg-amber-100">
-                        I accept the risk — force discard
+                        {adminChinese ? '我接受风险 —— 强制丢弃' : 'I accept the risk — force discard'}
                       </button>
                     </form>
                   </details>
                 </div>
               ) : labelRecord?.status === 'purchased' ? (
                 <p>
-                  Label purchased ({labelRecord.provider} {labelRecord.service}).{' '}
+                  {adminChinese ? '运单已购买' : 'Label purchased'} ({labelRecord.provider} {labelRecord.service}).{' '}
                   {labelRecord.label_url && (
                     <a href={labelRecord.label_url} target="_blank" rel="noopener" class="text-accent hover:underline">
-                      Label PDF
+                      {adminChinese ? '运单 PDF' : 'Label PDF'}
                     </a>
                   )}
                 </p>
               ) : labelInternational && labelRates.length === 0 ? (
                 <p class="text-gray-600">
-                  This order ships to {ship?.country} but your saved ship-from address is in{' '}
-                  {shipFrom.country} — international labels aren’t supported yet (they need a
-                  customs declaration). Buy the label in your Shippo dashboard, then record the
-                  tracking number below.
+                  {adminChinese ? (
+                    <span>
+                      此订单发往 {ship?.country}，但你保存的发货地址在 {shipFrom.country}——目前还不支持国际运单（需要报关单）。请在 Shippo 后台购买运单，然后在下方记录物流单号。
+                    </span>
+                  ) : (
+                    <span>
+                      This order ships to {ship?.country} but your saved ship-from address is in{' '}
+                      {shipFrom.country} — international labels aren’t supported yet (they need a
+                      customs declaration). Buy the label in your Shippo dashboard, then record the
+                      tracking number below.
+                    </span>
+                  )}
                 </p>
               ) : (
                 <Fragment>
               {labelRecord?.status === 'failed' && labelRecord.error && (
-                <p class="mb-3 text-red-700">{labelRecord.error}</p>
+                <p class="mb-3 text-red-700">{shippingError(adminChinese ? 'zh-CN' : 'en', labelRecord.error)}</p>
               )}
-              {labelRatesError && <p class="mb-3 text-red-700">{labelRatesError}</p>}
+              {labelRatesError && <p class="mb-3 text-red-700">{shippingError(adminChinese ? 'zh-CN' : 'en', labelRatesError)}</p>}
               {labelRates.length > 0 ? (
                 <form method="POST" action={`/api/admin/orders/${order.public_id}`} class="space-y-2">
                   <input type="hidden" name="_action" value="buy_label" />
@@ -435,7 +469,7 @@ const willEmailCustomer =
                       <span class="flex-1">
                         {r.provider} {r.service}
                         {r.estimatedDays != null && (
-                          <span class="text-gray-500"> · ~{r.estimatedDays}d</span>
+                          <span class="text-gray-500"> · {adminChinese ? `约 ${r.estimatedDays} 天` : `~${r.estimatedDays}d`}</span>
                         )}
                       </span>
                       <span class="tabular-nums">{formatPrice(r.amountCents, r.currency)}</span>
@@ -446,22 +480,27 @@ const willEmailCustomer =
                       type="submit"
                       class="rounded-md bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover"
                     >
-                      Buy label
+                      {adminChinese ? '购买运单' : 'Buy label'}
                     </button>
                     <button
                       type="submit"
                       form="label-discard"
                       class="text-xs uppercase tracking-widest text-gray-400 hover:text-brand"
                     >
-                      Start over
+                      {adminChinese ? '重新开始' : 'Start over'}
                     </button>
                   </div>
                   <p class="text-xs text-gray-500">
-                    Buying charges your Shippo account, records the tracking number, and marks the
-                    order fulfilled.{' '}
+                    {adminChinese
+                      ? '购买会从你的 Shippo 账户扣费，记录物流单号，并将订单标记为已履约。'
+                      : 'Buying charges your Shippo account, records the tracking number, and marks the order fulfilled.'}{' '}
                     {willEmailCustomer
-                      ? 'The customer is emailed the tracking details.'
-                      : 'No customer email will be sent (demo order or no email on file).'}
+                      ? adminChinese
+                        ? '顾客会收到包含物流信息的邮件。'
+                        : 'The customer is emailed the tracking details.'
+                      : adminChinese
+                        ? '不会给顾客发送邮件（演示订单，或没有登记的邮箱）。'
+                        : 'No customer email will be sent (demo order or no email on file).'}
                   </p>
                 </form>
                 <form method="POST" action={`/api/admin/orders/${order.public_id}`} id="label-discard">
@@ -472,43 +511,43 @@ const willEmailCustomer =
                   <input type="hidden" name="_action" value="label_rates" />
                   <div class="grid gap-3 sm:grid-cols-3">
                     <label class="block sm:col-span-3">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">Ship from — name</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '发货人姓名' : 'Ship from — name'}</span>
                       <input name="from_name" value={shipFrom.name ?? ''} required class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block sm:col-span-3">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">Street</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '街道地址' : 'Street'}</span>
                       <input name="from_street1" value={shipFrom.street1 ?? ''} required class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">City</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '城市' : 'City'}</span>
                       <input name="from_city" value={shipFrom.city ?? ''} required class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">State</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '省 / 州' : 'State'}</span>
                       <input name="from_state" value={shipFrom.state ?? ''} class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">Postal code</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '邮政编码' : 'Postal code'}</span>
                       <input name="from_zip" value={shipFrom.zip ?? ''} required class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">Country</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '国家或地区' : 'Country'}</span>
                       <input name="from_country" value={shipFrom.country ?? 'US'} required maxlength="2" class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2 uppercase" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">Length ({dimUnit})</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? `长 (${dimUnit})` : `Length (${dimUnit})`}</span>
                       <input name="parcel_length" value={parcelDefault.length ?? ''} required inputmode="decimal" class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">Width ({dimUnit})</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? `宽 (${dimUnit})` : `Width (${dimUnit})`}</span>
                       <input name="parcel_width" value={parcelDefault.width ?? ''} required inputmode="decimal" class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">Height ({dimUnit})</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? `高 (${dimUnit})` : `Height (${dimUnit})`}</span>
                       <input name="parcel_height" value={parcelDefault.height ?? ''} required inputmode="decimal" class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">Packed weight ({weightUnit})</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? `包装重量 (${weightUnit})` : `Packed weight (${weightUnit})`}</span>
                       <input name="parcel_weight" value={parcelWeightValue} required inputmode="decimal" class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                   </div>
@@ -516,11 +555,12 @@ const willEmailCustomer =
                     type="submit"
                     class="rounded-md bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover"
                   >
-                    Get rates
+                    {adminChinese ? '获取运费' : 'Get rates'}
                   </button>
                   <p class="text-xs text-gray-500">
-                    Address and box size are remembered for the next label. Weight is prefilled
-                    from the order’s recorded shipment weight when there is one.
+                    {adminChinese
+                      ? '地址和包装尺寸会被记住，供下次购买运单使用。若订单记录了发货重量，重量会自动填入。'
+                      : 'Address and box size are remembered for the next label. Weight is prefilled from the order’s recorded shipment weight when there is one.'}
                   </p>
                 </form>
               )}
@@ -535,7 +575,7 @@ const willEmailCustomer =
         >
           <input type="hidden" name="_action" value="fulfill" />
           <label class="block">
-            <span class="block text-xs uppercase tracking-widest text-gray-400">Carrier</span>
+            <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '承运商' : 'Carrier'}</span>
             <select name="carrier" class="mt-1 rounded-md border border-line bg-paper px-3 py-2">
               {CARRIERS.map((c) => (
                 <option value={c.code}>{c.name}</option>
@@ -543,7 +583,7 @@ const willEmailCustomer =
             </select>
           </label>
           <label class="block">
-            <span class="block text-xs uppercase tracking-widest text-gray-400">Tracking #</span>
+            <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '物流单号' : 'Tracking #'}</span>
             <input
               name="tracking_number"
               type="text"
@@ -554,7 +594,7 @@ const willEmailCustomer =
             type="submit"
             class="rounded-md bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover"
           >
-            Mark as fulfilled
+            {adminChinese ? '标记为已履约' : 'Mark as fulfilled'}
           </button>
         </form>
         </div>
@@ -564,7 +604,7 @@ const willEmailCustomer =
       labelAttempts.length > 0 && (
         <details class="mt-5 border-t border-line pt-4">
           <summary class="cursor-pointer text-xs uppercase tracking-widest text-gray-500">
-            Label history ({labelAttempts.length})
+            {adminChinese ? `运单记录 (${labelAttempts.length})` : `Label history (${labelAttempts.length})`}
           </summary>
           <ol class="mt-3 space-y-3">
             {labelAttempts.map((attempt) => (
@@ -585,10 +625,10 @@ const willEmailCustomer =
                     {attempt.amount_cents != null && <> · {formatPrice(attempt.amount_cents)}</>}
                   </p>
                 )}
-                {attempt.tracking_number && <p class="mt-1">Tracking {attempt.tracking_number}</p>}
+                {attempt.tracking_number && <p class="mt-1">{adminChinese ? '物流单号' : 'Tracking'} {attempt.tracking_number}</p>}
                 {attempt.transaction_id && (
                   <p class="mt-1">
-                    Transaction <code>{attempt.transaction_id}</code>
+                    {adminChinese ? '交易号' : 'Transaction'} <code>{attempt.transaction_id}</code>
                   </p>
                 )}
                 {attempt.error && <p class="mt-1">{attempt.error}</p>}
@@ -600,7 +640,7 @@ const willEmailCustomer =
                       rel="noopener"
                       class="text-accent hover:underline"
                     >
-                      Label PDF
+                      {adminChinese ? '运单 PDF' : 'Label PDF'}
                     </a>
                   </p>
                 )}
@@ -615,40 +655,41 @@ const willEmailCustomer =
   {
     canReissue && (
       <div class="mb-8 rounded-lg border border-line p-5">
-        <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-400">Customer link</h2>
+        <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '客户链接' : 'Customer link'}</h2>
         {/* Support remedy for a forwarded or leaked guest link: rotates the
             stored access token and emails the customer the replacement. The
             token is never shown here — the email is the only delivery path. */}
         <form
           method="POST"
           action={`/api/admin/orders/${order.public_id}`}
-          onsubmit={`return confirm('Email ${order.email} a fresh order link? Every previously shared link for this order stops working immediately.')`}
+          onsubmit={`return confirm('${adminChinese ? `向 ${order.email} 发送新的订单链接？此前分享的该订单所有链接将立即失效。` : `Email ${order.email} a fresh order link? Every previously shared link for this order stops working immediately.`}')`}
         >
           <input type="hidden" name="_action" value="reissue_link" />
           <button
             type="submit"
             class="rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
           >
-            Email a new order link
+            {adminChinese ? '发送新的订单链接' : 'Email a new order link'}
           </button>
           <p class="mt-2 text-xs text-gray-500">
-            Use this if the customer reports a forwarded or leaked link. The old links stop
-            working the moment the new one is issued.
+            {adminChinese
+              ? '当顾客反馈链接被转发或泄露时使用。新链接一旦发出，旧的链接立即失效。'
+              : 'Use this if the customer reports a forwarded or leaked link. The old links stop working the moment the new one is issued.'}
           </p>
         </form>
       </div>
     )
   }
 
-  <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-400">Items</h2>
+  <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '商品明细' : 'Items'}</h2>
   <div class="sm:overflow-x-auto">
     <table class="admin-table w-full text-left text-sm sm:min-w-[34rem]">
     <thead>
       <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
-        <th class="py-3 pr-4 font-normal">Product</th>
-        <th class="py-3 pr-4 font-normal">Unit price</th>
-        <th class="py-3 pr-4 font-normal">Qty</th>
-        <th class="py-3 text-right font-normal">Line total</th>
+        <th class="py-3 pr-4 font-normal">{adminChinese ? '商品' : 'Product'}</th>
+        <th class="py-3 pr-4 font-normal">{adminChinese ? '单价' : 'Unit price'}</th>
+        <th class="py-3 pr-4 font-normal">{adminChinese ? '数量' : 'Qty'}</th>
+        <th class="py-3 text-right font-normal">{adminChinese ? '小计' : 'Line total'}</th>
       </tr>
     </thead>
     <tbody>
@@ -676,7 +717,7 @@ const willEmailCustomer =
         items.length === 0 && (
           <tr>
             <td colspan="4" class="py-8 text-center text-gray-400">
-              No line items recorded for this order.
+              {adminChinese ? '此订单没有记录任何商品明细。' : 'No line items recorded for this order.'}
             </td>
           </tr>
         )
@@ -688,8 +729,16 @@ const willEmailCustomer =
   {
     mismatch && (
       <p class="mt-3 text-sm text-amber-700">
-        Note: line items total {formatPrice(itemsTotalCents, order.currency)} differs from the
-        order total — verify against the payment provider.
+        {adminChinese ? (
+          <span>
+            注意：商品明细分项合计 {formatPrice(itemsTotalCents, order.currency)} 与订单总额不一致——请与支付服务商核对。
+          </span>
+        ) : (
+          <span>
+            Note: line items total {formatPrice(itemsTotalCents, order.currency)} differs from the
+            order total — verify against the payment provider.
+          </span>
+        )}
       </p>
     )
   }
