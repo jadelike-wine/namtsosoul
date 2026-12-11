@@ -22,7 +22,9 @@ import { getStorage, getFileStorage } from '../../../features/storage';
 import { uploadDigitalFile, validateDigitalFile } from '../../../features/products/digitalFile.ts';
 import { attachmentActive } from '../../../features/digitalDelivery/rollout.ts';
 import { CACHE_TAG } from '../../../features/cache/tags';
-import { purgeCacheTags } from '../../../features/cache/purge';
+import { invalidateCacheTags } from '../../../features/cache/purge';
+import { withAdminWarnings, type AdminWarningCode } from '../../../features/admin/notices';
+import { runWritebackSteps } from '../../../features/admin/steps';
 
 export const prerender = false;
 
@@ -66,19 +68,17 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   // media row is unreferenced until the attach lands, so a concurrent library
   // delete could leave the product pointing at an object that no longer exists.
   const productId = await createProduct(env.DB, { ...parsed.data, image_key: null, slug });
-  if (attachmentActive() && deliverable instanceof File && deliverable.size > 0) {
-    await setProductFile(env.DB, productId, await uploadDigitalFile(getFileStorage(), deliverable));
-  }
+
+  // The media claim is the one post-insert step that still fails the request:
+  // the row would otherwise advertise a photo the library may no longer own.
+  // The claim needs a product id, so the row has to exist first — undo it rather
+  // than leaving a half-made product behind for the next attempt to trip over.
   if (mediaId !== null) {
     const attached = await attachMediaToProduct(env.DB, productId, mediaId);
     if (!attached.ok) {
-      // The claim needs a product id, so the row has to exist first. Undo it
-      // rather than reporting a failure while leaving a half-made product
-      // behind for the merchant to trip over on the next attempt.
       await deleteProduct(env.DB, productId);
       return redirect(fail(attached.error), 303);
     }
-    await syncPrimaryImage(env.DB, productId); // promotes it to products.image_key
   }
 
   // Category membership arrives as cat_ public IDs; resolve to row ids at the
@@ -87,8 +87,47 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
     .getAll('category')
     .map((v) => parsePublicId(v, 'category'))
     .filter((v): v is string => v !== null);
-  const categoryIds = (await getCategoriesByPublicIds(env.DB, categoryPublicIds)).map((c) => c.id);
-  if (categoryIds.length > 0) await setProductCategories(env.DB, productId, categoryIds);
+
+  // The product row is COMMITTED from here on. Every remaining step is an
+  // attachment to that row, so none of them may answer with a bare 500: that
+  // would report a successful create as a failure and invite a duplicate.
+  // Instead each failure is recorded and the merchant is told exactly which
+  // parts did not land.
+  const incomplete = await runWritebackSteps<AdminWarningCode>([
+    ...(attachmentActive() && deliverable instanceof File && deliverable.size > 0
+      ? [
+          {
+            code: 'created-without-file' as const,
+            run: async () => {
+              const key = await uploadDigitalFile(getFileStorage(), deliverable);
+              await setProductFile(env.DB, productId, key);
+            },
+          },
+        ]
+      : []),
+    ...(mediaId !== null
+      ? [
+          {
+            // The photo is claimed and stays in the gallery even if this fails;
+            // only the promoted products.image_key is stale. Survivable, so
+            // report rather than undo the product.
+            code: 'created-without-image' as const,
+            run: () => syncPrimaryImage(env.DB, productId),
+          },
+        ]
+      : []),
+    {
+      code: 'created-without-categories' as const,
+      run: async () => {
+        const categoryIds = (await getCategoriesByPublicIds(env.DB, categoryPublicIds)).map(
+          (c) => c.id,
+        );
+        if (categoryIds.length > 0) await setProductCategories(env.DB, productId, categoryIds);
+      },
+    },
+  ], {
+    onError: (code, err) => console.error(`Product create follow-up failed (${code}):`, err),
+  });
 
   // Keep the semantic-search index in sync (no-op unless vector search is on).
   // Never let an indexing hiccup block the create.
@@ -99,9 +138,19 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
     console.error('Search index (create) failed:', err);
   }
 
-  await purgeCacheTags([
+  // The row is already committed, so this reports instead of throwing: a
+  // merchant whose cache purge failed must not be told the create failed.
+  const cache = await invalidateCacheTags([
     CACHE_TAG.catalog,
     ...(created?.public_id ? [CACHE_TAG.product(created.public_id)] : []),
   ]);
-  return redirect('/admin/products', 303);
+  if (cache.status === 'failed') incomplete.push('cache-not-refreshed');
+
+  // Send them where the remaining work can be finished: the new product's edit
+  // page when a step is outstanding, otherwise the list they came from.
+  const target =
+    incomplete.length > 0 && created?.public_id
+      ? `/admin/products/${created.public_id}/edit`
+      : '/admin/products';
+  return redirect(withAdminWarnings(target, incomplete), 303);
 };

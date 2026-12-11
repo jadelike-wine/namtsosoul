@@ -37,7 +37,12 @@ import { indexProduct, unindexProduct } from '../../../../features/search';
 import { parsePublicId } from '../../../../features/ids/publicId';
 import { recordUrlAlias } from '../../../../features/shopify/db';
 import { CACHE_TAG } from '../../../../features/cache/tags';
-import { purgeCacheTags } from '../../../../features/cache/purge';
+import { invalidateCacheTags } from '../../../../features/cache/purge';
+import { withAdminWarnings, type AdminWarningCode } from '../../../../features/admin/notices';
+import {
+  runWritebackSteps,
+  type WritebackStep,
+} from '../../../../features/admin/steps';
 
 export const prerender = false;
 
@@ -120,8 +125,13 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
     } catch (err) {
       console.error('Search unindex (delete) failed:', err);
     }
-    await purgeCacheTags([CACHE_TAG.catalog, CACHE_TAG.product(publicId)]);
-    return redirect('/admin/products', 303);
+    // The delete is committed. A cache that would not clear is reported, never
+    // raised: a 500 here tells the merchant the delete failed, and the obvious
+    // retry is a second delete of something that is already gone.
+    const cache = await invalidateCacheTags([CACHE_TAG.catalog, CACHE_TAG.product(publicId)]);
+    const warnings: AdminWarningCode[] =
+      cache.status === 'failed' ? ['cache-not-refreshed'] : [];
+    return redirect(withAdminWarnings('/admin/products', warnings), 303);
   }
 
   const fail = (msg: string) =>
@@ -205,22 +215,57 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
       console.error('Record product URL alias failed:', err);
     }
   }
-  if (attachmentActive() && deliverable instanceof File && deliverable.size > 0) {
-    await setProductFile(env.DB, id, await uploadDigitalFile(getFileStorage(), deliverable));
-  } else if (attachmentActive() && form.get('remove_deliverable') != null) {
-    await setProductFile(env.DB, id, null);
-  }
-  // products.image_key follows the gallery, so this runs after both.
-  if (uploadedMediaId !== null) await syncPrimaryImage(env.DB, id);
-
   // Replace category links (empty set clears them). Membership arrives as cat_
   // public IDs and is resolved to row ids here at the boundary.
   const categoryPublicIds = form
     .getAll('category')
     .map((v) => parsePublicId(v, 'category'))
     .filter((v): v is string => v !== null);
-  const categoryIds = (await getCategoriesByPublicIds(env.DB, categoryPublicIds)).map((c) => c.id);
-  await setProductCategories(env.DB, id, categoryIds);
+
+  // From here the edit is COMMITTED, so a failing follow-up step reports what
+  // it is instead of raising — the save is not rolled back, and a generic 500
+  // would make the merchant redo an edit that already landed.
+  //
+  // The attachment gates stay inline on their own sites (release 4 owns them, and
+  // an earlier build must not execute them) — see rollout-gates.test.mjs.
+  const fileSteps: WritebackStep<AdminWarningCode>[] = [];
+  if (attachmentActive() && deliverable instanceof File && deliverable.size > 0) {
+    fileSteps.push({
+      code: 'saved-without-file',
+      run: async () =>
+        setProductFile(env.DB, id, await uploadDigitalFile(getFileStorage(), deliverable)),
+    });
+  } else if (attachmentActive() && form.get('remove_deliverable') != null) {
+    fileSteps.push({
+      code: 'saved-without-file',
+      run: () => setProductFile(env.DB, id, null),
+    });
+  }
+
+  const incomplete = await runWritebackSteps<AdminWarningCode>(
+    [
+      ...fileSteps,
+      ...(uploadedMediaId !== null
+        ? [
+            {
+              // products.image_key follows the gallery, so this runs after both.
+              code: 'saved-without-image' as const,
+              run: () => syncPrimaryImage(env.DB, id),
+            },
+          ]
+        : []),
+      {
+        code: 'saved-without-categories' as const,
+        run: async () => {
+          const categoryIds = (await getCategoriesByPublicIds(env.DB, categoryPublicIds)).map(
+            (c) => c.id,
+          );
+          await setProductCategories(env.DB, id, categoryIds);
+        },
+      },
+    ],
+    { onError: (code, err) => console.error(`Product update follow-up failed (${code}):`, err) },
+  );
 
   // Variants + extras edited inline on the same form (no-op if none submitted).
   // A bad variant weight is reported rather than dropped: applyVariantForm
@@ -236,6 +281,7 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
     console.error('Search index (update) failed:', err);
   }
 
-  await purgeCacheTags([CACHE_TAG.catalog, CACHE_TAG.product(publicId)]);
-  return redirect('/admin/products', 303);
+  const cache = await invalidateCacheTags([CACHE_TAG.catalog, CACHE_TAG.product(publicId)]);
+  if (cache.status === 'failed') incomplete.push('cache-not-refreshed');
+  return redirect(withAdminWarnings('/admin/products', incomplete), 303);
 };
