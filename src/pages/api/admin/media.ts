@@ -14,6 +14,7 @@ import { optimizeUpload } from '../../../features/products/imageOptimize';
 import { prewarmImageTransforms } from '../../../features/products/image';
 import { getSetting } from '../../../features/settings/db';
 import { getStorage } from '../../../features/storage';
+import { formError, localeFromCookie, localized } from '../../../features/i18n/locale';
 
 export const prerender = false;
 
@@ -102,9 +103,12 @@ export const GET: APIRoute = async ({ url }) => {
 
 // POST /api/admin/media — upload one or more images into the library.
 // Answers JSON to the picker (fetch) and redirects for a plain form post.
-export const POST: APIRoute = async ({ request, redirect, locals }) => {
+export const POST: APIRoute = async ({ request, redirect, locals, cookies }) => {
   const form = await request.formData();
   const wantsJson = request.headers.get('accept')?.includes('application/json');
+  // The picker shows this message either way — as JSON with the error, or as the
+  // redirected flash — so compose it here rather than in a template.
+  const tr = (en: string, zh: string) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
   const files = form.getAll('files').filter((f): f is File => f instanceof File && f.size > 0);
 
   const fail = (msg: string, status = 400) =>
@@ -115,13 +119,13 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
         })
       : redirect(`/admin/media?error=${encodeURIComponent(msg)}`, 303);
 
-  if (files.length === 0) return fail('Choose at least one image.');
+  if (files.length === 0) return fail(tr('Choose at least one image.', '请至少选择一张图片。'));
 
   // Validate everything before storing anything, so a bad file in a multi-select
   // doesn't leave half the batch uploaded.
   for (const file of files) {
     const err = validateUpload(file);
-    if (err) return fail(err);
+    if (err) return fail(formError(localeFromCookie(cookies.get('locale')?.value), err));
   }
 
   const uploaded = [];

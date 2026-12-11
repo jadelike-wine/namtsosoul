@@ -4,24 +4,25 @@ import { getMediaByPublicId, deleteMediaRecord } from '../../../../features/medi
 import { mediaUsage, describeUsage } from '../../../../features/media/usage';
 import { getStorage } from '../../../../features/storage';
 import { parsePublicId } from '../../../../features/ids/publicId';
+import { localeFromCookie, localized } from '../../../../features/i18n/locale';
 
 export const prerender = false;
 
 // POST /api/admin/media/:id — `_action=delete` removes a library item.
 // :id is the med_ public ID; numeric row ids are not accepted.
 // This is the ONLY place an object leaves storage.
-export const POST: APIRoute = async ({ request, params, redirect }) => {
+export const POST: APIRoute = async ({ request, params, redirect, cookies }) => {
   const publicId = parsePublicId(params.id, 'media');
-  if (!publicId) return new Response('Invalid id', { status: 400 });
+  if (!publicId) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Invalid id', 'ID 无效'), { status: 400 });
 
   const form = await request.formData();
   if (String(form.get('_action')) !== 'delete') {
-    return new Response('Unknown action', { status: 400 });
+    return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Unknown action', '未知操作'), { status: 400 });
   }
 
   const wantsJson = request.headers.get('accept')?.includes('application/json');
   const media = await getMediaByPublicId(env.DB, publicId);
-  if (!media) return new Response('Not found', { status: 404 });
+  if (!media) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Not found', '未找到'), { status: 404 });
   const id = media.id;
 
   // One guarded statement: it deletes only while nothing references the row, so
@@ -30,7 +31,11 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
   const deletedKey = await deleteMediaRecord(env.DB, id);
   if (!deletedKey) {
     const usage = await mediaUsage(env.DB, id);
-    const message = `Still used by ${describeUsage(usage)}. Remove it there first.`;
+    // The refusal is read by the merchant (grid JSON, or the redirected flash),
+    // so it is composed here rather than in a template.
+    const tr = (en: string, zh: string) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
+    const usedBy = describeUsage(usage, localeFromCookie(cookies.get('locale')?.value));
+    const message = tr(`Still used by ${usedBy}. Remove it there first.`, `仍被${usedBy}使用，请先在那里移除。`);
     return wantsJson
       ? new Response(JSON.stringify({ error: message }), {
           status: 409,

@@ -1,3 +1,4 @@
+import { localeFromCookie, localized } from '../../../../features/i18n/locale';
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { getConfig } from '../../../../config';
@@ -15,10 +16,10 @@ export const prerender = false;
 
 // POST /api/admin/pages/:id — save, or delete when `_action=delete`.
 // :id is the page_ public ID; numeric row ids are not accepted.
-export const POST: APIRoute = async ({ request, params, redirect }) => {
+export const POST: APIRoute = async ({ request, params, redirect , cookies}) => {
   const publicId = parsePublicId(params.id, 'page');
   const existing = publicId ? await getPageByPublicId(env.DB, publicId) : null;
-  if (!existing) return new Response('Not found', { status: 404 });
+  if (!existing) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Not found', '未找到'), { status: 404 });
   const id = existing.id;
 
   const form = await request.formData();
@@ -82,7 +83,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
       console.error('Record page URL alias failed:', err);
     }
   }
-  const warning = saveWarning(result);
+  const warning = saveWarning(result, localeFromCookie(cookies.get('locale')?.value));
   const saved = `/admin/pages/${publicId}/edit${
     warning ? `?warning=${encodeURIComponent(warning)}` : '?saved=1'
   }`;

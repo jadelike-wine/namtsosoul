@@ -19,6 +19,7 @@ import { getStorage } from '../../../../../features/storage';
 import { parsePublicId } from '../../../../../features/ids/publicId';
 import { CACHE_TAG } from '../../../../../features/cache/tags';
 import { invalidateCacheTags } from '../../../../../features/cache/purge';
+import { localeFromCookie, localized } from '../../../../../features/i18n/locale';
 
 export const prerender = false;
 
@@ -34,11 +35,14 @@ export const prerender = false;
 //   _action=move     → swap image `image_id` up/down one slot
 //   _action=alt      → set image `image_id`'s alt text
 //   _action=delete   → remove image `image_id` (association only)
-export const POST: APIRoute = async ({ request, params, redirect }) => {
+export const POST: APIRoute = async ({ request, params, redirect, cookies }) => {
   const publicId = parsePublicId(params.id, 'product');
   const product = publicId ? await getProductByPublicId(env.DB, publicId) : null;
-  if (!publicId || !product) return new Response('Not found', { status: 404 });
+  if (!publicId || !product) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Not found', '未找到'), { status: 404 });
   const id = product.id;
+  // These messages travel back in the redirect, so they are composed here
+  // rather than in a template — pick the language now, the same request.
+  const tr = (en: string, zh: string) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
 
   // Every gallery write below has already committed when the cache purge runs,
   // so a purge failure is carried back as a warning: turning it into a 500 would
@@ -86,7 +90,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
   if (action === 'attach') {
     const mediaPublicId = parsePublicId(form.get('media_id'), 'media');
     const media = mediaPublicId ? await getMediaByPublicId(env.DB, mediaPublicId) : null;
-    if (!media) return back('Choose an image.');
+    if (!media) return back(tr('Choose an image.', '请选择一张图片。'));
     const attached = await attachMediaToProduct(env.DB, id, media.id);
     if (!attached.ok) return back(attached.error);
     await syncPrimaryImage(env.DB, id);
@@ -114,7 +118,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
 
   const imagePublicId = parsePublicId(form.get('image_id'), 'productImage');
   const img = imagePublicId ? byPublicId.get(imagePublicId) : undefined;
-  if (!img) return back('Image not found.');
+  if (!img) return back(tr('Image not found.', '未找到该图片。'));
   const imageId = img.id;
 
   if (action === 'alt') {
@@ -149,5 +153,5 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
     return back();
   }
 
-  return back('Unknown action.');
+  return back(tr('Unknown action.', '未知操作。'));
 };

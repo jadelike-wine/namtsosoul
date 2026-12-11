@@ -22,14 +22,35 @@ import { parsePublicId } from '../../../features/ids/publicId';
 import { CACHE_TAG } from '../../../features/cache/tags';
 import { invalidateCacheTags } from '../../../features/cache/purge';
 import { withAdminWarnings, type AdminWarningCode } from '../../../features/admin/notices';
+import { localeFromCookie, localized } from '../../../features/i18n/locale';
 
 export const prerender = false;
 
+/** Pick the request's message language; see features/i18n/locale. */
+type Tr = (en: string, zh: string) => string;
+
+/** header/footer as the admin's own menu picker names them. */
+const locationLabel = (location: string, tr: Tr) =>
+  tr(location, location === 'header' ? '页眉' : '页脚');
+
 const FAILURE_MESSAGES = {
-  full: (location: string) =>
-    `The ${location} menu is full (${MENU_CAPS[location as 'header' | 'footer']} items). Remove one first.`,
-  duplicate: (location: string, what: string) => `${what} is already in the ${location} menu.`,
-  unavailable: () => 'That page, product, or category is no longer available.',
+  full: (location: string, tr: Tr) => {
+    const caps = MENU_CAPS[location as 'header' | 'footer'];
+    return tr(
+      `The ${location} menu is full (${caps} items). Remove one first.`,
+      `${locationLabel(location, tr)}菜单已满（最多 ${caps} 项），请先移除一项。`,
+    );
+  },
+  duplicate: (location: string, what: string, tr: Tr) =>
+    tr(
+      `${what} is already in the ${location} menu.`,
+      `${what}已在${locationLabel(location, tr)}菜单中。`,
+    ),
+  unavailable: (tr: Tr) =>
+    tr(
+      'That page, product, or category is no longer available.',
+      '该页面、商品或分类已不可用。',
+    ),
 };
 
 /**
@@ -63,9 +84,13 @@ async function resolveTargetId(
 //   _action=reorder → set the whole order of one menu (drag-and-drop)
 //   _action=remove  → delete an item
 //   _action=label   → set or clear the label override
-export const POST: APIRoute = async ({ request, redirect }) => {
+export const POST: APIRoute = async ({ request, redirect, cookies }) => {
   const form = await request.formData();
   const action = String(form.get('_action'));
+  // Every message below is flashed back to the merchant (in the redirect, or as
+  // the text/plain body the fetch handler shows), so it is composed here rather
+  // than in a template — pick the language now, the same request.
+  const tr: Tr = (en, zh) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
 
   /**
    * Redirect back to the page the merchant was on, in the state they left it.
@@ -122,8 +147,8 @@ export const POST: APIRoute = async ({ request, redirect }) => {
   if (action === 'add') {
     const location = form.get('location');
     const targetType = form.get('target_type');
-    if (!isMenuLocation(location)) return new Response('Invalid location', { status: 400 });
-    if (!isMenuTargetType(targetType)) return new Response('Invalid target type', { status: 400 });
+    if (!isMenuLocation(location)) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Invalid location', '位置无效'), { status: 400 });
+    if (!isMenuTargetType(targetType)) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Invalid target type', '目标类型无效'), { status: 400 });
 
     // Singletons carry no target; the rest submit a public ID that must resolve.
     let targetId: number | null = null;
@@ -134,7 +159,7 @@ export const POST: APIRoute = async ({ request, redirect }) => {
       // direct API caller does not have to know that detail.
       const raw = form.get(`target_id_${targetType}`) ?? form.get('target_id');
       targetId = await resolveTargetId(targetType, raw);
-      if (targetId === null) return back('Choose a target first.');
+      if (targetId === null) return back(tr('Choose a target first.', '请先选择目标。'));
     }
 
     const result = await addMenuItem(env.DB, {
@@ -145,13 +170,13 @@ export const POST: APIRoute = async ({ request, redirect }) => {
     });
     if (result.ok) return saved();
 
-    const what = targetType === 'home' ? 'Home' : 'Catalog';
+    const what = targetType === 'home' ? tr('Home', '首页') : tr('Catalog', '商店');
     return back(
       result.reason === 'full'
-        ? FAILURE_MESSAGES.full(location)
+        ? FAILURE_MESSAGES.full(location, tr)
         : result.reason === 'duplicate'
-          ? FAILURE_MESSAGES.duplicate(location, what)
-          : FAILURE_MESSAGES.unavailable(),
+          ? FAILURE_MESSAGES.duplicate(location, what, tr)
+          : FAILURE_MESSAGES.unavailable(tr),
     );
   }
 
@@ -160,7 +185,7 @@ export const POST: APIRoute = async ({ request, redirect }) => {
   // a tampered payload) simply drop out and fail the permutation check below.
   if (action === 'reorder') {
     const location = form.get('location');
-    if (!isMenuLocation(location)) return new Response('Invalid location', { status: 400 });
+    if (!isMenuLocation(location)) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Invalid location', '位置无效'), { status: 400 });
     const byPublicId = await menuItemIdsByPublicId(env.DB, location);
     const ids = form
       .getAll('order')
@@ -173,14 +198,21 @@ export const POST: APIRoute = async ({ request, redirect }) => {
     // position. The client reloads on a non-OK response, so the merchant sees
     // the real order rather than an optimistic one.
     const applied = await reorderMenuItems(env.DB, location, ids);
-    if (!applied) return back('That reorder did not match the menu. Reloading.');
+    if (!applied) {
+      return back(
+        tr(
+          'That reorder did not match the menu. Reloading.',
+          '该排序与当前菜单不匹配，正在重新加载。',
+        ),
+      );
+    }
     return saved();
   }
 
   // Row actions address the item by its nav_ public ID.
   const itemPublicId = parsePublicId(form.get('id'), 'navItem');
   const id = itemPublicId ? await getMenuItemIdByPublicId(env.DB, itemPublicId) : null;
-  if (id === null) return new Response('Invalid id', { status: 400 });
+  if (id === null) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Invalid id', 'ID 无效'), { status: 400 });
 
   if (action === 'move') {
     await moveMenuItem(env.DB, id, form.get('direction') === 'up' ? 'up' : 'down');
@@ -197,5 +229,5 @@ export const POST: APIRoute = async ({ request, redirect }) => {
     return saved();
   }
 
-  return back('Unknown action.');
+  return back(tr('Unknown action.', '未知操作。'));
 };

@@ -14,16 +14,20 @@ import { recordUrlAlias } from '../../../../features/shopify/db';
 import { CACHE_TAG } from '../../../../features/cache/tags';
 import { invalidateCacheTags } from '../../../../features/cache/purge';
 import { withAdminWarnings } from '../../../../features/admin/notices';
+import { localeFromCookie, localized } from '../../../../features/i18n/locale';
 
 export const prerender = false;
 
 // POST /api/admin/categories/:id — update, or delete when `_action=delete`.
 // :id is the cat_ public ID; numeric row ids are not accepted.
-export const POST: APIRoute = async ({ request, params, redirect }) => {
+export const POST: APIRoute = async ({ request, params, redirect, cookies }) => {
   const publicId = parsePublicId(params.id, 'category');
   const category = publicId ? await getCategoryByPublicId(env.DB, publicId) : null;
-  if (!category) return new Response('Not found', { status: 404 });
+  if (!category) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Not found', '未找到'), { status: 404 });
   const id = category.id;
+  // The messages below reach the merchant through a redirect, so they are
+  // composed here rather than in a template — pick the language now.
+  const tr = (en: string, zh: string) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
 
   const form = await request.formData();
 
@@ -70,7 +74,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
   let parentId: number | null = null;
   if (parsed.data.parentPublicId) {
     const parent = await getCategoryByPublicId(env.DB, parsed.data.parentPublicId);
-    if (!parent) return fail('That parent category no longer exists.');
+    if (!parent) return fail(tr('That parent category no longer exists.', '该父分类已不存在。'));
     parentId = parent.id;
   }
 
@@ -78,7 +82,12 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
   if (parentId != null) {
     const blocked = new Set(await descendantIds(env.DB, id));
     if (blocked.has(parentId)) {
-      return fail('A category cannot be moved under itself or one of its sub-categories.');
+      return fail(
+        tr(
+          'A category cannot be moved under itself or one of its sub-categories.',
+          '分类不能移动到自身或其子分类之下。',
+        ),
+      );
     }
   }
 

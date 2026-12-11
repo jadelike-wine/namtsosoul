@@ -43,8 +43,12 @@ import {
   runWritebackSteps,
   type WritebackStep,
 } from '../../../../features/admin/steps';
+import { localeFromCookie, localized } from '../../../../features/i18n/locale';
 
 export const prerender = false;
+
+/** Pick the request's message language; see features/i18n/locale. */
+type Tr = (en: string, zh: string) => string;
 
 /**
  * The variants/extras editor submits public IDs (var_/xtra_ rows, pimg_ photo
@@ -57,6 +61,7 @@ async function resolveVariantFormIds(
   form: FormData,
   db: typeof env.DB,
   productId: number,
+  tr: Tr,
 ): Promise<string | null> {
   const variants = new Map(
     (await listVariants(db, productId, true)).map((v) => [v.public_id ?? '', v.id]),
@@ -93,24 +98,36 @@ async function resolveVariantFormIds(
   };
 
   if (!translate('v_id', variants, 'variant') || !translate('v_remove', variants, 'variant')) {
-    return 'One of the variants no longer exists — reload and try again.';
+    return tr(
+      'One of the variants no longer exists — reload and try again.',
+      '有一个规格已不存在，请刷新页面后重试。',
+    );
   }
   if (!translate('e_id', extras, 'extra') || !translate('e_remove', extras, 'extra')) {
-    return 'One of the add-ons no longer exists — reload and try again.';
+    return tr(
+      'One of the add-ons no longer exists — reload and try again.',
+      '有一个附加选项已不存在，请刷新页面后重试。',
+    );
   }
   if (!translate('v_image', images, 'productImage')) {
-    return 'One of the variant photos no longer exists — reload and try again.';
+    return tr(
+      'One of the variant photos no longer exists — reload and try again.',
+      '有一张规格图片已不存在，请刷新页面后重试。',
+    );
   }
   return null;
 }
 
 // POST /api/admin/products/:id — update (with optional image replace), or delete
 // when `_action=delete`. :id is the prod_ public ID; numeric ids are not accepted.
-export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
+export const POST: APIRoute = async ({ request, params, redirect, locals, cookies }) => {
   const publicId = parsePublicId(params.id, 'product');
   const existing = publicId ? await getProductByPublicId(env.DB, publicId) : null;
-  if (!publicId || !existing) return new Response('Not found', { status: 404 });
+  if (!publicId || !existing) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Not found', '未找到'), { status: 404 });
   const id = existing.id;
+  // The messages below reach the merchant through a redirect, so they are
+  // composed here rather than in a template — pick the language now.
+  const tr: Tr = (en, zh) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
 
   const form = await request.formData();
   const storage = getStorage();
@@ -154,7 +171,7 @@ export const POST: APIRoute = async ({ request, params, redirect, locals }) => {
   if (badWeight) return fail(badWeight);
 
   // Public-ID → row-id translation for the variants editor, before any write.
-  const badReference = await resolveVariantFormIds(form, env.DB, id);
+  const badReference = await resolveVariantFormIds(form, env.DB, id, tr);
   if (badReference) return fail(badReference);
 
   // The uploaded key is NOT written to products.image_key here: that reference

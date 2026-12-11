@@ -5,14 +5,18 @@ import { listUnmatchedRefundEvents, dismissRefundEvent } from '../../../features
 import { sendRefundNotice } from '../../../features/refunds/notify';
 import { getOrder } from '../../../features/orders/db';
 import { getPaymentProvider, type PaymentMethod } from '../../../features/payments';
+import { localeFromCookie, localized } from '../../../features/i18n/locale';
 
 export const prerender = false;
 
 // POST /api/admin/refunds — reconciliation actions for refund events that
 // arrived from a provider but could not be matched to an order.
-export const POST: APIRoute = async ({ request, redirect }) => {
+export const POST: APIRoute = async ({ request, redirect, cookies }) => {
   const form = await request.formData();
   const action = String(form.get('_action'));
+  // Failures are flashed back to the merchant through the redirect, so they are
+  // composed here rather than in a template.
+  const tr = (en: string, zh: string) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
   const back = redirect('/admin/orders', 303);
   const fail = (msg: string) => redirect(`/admin/orders?error=${encodeURIComponent(msg)}`, 303);
 
@@ -21,11 +25,13 @@ export const POST: APIRoute = async ({ request, redirect }) => {
   // still doesn't simply stays queued.
   if (action === 'retry_refund_event') {
     const eventId = String(form.get('event_id') ?? '').trim();
-    if (!eventId) return fail('Missing event.');
+    if (!eventId) return fail(tr('Missing event.', '缺少事件。'));
 
     const events = await listUnmatchedRefundEvents(env.DB);
     const stored = events.find((e) => e.provider_event_id === eventId);
-    if (!stored) return fail('That event is no longer waiting to be reconciled.');
+    if (!stored) {
+      return fail(tr('That event is no longer waiting to be reconciled.', '该事件已不在待核对列表中。'));
+    }
 
     // Retry runs the same correlation the webhook did, including the provider
     // session lookup — so a merchant clicking Retry after a transient provider
@@ -53,7 +59,10 @@ export const POST: APIRoute = async ({ request, redirect }) => {
 
     if (outcome.status === 'unmatched') {
       return fail(
-        'Still no order matches that payment. It stays queued — you can retry again after the order’s payment ID is filled in.',
+        tr(
+          'Still no order matches that payment. It stays queued — you can retry again after the order’s payment ID is filled in.',
+          '仍然没有订单与该笔支付匹配。事件会留在队列中——待订单的支付 ID 补全后可以再次重试。',
+        ),
       );
     }
     // Admin URLs carry the order's public ID, never the row id the correlation
@@ -82,7 +91,7 @@ export const POST: APIRoute = async ({ request, redirect }) => {
   // reproduces the conflict, so without this the queue never empties.
   if (action === 'dismiss_refund_event') {
     const eventId = String(form.get('event_id') ?? '').trim();
-    if (!eventId) return fail('Missing event.');
+    if (!eventId) return fail(tr('Missing event.', '缺少事件。'));
     const dismissed = await dismissRefundEvent(
       env.DB,
       eventId,
@@ -98,8 +107,11 @@ export const POST: APIRoute = async ({ request, redirect }) => {
       );
       return fail(
         stillQueued
-          ? 'This refund has not been matched to an order yet, so it can’t be dismissed — that would hide money that really moved. Use Retry once the order’s payment ID exists.'
-          : 'That event is no longer waiting to be reconciled.',
+          ? tr(
+              'This refund has not been matched to an order yet, so it can’t be dismissed — that would hide money that really moved. Use Retry once the order’s payment ID exists.',
+              '该退款尚未匹配到订单，因此无法忽略——忽略会掩盖真实发生的资金变动。待订单的支付 ID 存在后请使用“重试”。',
+            )
+          : tr('That event is no longer waiting to be reconciled.', '该事件已不在待核对列表中。'),
       );
     }
     return back;
