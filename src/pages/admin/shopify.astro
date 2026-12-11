@@ -1,4 +1,7 @@
 ---
+import { localeFromCookie as adminLocaleFromCookie } from '../../features/i18n/locale';
+const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { runReadinessCheck } from '../../features/shopify/checks';
@@ -46,13 +49,14 @@ const report = await runReadinessCheck({
   aliases,
   categoryCount: categories.length,
   metafields,
+  locale: adminChinese ? 'zh-CN' : 'en',
 });
 
 const gradeLabel: Record<typeof report.grade, string> = {
-  excellent: 'Ready to migrate',
-  good: 'Mostly ready — review info items',
-  risky: 'Needs attention before migrating',
-  blocked: 'Blocking issues found',
+  excellent: adminChinese ? '可以迁移' : 'Ready to migrate',
+  good: adminChinese ? '基本就绪 — 请查看提示项' : 'Mostly ready — review info items',
+  risky: adminChinese ? '迁移前需要处理' : 'Needs attention before migrating',
+  blocked: adminChinese ? '发现阻塞性问题' : 'Blocking issues found',
 };
 const gradeClass: Record<typeof report.grade, string> = {
   excellent: 'bg-green-50 border-green-300 text-green-800',
@@ -62,18 +66,38 @@ const gradeClass: Record<typeof report.grade, string> = {
 };
 
 const counts: Array<{ label: string; value: number }> = [
-  { label: 'Products', value: report.counts.products },
-  { label: 'Variants', value: report.counts.variants },
-  { label: 'Customers', value: report.counts.customers },
-  { label: 'Orders', value: report.counts.orders },
-  { label: 'Product images', value: report.counts.productImages },
-  { label: 'Categories', value: categories.length },
-  { label: 'Pages', value: pages.length },
-  { label: 'URL aliases', value: aliases.length },
-  { label: 'Metafields', value: metafields.length },
+  { label: adminChinese ? '商品' : 'Products', value: report.counts.products },
+  { label: adminChinese ? '规格' : 'Variants', value: report.counts.variants },
+  { label: adminChinese ? '客户' : 'Customers', value: report.counts.customers },
+  { label: adminChinese ? '订单' : 'Orders', value: report.counts.orders },
+  { label: adminChinese ? '商品图片' : 'Product images', value: report.counts.productImages },
+  { label: adminChinese ? '分类' : 'Categories', value: categories.length },
+  { label: adminChinese ? '页面' : 'Pages', value: pages.length },
+  { label: adminChinese ? 'URL 别名' : 'URL aliases', value: aliases.length },
+  { label: adminChinese ? '元字段' : 'Metafields', value: metafields.length },
 ];
 
 // Group findings by severity for the review list.
+// Readiness check names come from the pure checks module, so they are mapped
+// here by their English label; an unknown check keeps its own wording.
+const CHECK_NAMES_ZH: Record<string, string> = {
+  'Product handles unique + valid': '商品 URL 句柄唯一且有效',
+  'All products have titles': '所有商品均有标题',
+  'All prices valid': '所有价格有效',
+  'Variant counts within limits': '变体数量在限制内',
+  'Variant group labels set': '已设置变体分组名称',
+  'Tag counts within limits': '标签数量在限制内',
+  'Products have images': '商品已上传图片',
+  'Image alt text within limits': '图片替代文本在长度限制内',
+  'SKUs unique': 'SKU 唯一',
+  'Customer emails valid + unique': '客户邮箱有效且唯一',
+  'Order amounts consistent': '订单金额一致',
+  'Order country codes valid': '订单国家/地区代码有效',
+  'Order currencies supported': '订单币种受支持',
+  'Redirects valid + no loops': '重定向有效且无循环',
+};
+const checkName = (name: string) => CHECK_NAMES_ZH[name] ?? name;
+
 const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> = {
   error: report.findings.filter((f) => f.severity === 'error'),
   warning: report.findings.filter((f) => f.severity === 'warning'),
@@ -81,11 +105,12 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
 };
 ---
 
-<AdminLayout title="Shopify Migration" active="shopify">
-  <h1 class="mb-1 font-serif text-3xl tracking-tight">Shopify Migration</h1>
+<AdminLayout title={adminChinese ? 'Shopify 迁移' : 'Shopify Migration'} active="shopify">
+  <h1 class="mb-1 font-serif text-3xl tracking-tight">{adminChinese ? '迁移至 Shopify' : 'Shopify Migration'}</h1>
   <p class="mb-6 max-w-2xl text-sm text-gray-500">
-    Check your data's readiness for a move to Shopify, and export the full
-    migration package (Shopify-official CSVs plus intermediate JSON files).
+    {adminChinese
+      ? '检查数据迁移至 Shopify 的就绪情况，并导出完整的迁移包（Shopify 官方 CSV 及中间 JSON 文件）。'
+      : "Check your data's readiness for a move to Shopify, and export the full migration package (Shopify-official CSVs plus intermediate JSON files)."}
   </p>
 
   <p
@@ -100,7 +125,7 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
       <span class="font-serif text-3xl tracking-tight">{report.score}</span>
       <span class="text-sm">
         <strong class="block">{gradeLabel[report.grade]}</strong>
-        <span class="opacity-70">Compatibility score (computed from live data)</span>
+        <span class="opacity-70">{adminChinese ? '兼容性评分（根据实时数据计算）' : 'Compatibility score (computed from live data)'}</span>
       </span>
     </div>
     <button
@@ -108,7 +133,7 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
       type="button"
       class="rounded-md bg-brand px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-white transition hover:bg-brand-hover"
     >
-      Export migration package (ZIP)
+      {adminChinese ? '导出迁移包（ZIP）' : 'Export migration package (ZIP)'}
     </button>
     <a
       class="rounded-md border border-gray-300 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-gray-700 transition hover:border-brand hover:text-brand"
@@ -116,7 +141,7 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
       target="_blank"
       rel="noreferrer"
     >
-      Shopify migration guide ↗
+      {adminChinese ? 'Shopify 迁移指南 ↗' : 'Shopify migration guide ↗'}
     </a>
     <a
       class="rounded-md border border-gray-300 px-4 py-2.5 text-xs font-medium uppercase tracking-wider text-gray-700 transition hover:border-brand hover:text-brand"
@@ -140,7 +165,7 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
   </section>
 
   <section class="mb-8">
-    <h2 class="mb-3 text-lg font-bold">Compatibility checks</h2>
+    <h2 class="mb-3 text-lg font-bold">{adminChinese ? '兼容性检查' : 'Compatibility checks'}</h2>
     <ul class="grid gap-1.5 sm:grid-cols-2">
       {
         report.checks.map((c) => (
@@ -152,7 +177,9 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
             >
               {c.passed ? '✓' : '!'}
             </span>
-            <span class={c.passed ? 'text-gray-600' : 'font-medium text-red-700'}>{c.name}</span>
+            <span class={c.passed ? 'text-gray-600' : 'font-medium text-red-700'}>
+              {adminChinese ? checkName(c.name) : c.name}
+            </span>
           </li>
         ))
       }
@@ -160,10 +187,12 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
   </section>
 
   <section class="mb-8">
-    <h2 class="mb-3 text-lg font-bold">Findings</h2>
+    <h2 class="mb-3 text-lg font-bold">{adminChinese ? '检查结果' : 'Findings'}</h2>
     {report.findings.length === 0 ? (
       <p class="rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-        No issues found — your data is ready for a Shopify migration.
+        {adminChinese
+          ? '未发现问题 — 你的数据已可迁移至 Shopify。'
+          : 'No issues found — your data is ready for a Shopify migration.'}
       </p>
     ) : (
       <div class="space-y-5">
@@ -172,7 +201,17 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
             <details class="rounded-lg border border-gray-200 bg-white" open={sev === 'error' || undefined}>
               <summary class="flex cursor-pointer items-center justify-between px-4 py-3 text-sm">
                 <span class="font-medium">
-                  {sev === 'error' ? 'Must fix' : sev === 'warning' ? 'May affect migration' : 'Review manually'}
+                  {sev === 'error'
+                    ? adminChinese
+                      ? '必须修复'
+                      : 'Must fix'
+                    : sev === 'warning'
+                      ? adminChinese
+                        ? '可能影响迁移'
+                        : 'May affect migration'
+                      : adminChinese
+                        ? '需人工检查'
+                        : 'Review manually'}
                 </span>
                 <span class="text-xs text-gray-400">{bySeverity[sev].length}</span>
               </summary>
@@ -184,7 +223,7 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
                     </p>
                     {f.suggestion && (
                       <p class="mt-1 text-xs text-gray-500">
-                        <strong>Suggestion:</strong> {f.suggestion}
+                        <strong>{adminChinese ? '建议：' : 'Suggestion:'}</strong> {f.suggestion}
                       </p>
                     )}
                   </li>
@@ -198,18 +237,18 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
   </section>
 
   <section class="mb-8">
-    <h2 class="mb-3 text-lg font-bold">Export history</h2>
+    <h2 class="mb-3 text-lg font-bold">{adminChinese ? '导出记录' : 'Export history'}</h2>
     {jobs.length === 0 ? (
-      <p class="text-sm text-gray-500">No exports yet. Your first export will appear here.</p>
+      <p class="text-sm text-gray-500">{adminChinese ? '尚无导出记录。首次导出后将在此显示。' : 'No exports yet. Your first export will appear here.'}</p>
     ) : (
       <table class="w-full border-collapse text-sm">
         <thead>
           <tr class="border-b border-gray-200 text-left text-xs uppercase tracking-wider text-gray-400">
-            <th class="py-2 pr-4">When</th>
-            <th class="py-2 pr-4">Actor</th>
-            <th class="py-2 pr-4">Status</th>
-            <th class="py-2 pr-4">Files</th>
-            <th class="py-2">Size</th>
+            <th class="py-2 pr-4">{adminChinese ? '时间' : 'When'}</th>
+            <th class="py-2 pr-4">{adminChinese ? '操作人' : 'Actor'}</th>
+            <th class="py-2 pr-4">{adminChinese ? '状态' : 'Status'}</th>
+            <th class="py-2 pr-4">{adminChinese ? '文件' : 'Files'}</th>
+            <th class="py-2">{adminChinese ? '大小' : 'Size'}</th>
           </tr>
         </thead>
         <tbody>
@@ -250,6 +289,10 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
       error?: string;
     }
 
+    // The layout sets <html lang>, so the script reads the active interface
+    // language from there instead of serialising a second copy into the markup.
+    const zh = document.documentElement.lang === 'zh-CN';
+
     const exportBtn = document.getElementById('export-btn') as HTMLButtonElement | null;
     const flash = document.getElementById('export-flash');
 
@@ -268,22 +311,32 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
     exportBtn?.addEventListener('click', async () => {
       const original = exportBtn.textContent;
       exportBtn.disabled = true;
-      exportBtn.textContent = 'Preparing…';
-      setFlash('info', 'Building the migration package… this can take a moment on large stores.');
+      exportBtn.textContent = zh ? '准备中…' : 'Preparing…';
+      setFlash(
+        'info',
+        zh
+          ? '正在生成迁移包…大型商店可能需要一些时间。'
+          : 'Building the migration package… this can take a moment on large stores.',
+      );
       try {
         const res = await fetch('/api/admin/shopify/export', { method: 'POST' });
         const body = (await res.json()) as ExportResponse;
         if (!res.ok || !body.downloadUrl) {
           throw new Error(body.error ?? `HTTP ${res.status}`);
         }
-        setFlash('ok', 'Migration package ready. ');
+        setFlash('ok', zh ? '迁移包已就绪。' : 'Migration package ready. ');
         const link = document.createElement('a');
         link.href = body.downloadUrl;
         link.className = 'font-medium underline';
-        link.textContent = 'Download ZIP (link valid ~15 min)';
+        link.textContent = zh ? '下载 ZIP（链接约 15 分钟内有效）' : 'Download ZIP (link valid ~15 min)';
         flash?.appendChild(link);
       } catch (err) {
-        setFlash('error', `Export failed: ${err instanceof Error ? err.message : String(err)}`);
+        setFlash(
+          'error',
+          zh
+            ? `导出失败：${err instanceof Error ? err.message : String(err)}`
+            : `Export failed: ${err instanceof Error ? err.message : String(err)}`,
+        );
       } finally {
         exportBtn.disabled = false;
         exportBtn.textContent = original;

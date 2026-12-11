@@ -6,14 +6,17 @@ import { uniqueCategorySlug } from '../../../features/categories/slug';
 import { CACHE_TAG } from '../../../features/cache/tags';
 import { invalidateCacheTags } from '../../../features/cache/purge';
 import { withAdminWarnings } from '../../../features/admin/notices';
+import { localeFromCookie, localized } from '../../../features/i18n/locale';
 
 export const prerender = false;
 
 const fail = (msg: string) => `/admin/categories/new?error=${encodeURIComponent(msg)}`;
 
 // POST /api/admin/categories — create a category, then redirect to the list.
-export const POST: APIRoute = async ({ request, redirect }) => {
+export const POST: APIRoute = async ({ request, redirect, cookies }) => {
   const form = await request.formData();
+  // The one message this route composes itself travels back in the redirect.
+  const tr = (en: string, zh: string) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
   const parsed = parseCategoryForm(form);
   if ('error' in parsed) return redirect(fail(parsed.error), 303);
 
@@ -22,7 +25,9 @@ export const POST: APIRoute = async ({ request, redirect }) => {
   let parentId: number | null = null;
   if (parsed.data.parentPublicId) {
     const parent = await getCategoryByPublicId(env.DB, parsed.data.parentPublicId);
-    if (!parent) return redirect(fail('That parent category no longer exists.'), 303);
+    if (!parent) {
+      return redirect(fail(tr('That parent category no longer exists.', '该父分类已不存在。')), 303);
+    }
     parentId = parent.id;
   }
 

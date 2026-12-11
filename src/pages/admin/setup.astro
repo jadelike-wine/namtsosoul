@@ -2,6 +2,7 @@
 export const prerender = false;
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../layouts/AdminLayout.astro';
+import { localeFromCookie } from '../../features/i18n/locale';
 import { getConfig } from '../../config';
 import { setSetting, getSetting, getStoreSettings } from '../../features/settings/db';
 import { normalizeTimeZone, allTimeZones } from '../../features/settings/timeZone';
@@ -17,6 +18,8 @@ import { withAdminWarnings } from '../../features/admin/notices';
 // exists the normal gate applies. A single form saves store basics + the admin
 // password, optionally seeds the demo catalog, then marks setup done. Payment
 // methods are configured later in Settings — not required to get running.
+const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+const tr = (en: string, cn: string) => zh ? cn : en;
 const cfg = getConfig();
 const SESSION_TTL = 7 * 24 * 3600; // 7 days (matches /admin/login)
 const MIN_PW = 8;
@@ -34,15 +37,15 @@ if (Astro.request.method === 'POST') {
   const behindAccess = !!Astro.locals.adminEmail;
 
   // Validate everything BEFORE persisting anything, so a bad field never half-saves.
-  if (!tz) timeZoneError = 'Enter a valid IANA time zone, such as UTC or America/New_York.';
-  if (pw && pw.length < MIN_PW) passwordError = `Password must be at least ${MIN_PW} characters.`;
+  if (!tz) timeZoneError = tr('Enter a valid IANA time zone, such as UTC or America/New_York.', '请输入有效的 IANA 时区，例如 UTC 或 America/New_York。');
+  if (pw && pw.length < MIN_PW) passwordError = tr(`Password must be at least ${MIN_PW} characters.`, `密码至少需要 ${MIN_PW} 个字符。`);
   // Finishing without any admin credential would strand the operator (the bootstrap
   // gate keeps bouncing /admin back here, and this page stays public). Require a
   // password — unless one's already set, Access fronts /admin, or this is local dev.
   const willHaveCredential = hasPasswordAlready || behindAccess || pw.length >= MIN_PW;
   if (!import.meta.env.DEV && !willHaveCredential && !passwordError) {
     passwordError =
-      'Set an admin password — without one the dashboard is unreachable and this page stays public.';
+      tr('Set an admin password — without one the dashboard is unreachable and this page stays public.', '请设置管理员密码，否则无法访问管理后台，且此页面仍可公开访问。');
   }
 
   if (!timeZoneError && !passwordError) {
@@ -98,21 +101,20 @@ const hasPassword = !!(await getSetting(env.DB, 'admin_password_hash'));
 const catalogEmpty = await catalogIsEmpty(env.DB);
 ---
 
-<AdminLayout title="Setup" active="dashboard">
+<AdminLayout title={tr("Setup", "设置")} active="dashboard">
   <div class="mx-auto max-w-2xl">
-    <h1 class="text-2xl font-bold">Set up your store</h1>
+    <h1 class="text-2xl font-bold">{tr('Set up your store', '设置商店')}</h1>
     <p class="mt-1 text-sm text-gray-500">
-      A few first-run settings — you can change them any time in Settings. This just gets
-      you running.
+      {tr('A few first-run settings — you can change them any time in Settings. This just gets you running.', '完成几项初始设置即可开始使用，之后可随时在设置中修改。')}
     </p>
 
     <form method="POST" class="mt-8 space-y-6">
       {/* ── Store basics ─────────────────────────────────────────────────────── */}
       <section class="rounded-lg border border-line bg-white p-5">
-        <h2 class="text-sm font-semibold uppercase tracking-widest text-gray-500">Store basics</h2>
+        <h2 class="text-sm font-semibold uppercase tracking-widest text-gray-500">{tr('Store basics', '商店基本信息')}</h2>
         <div class="mt-4 flex flex-wrap items-end gap-3">
           <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-            Store name
+            {tr('Store name', '商店名称')}
             <input
               type="text"
               name="store_name"
@@ -121,7 +123,7 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
             />
           </label>
           <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-            Store time zone
+            {tr('Store time zone', '商店时区')}
             <input
               type="text"
               name="time_zone"
@@ -130,7 +132,7 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
               list="tz-list"
               data-time-zone
               data-auto-detect={settings.timeZone ? 'false' : 'true'}
-              placeholder="Search e.g. America/New_York"
+              placeholder={tr('Search e.g. America/New_York', '搜索时区，例如 America/New_York')}
               class="w-64 rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal focus:border-brand focus:outline-none"
             />
             <datalist id="tz-list">
@@ -140,30 +142,27 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
         </div>
         {timeZoneError && <p class="mt-2 text-xs text-red-600">{timeZoneError}</p>}
         <p class="mt-3 text-xs text-gray-400">
-          Currency stays a build-time setting (it's wired through every price) — set
-          <code class="rounded bg-gray-100 px-1">currency</code> in
-          <code class="rounded bg-gray-100 px-1">src/config.ts</code>. Current:
-          {' '}{cfg.currency.toUpperCase()}.
+          {tr('Currency is a build-time setting. Current:', '货币为构建时配置。当前：')} {cfg.currency.toUpperCase()}.
+          {tr('Configure it in', '请在以下文件中配置：')} <code class="rounded bg-gray-100 px-1">src/store.config.ts</code>.
         </p>
       </section>
 
       {/* ── Admin password ───────────────────────────────────────────────────── */}
       <section class="rounded-lg border border-line bg-white p-5">
-        <h2 class="text-sm font-semibold uppercase tracking-widest text-gray-500">Admin password</h2>
+        <h2 class="text-sm font-semibold uppercase tracking-widest text-gray-500">{tr('Admin password', '管理员密码')}</h2>
         <p class="mt-1 text-sm text-gray-500">
-          Password for <code class="rounded bg-gray-100 px-1">/admin/login</code> — stored hashed
-          (PBKDF2), never plaintext.{' '}
-          {hasPassword ? 'A password is already set; leave blank to keep it.' : 'Required to finish.'}
-          {' '}Cloudflare Access is the recommended production auth; this is the simpler stopgap.
+          {tr('Password for', '登录密码：')} <code class="rounded bg-gray-100 px-1">/admin/login</code> — {tr('stored hashed (PBKDF2), never plaintext.', '使用 PBKDF2 哈希存储，不保存明文。')}{' '}
+          {hasPassword ? tr('A password is already set; leave blank to keep it.', '已设置密码；留空可保留原密码。') : tr('Required to finish.', '完成设置必须填写。')}
+          {' '}{tr('Cloudflare Access is the recommended production auth; this is the simpler stopgap.', '生产环境推荐使用 Cloudflare Access；此处提供简单的备用方式。')}
         </p>
         <label class="mt-4 flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-          {hasPassword ? 'New password (optional)' : 'New password'}
+          {hasPassword ? tr('New password (optional)', '新密码（选填）') : tr('New password', '新密码')}
           <input
             type="password"
             name="admin_password"
             autocomplete="new-password"
             minlength="8"
-            placeholder="at least 8 characters"
+            placeholder={tr('at least 8 characters', '至少 8 个字符')}
             class="w-64 rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal focus:border-brand focus:outline-none"
           />
         </label>
@@ -172,11 +171,9 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
 
       {/* ── Payments (configured later in Settings — not needed to get running) ─ */}
       <section class="rounded-lg border border-line bg-white p-5">
-        <h2 class="text-sm font-semibold uppercase tracking-widest text-gray-500">Payments</h2>
+        <h2 class="text-sm font-semibold uppercase tracking-widest text-gray-500">{tr('Payments', '支付方式')}</h2>
         <p class="mt-2 text-sm text-gray-500">
-          <strong>Demo</strong> checkout works right away. Set up real payment methods (card via
-          Stripe, Bitcoin Lightning, or OpenNode) whenever you're ready in
-          {' '}<strong>Settings → Payments</strong> — no need to do it now.
+          {tr('Demo checkout works right away. Set up real payment methods (Stripe, Bitcoin Lightning, or OpenNode) later in Settings → Payments.', '演示结账可立即使用。真实支付方式（Stripe、比特币闪电网络或 OpenNode）可稍后在“设置 → 支付方式”中配置。')}
         </p>
       </section>
 
@@ -189,8 +186,7 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
             class="mt-0.5 rounded border-gray-300 text-brand focus:ring-brand"
           />
           <span>
-            Load the <strong>demo catalog</strong> — 30 sample products across 6 categories,
-            to explore the storefront. Leave unchecked to start empty and add your own.
+            {tr('Load the demo catalog — 30 sample products across 6 categories, to explore the storefront. Leave unchecked to start empty and add your own.', '加载演示商品目录，包含 6 个分类和 30 件示例商品。取消勾选可从空目录开始，自行添加商品。')}
           </span>
         </label>
       )}
@@ -198,7 +194,7 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
         type="submit"
         class="w-fit rounded-md bg-brand px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-hover"
       >
-        Finish setup
+        {tr('Finish setup', '完成设置')}
       </button>
     </form>
   </div>
