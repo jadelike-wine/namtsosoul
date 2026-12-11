@@ -31,6 +31,9 @@
   // custom-domain config may enable this only alongside CANONICAL_ORIGIN and
   // workers_dev: false. cross_version_cache additionally requires a shared
   // CACHE_PURGE_SECRET so scripts/deploy.mjs can purge after every deploy.
+  // Turning this on also means setting vars.CACHE_ENABLED to "true" below — the
+  // Worker reads that var to decide whether content writes invalidate the cache,
+  // and scripts/deploy.mjs refuses to ship a version where the two disagree.
   "cache": { "enabled": false },
   "ratelimits": [
     {
@@ -64,7 +67,11 @@
   ],
   "vars": {
     "STORE_NAME": "My Shop",
-    "TIME_ZONE": "UTC"
+    "TIME_ZONE": "UTC",
+    // Must match "cache.enabled" above. "false" means the Worker never issues a
+    // cache purge (nothing is cached); "true" means every content write
+    // invalidates the storefront cache and reports when it could not.
+    "CACHE_ENABLED": "false"
     // Serve product images from an R2 custom domain (bypasses the Worker /images
     // route and unlocks on-demand delivery in Admin); connect a public custom
     // domain to the bucket first. See README.

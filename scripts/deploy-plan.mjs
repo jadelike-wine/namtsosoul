@@ -56,6 +56,30 @@ export function validateStamp({ raw, expectedTheme, skipBuild = false }) {
 }
 
 /**
+ * The cache flag gate: `cache.enabled` and the `CACHE_ENABLED` var must agree.
+ *
+ * The runtime cannot read the Wrangler config, so the Worker learns whether
+ * Workers Caching is on from the var. If the two disagree, one of two silent
+ * failures ships: caching on with the var off means content writes never
+ * invalidate the storefront (stale until the TTL), and caching off with the var
+ * on means every content write calls a purge plane that does not exist — which
+ * is how a committed product save answered with an HTTP 500. Both are invisible
+ * in code review of either file alone, so the deploy refuses.
+ */
+export function validateCacheFlag(config) {
+  const caching = config?.cache?.enabled === true;
+  const declared = config?.vars?.CACHE_ENABLED;
+  const expectsOn = declared === 'true';
+  if (caching === expectsOn) return { cacheEnabled: caching };
+  throw new Error(
+    `cache.enabled is ${caching} but vars.CACHE_ENABLED is ${JSON.stringify(declared)}. ` +
+      'Set vars.CACHE_ENABLED to "true" when cache.enabled is true, and "false" (or remove it) ' +
+      'when caching is off — see README → Caching. Shipping a mismatch either leaves the ' +
+      'storefront stale after an admin change or makes content writes purge a cache that does not exist.',
+  );
+}
+
+/**
  * Execute the plan against injected operations. This IS the step→side-effect
  * mapping — deploy.mjs supplies the real operations and adds nothing else, so
  * a test can run this exact function with spies and assert that a failing

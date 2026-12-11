@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { deployPlan, executeDeployPlan, validateStamp } from '../../scripts/deploy-plan.mjs';
+import {
+  deployPlan,
+  executeDeployPlan,
+  validateCacheFlag,
+  validateStamp,
+} from '../../scripts/deploy-plan.mjs';
 
 // The deploy ordering is a safety property: a failed or mis-selected build
 // must leave remote state untouched. deploy.mjs executes exactly what
@@ -155,6 +160,47 @@ describe('executeDeployPlan side effects', () => {
     const plain = spies();
     await executeDeployPlan({ skipBuild: true }, plain);
     expect(plain.purge).not.toHaveBeenCalled();
+  });
+});
+
+// The Worker cannot read `cache.enabled`; it reads the mirrored var. A version
+// shipped with the two disagreeing is silently broken in one of two ways, so the
+// deploy (and this suite) refuse it.
+describe('validateCacheFlag', () => {
+  it('accepts the shipped defaults: caching off, flag false', () => {
+    expect(validateCacheFlag({ cache: { enabled: false }, vars: { CACHE_ENABLED: 'false' } })).toEqual(
+      { cacheEnabled: false },
+    );
+  });
+
+  it('accepts caching on with the flag on', () => {
+    expect(validateCacheFlag({ cache: { enabled: true }, vars: { CACHE_ENABLED: 'true' } })).toEqual({
+      cacheEnabled: true,
+    });
+  });
+
+  it('accepts a config with no cache block and no flag', () => {
+    expect(validateCacheFlag({ vars: {} })).toEqual({ cacheEnabled: false });
+  });
+
+  it('rejects caching on with the flag off — writes would stop invalidating', () => {
+    expect(() =>
+      validateCacheFlag({ cache: { enabled: true }, vars: { CACHE_ENABLED: 'false' } }),
+    ).toThrow(/CACHE_ENABLED/);
+  });
+
+  it('rejects the flag on with caching off — writes would purge a cache that is not there', () => {
+    expect(() =>
+      validateCacheFlag({ cache: { enabled: false }, vars: { CACHE_ENABLED: 'true' } }),
+    ).toThrow(/cache\.enabled is false/);
+  });
+
+  it('pins the committed config to the defaults it documents', () => {
+    const config = readFileSync('wrangler.jsonc', 'utf8');
+    // Both knobs must be present and false: the flag is what stops an uncached
+    // instance from paying for purges it cannot ever need.
+    expect(config).toMatch(/"CACHE_ENABLED"\s*:\s*"false"/);
+    expect(config).toMatch(/"cache"\s*:\s*\{\s*"enabled"\s*:\s*false\s*\}/);
   });
 });
 

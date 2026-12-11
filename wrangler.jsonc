@@ -50,7 +50,8 @@
 	// so a request that bypasses the edge is rejected instead of trusted.
 	"vars": {
 		"CF_ACCESS_TEAM_DOMAIN": "https://fragrant-sky-292c.cloudflareaccess.com",
-		"CF_ACCESS_AUD": "c512b15b53b656bddc1c8e6bb63ea7146e4a6c803257a27fe5f07185f3f036f7"
+		"CF_ACCESS_AUD": "c512b15b53b656bddc1c8e6bb63ea7146e4a6c803257a27fe5f07185f3f036f7",
+		"CACHE_ENABLED": "false"
 	},
 	// Safe default for fresh workers.dev deployments. A rendered instance may
 	// enable Workers Caching only after it declares CANONICAL_ORIGIN and disables
@@ -60,6 +61,10 @@
 	"cache": {
 		"enabled": false
 	},
+	// Must match `cache.enabled` above, verbatim: the Worker reads THIS to decide
+	// whether content writes need to invalidate the cache, and `npm run deploy`
+	// refuses to ship a version where the two disagree. Turning caching on means
+	// setting both to true in the same commit (see README → Caching).
 	// Native Workers rate limiting. Namespace ids are account-scoped; keys also
 	// include the hostname so multiple stores can safely share these namespaces.
 	"ratelimits": [

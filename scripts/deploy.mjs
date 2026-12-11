@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { signDeployPurgeAuthorization } from '../src/features/cache/deployPurgeAuth.ts';
 import { resolveTheme } from './themes.mjs';
-import { executeDeployPlan } from './deploy-plan.mjs';
+import { executeDeployPlan, validateCacheFlag } from './deploy-plan.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const args = process.argv.slice(2);
@@ -63,6 +63,9 @@ function deploymentCacheConfig() {
     );
   }
   const config = JSON.parse(readFileSync(generatedConfigPath, 'utf8'));
+  // Before anything else reads this config: refuse a version whose cache flag
+  // disagrees with its own Wrangler config (see validateCacheFlag).
+  validateCacheFlag(config);
   const crossVersion = config.cache?.enabled === true &&
     config.cache?.cross_version_cache === true;
   if (!crossVersion) return { crossVersion: false };

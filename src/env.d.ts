@@ -103,6 +103,12 @@ declare namespace Cloudflare {
     // or rotating AUTH_SECRET. The deploy command accepts AUTH_SECRET as a
     // compatibility fallback.
     CACHE_PURGE_SECRET?: string;
+    // Mirrors `cache.enabled` from the deployment's Wrangler config. The runtime
+    // cannot read that file, so the deploy carries the value in here and
+    // scripts/deploy.mjs refuses to ship a version where the two disagree.
+    // 'true' = Workers Caching is on, so content writes must invalidate it;
+    // unset/anything else = the Worker skips purges entirely (nothing is cached).
+    CACHE_ENABLED?: string;
     // Key-encryption key (KEK) for the at-rest payment-key vault in D1
     // (src/features/secrets). REQUIRED to store/use any provider key — without it
     // the vault is dormant and the store runs demo-only. The KEK itself NEVER goes
