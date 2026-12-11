@@ -23,6 +23,9 @@ interface Props {
 
 const { model } = Astro.props;
 const link = 'text-xs font-semibold text-[color:var(--market-muted)] hover:text-gray-900';
+/* Interface language only: a template may read the locale cookie, never request
+   state. Attribute values cannot use <Localized>, so they read the cookie here. */
+const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
 ---
 
 {
@@ -59,7 +62,7 @@ const link = 'text-xs font-semibold text-[color:var(--market-muted)] hover:text-
     />
 
     <nav
-      aria-label="Store"
+      aria-label={zh ? '商店' : 'Store'}
       class="flex min-w-0 items-center gap-3 text-xs font-semibold text-[color:var(--market-muted)] sm:gap-4"
     >
       <StoreNav

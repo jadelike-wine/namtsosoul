@@ -5,6 +5,7 @@ import { parsePublicId } from '../../../../features/ids/publicId.ts';
 import { resolveAccessToken } from '../../../../features/orders/guestAccess.ts';
 import { getOrderByPublicId } from '../../../../features/orders/db.ts';
 import { getFileStorage } from '../../../../features/storage/index.ts';
+import { localeFromCookie, localized } from '../../../../features/i18n/locale.ts';
 
 export const prerender = false;
 
@@ -27,16 +28,18 @@ function contentDisposition(name: string): string {
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 }
 
-export const GET: APIRoute = async ({ params }) => {
+export const GET: APIRoute = async ({ params, cookies }) => {
+  const locale = localeFromCookie(cookies.get('locale')?.value);
+  const tr = (en: string, zh: string) => localized(locale, en, zh);
   const token = params.token;
   const itemPublicId = parsePublicId(params.itemPublicId, 'orderItem');
-  if (!token || !isAccessToken(token) || !itemPublicId) return new Response('Not found', { status: 404, headers: PRIVATE_HEADERS });
+  if (!token || !isAccessToken(token) || !itemPublicId) return new Response(tr('Not found', '未找到'), { status: 404, headers: PRIVATE_HEADERS });
   const access = await resolveAccessToken(env.DB, token);
-  if (!access) return new Response('Not found', { status: 404, headers: PRIVATE_HEADERS });
+  if (!access) return new Response(tr('Not found', '未找到'), { status: 404, headers: PRIVATE_HEADERS });
   const order = access ? await getOrderByPublicId(env.DB, access.order_public_id) : null;
-  if (!order) return new Response('Payment is not settled.', { status: 403, headers: PRIVATE_HEADERS });
+  if (!order) return new Response(tr('Payment is not settled.', '付款尚未完成。'), { status: 403, headers: PRIVATE_HEADERS });
   if (order.refunded_cents >= order.amount_total_cents) {
-    return new Response('Downloads are unavailable for a fully refunded order.', { status: 403, headers: PRIVATE_HEADERS });
+    return new Response(tr('Downloads are unavailable for a fully refunded order.', '订单已全额退款，无法下载。'), { status: 403, headers: PRIVATE_HEADERS });
   }
   const item = await env.DB
     .prepare(
@@ -46,9 +49,9 @@ export const GET: APIRoute = async ({ params }) => {
     )
     .bind(order.id, itemPublicId)
     .first<{ id: number; file_key: string; file_name: string | null; file_mime: string | null }>();
-  if (!item) return new Response('Not found', { status: 404, headers: PRIVATE_HEADERS });
+  if (!item) return new Response(tr('Not found', '未找到'), { status: 404, headers: PRIVATE_HEADERS });
   const stored = await getFileStorage().get(item.file_key);
-  if (!stored) return new Response('File unavailable', { status: 404, headers: PRIVATE_HEADERS });
+  if (!stored) return new Response(tr('File unavailable', '文件不可用'), { status: 404, headers: PRIVATE_HEADERS });
   await env.DB.prepare('UPDATE order_items SET downloads = downloads + 1 WHERE id = ?').bind(item.id).run();
   return new Response(stored.body, {
     headers: {

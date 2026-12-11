@@ -1,4 +1,5 @@
 ---
+import Localized from '../../features/storefront/controls/Localized.astro';
 import type { StorefrontShellModel } from '../../features/storefront/models';
 import StoreNav from '../../features/storefront/controls/StoreNav.astro';
 import StoreSearch from '../../features/storefront/controls/StoreSearch.astro';
@@ -19,6 +20,9 @@ interface Props {
 }
 
 const { model } = Astro.props;
+/* Interface language only: a template may read the locale cookie, never request
+   state. Attribute values cannot use <Localized>, so they read the cookie here. */
+const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
 ---
 
 {/* Announcement bar. Deliberately NOT fixed: the header below is sticky, so a
@@ -67,12 +71,12 @@ const { model } = Astro.props;
         shrink stops at this level and the row grows past the viewport —
         putting min-w-0 only on the links themselves is not enough. */}
     <nav
-      aria-label="Primary"
+      aria-label={zh ? '主导航' : 'Primary'}
       class="ml-auto flex min-w-0 items-center gap-4 text-xs uppercase tracking-widest text-muted sm:gap-6"
     >
       <StoreNav links={model.headerLinks} />
       {/* Search input is desktop-only; give mobile a link to the search page. */}
-      <a href={model.search.action} class="hover:text-brand sm:hidden">Search</a>
+      <a href={model.search.action} class="hover:text-brand sm:hidden"><Localized zh='搜索' en='Search' /></a>
       {model.cart.enabled && <StoreCartControl href={model.cart.href} />}
       {model.account.enabled && <StoreAccountControl href={model.account.href} />}
     </nav>

@@ -1,4 +1,5 @@
 ---
+import Localized from '../../features/storefront/controls/Localized.astro';
 import type { ProductDetailModel, ProductPurchaseModel } from '../../features/storefront/models';
 import ProductCard from './ProductCard.astro';
 import ProductGallery from '../../features/storefront/controls/ProductGallery.astro';
@@ -24,10 +25,13 @@ interface Props {
 }
 
 const { model, purchase } = Astro.props;
+/* Interface language only: a template may read the locale cookie, never request
+   state. Attribute values cannot use <Localized>, so they read the cookie here. */
+const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
 ---
 
-<nav aria-label="Breadcrumb" class="py-3 font-serif text-[11px] text-[color:var(--market-muted)]">
-  <a href={model.backHref} class="hover:text-brand">Shop</a>
+<nav aria-label={zh ? '面包屑' : 'Breadcrumb'} class="py-3 font-serif text-[11px] text-[color:var(--market-muted)]">
+  <a href={model.backHref} class="hover:text-brand"><Localized zh='商店' en='Shop' /></a>
   {model.categories.map((category) => (
     <>
       <span aria-hidden="true"> / </span>
@@ -58,12 +62,13 @@ const { model, purchase } = Astro.props;
     images={model.images}
     hero={model.heroImage}
     soldOut={model.soldOut}
+    soldOutLabel={zh ? '已售罄' : 'Sold out'}
     class="border border-line lg:order-1"
   />
 
   <aside class="border border-line p-4 lg:order-3 lg:sticky lg:top-16">
     <h1 class="text-[19px] font-extrabold leading-snug tracking-tight">{model.name}</h1>
-    {model.digitalDelivery && <p class="mt-2 text-xs font-bold uppercase tracking-wide text-brand">Digital download</p>}
+    {model.digitalDelivery && <p class="mt-2 text-xs font-bold uppercase tracking-wide text-brand"><Localized zh='数字下载' en='Digital download' /></p>}
     <p class="mt-1 font-serif text-[11px] uppercase text-[color:var(--market-muted)]">
       {model.id}
     </p>
@@ -74,7 +79,7 @@ const { model, purchase } = Astro.props;
       data-base={model.priceCents}
       data-currency={model.currency}
     >
-      {model.priceVaries && <span class="text-sm font-normal">from </span>}
+      {model.priceVaries && <span class="text-sm font-normal"><Localized zh='起价 ' en='from ' /></span>}
       {model.formattedPrice}
     </p>
 
@@ -85,7 +90,7 @@ const { model, purchase } = Astro.props;
           class="mt-2 inline-block px-2 py-1 text-[11px] font-bold uppercase tracking-wide"
           style="background:#fdf1e0;color:var(--market-stock-low)"
         >
-          Low stock
+          <Localized en="Low stock" zh="库存紧张" />
         </p>
       )
     }
@@ -95,7 +100,7 @@ const { model, purchase } = Astro.props;
           class="mt-2 inline-block px-2 py-1 text-[11px] font-bold uppercase tracking-wide"
           style="background:#e6f4ea;color:var(--market-stock-in)"
         >
-          In stock
+          <Localized en="In stock" zh="有货" />
         </p>
       )
     }
@@ -112,7 +117,7 @@ const { model, purchase } = Astro.props;
         <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
         <line x1="8.6" y1="13.5" x2="15.4" y2="17.5" /><line x1="15.4" y1="6.5" x2="8.6" y2="10.5" />
       </svg>
-      <span data-share-label>Share</span>
+      <span data-share-label><Localized zh='分享' en='Share' /></span>
     </button>
   </aside>
 
@@ -120,7 +125,7 @@ const { model, purchase } = Astro.props;
     model.descriptionHtml && (
       <section class="lg:order-2">
         <h2 class="mb-2 text-xs font-bold uppercase tracking-wider text-[color:var(--market-muted)]">
-          Details
+          <Localized en="Details" zh="商品详情" />
         </h2>
         <div class="markdown-content text-sm leading-relaxed" set:html={model.descriptionHtml} />
       </section>
@@ -134,7 +139,7 @@ const { model, purchase } = Astro.props;
   model.related.length > 0 && (
     <section class="mt-8 border-t border-line pt-6">
       <h2 class="mb-3 text-xs font-bold uppercase tracking-wider text-[color:var(--market-muted)]">
-        Related
+        <Localized en="Related" zh="相关推荐" />
       </h2>
       <ul class="-mx-4 grid grid-cols-2 gap-px border-y border-line bg-line sm:grid-cols-4">
         {model.related.map((card, i) => (

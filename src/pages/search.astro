@@ -1,4 +1,7 @@
 ---
+import { localeFromCookie as storeLocaleFromCookie } from '../features/i18n/locale';
+const storeChinese = storeLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
 import { getSearchProvider } from '../features/search';
@@ -63,11 +66,11 @@ const cards = products.map((product, i) =>
 const fillerCards = fillers.map((product) => buildProductCard(product, cardOptions));
 ---
 
-<Layout title={q ? `Search: ${q}` : 'Search'}>
+<Layout title={q ? (storeChinese ? `搜索：${q}` : `Search: ${q}`) : (storeChinese ? '搜索' : 'Search')}>
   <div class="mb-8">
-    <p class="text-xs uppercase tracking-[0.25em] text-muted">Search</p>
+    <p class="text-xs uppercase tracking-[0.25em] text-muted">{storeChinese ? '搜索' : 'Search'}</p>
     <h1 class="mt-2 font-serif text-4xl tracking-tight sm:text-5xl">
-      {q ? q : 'Find something'}
+      {q ? q : storeChinese ? '想找点什么？' : 'Find something'}
     </h1>
   </div>
 
@@ -76,8 +79,8 @@ const fillerCards = fillers.map((product) => buildProductCard(product, cardOptio
       type="search"
       name="q"
       value={q}
-      placeholder="Search products…"
-      aria-label="Search products"
+      placeholder={storeChinese ? '搜索商品…' : 'Search products…'}
+      aria-label={storeChinese ? '搜索商品' : 'Search products'}
       autofocus={!q}
       class="w-full border-0 border-b border-line bg-transparent px-1 py-2 text-base transition-colors focus:border-brand focus:outline-none"
     />
@@ -87,12 +90,27 @@ const fillerCards = fillers.map((product) => buildProductCard(product, cardOptio
     q &&
       (autoCorrected ? (
         <p class="mb-8 text-sm text-muted">
-          No matches for “{q}” — showing results for{' '}
-          <strong class="font-medium text-ink">{suggestion}</strong>.
+          {
+            storeChinese ? (
+              <span>
+                “{q}”没有匹配结果，以下为
+                <strong class="font-medium text-ink">{suggestion}</strong>的结果。
+              </span>
+            ) : (
+              <span>
+                No matches for “{q}” — showing results for{' '}
+                <strong class="font-medium text-ink">{suggestion}</strong>.
+              </span>
+            )
+          }
         </p>
       ) : products.length > 0 ? (
         <p class="mb-8 text-xs uppercase tracking-widest text-muted">
-          {total} result{total === 1 ? '' : 's'} for “{q}”
+          {
+            storeChinese
+              ? `“${q}”共 ${total} 个结果`
+              : `${total} result${total === 1 ? '' : 's'} for “${q}”`
+          }
         </p>
       ) : null)
   }
@@ -111,7 +129,7 @@ const fillerCards = fillers.map((product) => buildProductCard(product, cardOptio
     fillers.length > 0 && (
       <>
         <p class="mb-8 mt-16 text-xs uppercase tracking-widest text-muted">
-          More from these categories
+          {storeChinese ? '这些分类中的更多商品' : 'More from these categories'}
         </p>
         <ul class="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-3">
           {fillerCards.map((card, i) => (
@@ -124,7 +142,9 @@ const fillerCards = fillers.map((product) => buildProductCard(product, cardOptio
 
   {
     q && products.length === 0 && (
-      <p class="text-muted">No products match “{q}”. Try a different word.</p>
+      <p class="text-muted">
+        {storeChinese ? `没有商品匹配“${q}”，换个词试试。` : `No products match “${q}”. Try a different word.`}
+      </p>
     )
   }
 

@@ -1,6 +1,10 @@
 ---
 export const prerender = false;
 import Layout from '../layouts/Layout.astro';
+import { localeFromCookie } from '../features/i18n/locale';
+
+const storeChinese = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+const tr = (en: string, cn: string) => (storeChinese ? cn : en);
 
 // Reached from the cart when a buyer taps a payment method that isn't configured
 // yet. It's owner-facing setup help — how to turn that rail on — so the store can
@@ -15,41 +19,80 @@ interface Guide {
 }
 const GUIDES: Record<string, Guide> = {
   stripe: {
-    title: 'Set up card payments (Stripe)',
-    intro: 'Accept Visa, Mastercard, Apple Pay and more via Stripe Checkout.',
+    title: tr('Set up card payments (Stripe)', '设置银行卡支付（Stripe）'),
+    intro: tr(
+      'Accept Visa, Mastercard, Apple Pay and more via Stripe Checkout.',
+      '通过 Stripe Checkout 接受 Visa、Mastercard、Apple Pay 等支付方式。',
+    ),
     steps: [
-      'Create a Stripe account and grab your Secret key from dashboard.stripe.com/apikeys.',
-      'Paste it in Admin → Settings → Payment keys (Stripe secret key). It’s stored encrypted in your database.',
-      `Add a webhook endpoint in Stripe pointing at ${origin}/api/webhook/stripe (events: checkout.session.completed, checkout.session.async_payment_succeeded, and charge.refunded — the last one syncs refunds you make in the Stripe Dashboard back to your orders).`,
-      'Paste the signing secret it gives you into Payment keys (Stripe webhook signing secret). The card button goes live automatically.',
+      tr(
+        'Create a Stripe account and grab your Secret key from dashboard.stripe.com/apikeys.',
+        '创建 Stripe 账户，并在 dashboard.stripe.com/apikeys 获取 Secret key。',
+      ),
+      tr(
+        'Paste it in Admin → Settings → Payment keys (Stripe secret key). It’s stored encrypted in your database.',
+        '将其粘贴到 管理后台 → 设置 → 支付密钥（Stripe secret key）。密钥会加密存储在你的数据库中。',
+      ),
+      tr(
+        `Add a webhook endpoint in Stripe pointing at ${origin}/api/webhook/stripe (events: checkout.session.completed, checkout.session.async_payment_succeeded, and charge.refunded — the last one syncs refunds you make in the Stripe Dashboard back to your orders).`,
+        `在 Stripe 中添加一个指向 ${origin}/api/webhook/stripe 的 webhook 端点（事件：checkout.session.completed、checkout.session.async_payment_succeeded 以及 charge.refunded — 最后一项会把你在 Stripe Dashboard 中发起的退款同步回你的订单）。`,
+      ),
+      tr(
+        'Paste the signing secret it gives you into Payment keys (Stripe webhook signing secret). The card button goes live automatically.',
+        '将其提供的签名密钥粘贴到 支付密钥（Stripe webhook signing secret）。银行卡支付按钮会自动上线。',
+      ),
     ],
   },
   lightning: {
-    title: 'Set up Lightning payments',
-    intro: 'Take instant Bitcoin Lightning payments from any wallet.',
+    title: tr('Set up Lightning payments', '设置闪电网络支付'),
+    intro: tr(
+      'Take instant Bitcoin Lightning payments from any wallet.',
+      '接受来自任意钱包的比特币闪电网络即时支付。',
+    ),
     steps: [
-      'Stand up an LNbits instance (or a phoenixd node).',
-      'In Admin → Settings → Payments, set the default rail to Lightning and pick the node (LNbits or phoenixd).',
-      'Enter the node URL in Payment config, and the key (LNbits invoice/read key, or phoenixd password) in Payment keys. The Lightning button goes live automatically.',
+      tr(
+        'Stand up an LNbits instance (or a phoenixd node).',
+        '部署一个 LNbits 实例（或 phoenixd 节点）。',
+      ),
+      tr(
+        'In Admin → Settings → Payments, set the default rail to Lightning and pick the node (LNbits or phoenixd).',
+        '在 管理后台 → 设置 → 支付方式 中，将默认支付方式设为 闪电网络，并选择节点（LNbits 或 phoenixd）。',
+      ),
+      tr(
+        'Enter the node URL in Payment config, and the key (LNbits invoice/read key, or phoenixd password) in Payment keys. The Lightning button goes live automatically.',
+        '在 支付配置 中填写节点 URL，并在 支付密钥 中填写密钥（LNbits invoice/read key，或 phoenixd 密码）。闪电网络支付按钮会自动上线。',
+      ),
     ],
   },
   opennode: {
-    title: 'Set up Bitcoin payments (OpenNode)',
-    intro: 'Hosted on-chain + Lightning checkout via OpenNode.',
+    title: tr('Set up Bitcoin payments (OpenNode)', '设置比特币支付（OpenNode）'),
+    intro: tr(
+      'Hosted on-chain + Lightning checkout via OpenNode.',
+      '通过 OpenNode 提供托管式链上 + 闪电网络结账。',
+    ),
     steps: [
-      'Create an OpenNode account and an API key.',
-      'Paste it in Admin → Settings → Payment keys (OpenNode API key).',
-      `Point its webhook at ${origin}/api/webhook/opennode, and set the default rail to OpenNode in Settings → Payments.`,
+      tr('Create an OpenNode account and an API key.', '创建 OpenNode 账户并生成 API key。'),
+      tr(
+        'Paste it in Admin → Settings → Payment keys (OpenNode API key).',
+        '将其粘贴到 管理后台 → 设置 → 支付密钥（OpenNode API key）。',
+      ),
+      tr(
+        `Point its webhook at ${origin}/api/webhook/opennode, and set the default rail to OpenNode in Settings → Payments.`,
+        `将其 webhook 指向 ${origin}/api/webhook/opennode，并在 设置 → 支付方式 中将默认支付方式设为 OpenNode。`,
+      ),
     ],
   },
 };
 const guide = GUIDES[method] ?? null;
 ---
 
-<Layout title="Set up payments" description="How to enable a payment method.">
+<Layout
+  title={tr('Set up payments', '设置支付方式')}
+  description={tr('How to enable a payment method.', '如何启用一种支付方式。')}
+>
   <div class="mx-auto max-w-xl py-8">
     <a href="/cart" class="text-xs uppercase tracking-widest text-faint hover:text-brand">
-      &larr; Back to cart
+      &larr; {tr('Back to cart', '返回购物车')}
     </a>
 
     {
@@ -70,18 +113,31 @@ const guide = GUIDES[method] ?? null;
         </>
       ) : (
         <>
-          <h1 class="mt-4 font-serif text-3xl tracking-tight">Set up payments</h1>
+          <h1 class="mt-4 font-serif text-3xl tracking-tight">{tr('Set up payments', '设置支付方式')}</h1>
           <p class="mt-3 text-muted">
-            This payment method isn't configured yet. Add a real rail (card or Lightning)
-            in Admin → Settings → Payments, or keep using the Demo checkout to try the store.
+            {tr(
+              "This payment method isn't configured yet. Add a real rail (card or Lightning) in Admin → Settings → Payments, or keep using the Demo checkout to try the store.",
+              '此支付方式尚未配置。请在 管理后台 → 设置 → 支付方式 中添加一种真实支付方式（银行卡或闪电网络），或继续使用演示结账体验店铺。',
+            )}
           </p>
         </>
       )
     }
 
     <div class="mt-8 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-      In the meantime, <strong class="font-semibold">Demo checkout</strong> works right now — it
-      places a real, demo-tagged order so you can see the full flow without charging anyone.
+      {
+        storeChinese ? (
+          <span>
+            在此期间，<strong class="font-semibold">演示结账</strong>可直接使用 — 它会生成一笔
+            带 demo 标记的真实订单，让你在不向任何人收款的情况下查看完整流程。
+          </span>
+        ) : (
+          <span>
+            In the meantime, <strong class="font-semibold">Demo checkout</strong> works right now — it
+            places a real, demo-tagged order so you can see the full flow without charging anyone.
+          </span>
+        )
+      }
     </div>
   </div>
 </Layout>

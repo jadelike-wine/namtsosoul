@@ -1,4 +1,7 @@
 ---
+import { localeFromCookie as storeLocaleFromCookie } from '../../features/i18n/locale';
+const storeChinese = storeLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import { formatPrice, getConfig } from '../../config';
@@ -23,7 +26,7 @@ if (token && isAccessToken(token)) {
 } else if (token && isLegacyPublicId(token)) {
   order = await getOrderByPublicId(env.DB, token);
 } else if (token) {
-  return new Response('Not found', { status: 404 });
+  return new Response(storeChinese ? '未找到' : 'Not found', { status: 404 });
 }
 
 // This page carries a capability URL: never cache it, never leak it in referrers.
@@ -45,10 +48,10 @@ const orderRef = order
 
 // Human label for the rail the order was paid on (NULL = legacy, hidden).
 const PAYMENT_LABELS: Record<string, string> = {
-  stripe: 'Card',
-  lightning: 'Lightning',
-  opennode: 'Bitcoin',
-  demo: 'Demo (no charge)',
+  stripe: storeChinese ? '银行卡' : 'Card',
+  lightning: storeChinese ? '闪电网络' : 'Lightning',
+  opennode: storeChinese ? '比特币' : 'Bitcoin',
+  demo: storeChinese ? '演示（不扣款）' : 'Demo (no charge)',
 };
 const paymentLabel = order?.payment_method ? PAYMENT_LABELS[order.payment_method] ?? null : null;
 // Tracking is read straight off the order (set when the merchant marks it
@@ -59,23 +62,37 @@ const trackUrl = order ? trackingUrl(order.tracking_carrier, order.tracking_numb
 const shopHref = catalogPath(Astro.locals.settings?.homePage);
 ---
 
-<Layout title={order ? 'Order confirmed' : 'Confirming your order'}>
+<Layout
+  title={order
+    ? storeChinese
+      ? '订单已确认'
+      : 'Order confirmed'
+    : storeChinese
+      ? '正在确认您的订单'
+      : 'Confirming your order'}
+>
   {
     order ? (
       <Fragment>
-        <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">Thank you! Your order is confirmed.</h1>
+        <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">
+          {storeChinese ? '谢谢！您的订单已确认。' : 'Thank you! Your order is confirmed.'}
+        </h1>
         <p class="mb-6 text-sm text-muted">
-          Order #{orderRef}
-          {order.email && <Fragment> · a receipt is on its way to {order.email}</Fragment>}
+          {storeChinese ? '订单号' : 'Order #'}{orderRef}
+          {order.email && (
+            <Fragment>
+              {storeChinese ? ' · 收据正在发送至 ' : ' · a receipt is on its way to '}{order.email}
+            </Fragment>
+          )}
         </p>
 
         <div class="overflow-hidden rounded-lg border border-line bg-surface">
           <table class="w-full text-left text-sm">
             <thead class="bg-surface text-muted">
               <tr>
-                <th class="px-4 py-2 font-medium">Item</th>
-                <th class="px-4 py-2 font-medium">Qty</th>
-                <th class="px-4 py-2 font-medium">Total</th>
+                <th class="px-4 py-2 font-medium">{storeChinese ? '商品' : 'Item'}</th>
+                <th class="px-4 py-2 font-medium">{storeChinese ? '数量' : 'Qty'}</th>
+                <th class="px-4 py-2 font-medium">{storeChinese ? '总计' : 'Total'}</th>
               </tr>
             </thead>
             <tbody>
@@ -93,11 +110,11 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
         </div>
 
         <p class="mt-4 text-lg font-semibold">
-          Total: {formatPrice(order.amount_total_cents, order.currency)}
+          {storeChinese ? '总计' : 'Total'}：{formatPrice(order.amount_total_cents, order.currency)}
         </p>
         {items.some((item) => item.file_key) && isAccessToken(token) && (
           <section class="mt-8 rounded-lg border border-line bg-surface p-5">
-            <h2 class="font-serif text-2xl">Downloads</h2>
+            <h2 class="font-serif text-2xl">{storeChinese ? '下载' : 'Downloads'}</h2>
             <ul class="mt-3 space-y-3">
               {items.filter((item) => item.file_key && item.public_id).map((item) => (
                 <li class="flex flex-wrap items-center justify-between gap-3">
@@ -109,12 +126,12 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
                     )}
                   </span>
                   {order.refunded_cents >= order.amount_total_cents ? (
-                    <span class="text-sm text-muted">Unavailable after refund</span>
+                    <span class="text-sm text-muted">{storeChinese ? '退款后不可下载' : 'Unavailable after refund'}</span>
                   ) : (
                     <a
                       href={`/order/${token}/download/${item.public_id}`}
                       class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-hover"
-                    >Download</a>
+                    >{storeChinese ? '下载' : 'Download'}</a>
                   )}
                 </li>
               ))}
@@ -122,22 +139,31 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
           </section>
         )}
         {paymentLabel && (
-          <p class="mt-1 text-sm text-muted">Paid with {paymentLabel}</p>
+          <p class="mt-1 text-sm text-muted">
+            {storeChinese ? `使用${paymentLabel}支付` : `Paid with ${paymentLabel}`}
+          </p>
         )}
         {/* Amounts only — the internal note is for the merchant, not the buyer. */}
         {order.refunded_cents > 0 && (
           <p class="mt-2 text-sm text-muted">
             {order.refunded_cents >= order.amount_total_cents
-              ? `Refunded ${formatPrice(order.refunded_cents, order.currency)}.`
-              : `Refunded ${formatPrice(order.refunded_cents, order.currency)} — ${formatPrice(
-                  order.amount_total_cents - order.refunded_cents,
-                  order.currency,
-                )} still paid.`}
+              ? storeChinese
+                ? `已退款 ${formatPrice(order.refunded_cents, order.currency)}。`
+                : `Refunded ${formatPrice(order.refunded_cents, order.currency)}.`
+              : storeChinese
+                ? `已退款 ${formatPrice(order.refunded_cents, order.currency)}，仍有 ${formatPrice(
+                    order.amount_total_cents - order.refunded_cents,
+                    order.currency,
+                  )} 已支付。`
+                : `Refunded ${formatPrice(order.refunded_cents, order.currency)} — ${formatPrice(
+                    order.amount_total_cents - order.refunded_cents,
+                    order.currency,
+                  )} still paid.`}
           </p>
         )}
         {order.tracking_number && (
           <section class="mt-8 rounded-lg border border-line bg-white p-4">
-            <h2 class="font-serif text-lg">Shipping</h2>
+            <h2 class="font-serif text-lg">{storeChinese ? '配送' : 'Shipping'}</h2>
             <p class="mt-1 text-sm text-muted">
               {carrierName(order.tracking_carrier)} ·{' '}
               <span class="tabular-nums">{order.tracking_number}</span>
@@ -149,27 +175,32 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
                 rel="noopener"
                 class="mt-2 inline-block text-accent hover:underline"
               >
-                Track your package
+                {storeChinese ? '跟踪包裹' : 'Track your package'}
               </a>
             ) : (
               <p class="mt-2 text-sm text-muted">
-                Use the number above on the carrier's website to follow this shipment.
+                {storeChinese
+                  ? '请使用上方单号在承运商网站上查询物流进度。'
+                  : "Use the number above on the carrier's website to follow this shipment."}
               </p>
             )}
           </section>
         )}
         <a href={shopHref} class="mt-6 inline-block text-accent hover:underline">
-          &larr; Continue shopping
+          &larr; {storeChinese ? '继续购物' : 'Continue shopping'}
         </a>
       </Fragment>
     ) : (
       <Fragment>
         {/* Order not recorded yet — poll until the webhook lands (no JS). */}
         <meta http-equiv="refresh" content="3" />
-        <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">Confirming your order…</h1>
+        <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">
+          {storeChinese ? '正在确认您的订单…' : 'Confirming your order…'}
+        </h1>
         <p class="text-muted">
-          Your payment went through and we're recording your order. This page
-          refreshes automatically — it usually takes just a few seconds.
+          {storeChinese
+            ? '您的付款已完成，我们正在记录订单。此页面会自动刷新，通常只需几秒钟。'
+            : "Your payment went through and we're recording your order. This page refreshes automatically — it usually takes just a few seconds."}
         </p>
       </Fragment>
     )

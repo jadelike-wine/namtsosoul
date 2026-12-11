@@ -1,5 +1,6 @@
 ---
 import type { CatalogPageModel } from '../../features/storefront/models';
+import Localized from '../../features/storefront/controls/Localized.astro';
 import ProductCard from './ProductCard.astro';
 import CatalogSort from '../../features/storefront/controls/CatalogSort.astro';
 import CatalogPagination from '../../features/storefront/controls/CatalogPagination.astro';
@@ -21,6 +22,9 @@ interface Props {
 }
 
 const { model } = Astro.props;
+/* The result count and page counter are sentences with numbers in them, so they
+   are built here rather than wrapped in <Localized>, which takes plain strings. */
+const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
 const chip =
   'border border-line bg-paper px-2.5 py-1 text-[11px] font-semibold text-[color:var(--market-muted)] hover:border-gray-900 hover:text-gray-900';
 ---
@@ -38,8 +42,11 @@ const chip =
 <div class="flex flex-wrap items-baseline gap-3 py-4">
   <h1 class="text-[22px] font-extrabold tracking-tight">{model.heading}</h1>
   <p class="font-serif text-xs text-[color:var(--market-muted)]">
-    {model.products.length} shown
-    {model.pagination.totalPages > 1 && ` · page ${model.pagination.page}/${model.pagination.totalPages}`}
+    {zh ? `${model.products.length} 件商品` : `${model.products.length} shown`}
+    {model.pagination.totalPages > 1 &&
+      (zh
+        ? ` · 第 ${model.pagination.page}/${model.pagination.totalPages} 页`
+        : ` · page ${model.pagination.page}/${model.pagination.totalPages}`)}
   </p>
 </div>
 
@@ -48,7 +55,7 @@ const chip =
      announce itself rather than rendering a blank grid. */
   model.products.length === 0 && (
     <p role="status" class="border border-line bg-[color:var(--market-surface)] p-6 text-sm">
-      Nothing here yet. Check back shortly.
+      <Localized en="Nothing here yet. Check back shortly." zh="暂无商品，请稍后再来。" />
     </p>
   )
 }

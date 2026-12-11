@@ -1,4 +1,5 @@
 ---
+import Localized from '../../features/storefront/controls/Localized.astro';
 import type { StorefrontShellModel } from '../../features/storefront/models';
 import StoreNav from '../../features/storefront/controls/StoreNav.astro';
 import StoreSearch from '../../features/storefront/controls/StoreSearch.astro';
@@ -23,6 +24,9 @@ interface Props {
 const { model } = Astro.props;
 const small =
   'text-[10px] font-medium uppercase tracking-[0.24em] text-[color:var(--studio-muted)] hover:text-[color:var(--studio-bone)]';
+/* Interface language only: a template may read the locale cookie, never request
+   state. Attribute values cannot use <Localized>, so they read the cookie here. */
+const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
 ---
 
 {
@@ -51,13 +55,13 @@ const small =
       }
     </a>
 
-    <nav aria-label="Store" class="ml-auto flex min-w-0 items-center gap-6">
+    <nav aria-label={zh ? '商店' : 'Store'} class="ml-auto flex min-w-0 items-center gap-6">
       <StoreNav
         links={model.headerLinks}
         class={`hidden min-w-0 items-center gap-6 xl:flex ${small}`}
         disclosureClass={`relative order-last xl:hidden ${small}`}
       />
-      <a href={model.search.action} class={`${small} sm:hidden`}>Search</a>
+      <a href={model.search.action} class={`${small} sm:hidden`}><Localized zh='搜索' en='Search' /></a>
       {model.account.enabled && <StoreAccountControl href={model.account.href} class={small} />}
       {
         model.cart.enabled && (

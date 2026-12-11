@@ -1,5 +1,6 @@
 ---
 import type { CatalogPageModel } from '../../features/storefront/models';
+import Localized from '../../features/storefront/controls/Localized.astro';
 import ProductCard from './ProductCard.astro';
 import CatalogSort from '../../features/storefront/controls/CatalogSort.astro';
 import CatalogPagination from '../../features/storefront/controls/CatalogPagination.astro';
@@ -21,6 +22,9 @@ interface Props {
 }
 
 const { model } = Astro.props;
+/* Interface language only: a template may read the locale cookie, never request
+   state. Attribute values cannot use <Localized>, so they read the cookie here. */
+const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
 ---
 
 <header class="pb-10 pt-16">
@@ -33,7 +37,7 @@ const { model } = Astro.props;
 {
   model.categories.length > 0 && (
     <nav
-      aria-label="Categories"
+      aria-label={zh ? '分类' : 'Categories'}
       class="flex flex-wrap gap-x-8 gap-y-3 pb-7 text-[10px] font-medium uppercase tracking-[0.2em] text-[color:var(--studio-muted)]"
     >
       {model.categories.map((category) => (
@@ -53,7 +57,7 @@ const { model } = Astro.props;
 {
   model.products.length === 0 && (
     <p role="status" class="py-24 text-center font-serif text-3xl text-[color:var(--studio-muted)]">
-      Nothing on the wall yet.
+      <Localized en="Nothing on the wall yet." zh="暂无商品。" />
     </p>
   )
 }

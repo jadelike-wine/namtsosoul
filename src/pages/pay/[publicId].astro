@@ -1,4 +1,7 @@
 ---
+import { localeFromCookie as storeLocaleFromCookie } from '../../features/i18n/locale';
+const storeChinese = storeLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 export const prerender = false;
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
@@ -29,7 +32,7 @@ if (guestParam && isAccessToken(guestParam)) {
 } else if (guestParam && isLegacyPublicId(guestParam)) {
   orderPublicId = guestParam;
 }
-if (!orderPublicId) return new Response('Not found', { status: 404 });
+if (!orderPublicId) return new Response(storeChinese ? '未找到' : 'Not found', { status: 404 });
 
 // Capability URL: never cache, never leak in referrers.
 Astro.response.headers.set('cache-control', 'private, no-store');
@@ -43,7 +46,7 @@ if (await getOrderByPublicId(env.DB, orderPublicId)) {
 }
 
 const pending = await getPendingByPublicId(env.DB, orderPublicId);
-if (!pending) return new Response('Not found', { status: 404 });
+if (!pending) return new Response(storeChinese ? '未找到' : 'Not found', { status: 404 });
 
 const isDemo = pending.backend === 'demo';
 const isLightning = pending.backend === 'lnbits' || pending.backend === 'phoenixd';
@@ -101,8 +104,8 @@ const description = isDemo
 <Layout title={title} description={description}>
   {isDemo && payExpired && (
     <Fragment>
-      <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">Checkout expired</h1>
-      <p class="text-muted">This demo checkout has expired. Please start a new one.</p>
+      <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">{storeChinese ? '结账已过期' : 'Checkout expired'}</h1>
+      <p class="text-muted">{storeChinese ? '此次演示结账已过期，请重新开始。' : 'This demo checkout has expired. Please start a new one.'}</p>
     </Fragment>
   )}
   {isDemo && !payExpired && <DemoCheckout pending={pending} declined={declined} />}

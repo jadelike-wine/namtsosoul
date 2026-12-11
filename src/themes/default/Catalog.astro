@@ -1,5 +1,6 @@
 ---
 import type { CatalogPageModel } from '../../features/storefront/models';
+import Localized from '../../features/storefront/controls/Localized.astro';
 import ProductCard from './ProductCard.astro';
 import CatalogSort from '../../features/storefront/controls/CatalogSort.astro';
 import CatalogPagination from '../../features/storefront/controls/CatalogPagination.astro';
@@ -52,7 +53,7 @@ const { model } = Astro.props;
      grid. Reword it freely; keep the role and keep it non-empty. */
   model.products.length === 0 && (
     <p role="status" class="text-muted">
-      No products yet.
+      <Localized en="No products yet." zh="暂无商品。" />
     </p>
   )
 }

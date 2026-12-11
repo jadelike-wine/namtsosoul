@@ -1,4 +1,6 @@
 ---
+import { localeFromCookie as notFoundLocaleFromCookie } from '../../features/i18n/locale';
+const notFoundChinese = notFoundLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import ContentPage from '#theme/ContentPage.astro';
@@ -17,7 +19,7 @@ if (!page) {
   // Middleware only stores 200s in the shared cache, so no-store is about caches
   // we do NOT control: 404 is heuristically cacheable, and a browser or proxy
   // holding one would keep serving it after the page goes live.
-  return new Response('Not found', {
+  return new Response(notFoundChinese ? '未找到' : 'Not found', {
     status: 404,
     headers: { 'cache-control': 'no-store' },
   });

@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import ProductList from '../../features/products/ProductList.astro';
 import { publicOrigin } from '../../features/http/origin';
+import { localeFromCookie } from '../../features/i18n/locale';
 
 /**
  * The catalog's own URL.
@@ -15,12 +16,13 @@ import { publicOrigin } from '../../features/http/origin';
  * When `/` IS the catalog the two render the same thing, so this one canonicals
  * to `/` rather than competing with it for the same content.
  */
+const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
 const homeIsOverridden = !!Astro.locals.settings?.homePage;
 const canonical = homeIsOverridden
   ? undefined
   : new URL('/', publicOrigin(Astro.url.origin, env.CANONICAL_ORIGIN)).href;
 ---
 
-<Layout title="All products" canonical={canonical}>
+<Layout title={locale === 'zh-CN' ? '全部商品' : 'All products'} canonical={canonical}>
   <ProductList />
 </Layout>
