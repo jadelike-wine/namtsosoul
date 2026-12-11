@@ -79,3 +79,9 @@ describe('admin write warnings', () => {
     }
   });
 });
+
+it('renders committed-write warnings in Chinese without changing their meaning', () => {
+  const [warning] = adminWarnings('?warn=created-without-file', 'zh-CN');
+  expect(warning.title).toBe('商品已创建，但下载文件未保存');
+  expect(warning.detail.join('')).toContain('不要重复创建');
+});

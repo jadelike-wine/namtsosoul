@@ -62,3 +62,8 @@ it('returns a non-cacheable 429 with retry guidance', async () => {
 it('keeps catalog search 429s readable cross-origin', () => {
   expect(rateLimitedResponse('/api/products').headers.get('access-control-allow-origin')).toBe('*');
 });
+
+it('localizes browser rate-limit errors while preserving the API contract', async () => {
+  expect(await rateLimitedResponse('/admin/login', 'zh-CN').text()).toBe('请求过多，请稍后重试。');
+  expect(await rateLimitedResponse('/api/checkout', 'zh-CN').json()).toEqual({ error: 'Too many requests. Try again shortly.' });
+});

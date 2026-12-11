@@ -86,6 +86,41 @@ const WARNINGS: Record<AdminWarningCode, AdminWarning> = {
   },
 };
 
+const ZH_WARNINGS: Record<AdminWarningCode, AdminWarning> = {
+  'cache-not-refreshed': {
+    title: '已保存，但商店缓存未清除',
+    detail: [
+      '更改已保存到数据库，没有回滚。',
+      '商店缓存清除失败，顾客可能在最多 10 分钟内继续看到旧版本。',
+      '不要重复保存来解决此问题，请刷新页面。如果十分钟后商店仍未更新，请报告 Worker 日志中的 workers_cache_purge_failed。',
+    ],
+  },
+  'created-without-file': {
+    title: '商品已创建，但下载文件未保存',
+    detail: ['商品记录已创建并显示在列表中。文件上传失败，商品尚无交付文件。', '请打开商品重新上传文件，不要重复创建商品。'],
+  },
+  'created-without-image': {
+    title: '商品已创建，但主图未设置',
+    detail: ['商品和图片均已保存，图片位于媒体库且已关联此商品。', '设置主图失败，商店可能显示无图商品。', '请打开商品重新选择图片，不要重复创建商品。'],
+  },
+  'created-without-categories': {
+    title: '商品已创建，但分类未保存',
+    detail: ['商品记录已创建并显示在列表中。分类保存失败，商品可能不会出现在所选分类中。', '请打开商品重新保存分类，不要重复创建商品。'],
+  },
+  'saved-without-categories': {
+    title: '商品已保存，但分类未保存',
+    detail: ['其他更改已保存。分类保存失败，商品可能不会出现在所选分类中。', '请在此页面重新保存分类，无需重新填写其他内容。'],
+  },
+  'saved-without-image': {
+    title: '商品已保存，但主图未更新',
+    detail: ['其他更改已保存。新图片已进入媒体库，但未能设为此商品的主图。', '请刷新页面并从媒体库重新选择图片，无需重新填写其他内容。'],
+  },
+  'saved-without-file': {
+    title: '商品已保存，但下载文件未保存',
+    detail: ['其他更改已保存。此商品的文件上传失败。', '请在此页面重新上传文件，无需重新填写其他内容。'],
+  },
+};
+
 const CODES = Object.keys(WARNINGS) as AdminWarningCode[];
 
 const isCode = (value: string): value is AdminWarningCode =>
@@ -108,8 +143,8 @@ export function parseAdminWarnings(params: URLSearchParams | string): AdminWarni
 }
 
 /** Resolve codes to display copy, in a stable order. */
-export function adminWarnings(params: URLSearchParams | string): AdminWarning[] {
-  return parseAdminWarnings(params).map((code) => WARNINGS[code]);
+export function adminWarnings(params: URLSearchParams | string, locale: 'en' | 'zh-CN' = 'en'): AdminWarning[] {
+  return parseAdminWarnings(params).map((code) => locale === 'zh-CN' ? ZH_WARNINGS[code] : WARNINGS[code]);
 }
 
 /**

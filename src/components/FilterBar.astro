@@ -1,4 +1,6 @@
 ---
+import { localeFromCookie } from '../features/i18n/locale';
+const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 // Admin list filter bar.
 //
 // A plain GET form: the browser turns the controls into the query string the
@@ -45,7 +47,7 @@ const { action, selects, search, hidden = {}, active, count, noun = 'result' } =
   {
     search && (
       <label class="flex flex-col gap-1">
-        <span class="text-xs uppercase tracking-widest text-faint">Search</span>
+        <span class="text-xs uppercase tracking-widest text-faint">{zh ? '搜索' : 'Search'}</span>
         <input
           type="search"
           name={search.name}
@@ -81,7 +83,7 @@ const { action, selects, search, hidden = {}, active, count, noun = 'result' } =
     type="submit"
     class="rounded-md border border-line px-4 py-1.5 text-xs font-medium uppercase tracking-wider text-muted hover:border-brand hover:text-brand"
   >
-    Apply
+    {zh ? '应用' : 'Apply'}
   </button>
 
   {
@@ -90,16 +92,18 @@ const { action, selects, search, hidden = {}, active, count, noun = 'result' } =
         href={action}
         class="py-1.5 text-xs uppercase tracking-widest text-faint hover:text-brand"
       >
-        Clear
+        {zh ? '清除' : 'Clear'}
       </a>
     )
   }
 
   {
+    /* "<n> <noun>s": the caller owns the noun's wording (admin pages pass a
+       localized noun), so the Chinese branch only drops the plural suffix —
+       otherwise "<n> 条结果s" would render verbatim. */
     active && count !== undefined && (
       <span class="py-1.5 text-xs text-muted">
-        {count} {noun}
-        {count === 1 ? '' : 's'}
+        {zh ? `${count} ${noun}` : `${count} ${noun}${count === 1 ? '' : 's'}`}
       </span>
     )
   }

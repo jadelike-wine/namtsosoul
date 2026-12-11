@@ -1,6 +1,7 @@
 ---
 import { formatPrice } from '../config';
 import type { DailyTotal } from '../features/orders/db';
+import { localeFromCookie } from '../features/i18n/locale';
 
 interface Props {
   data: DailyTotal[];
@@ -17,15 +18,18 @@ const max = Math.max(1, ...data.map((d) => d.total_cents));
 const total = data.reduce((s, d) => s + d.total_cents, 0);
 const orders = data.reduce((s, d) => s + d.orders, 0);
 const md = (day: string) => day.slice(5); // MM-DD
+// Labels only: the amounts and day keys are data.
+const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 ---
 
 <div>
   <div class="mb-3 flex items-baseline justify-between">
     <h2 class="text-xs uppercase tracking-widest text-faint">
-      Revenue &middot; last {data.length} days
+      {zh ? `收入 · 最近 ${data.length} 天` : <>Revenue &middot; last {data.length} days</>}
     </h2>
     <span class="text-xs text-faint">
-      {formatPrice(total)} &middot; {orders} {orders === 1 ? 'order' : 'orders'}
+      {formatPrice(total)} &middot;
+      {zh ? `${orders} 笔订单` : <>{orders} {orders === 1 ? 'order' : 'orders'}</>}
     </span>
   </div>
 
@@ -34,14 +38,14 @@ const md = (day: string) => day.slice(5); // MM-DD
     preserveAspectRatio="none"
     class="h-40 w-full"
     role="img"
-    aria-label={`Daily revenue for the last ${data.length} days`}
+    aria-label={zh ? `最近 ${data.length} 天的每日收入` : `Daily revenue for the last ${data.length} days`}
   >
     {
       data.map((d, i) => {
         const h = (d.total_cents / max) * H;
         return (
           <rect x={i + 0.12} y={H - h} width={0.76} height={h} class="fill-brand">
-            <title>{`${d.day}: ${formatPrice(d.total_cents)} · ${d.orders} ${d.orders === 1 ? 'order' : 'orders'}`}</title>
+            <title>{`${d.day}: ${formatPrice(d.total_cents)} · ${d.orders} ${zh ? '笔订单' : d.orders === 1 ? 'order' : 'orders'}`}</title>
           </rect>
         );
       })

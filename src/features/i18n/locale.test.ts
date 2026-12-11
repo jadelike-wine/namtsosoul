@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { localeFromCookie, translate } from './locale';
+
+describe('interface language', () => {
+  it('defaults to English and accepts only supported cookie values', () => {
+    expect(localeFromCookie(undefined)).toBe('en');
+    expect(localeFromCookie('zh-CN')).toBe('zh-CN');
+    expect(localeFromCookie('invalid')).toBe('en');
+  });
+  it('translates interface labels without changing merchant content', () => {
+    expect(translate('zh-CN', 'Dashboard')).toBe('仪表盘');
+    expect(translate('en', 'Dashboard')).toBe('Dashboard');
+  });
+});
+
+it('only redirects to a safe local path after changing language', async () => {
+  const { safeReturnPath } = await import('./locale');
+  expect(safeReturnPath('/checkout?method=demo')).toBe('/checkout?method=demo');
+  expect(safeReturnPath('//evil.example')).toBe('/');
+  expect(safeReturnPath('/\\evil.example')).toBe('/');
+  expect(safeReturnPath('https://evil.example')).toBe('/');
+});
+
+it('localizes known simulated-payment errors and preserves unknown messages', async () => {
+  const { paymentError } = await import('./locale');
+  expect(paymentError('zh-CN', 'A valid email is required.')).toBe('请输入有效的电子邮箱。');
+  expect(paymentError('en', 'A valid email is required.')).toBe('A valid email is required.');
+  expect(paymentError('zh-CN', 'unexpected error')).toBe('unexpected error');
+});
+
+it('localizes fixed product and category validation errors', async () => {
+  const { formError } = await import('./locale');
+  expect(formError('zh-CN', 'Name is required.')).toBe('请输入名称。');
+  expect(formError('zh-CN', 'Invalid parent category.')).toBe('父分类无效。');
+  expect(formError('zh-CN', 'Image must be 5 MB or smaller.')).toBe('图片大小不能超过 5 MB。');
+  expect(formError('en', 'Name is required.')).toBe('Name is required.');
+  expect(formError('zh-CN', 'Weight has too many decimal places for kg.')).toBe('重量的小数位数超过 kg 的允许精度。');
+  expect(formError('zh-CN', 'Title must be 120 characters or fewer.')).toBe('标题不能超过 120 个字符。');
+});
+
+it('localizes known order states while preserving unfamiliar states', async () => {
+  const { orderStatus } = await import('./locale');
+  expect(orderStatus('zh-CN', 'paid')).toBe('已支付');
+  expect(orderStatus('zh-CN', 'refunded')).toBe('已退款');
+  expect(orderStatus('en', 'paid')).toBe('paid');
+  expect(orderStatus('zh-CN', 'future')).toBe('future');
+});
+
+it('translates known shipping-label errors without changing provider details', async () => {
+  const { shippingError } = await import('./locale');
+  expect(shippingError('zh-CN', 'Shippo rejected the API token.')).toBe('Shippo 拒绝了 API 令牌。');
+  expect(shippingError('zh-CN', 'provider-specific detail')).toBe('provider-specific detail');
+});
+
+it('preserves unknown messages that match object prototype names', async () => {
+  const { formError, orderStatus, paymentError, shippingError } = await import('./locale');
+  for (const lookup of [formError, orderStatus, paymentError, shippingError]) {
+    expect(lookup('zh-CN', 'constructor')).toBe('constructor');
+  }
+});
+
+it('translates shipping configuration validation while preserving codes', async () => {
+  const { shippingConfigError } = await import('./locale');
+  expect(shippingConfigError('zh-CN', 'Add at least one weight band.')).toBe('请至少添加一个重量区间。');
+  expect(shippingConfigError('zh-CN', 'Enter a maximum weight.')).toBe('请输入最大重量。');
+  expect(shippingConfigError('zh-CN', 'At most 10 zones.')).toBe('最多允许 10 个配送区域。');
+  expect(shippingConfigError('en', 'Add at least one weight band.')).toBe('Add at least one weight band.');
+});
+
+it('translates the generated free-shipping label without changing merchant labels', async () => {
+  const { shippingOptionLabel } = await import('./locale');
+  expect(shippingOptionLabel('zh-CN', 'Free shipping', true)).toBe('免运费');
+  expect(shippingOptionLabel('zh-CN', 'Free shipping', false)).toBe('Free shipping');
+  expect(shippingOptionLabel('en', 'Free shipping', true)).toBe('Free shipping');
+});
+
+it('localizes variant-weight and gallery validation errors', async () => {
+  const { formError } = await import('./locale');
+  expect(formError('zh-CN', 'Variant 2: weight cannot be negative.')).toBe('规格 2：重量不能为负数。');
+  expect(formError('zh-CN', 'That image is already in this product’s gallery.')).toBe('该图片已在此商品的图片库中。');
+});

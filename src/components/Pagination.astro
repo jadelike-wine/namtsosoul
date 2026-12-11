@@ -1,4 +1,7 @@
 ---
+import { localeFromCookie } from '../features/i18n/locale';
+const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 interface Props {
   page: number;
   totalPages: number;
@@ -28,10 +31,10 @@ const linkCls = 'px-3 py-1.5 text-xs uppercase tracking-widest text-muted hover:
 
 {
   totalPages > 1 && (
-    <nav class="mt-14 flex items-center justify-center gap-1" aria-label="Pagination">
+    <nav class="mt-14 flex items-center justify-center gap-1" aria-label={zh ? '分页' : 'Pagination'}>
       {page > 1 && (
         <a href={hrefFor(page - 1)} class={linkCls} rel="prev">
-          Prev
+          {zh ? '上一页' : 'Prev'}
         </a>
       )}
       {items.map((it) =>
@@ -49,7 +52,7 @@ const linkCls = 'px-3 py-1.5 text-xs uppercase tracking-widest text-muted hover:
       )}
       {page < totalPages && (
         <a href={hrefFor(page + 1)} class={linkCls} rel="next">
-          Next
+          {zh ? '下一页' : 'Next'}
         </a>
       )}
     </nav>

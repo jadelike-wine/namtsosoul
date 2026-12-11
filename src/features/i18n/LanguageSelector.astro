@@ -1,0 +1,11 @@
+---
+import { localeFromCookie } from './locale';
+const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
+const returnTo = `${Astro.url.pathname}${Astro.url.search}`;
+---
+<form action="/api/locale" method="post" aria-label="Language / 语言" class="flex items-center gap-2 text-xs">
+  <input type="hidden" name="returnTo" value={returnTo} />
+  <button type="submit" name="locale" value="en" aria-pressed={locale === 'en'}>English</button>
+  <span aria-hidden="true">/</span>
+  <button type="submit" name="locale" value="zh-CN" aria-pressed={locale === 'zh-CN'}>简体中文</button>
+</form>
