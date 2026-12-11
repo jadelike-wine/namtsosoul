@@ -220,7 +220,9 @@ domain, set `CANONICAL_ORIGIN` to its exact HTTPS origin, disable the
 {
   "workers_dev": false,
   "vars": {
-    "CANONICAL_ORIGIN": "https://shop.example.com"
+    "CANONICAL_ORIGIN": "https://shop.example.com",
+    // Must mirror "cache.enabled" below — see "The cache flag" next.
+    "CACHE_ENABLED": "true"
   },
   "cache": {
     "enabled": true
@@ -232,11 +234,53 @@ domain, set `CANONICAL_ORIGIN` to its exact HTTPS origin, disable the
 sitemap, robots, and `llms.txt`; internal storefront links remain
 root-relative.
 
+### The cache flag
+
+`cache.enabled` is a Wrangler setting: the Worker cannot read it at runtime, so
+the same value is declared again as the `CACHE_ENABLED` var and the Worker reads
+*that* to decide whether a content write has a cache to invalidate. The two must
+always change together — `npm run deploy` refuses to ship a version where they
+disagree, because both mismatches fail silently:
+
+- caching on, flag off → Admin writes never invalidate the storefront, which
+  stays stale until the TTL expires;
+- caching off, flag on → every Admin write spends a purge call on a cache that
+  does not exist, and reports that it could not be cleared.
+
+Leave `CACHE_ENABLED` at `"false"` (the default, matching the default
+`cache.enabled: false`) and no purge work happens at all:
+
+```jsonc
+"cache": { "enabled": false },
+"vars": { "CACHE_ENABLED": "false" }
+```
+
 ### Invalidation
 
 Cacheable responses carry `shell`, `catalog`, and public
 `product:prod_…` tags. Low-frequency Admin changes purge the affected tags after
 their D1 write; a failed tag purge falls back to purging the entrypoint cache.
+
+A write is never reported as failed because the cache could not be cleared. By
+the time the purge runs, the product, page, or category row is already committed
+— turning that into an HTTP 500 told merchants a save had failed and invited a
+duplicate. Instead:
+
+- **Caching off** (`CACHE_ENABLED` not `"true"`): no purge is attempted. There is
+  nothing stored to invalidate.
+- **Purge succeeded**: the save redirects exactly as before.
+- **Purge failed** (both the tag purge and the whole-cache fallback): the save
+  still redirects, and the destination page says, in a `role="alert"` banner,
+  that the change is saved, that the storefront may keep showing the previous
+  version for up to the 10-minute TTL, and that the merchant must **not** submit
+  the form again. The failure is also logged as
+  `{"event":"workers_cache_purge_failed", …}` for operational follow-up.
+
+The same rule covers a create whose follow-up steps fail after the product row
+exists (its deliverable upload, its category selection, its main photo). Those
+are reported as *created, but X was not saved* — never as a complete success and
+never as a failure.
+
 Checkout reservations and releases purge only when the customer-visible stock
 state changes: products cross `In stock` / `Low stock` / `Sold out`, or a variant
 crosses available / sold out. Exact stock counts appear only on private cart and
