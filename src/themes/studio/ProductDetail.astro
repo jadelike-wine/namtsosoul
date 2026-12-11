@@ -1,4 +1,5 @@
 ---
+import Localized from '../../features/storefront/controls/Localized.astro';
 import type { ProductDetailModel, ProductPurchaseModel } from '../../features/storefront/models';
 import ProductCard from './ProductCard.astro';
 import ProductGallery from '../../features/storefront/controls/ProductGallery.astro';
@@ -21,13 +22,16 @@ interface Props {
 }
 
 const { model, purchase } = Astro.props;
+/* Interface language only: a template may read the locale cookie, never request
+   state. Attribute values cannot use <Localized>, so they read the cookie here. */
+const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
 ---
 
 <a
   href={model.backHref}
   class="mt-10 inline-block text-[10px] font-medium uppercase tracking-[0.24em] text-[color:var(--studio-muted)] hover:text-brand"
 >
-  &larr; Back to shop
+  &larr; <Localized en="Back to shop" zh="返回商店" />
 </a>
 
 {
@@ -40,14 +44,19 @@ const { model, purchase } = Astro.props;
 
 <div class="mt-8 grid gap-x-16 gap-y-12 pb-8 lg:grid-cols-12">
   <div class="reveal lg:col-span-7">
-    <ProductGallery images={model.images} hero={model.heroImage} soldOut={model.soldOut} />
+    <ProductGallery
+      images={model.images}
+      hero={model.heroImage}
+      soldOut={model.soldOut}
+      soldOutLabel={zh ? '已售罄' : 'Sold out'}
+    />
   </div>
 
   <div class="reveal lg:col-span-4 lg:col-start-9" style="animation-delay:120ms">
     {
       model.categories.length > 0 && (
         <nav
-          aria-label="Categories"
+          aria-label={zh ? '分类' : 'Categories'}
           class="mb-7 flex flex-wrap gap-x-5 gap-y-1 text-[10px] font-medium uppercase tracking-[0.2em] text-brand"
         >
           {model.categories.map((category) => (
@@ -62,7 +71,7 @@ const { model, purchase } = Astro.props;
     <h1 class="font-serif text-[clamp(2.4rem,4.4vw,4rem)] font-normal leading-[0.95] tracking-[-0.03em]">
       {model.name}
     </h1>
-    {model.digitalDelivery && <p class="mt-3 text-xs uppercase tracking-[0.2em] text-brand">Digital download</p>}
+    {model.digitalDelivery && <p class="mt-3 text-xs uppercase tracking-[0.2em] text-brand"><Localized zh='数字下载' en='Digital download' /></p>}
 
     <p
       class="mt-6 text-sm tracking-[0.12em] text-[color:var(--studio-muted)]"
@@ -70,11 +79,11 @@ const { model, purchase } = Astro.props;
       data-base={model.priceCents}
       data-currency={model.currency}
     >
-      {model.priceVaries && <span>from </span>}
+      {model.priceVaries && <span><Localized zh='起价 ' en='from ' /></span>}
       {model.formattedPrice}
     </p>
 
-    {model.lowStock && <p data-low-stock class="mt-2 text-xs tracking-[0.16em] text-brand">Low stock</p>}
+    {model.lowStock && <p data-low-stock class="mt-2 text-xs tracking-[0.16em] text-brand"><Localized zh='库存紧张' en='Low stock' /></p>}
 
     {
       model.descriptionHtml && (
@@ -94,7 +103,7 @@ const { model, purchase } = Astro.props;
         <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
         <line x1="8.6" y1="13.5" x2="15.4" y2="17.5" /><line x1="15.4" y1="6.5" x2="8.6" y2="10.5" />
       </svg>
-      <span data-share-label>Share</span>
+      <span data-share-label><Localized zh='分享' en='Share' /></span>
     </button>
   </div>
 </div>
@@ -103,7 +112,7 @@ const { model, purchase } = Astro.props;
   model.related.length > 0 && (
     <section class="border-t border-line py-16">
       <h2 class="mb-12 text-[10px] font-medium uppercase tracking-[0.32em] text-[color:var(--studio-muted)]">
-        You may also like
+        <Localized en="You may also like" zh="你可能也喜欢" />
       </h2>
       <ul class="studio-story grid grid-cols-2 gap-x-8 gap-y-12 lg:grid-cols-4">
         {model.related.map((card, i) => (

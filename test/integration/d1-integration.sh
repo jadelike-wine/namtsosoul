@@ -267,14 +267,52 @@ assert_cache_control() {
 public_cache='public, max-age=0, s-maxage=600'
 private_cache='private, no-store'
 
-for path in \
-  / /products /products/sample-tee /categories/apparel '/search?q=sample' \
-  /pages/shipping /robots.txt /sitemap.xml /llms.txt \
-  /api/products /api/products/sample-tee
-do
+for path in /robots.txt /sitemap.xml /llms.txt /api/products /api/products/sample-tee; do
   assert_cache_control "$path" "$public_cache"
 done
-assert_cache_control / "$public_cache" HEAD
+for path in / /products /products/sample-tee /categories/apparel '/search?q=sample' /pages/shipping; do
+  assert_cache_control "$path" "$private_cache"
+done
+assert_cache_control / "$private_cache" HEAD
+
+# The language selector works with a plain form POST and preserves a safe destination.
+locale_headers="$state_dir/locale-post-headers.txt"
+curl --max-time 30 --silent --show-error --output /dev/null --dump-header "$locale_headers" \
+  -H "Origin: http://127.0.0.1:$test_port" \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  --data 'locale=zh-CN&returnTo=%2Fproducts' "http://127.0.0.1:$test_port/api/locale"
+if ! tr -d '\r' <"$locale_headers" | grep -qi '^location: /products$' ||
+   ! tr -d '\r' <"$locale_headers" | grep -qi '^set-cookie: locale=zh-CN;'; then
+  echo 'D1 integration failed: language form did not set the cookie and redirect' >&2
+  exit 1
+fi
+
+# A language cookie changes server-rendered HTML, so neither variant is shared.
+for language in en zh-CN; do
+  lang_headers="$state_dir/locale-${language}-headers.txt"
+  lang_body="$state_dir/locale-${language}.html"
+  curl --max-time 30 --fail --silent --show-error \
+    --cookie "locale=$language" --dump-header "$lang_headers" --output "$lang_body" \
+    "http://127.0.0.1:$test_port/"
+  if ! grep -q "<html lang=\"$language\"" "$lang_body" ||
+     ! tr -d '\r' <"$lang_headers" | grep -qi '^cache-control: private, no-store$'; then
+    echo "D1 integration failed: locale $language was not private or correctly rendered" >&2
+    exit 1
+  fi
+done
+
+# Download failures are directly visible in the browser and follow its language.
+for language in en zh-CN; do
+  download_body="$state_dir/download-${language}.txt"
+  status="$(curl --max-time 30 --silent --output "$download_body" --write-out '%{http_code}' \
+    --cookie "locale=$language" "http://127.0.0.1:$test_port/order/not-a-token/download/itm_k7m2qx8vn6")"
+  expected='Not found'
+  [[ "$language" == zh-CN ]] && expected='未找到'
+  if [[ "$status" != 404 ]] || [[ "$(cat "$download_body")" != "$expected" ]]; then
+    echo "D1 integration failed: download error was not localized for $language" >&2
+    exit 1
+  fi
+done
 
 for path in \
   /cart /checkout /express /payment-setup /partials/cart-count \
@@ -450,8 +488,8 @@ curl --max-time 30 --fail --silent --show-error \
   --dump-header "$storefront_headers" \
   --output "$storefront_body" \
   "http://127.0.0.1:$test_port/?utm_source=integration"
-if ! tr -d '\r' <"$storefront_headers" | grep -qi '^cache-control: public, max-age=0, s-maxage=600$'; then
-  echo "D1 integration failed: cookied storefront shell was not cacheable" >&2
+if ! tr -d '\r' <"$storefront_headers" | grep -qi '^cache-control: private, no-store$'; then
+  echo "D1 integration failed: localized storefront shell was not private" >&2
   exit 1
 fi
 if ! grep -q '<link rel="canonical" href="https://canonical.example/"' "$storefront_body"; then
@@ -550,6 +588,30 @@ fi
 pay_path="$(node -e 'const b=JSON.parse(process.argv[1]); if (!b.checkout_url) process.exit(1); process.stdout.write(new URL(b.checkout_url).pathname)' "$checkout")"
 order_id="$(node -e 'const b=JSON.parse(process.argv[1]); if (!b.order_public_id) process.exit(1); process.stdout.write(b.order_public_id)' "$checkout")"
 
+# Exercise both language variants of the pending order and demo payment page.
+guest_token="${pay_path#/pay/}"
+for language in en zh-CN; do
+  expected_pending='Confirming your order'
+  expected_demo='Demo checkout'
+  if [[ "$language" == zh-CN ]]; then
+    expected_pending='正在确认您的订单'
+    expected_demo='演示结账'
+  fi
+  for surface in pending demo; do
+    path="/order/$guest_token"
+    expected="$expected_pending"
+    if [[ "$surface" == demo ]]; then path="$pay_path"; expected="$expected_demo"; fi
+    headers="$state_dir/${surface}-${language}-headers.txt"
+    body="$state_dir/${surface}-${language}.html"
+    curl --max-time 30 --fail --silent --show-error --cookie "locale=$language" \
+      --dump-header "$headers" --output "$body" "http://127.0.0.1:$test_port$path"
+    if ! grep -q "$expected" "$body" || ! tr -d '\r' <"$headers" | grep -qi '^cache-control: private, no-store$'; then
+      echo "D1 integration failed: $surface page was not localized and private for $language" >&2
+      exit 1
+    fi
+  done
+done
+
 # Some privacy-focused clients omit Origin on ordinary same-site form POSTs.
 # The otk_ URL is already the bearer credential, so its demo form must remain
 # usable without relaxing origin checks for any cookie-authenticated route.
@@ -560,6 +622,15 @@ originless_status="$(curl --max-time 30 --silent --output "$originless_decline" 
   "http://127.0.0.1:$test_port$pay_path")"
 if [[ "$originless_status" != "200" ]] || ! grep -q 'Payment declined' "$originless_decline"; then
   echo "D1 integration failed: originless capability payment returned HTTP $originless_status" >&2
+  exit 1
+fi
+
+decline_zh="$(curl --max-time 30 --fail --silent --show-error --cookie 'locale=zh-CN' \
+  -H 'content-type: application/x-www-form-urlencoded' \
+  --data 'outcome=decline&email=integration%40example.com' \
+  "http://127.0.0.1:$test_port$pay_path")"
+if [[ "$decline_zh" != *'付款被拒绝'* ]]; then
+  echo 'D1 integration failed: simulated decline was not localized in Chinese' >&2
   exit 1
 fi
 
@@ -627,6 +698,17 @@ if [[ "$confirmation" != *"Sample Tee"* ]]; then
   echo "D1 integration failed: committed order was not readable via its guest token" >&2
   exit 1
 fi
+
+for language in en zh-CN; do
+  expected='Thank you! Your order is confirmed.'
+  [[ "$language" == zh-CN ]] && expected='谢谢！您的订单已确认。'
+  localized_order="$(curl --max-time 30 --fail --silent --show-error --cookie "locale=$language" \
+    "http://127.0.0.1:$test_port/order/$guest_token")"
+  if [[ "$localized_order" != *"$expected"* ]]; then
+    echo "D1 integration failed: paid confirmation was not localized for $language" >&2
+    exit 1
+  fi
+done
 
 bare_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
   "http://127.0.0.1:$test_port/order/$order_id")"
