@@ -1201,10 +1201,12 @@ const sections = [
           <div>
             <p class="font-medium">{adminChinese ? '演示结账' : 'Demo checkout'}</p>
             <p class="text-xs text-gray-500">
-              Always available — reserves stock and places a real, demo-tagged order (no charge).
+              {adminChinese
+                ? '始终可用——会预留库存并生成一笔真实的、带 demo 标记的订单（不扣款）。'
+                : 'Always available — reserves stock and places a real, demo-tagged order (no charge).'}
             </p>
           </div>
-          <MethodToggle method="demo" enabled={pmMap.demo.enabled} label="Demo checkout" />
+          <MethodToggle method="demo" enabled={pmMap.demo.enabled} label={adminChinese ? '演示结账' : 'Demo checkout'} />
         </div>
       </div>
     </div>
@@ -1213,12 +1215,20 @@ const sections = [
 
   {/* ── Email (runtime config + vault key) ───────────────────────────────── */}
   <section id="email" class="mt-10 scroll-mt-16">
-    <h2 class="mb-2 text-lg font-bold">Email</h2>
+    <h2 class="mb-2 text-lg font-bold">{adminChinese ? '电子邮箱' : 'Email'}</h2>
     <p class="mb-4 text-sm text-gray-500">
-      Order-confirmation and customer-login email. <strong>Resend</strong> works on the Workers
-      free plan; <strong>Cloudflare</strong> uses the <code>send_email</code> binding (paid plan).
-      Sending to real customers needs a verified sender domain. Off or unconfigured = no-op (the
-      on-page order confirmation still shows).
+      {adminChinese ? (
+        <span>
+          订单确认邮件与顾客登录邮件。<strong>Resend</strong> 可在 Workers 免费计划下使用；<strong>Cloudflare</strong> 使用 <code>send_email</code> 绑定（付费计划）。向真实顾客发信需要已验证的发件域名。关闭或未配置时不发送（页面上的订单确认仍然显示）。
+        </span>
+      ) : (
+        <span>
+          Order-confirmation and customer-login email. <strong>Resend</strong> works on the Workers
+          free plan; <strong>Cloudflare</strong> uses the <code>send_email</code> binding (paid plan).
+          Sending to real customers needs a verified sender domain. Off or unconfigured = no-op (the
+          on-page order confirmation still shows).
+        </span>
+      )}
     </p>
 
     <form method="POST" class="mb-4 space-y-4 rounded-lg border border-gray-200 bg-white p-4">
@@ -1232,16 +1242,16 @@ const sections = [
           disabled={email.provider === 'cloudflare' && !emailBindingReady}
           class="size-4"
         />
-        <span class="font-medium">Send email</span>
+        <span class="font-medium">{adminChinese ? '发送邮件' : 'Send email'}</span>
         {
           email.provider === 'cloudflare' && !emailBindingReady && (
-            <span class="text-xs uppercase tracking-widest text-gray-400">Unavailable</span>
+            <span class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '不可用' : 'Unavailable'}</span>
           )
         }
       </label>
       <div class="flex flex-wrap gap-4">
         <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-          Provider
+          {adminChinese ? '服务商' : 'Provider'}
           <select
             name="email_provider"
             data-email-provider
@@ -1253,12 +1263,12 @@ const sections = [
               selected={email.provider === 'cloudflare'}
               disabled={!emailBindingReady && email.provider !== 'cloudflare'}
             >
-              Cloudflare — {emailBindingReady ? 'Workers Paid plan' : 'unavailable (EMAIL binding missing)'}
+              Cloudflare — {emailBindingReady ? (adminChinese ? 'Workers 付费计划' : 'Workers Paid plan') : (adminChinese ? '不可用（缺少 EMAIL 绑定）' : 'unavailable (EMAIL binding missing)')}
             </option>
           </select>
         </label>
         <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-          From address
+          {adminChinese ? '发件地址' : 'From address'}
           <input
             type="email"
             name="email_from"
@@ -1268,7 +1278,7 @@ const sections = [
           />
         </label>
         <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-          From name
+          {adminChinese ? '发件人名称' : 'From name'}
           <input
             type="text"
             name="email_from_name"
@@ -1278,7 +1288,7 @@ const sections = [
           />
         </label>
         <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-          New-order alerts to
+          {adminChinese ? '新订单通知邮箱' : 'New-order alerts to'}
           <input
             type="email"
             name="email_notify_to"
@@ -1286,7 +1296,7 @@ const sections = [
             placeholder={email.notifyPlaceholder}
             class="w-64 rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
           />
-          <span class="normal-case tracking-normal text-gray-400">Owner gets a "new order" email here. Blank = off.</span>
+          <span class="normal-case tracking-normal text-gray-400">{adminChinese ? '店主将在此邮箱收到新订单通知，留空则关闭。' : 'Owner gets a "new order" email here. Blank = off.'}</span>
         </label>
       </div>
 
@@ -1299,13 +1309,10 @@ const sections = [
       {/* Cloudflare note — paid-plan requirement (+ binding warning if not wired). */}
       <div data-email-when="cloudflare" hidden={email.provider !== 'cloudflare'}>
         <p class={`rounded-md border px-3 py-2 text-xs ${emailBindingReady ? 'border-gray-200 bg-gray-50 text-gray-600' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
-          Cloudflare email requires a <strong>Workers Paid plan</strong> and an onboarded sender domain
-          (<code>wrangler email sending enable &lt;domain&gt;</code>).
-          {!emailBindingReady && (
-            <>
-              {' '}The <code>send_email</code> binding isn't declared in <code>wrangler.jsonc</code> yet, so
-              nothing will send until you add it and redeploy.
-            </>
+          {adminChinese ? (
+            <span>Cloudflare 邮件需要 <strong>Workers 付费计划</strong>及已接入的发件域名（<code>wrangler email sending enable &lt;domain&gt;</code>）。{!emailBindingReady && <> 尚未在 <code>wrangler.jsonc</code> 中声明 <code>send_email</code> 绑定，添加并重新部署后才能发送。</>}</span>
+          ) : (
+            <span>Cloudflare email requires a <strong>Workers Paid plan</strong> and an onboarded sender domain (<code>wrangler email sending enable &lt;domain&gt;</code>).{!emailBindingReady && <> The <code>send_email</code> binding isn't declared in <code>wrangler.jsonc</code> yet, so nothing will send until you add it and redeploy.</>}</span>
           )}
         </p>
       </div>
@@ -1314,14 +1321,14 @@ const sections = [
         type="submit"
         class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
       >
-        Save
+        {adminChinese ? '保存' : 'Save'}
       </button>
     </form>
 
     {/* Send a test email using the SAVED config (save first, then test). Posts to its
         own endpoint, so the section-save handler ignores it. */}
     <form method="POST" action="/api/admin/email/test" data-email-test class="mb-10 flex flex-wrap items-center gap-2">
-      <label class="text-xs uppercase tracking-widest text-gray-400">Send test email to</label>
+      <label class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '发送测试邮件至' : 'Send test email to'}</label>
       <input
         type="email"
         name="test_to"
@@ -1334,7 +1341,7 @@ const sections = [
         disabled={!email.enabled || !selectedEmailReady}
         class="rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:text-gray-300"
       >
-        Send test
+        {adminChinese ? '发送测试' : 'Send test'}
       </button>
       <span data-email-test-result class="text-xs font-medium"></span>
     </form>
@@ -1342,11 +1349,21 @@ const sections = [
 
   {/* ── Bot protection (Turnstile) ───────────────────────────────────────── */}
   <section id="turnstile" class="mt-10 scroll-mt-16">
-    <h2 class="mb-2 text-lg font-bold">Bot protection</h2>
+    <h2 class="mb-2 text-lg font-bold">{adminChinese ? '机器人防护' : 'Bot protection'}</h2>
     <p class="mb-4 text-sm text-gray-500">
-      Cloudflare Turnstile challenge on admin login and customer account sign-in.
-      Off by default. Needs a <a href="https://dash.cloudflare.com/?to=/:account/turnstile" class="text-accent underline">Turnstile widget</a>
-      (sitekey + secret). Cloudflare's always-pass test keys work for local trials.
+      {adminChinese ? (
+        <span>
+          在管理员登录和顾客账户登录时启用 Cloudflare Turnstile 人机验证。默认关闭。需要一个
+          <a href="https://dash.cloudflare.com/?to=/:account/turnstile" class="text-accent underline">Turnstile 验证部件</a>
+          （站点密钥 + 密钥）。本地测试可以使用 Cloudflare 的“始终通过”测试密钥。
+        </span>
+      ) : (
+        <span>
+          Cloudflare Turnstile challenge on admin login and customer account sign-in.
+          Off by default. Needs a <a href="https://dash.cloudflare.com/?to=/:account/turnstile" class="text-accent underline">Turnstile widget</a>
+          (sitekey + secret). Cloudflare's always-pass test keys work for local trials.
+        </span>
+      )}
     </p>
 
     <form method="POST" class="mb-10 space-y-4 rounded-lg border border-gray-200 bg-white p-4">
@@ -1360,17 +1377,17 @@ const sections = [
           disabled={!vault}
           class="size-4"
         />
-        <span class="font-medium">Enable Turnstile</span>
+        <span class="font-medium">{adminChinese ? '启用 Turnstile' : 'Enable Turnstile'}</span>
         {
           !vault ? (
-            <span class="text-xs uppercase tracking-widest text-gray-400">Unavailable</span>
+            <span class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '不可用' : 'Unavailable'}</span>
           ) : !turnstileReady ? (
-            <span class="text-xs text-amber-700">Add both keys before enabling</span>
+            <span class="text-xs text-amber-700">{adminChinese ? '启用前请先添加两个密钥' : 'Add both keys before enabling'}</span>
           ) : null
         }
       </label>
       <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
-        Site key (public)
+        {adminChinese ? '站点密钥（公开）' : 'Site key (public)'}
         <input
           type="text"
           name="turnstile_site_key"
@@ -1380,38 +1397,51 @@ const sections = [
         />
       </label>
       {/* Secret key (encrypted vault) — part of this section's single save. */}
-      <SecretField name="turnstile_secret_key" label="Secret key" hint="0x4AAAAAAA…" storedInD1={turnstileSecretInD1} vault={vault} />
+      <SecretField name="turnstile_secret_key" label={adminChinese ? '密钥（Secret key）' : 'Secret key'} hint="0x4AAAAAAA…" storedInD1={turnstileSecretInD1} vault={vault} />
       <button
         type="submit"
         class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
       >
-        Save
+        {adminChinese ? '保存' : 'Save'}
       </button>
     </form>
   </section>
 
   {/* ── Search (runtime toggle) ──────────────────────────────────────────── */}
   <section id="search" class="mt-10 scroll-mt-16">
-    <h2 class="mb-2 text-lg font-bold">Search</h2>
+    <h2 class="mb-2 text-lg font-bold">{adminChinese ? '搜索' : 'Search'}</h2>
     <p class="mb-4 text-sm text-gray-500">
-      Keyword search (SQLite FTS5) works out of the box. Switch on semantic search to also
-      match by meaning using Workers AI + Vectorize — applies immediately, no redeploy.
+      {adminChinese
+        ? '关键字搜索（SQLite FTS5）开箱即用。开启语义搜索后，还能通过 Workers AI + Vectorize 按语义匹配——立即生效，无需重新部署。'
+        : 'Keyword search (SQLite FTS5) works out of the box. Switch on semantic search to also match by meaning using Workers AI + Vectorize — applies immediately, no redeploy.'}
     </p>
     <div class="mb-10 overflow-hidden rounded-lg border border-gray-200 bg-white">
       <div class="flex items-center justify-between gap-4 px-4 py-4">
         <div class="min-w-0">
-          <p class="font-medium">Semantic search</p>
+          <p class="font-medium">{adminChinese ? '语义搜索' : 'Semantic search'}</p>
           {
             vectorBindingsReady ? (
               <p class="text-xs text-gray-500">
                 {searchProvider === 'vector'
-                  ? 'On — results are ranked by meaning (hybrid with keyword). Reindex after turning on or after bulk product changes.'
-                  : 'Off — using keyword search (FTS5). Turn on to also match by meaning.'}
+                  ? adminChinese
+                    ? '已开启——结果按语义排序（与关键字混合）。开启后或批量改动商品后请重建索引。'
+                    : 'On — results are ranked by meaning (hybrid with keyword). Reindex after turning on or after bulk product changes.'
+                  : adminChinese
+                    ? '已关闭——当前使用关键字搜索（FTS5）。开启后还会按语义匹配。'
+                    : 'Off — using keyword search (FTS5). Turn on to also match by meaning.'}
               </p>
             ) : (
               <p class="text-xs text-amber-700">
-                Needs the <code>AI</code> + <code>VECTORIZE</code> bindings (declared in{' '}
-                <code>wrangler.jsonc</code>). Search stays on keyword until they're present.
+                {adminChinese ? (
+                  <span>
+                    需要 <code>AI</code> + <code>VECTORIZE</code> 绑定（在 <code>wrangler.jsonc</code> 中声明）。在这些绑定就绪之前，搜索保持使用关键字方式。
+                  </span>
+                ) : (
+                  <span>
+                    Needs the <code>AI</code> + <code>VECTORIZE</code> bindings (declared in{' '}
+                    <code>wrangler.jsonc</code>). Search stays on keyword until they're present.
+                  </span>
+                )}
               </p>
             )
           }
@@ -1429,7 +1459,7 @@ const sections = [
                 type="submit"
                 role="switch"
                 aria-checked={searchProvider === 'vector' ? 'true' : 'false'}
-                aria-label={`${searchProvider === 'vector' ? 'Disable' : 'Enable'} semantic search`}
+                aria-label={adminChinese ? `${searchProvider === 'vector' ? '关闭' : '开启'}语义搜索` : `${searchProvider === 'vector' ? 'Disable' : 'Enable'} semantic search`}
                 class={`relative inline-flex h-6 w-11 items-center rounded-full transition ${
                   searchProvider === 'vector' ? 'bg-brand' : 'bg-gray-300'
                 }`}
@@ -1442,7 +1472,7 @@ const sections = [
               </button>
             </form>
           ) : (
-            <span class="shrink-0 text-xs uppercase tracking-widest text-gray-400">Unavailable</span>
+            <span class="shrink-0 text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '不可用' : 'Unavailable'}</span>
           )
         }
       </div>
@@ -1457,14 +1487,18 @@ const sections = [
                 class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
               >
                 <span data-reindex-label>
-                  {reindexCursor !== '' ? 'Continue reindex' : 'Reindex all products'}
+                  {reindexCursor !== '' ? (adminChinese ? '继续重建索引' : 'Continue reindex') : adminChinese ? '重建全部商品索引' : 'Reindex all products'}
                 </span>
               </button>
             </form>
             <span class="text-xs text-gray-400" data-reindex-status aria-live="polite">
               {reindexCursor !== ''
-                ? `${reindexProcessed} products complete. Continue with the next batch.`
-                : 'Embeds every product into Vectorize in small batches. Run once after turning this on, or to backfill.'}
+                ? adminChinese
+                  ? `已完成 ${reindexProcessed} 个商品，请继续处理下一批。`
+                  : `${reindexProcessed} products complete. Continue with the next batch.`
+                : adminChinese
+                  ? '分批将所有商品写入 Vectorize 索引。开启后运行一次，或用于补齐历史数据。'
+                  : 'Embeds every product into Vectorize in small batches. Run once after turning this on, or to backfill.'}
             </span>
           </div>
         )
@@ -1474,29 +1508,53 @@ const sections = [
 
   {/* ── Build-time config (needs a redeploy) ─────────────────────────────── */}
   <section id="build-time" class="mt-10 scroll-mt-16">
-    <h2 class="mb-2 text-lg font-bold">Build-time</h2>
+    <h2 class="mb-2 text-lg font-bold">{adminChinese ? '构建时配置' : 'Build-time'}</h2>
     <p class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-      The settings below are <strong>build-time</strong> (kept in code so the template clones
-      cleanly). Change the value shown, then redeploy with <code>npm run deploy</code>.
+      {adminChinese ? (
+        <span>
+          以下配置属于<strong>构建时</strong>设置（保存在代码中，便于模板干净地克隆）。修改所示的值，然后用 <code>npm run deploy</code> 重新部署。
+        </span>
+      ) : (
+        <span>
+          The settings below are <strong>build-time</strong> (kept in code so the template clones
+          cleanly). Change the value shown, then redeploy with <code>npm run deploy</code>.
+        </span>
+      )}
     </p>
     <dl class="divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200 bg-white">
       <div class="grid grid-cols-3 gap-4 px-4 py-4">
-        <dt class="font-medium">Currency</dt>
+        <dt class="font-medium">{adminChinese ? '货币' : 'Currency'}</dt>
         <dd class="col-span-2">
-          <p class="mb-1">{currency.toUpperCase()} — e.g. {formatPrice(2500)}</p>
+          <p class="mb-1">{currency.toUpperCase()} — {adminChinese ? '例如' : 'e.g.'} {formatPrice(2500)}</p>
           <p class="text-sm text-gray-500">
-            Override <code>currency</code> in <code>src/store.config.ts</code>. Drives all price formatting,
-            the new-product default, and checkout.
+            {adminChinese ? (
+              <span>
+                在 <code>src/store.config.ts</code> 中覆盖 <code>currency</code>。它决定所有价格格式化、新商品的默认货币以及结账。
+              </span>
+            ) : (
+              <span>
+                Override <code>currency</code> in <code>src/store.config.ts</code>. Drives all price formatting,
+                the new-product default, and checkout.
+              </span>
+            )}
           </p>
         </dd>
       </div>
       <div class="grid grid-cols-3 gap-4 px-4 py-4">
-        <dt class="font-medium">Favicon</dt>
+        <dt class="font-medium">{adminChinese ? '站点图标' : 'Favicon'}</dt>
         <dd class="col-span-2 flex items-start gap-3">
-          <img src="/favicon.svg" alt="Current favicon" width="40" height="40" class="h-10 w-10 rounded" />
+          <img src="/favicon.svg" alt={adminChinese ? '当前站点图标' : 'Current favicon'} width="40" height="40" class="h-10 w-10 rounded" />
           <p class="text-sm text-gray-500">
-            Replace <code>public/favicon.svg</code> and regenerate <code>public/favicon.ico</code>
-            for clients that still request the legacy icon.
+            {adminChinese ? (
+              <span>
+                替换 <code>public/favicon.svg</code>，并为仍请求旧式图标的客户端重新生成 <code>public/favicon.ico</code>。
+              </span>
+            ) : (
+              <span>
+                Replace <code>public/favicon.svg</code> and regenerate <code>public/favicon.ico</code>
+                for clients that still request the legacy icon.
+              </span>
+            )}
           </p>
         </dd>
       </div>
@@ -1521,7 +1579,7 @@ const sections = [
     })();
   </script>
 
-  <script is:inline>
+  <script is:inline define:vars={{ adminChinese }}>
     // Reindex in bounded Worker requests. The server also carries the cursor
     // through redirects, so without JS the same form becomes a Continue button.
     (function () {
@@ -1536,8 +1594,8 @@ const sections = [
         var cursor = form.querySelector('input[name="cursor"]');
         var processed = form.querySelector('input[name="processed"]');
         if (button) button.disabled = true;
-        if (label) label.textContent = 'Reindexing…';
-        if (status) status.textContent = 'Starting…';
+        if (label) label.textContent = adminChinese ? '正在重新索引…' : 'Reindexing…';
+        if (status) status.textContent = adminChinese ? '正在开始…' : 'Starting…';
 
         function nextBatch() {
           return fetch(form.action, {
@@ -1550,27 +1608,27 @@ const sections = [
           })
             .then(function (response) {
               return response.json().then(function (data) {
-                if (!response.ok) throw new Error(data.error || 'Reindex failed');
+                if (!response.ok) throw new Error(data.error || (adminChinese ? '重新索引失败' : 'Reindex failed'));
                 return data;
               });
             })
             .then(function (data) {
-              if (status) status.textContent = data.processed + ' / ' + data.total + ' products';
+              if (status) status.textContent = data.processed + ' / ' + data.total + (adminChinese ? ' 件商品' : ' products');
               if (data.done) {
                 if (cursor) cursor.value = '';
                 if (processed) processed.value = '0';
                 if (button) button.disabled = false;
-                if (label) label.textContent = 'Reindex all products';
+                if (label) label.textContent = adminChinese ? '重新索引所有商品' : 'Reindex all products';
                 if (status) {
                   // The index is rebuilt either way; `cacheInvalidated === false`
                   // means the storefront's cached copy could not be cleared, so
                   // this is not a clean success and must not carry a tick.
                   if (data.cacheInvalidated === false) {
                     status.textContent =
-                      'Reindexed ' + data.processed + ' products — storefront cache not cleared';
+                      adminChinese ? '已重新索引 ' + data.processed + ' 件商品，但商店缓存未清除' : 'Reindexed ' + data.processed + ' products — storefront cache not cleared';
                     status.className = 'text-xs font-medium text-amber-600';
                   } else {
-                    status.textContent = 'Reindexed ' + data.processed + ' products ✓';
+                    status.textContent = adminChinese ? '已重新索引 ' + data.processed + ' 件商品 ✓' : 'Reindexed ' + data.processed + ' products ✓';
                     status.className = 'text-xs font-medium text-green-600';
                   }
                 }
@@ -1584,9 +1642,9 @@ const sections = [
 
         nextBatch().catch(function (error) {
           if (button) button.disabled = false;
-          if (label) label.textContent = 'Continue reindex';
+          if (label) label.textContent = adminChinese ? '继续重新索引' : 'Continue reindex';
           if (status) {
-            status.textContent = error && error.message ? error.message : 'Reindex failed';
+            status.textContent = error && error.message ? error.message : (adminChinese ? '重新索引失败' : 'Reindex failed');
             status.className = 'text-xs font-medium text-red-600';
           }
         });
@@ -1628,6 +1686,9 @@ const sections = [
     // and toggles update without a full reload or losing your scroll position.
     (function () {
       if (!window.fetch || !window.DOMParser) return;
+      // The layout sets <html lang>, so the script reads the active interface
+      // language from there instead of serialising a second copy into the markup.
+      var zh = document.documentElement.lang === 'zh-CN';
       var path = location.pathname;
 
       function toast(scope, text, isErr) {
@@ -1688,14 +1749,20 @@ const sections = [
                 if (!isToggle) {
                   toast(
                     fresh,
-                    cacheStale ? 'Saved — storefront cache not cleared' : 'Saved ✓',
+                    cacheStale
+                      ? zh
+                        ? '已保存——商店页面缓存未清除'
+                        : 'Saved — storefront cache not cleared'
+                      : zh
+                        ? '已保存 ✓'
+                        : 'Saved ✓',
                     cacheStale,
                   );
                 }
               })
               .catch(function () {
                 if (btn) btn.disabled = false;
-                toast(form, 'Save failed — try again', true);
+                toast(form, zh ? '保存失败，请重试' : 'Save failed — try again', true);
               });
           });
         });
@@ -1709,6 +1776,7 @@ const sections = [
     // Cloudflare note) as the dropdown changes, and send a test email inline.
     // Delegated from document so it survives the inline-save section swap.
     (function () {
+      var zh = document.documentElement.lang === 'zh-CN';
       function syncProvider(sel) {
         var section = sel.closest('section');
         if (!section) return;
@@ -1730,7 +1798,7 @@ const sections = [
         var btn = form.querySelector('button[type="submit"]');
         var out = form.querySelector('[data-email-test-result]');
         if (btn) btn.disabled = true;
-        if (out) { out.textContent = 'Sending…'; out.className = 'text-xs font-medium text-gray-500'; }
+        if (out) { out.textContent = zh ? '发送中…' : 'Sending…'; out.className = 'text-xs font-medium text-gray-500'; }
         fetch(form.action, {
           method: 'POST',
           body: new FormData(form),
@@ -1739,12 +1807,12 @@ const sections = [
           .then(function (r) { return r.json(); })
           .then(function (d) {
             if (out) {
-              out.textContent = d.message || (d.ok ? 'Sent.' : 'Failed.');
+              out.textContent = d.message || (d.ok ? (zh ? '已发送。' : 'Sent.') : zh ? '发送失败。' : 'Failed.');
               out.className = 'text-xs font-medium ' + (d.ok ? 'text-green-600' : 'text-red-600');
             }
           })
           .catch(function () {
-            if (out) { out.textContent = 'Request failed.'; out.className = 'text-xs font-medium text-red-600'; }
+            if (out) { out.textContent = zh ? '请求失败。' : 'Request failed.'; out.className = 'text-xs font-medium text-red-600'; }
           })
           .then(function () { if (btn) btn.disabled = false; });
       });
