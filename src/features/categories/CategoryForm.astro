@@ -1,4 +1,7 @@
 ---
+import { formError, localeFromCookie as storeLocaleFromCookie } from '../i18n/locale';
+const storeChinese = storeLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 import type { Category, CategoryOption } from './db';
 
 interface Props {
@@ -19,27 +22,28 @@ const inputClass =
   {
     error && (
       <p class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-        {error}
+        {formError(storeChinese ? 'zh-CN' : 'en', error)}
       </p>
     )
   }
 
   <div>
-    <label class="block text-sm font-medium" for="name">Name</label>
+    <label class="block text-sm font-medium" for="name">{storeChinese ? '名称' : 'Name'}</label>
     <input id="name" name="name" type="text" required value={category?.name ?? ''} class={inputClass} />
   </div>
 
   <div>
     <label class="block text-sm font-medium" for="slug">
-      Slug <span class="text-faint">(URL — blank to auto-generate from name)</span>
+      {storeChinese ? '网址标识' : 'Slug'}{' '}
+      <span class="text-faint">{storeChinese ? '（URL — 留空则根据名称自动生成）' : '(URL — blank to auto-generate from name)'}</span>
     </label>
-    <input id="slug" name="slug" type="text" value={category?.slug ?? ''} placeholder="auto-from-name" class={inputClass} />
+    <input id="slug" name="slug" type="text" value={category?.slug ?? ''} placeholder={storeChinese ? '留空自动生成' : 'auto-from-name'} class={inputClass} />
   </div>
 
   <div>
-    <label class="block text-sm font-medium" for="parent_id">Parent category</label>
+    <label class="block text-sm font-medium" for="parent_id">{storeChinese ? '父分类' : 'Parent category'}</label>
     <select id="parent_id" name="parent_id" class={inputClass}>
-      <option value="">— none (top level) —</option>
+      <option value="">{storeChinese ? '— 无（顶级分类）—' : '— none (top level) —'}</option>
       {
         // Values are cat_ public IDs — resolved back to row ids server-side.
         parentOptions.map((o) => (
@@ -55,6 +59,6 @@ const inputClass =
     <button type="submit" class="rounded-md bg-brand px-5 py-2 font-medium text-on-brand hover:bg-brand-hover">
       {submitLabel}
     </button>
-    <a href="/admin/categories" class="rounded-md border border-line px-5 py-2 hover:bg-surface">Cancel</a>
+    <a href="/admin/categories" class="rounded-md border border-line px-5 py-2 hover:bg-surface">{storeChinese ? '取消' : 'Cancel'}</a>
   </div>
 </form>

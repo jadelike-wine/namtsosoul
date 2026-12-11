@@ -14,6 +14,9 @@
  * Without JavaScript the dialog never opens; the trigger falls back to a plain
  * link to /admin/media.
  */
+import { localeFromCookie as storeLocaleFromCookie } from '../i18n/locale';
+const storeChinese = storeLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 interface Props {
   /** Unique per page — lets a page host more than one picker. */
   id: string;
@@ -27,7 +30,7 @@ interface Props {
 
 const {
   id,
-  label = 'Choose from Media',
+  label = storeChinese ? '从媒体库选择' : 'Choose from Media',
   allowUpload = true,
   buttonClass = 'rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-muted hover:border-brand hover:text-brand',
 } = Astro.props;
@@ -53,15 +56,15 @@ const {
 
   <dialog
     data-picker-dialog
-    aria-label="Choose an image"
+    aria-label={storeChinese ? '选择图片' : 'Choose an image'}
     class="w-[min(56rem,92vw)] rounded-md border border-line p-0 backdrop:bg-black/40"
   >
     <div class="flex items-center justify-between border-b border-line px-5 py-4">
-      <h2 class="font-serif text-xl tracking-tight">Choose an image</h2>
+      <h2 class="font-serif text-xl tracking-tight">{storeChinese ? '选择图片' : 'Choose an image'}</h2>
       <button
         type="button"
         data-picker-close
-        aria-label="Close"
+        aria-label={storeChinese ? '关闭' : 'Close'}
         class="text-2xl leading-none text-faint hover:text-brand"
       >
         &times;
@@ -82,7 +85,7 @@ const {
             data-picker-upload
             class="rounded-md bg-brand px-3 py-1.5 text-xs font-medium uppercase tracking-wider text-on-brand hover:bg-brand-hover"
           >
-            Upload
+            {storeChinese ? '上传' : 'Upload'}
           </button>
         </div>
       )
@@ -91,7 +94,7 @@ const {
     <p data-picker-error class="hidden px-5 pt-3 text-sm text-red-700"></p>
 
     <div data-picker-grid class="grid max-h-[60vh] grid-cols-3 gap-4 overflow-y-auto p-5 sm:grid-cols-4">
-      <p class="col-span-full py-8 text-center text-sm text-muted">Loading…</p>
+      <p class="col-span-full py-8 text-center text-sm text-muted">{storeChinese ? '正在加载…' : 'Loading…'}</p>
     </div>
 
     <div class="flex items-center justify-between border-t border-line px-5 py-3 text-xs">
@@ -102,14 +105,14 @@ const {
           data-picker-prev
           class="rounded-md border border-line px-3 py-1.5 uppercase tracking-widest text-muted disabled:opacity-40"
         >
-          Previous
+          {storeChinese ? '上一页' : 'Previous'}
         </button>
         <button
           type="button"
           data-picker-next
           class="rounded-md border border-line px-3 py-1.5 uppercase tracking-widest text-muted disabled:opacity-40"
         >
-          Next
+          {storeChinese ? '下一页' : 'Next'}
         </button>
       </span>
     </div>
@@ -117,6 +120,9 @@ const {
 </div>
 
 <script>
+  // The host page's layout sets <html lang>, so the dialog's own copy — including
+  // the strings it writes from script — reads the language from there.
+  const zh = document.documentElement.lang === 'zh-CN';
   const PAGE_SIZE = 48;
 
   /** Mirrors the GET /api/admin/media response — res.json() is `unknown`. */
@@ -160,25 +166,24 @@ const {
 
     async function load() {
       clearError();
-      grid.innerHTML = '<p class="col-span-full py-8 text-center text-sm text-muted">Loading…</p>';
+      grid.innerHTML = `<p class="col-span-full py-8 text-center text-sm text-muted">${zh ? '正在加载…' : 'Loading…'}</p>`;
       let payload: PickerPage;
       try {
         const res = await fetch(`/api/admin/media?limit=${PAGE_SIZE}&offset=${offset}`, {
           headers: { accept: 'application/json' },
         });
-        if (!res.ok) throw new Error(`Media list failed (${res.status})`);
+        if (!res.ok) throw new Error(zh ? `媒体列表加载失败（${res.status}）` : `Media list failed (${res.status})`);
         payload = (await res.json()) as PickerPage;
       } catch (err) {
         grid.innerHTML = '';
-        showError(err instanceof Error ? err.message : 'Could not load media.');
+        showError(err instanceof Error ? err.message : zh ? '无法加载媒体。' : 'Could not load media.');
         return;
       }
 
       total = payload.total;
       grid.innerHTML = '';
       if (payload.media.length === 0) {
-        grid.innerHTML =
-          '<p class="col-span-full py-8 text-center text-sm text-muted">No images yet.</p>';
+        grid.innerHTML = `<p class="col-span-full py-8 text-center text-sm text-muted">${zh ? '还没有图片。' : 'No images yet.'}</p>`;
       }
       for (const item of payload.media) {
         const button = document.createElement('button');
@@ -203,7 +208,9 @@ const {
       }
 
       const from = total === 0 ? 0 : offset + 1;
-      countEl.textContent = `${from}–${offset + payload.media.length} of ${total}`;
+      countEl.textContent = zh
+        ? `第 ${from}–${offset + payload.media.length} 个，共 ${total} 个`
+        : `${from}–${offset + payload.media.length} of ${total}`;
       prev.disabled = offset === 0;
       next.disabled = offset + PAGE_SIZE >= total;
     }
@@ -227,7 +234,7 @@ const {
     uploadBtn?.addEventListener('click', async () => {
       const input = root.querySelector<HTMLInputElement>('[data-picker-file]')!;
       const file = input.files?.[0];
-      if (!file) return showError('Choose a file first.');
+      if (!file) return showError(zh ? '请先选择文件。' : 'Choose a file first.');
       clearError();
       uploadBtn.disabled = true;
       try {
@@ -239,12 +246,12 @@ const {
           body,
         });
         const payload = (await res.json()) as { error?: string };
-        if (!res.ok) throw new Error(payload.error ?? 'Upload failed.');
+        if (!res.ok) throw new Error(payload.error ?? (zh ? '上传失败。' : 'Upload failed.'));
         input.value = '';
         offset = 0; // newest first, so the upload lands on page one
         await load();
       } catch (err) {
-        showError(err instanceof Error ? err.message : 'Upload failed.');
+        showError(err instanceof Error ? err.message : zh ? '上传失败。' : 'Upload failed.');
       } finally {
         uploadBtn.disabled = false;
       }

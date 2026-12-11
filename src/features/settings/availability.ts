@@ -69,21 +69,22 @@ export function lightningConfigurationError(
   backend: 'lnbits' | 'phoenixd',
   url: string,
   hasCredential: boolean,
+  locale: 'en' | 'zh-CN' = 'en',
 ): string | null {
   const label = backend === 'lnbits' ? 'LNbits' : 'phoenixd';
-  if (!url) return `Add the ${label} URL.`;
+  if (!url) return locale === 'zh-CN' ? `请填写 ${label} 地址。` : `Add the ${label} URL.`;
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      return `Enter a valid HTTP(S) URL for ${label}.`;
+      return locale === 'zh-CN' ? `请输入有效的 ${label} HTTP(S) 地址。` : `Enter a valid HTTP(S) URL for ${label}.`;
     }
   } catch {
-    return `Enter a valid HTTP(S) URL for ${label}.`;
+    return locale === 'zh-CN' ? `请输入有效的 ${label} HTTP(S) 地址。` : `Enter a valid HTTP(S) URL for ${label}.`;
   }
   if (!hasCredential) {
     return backend === 'lnbits'
-      ? 'Add the LNbits invoice/read key.'
-      : 'Add the phoenixd password.';
+      ? (locale === 'zh-CN' ? '请填写 LNbits 发票读取密钥。' : 'Add the LNbits invoice/read key.')
+      : (locale === 'zh-CN' ? '请填写 phoenixd 密码。' : 'Add the phoenixd password.');
   }
   return null;
 }

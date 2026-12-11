@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import Catalog from '#theme/Catalog.astro';
 import { loadCatalogPage } from '../storefront/catalog';
 import { getConfig } from '../../config';
+import { localeFromCookie } from '../i18n/locale';
 
 /**
  * The catalog list. Mounted at `/` and at `/products` — the store needs a URL
@@ -20,7 +21,8 @@ interface Props {
   heading?: string;
 }
 
-const { eyebrow = 'Shop', heading = 'All products' } = Astro.props;
+const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+const { eyebrow = zh ? '商店' : 'Shop', heading = zh ? '全部商品' : 'All products' } = Astro.props;
 
 const model = await loadCatalogPage(env.DB, {
   base: Astro.url.pathname,

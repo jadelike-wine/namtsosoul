@@ -94,3 +94,9 @@ describe('settings availability', () => {
     expect(lightningConfigurationError('phoenixd', 'http://127.0.0.1:9740', true)).toBeNull();
   });
 });
+
+it('localizes Lightning configuration errors', () => {
+  expect(lightningConfigurationError('lnbits', '', true, 'zh-CN')).toBe('请填写 LNbits 地址。');
+  expect(lightningConfigurationError('phoenixd', 'ftp://node.example', true, 'zh-CN')).toBe('请输入有效的 phoenixd HTTP(S) 地址。');
+  expect(lightningConfigurationError('lnbits', 'https://node.example', false, 'zh-CN')).toBe('请填写 LNbits 发票读取密钥。');
+});

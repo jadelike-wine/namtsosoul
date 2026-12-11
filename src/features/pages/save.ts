@@ -97,9 +97,14 @@ export async function savePageBody(
 }
 
 /** Admin-facing summary of what happened, or '' when everything resolved. */
-export function saveWarning(result: SaveResult): string {
+export function saveWarning(result: SaveResult, locale: 'en' | 'zh-CN' = 'en'): string {
   if (result.unresolved.length === 0 && !result.publishRefused) return '';
   const count = Math.max(result.unresolved.length, 1);
+  if (locale === 'zh-CN') {
+    if (result.publishRefused) return `更改已保存，但由于媒体库缺少 ${count} 张图片，此页面未发布。`;
+    if (result.published === 1) return `更改已保存并上线，但媒体库缺少 ${count} 张图片，页面中的图片将无法显示。`;
+    return `草稿已保存，但媒体库缺少 ${count} 张图片。`;
+  }
   const images = `${count} image${count === 1 ? '' : 's'}`;
   const is = count === 1 ? 'is' : 'are';
   if (result.publishRefused) {

@@ -47,12 +47,12 @@ export async function checkRateLimit(
   return result.success;
 }
 
-export function rateLimitedResponse(pathname: string): Response {
+export function rateLimitedResponse(pathname: string, locale: 'en' | 'zh-CN' = 'en'): Response {
   const api = pathname.startsWith('/api/');
   return new Response(
     api
       ? JSON.stringify({ error: 'Too many requests. Try again shortly.' })
-      : 'Too many requests. Try again shortly.',
+      : locale === 'zh-CN' ? '请求过多，请稍后重试。' : 'Too many requests. Try again shortly.',
     {
       status: 429,
       headers: {

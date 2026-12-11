@@ -119,28 +119,28 @@ export interface UsageLink {
  * these exist, so the answer to "why can't I remove this?" should be one click
  * away rather than a name the admin has to go hunting for.
  */
-export function usageLinks(usage: MediaUsage): UsageLink[] {
+export function usageLinks(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'): UsageLink[] {
   return [
     ...usage.products.map((p) => ({
       href: `/admin/products/${p.public_id}/edit`,
       label: p.name,
       kind: 'product' as const,
-      title: `Edit ${p.name}`,
+      title: locale === 'zh-CN' ? `编辑 ${p.name}` : `Edit ${p.name}`,
     })),
     ...usage.pages.map((p) => ({
       href: `/admin/pages/${p.public_id}/edit`,
       label: p.title,
       kind: 'page' as const,
-      title: `Edit the ${p.title} page`,
+      title: locale === 'zh-CN' ? `编辑页面 ${p.title}` : `Edit the ${p.title} page`,
     })),
     // The logo is a setting, not a row, so it links to where it is chosen.
     ...(usage.logo
       ? [
           {
             href: '/admin/settings',
-            label: 'Store logo',
+            label: locale === 'zh-CN' ? '商店标志' : 'Store logo',
             kind: 'logo' as const,
-            title: 'Change the logo in Settings',
+            title: locale === 'zh-CN' ? '在设置中更换标志' : 'Change the logo in Settings',
           },
         ]
       : []),
@@ -148,7 +148,14 @@ export function usageLinks(usage: MediaUsage): UsageLink[] {
 }
 
 /** Human-readable "why can't I delete this" message. */
-export function describeUsage(usage: MediaUsage): string {
+export function describeUsage(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'): string {
+  if (locale === 'zh-CN') {
+    const parts: string[] = [];
+    if (usage.products.length) parts.push(`${usage.products.length} 个商品（${usage.products.map(p => p.name).join('、')}）`);
+    if (usage.pages.length) parts.push(`${usage.pages.length} 个页面（${usage.pages.map(p => p.title).join('、')}）`);
+    if (usage.logo) parts.push('商店标志');
+    return parts.join('和');
+  }
   const parts: string[] = [];
   if (usage.products.length > 0) {
     parts.push(

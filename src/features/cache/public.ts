@@ -64,8 +64,9 @@ export function responseCacheControl(
   status: number,
   existing: string | null,
   productError = false,
+  localizedHtml = false,
 ): string {
-  if (isPrivatePath(pathname) || productError) return PRIVATE_CACHE_CONTROL;
+  if (isPrivatePath(pathname) || productError || localizedHtml) return PRIVATE_CACHE_CONTROL;
 
   const publicResponse =
     (status === 200 || status === 301) &&

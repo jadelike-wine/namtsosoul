@@ -116,3 +116,10 @@ describe('catalog list route', () => {
     expect(isPublicStorefrontPath('/products')).toBe(true);
   });
 });
+
+describe('localized HTML', () => {
+  it('never shares a document whose language is chosen by cookie', () => {
+    expect(responseCacheControl('/products/mug', 200, PUBLIC_CACHE_CONTROL, false, true)).toBe(PRIVATE_CACHE_CONTROL);
+    expect(responseCacheControl('/api/products', 200, null, false, false)).toBe(PUBLIC_CACHE_CONTROL);
+  });
+});

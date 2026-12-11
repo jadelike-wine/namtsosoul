@@ -70,3 +70,10 @@ describe('usageLinks', () => {
     expect(isUnused(inUse)).toBe(false);
   });
 });
+
+it('localizes media usage descriptions and link titles while keeping names intact', () => {
+  const inUse = usage({ products: [{ id: 7, public_id: 'prod_k7m2qx8vn6', name: 'Mug' }], logo: true });
+  expect(describeUsage(inUse, 'zh-CN')).toBe('1 个商品（Mug）和商店标志');
+  expect(usageLinks(inUse, 'zh-CN')[0].title).toBe('编辑 Mug');
+  expect(usageLinks(inUse, 'zh-CN')[1].label).toBe('商店标志');
+});
