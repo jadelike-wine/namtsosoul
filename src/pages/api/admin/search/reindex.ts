@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { localeFromCookie, localized } from '../../../../features/i18n/locale';
 import { env } from 'cloudflare:workers';
 import {
   countAllProducts,
@@ -31,7 +32,8 @@ function nonNegativeInteger(value: FormDataEntryValue | null): number {
 // The wire-format cursor is the LAST PROCESSED product's prod_ public ID ('' =
 // start): admin output never carries a numeric row id, while the keyset itself
 // stays on the integer id internally.
-export const POST: APIRoute = async ({ request, redirect }) => {
+export const POST: APIRoute = async ({ request, redirect, cookies }) => {
+  const tr = (en: string, zh: string) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
   const wantsJson =
     request.headers.get('x-requested-with') === 'fetch' ||
     request.headers.get('accept')?.includes('application/json');
@@ -52,10 +54,10 @@ export const POST: APIRoute = async ({ request, redirect }) => {
   const settings = await getStoreSettings(env.DB);
   const provider = settings.searchProvider ?? getConfig().search.provider;
   if (provider !== 'vector') {
-    return fail('Semantic search is off — enable it in Settings first.');
+    return fail(tr('Semantic search is off — enable it in Settings first.', '语义搜索已关闭，请先在设置中启用。'));
   }
   if (!env.AI || !env.VECTORIZE) {
-    return fail('Semantic search is unavailable — add the AI and VECTORIZE bindings first.');
+    return fail(tr('Semantic search is unavailable — add the AI and VECTORIZE bindings first.', '语义搜索不可用，请先添加 AI 和 VECTORIZE 绑定。'));
   }
 
   const form = await request.formData();
@@ -97,18 +99,18 @@ export const POST: APIRoute = async ({ request, redirect }) => {
     }
     return done
       ? back(
-          `Reindexed ${processed} product(s) into the semantic search index.`,
+          tr(`Reindexed ${processed} product(s) into the semantic search index.`, `已将 ${processed} 件商品重新编入语义搜索索引。`),
           null,
           0,
           cacheInvalidated === false,
         )
       : back(
-          `Reindexed ${processed} of ${total} products. Continue to process the next batch.`,
+          tr(`Reindexed ${processed} of ${total} products. Continue to process the next batch.`, `已处理 ${processed} / ${total} 件商品，请继续处理下一批。`),
           nextCursor,
           processed,
         );
   } catch (err) {
-    const message = `Reindex failed: ${(err as Error).message}`;
+    const message = tr(`Reindex failed: ${(err as Error).message}`, `重新索引失败：${(err as Error).message}`);
     return wantsJson
       ? Response.json({ error: message }, { status: 500 })
       : back(message, cursorPublicId, processedBefore);

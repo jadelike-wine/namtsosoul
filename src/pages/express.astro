@@ -1,4 +1,7 @@
 ---
+import { localeFromCookie as storeLocaleFromCookie } from '../features/i18n/locale';
+const storeChinese = storeLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 export const prerender = false;
 import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
@@ -59,7 +62,11 @@ if (isBuyNow && productPublicId) {
       : null;
   if (variants.length > 0 && !variant) {
     return Astro.redirect(
-      `/products/${product.slug}?error=${encodeURIComponent(`Please choose a ${product.variant_label || 'option'}.`)}`,
+      `/products/${product.slug}?error=${encodeURIComponent(
+        storeChinese
+          ? `请选择${product.variant_label || '选项'}。`
+          : `Please choose a ${product.variant_label || 'option'}.`,
+      )}`,
       303,
     );
   }
@@ -67,7 +74,10 @@ if (isBuyNow && productPublicId) {
     ? await getExtrasByPublicIds(env.DB, product.id, extraPublicIds)
     : [];
   if ((variant ? variant.stock : product.stock) <= 0) {
-    return Astro.redirect(`/products/${product.slug}?error=Sold+out`, 303);
+    return Astro.redirect(
+      `/products/${product.slug}?error=${encodeURIComponent(storeChinese ? '已售罄' : 'Sold out')}`,
+      303,
+    );
   }
   lines = [
     {
@@ -99,7 +109,9 @@ if (isBuyNow && productPublicId) {
   if (short) {
     return Astro.redirect(
       `/cart?error=${encodeURIComponent(
-        'Some items are no longer available in the quantity you selected. Please review your cart.',
+        storeChinese
+          ? '部分商品已无法按所选数量供应，请检查购物车。'
+          : 'Some items are no longer available in the quantity you selected. Please review your cart.',
       )}`,
       303,
     );
@@ -130,20 +142,44 @@ const destination = stripeDestination(
   effectiveShipping,
   shipmentWeightFor(weightLines).shippingRequired,
   Astro.request.headers.get('cf-ipcountry'),
+  storeChinese ? 'zh-CN' : 'en',
 );
 
-const heading = isBuyNow ? 'Buy now' : 'Checkout';
+const heading = isBuyNow
+  ? storeChinese
+    ? '立即购买'
+    : 'Buy now'
+  : storeChinese
+    ? '结账'
+    : 'Checkout';
 const METHOD: Record<string, { label: string; hint: string }> = {
-  stripe: { label: 'Pay with card', hint: 'Visa, Mastercard, Apple Pay & more' },
-  lightning: { label: 'Pay with Lightning ⚡', hint: 'Instant — from any Lightning wallet' },
-  opennode: { label: 'Pay with Bitcoin', hint: 'On-chain or Lightning (OpenNode)' },
-  demo: { label: 'Demo checkout', hint: 'Simulated — places a real test order, no charge' },
+  stripe: {
+    label: storeChinese ? '使用银行卡支付' : 'Pay with card',
+    hint: storeChinese ? 'Visa、Mastercard、Apple Pay 等' : 'Visa, Mastercard, Apple Pay & more',
+  },
+  lightning: {
+    label: storeChinese ? '使用闪电网络支付 ⚡' : 'Pay with Lightning ⚡',
+    hint: storeChinese ? '即时到账 — 支持任意闪电网络钱包' : 'Instant — from any Lightning wallet',
+  },
+  opennode: {
+    label: storeChinese ? '使用比特币支付' : 'Pay with Bitcoin',
+    hint: storeChinese ? '链上或闪电网络（OpenNode）' : 'On-chain or Lightning (OpenNode)',
+  },
+  demo: {
+    label: storeChinese ? '演示结账' : 'Demo checkout',
+    hint: storeChinese
+      ? '模拟付款 — 会生成真实测试订单，不会扣款'
+      : 'Simulated — places a real test order, no charge',
+  },
 };
 ---
 
-<Layout title="Checkout" description="Express checkout.">
+<Layout
+  title={storeChinese ? '结账' : 'Checkout'}
+  description={storeChinese ? '快捷结账。' : 'Express checkout.'}
+>
   <div class="mx-auto max-w-md">
-    <p class="text-xs uppercase tracking-[0.25em] text-muted">Express checkout</p>
+    <p class="text-xs uppercase tracking-[0.25em] text-muted">{storeChinese ? '快捷结账' : 'Express checkout'}</p>
     <h1 class="mt-2 mb-6 font-serif text-3xl tracking-tight sm:text-4xl">{heading}</h1>
 
     <ul class="divide-y divide-line border-y border-line">
@@ -159,7 +195,7 @@ const METHOD: Record<string, { label: string; hint: string }> = {
             />
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm font-medium">{l.name}</p>
-              <p class="text-xs text-muted">Qty {l.qty}</p>
+              <p class="text-xs text-muted">{storeChinese ? '数量' : 'Qty'} {l.qty}</p>
             </div>
             <span class="tabular-nums">{formatPrice(l.unitPriceCents * l.qty)}</span>
           </li>
@@ -168,7 +204,7 @@ const METHOD: Record<string, { label: string; hint: string }> = {
     </ul>
 
     <div class="mt-4 flex items-center justify-between">
-      <span class="text-xs uppercase tracking-widest text-muted">Total</span>
+      <span class="text-xs uppercase tracking-widest text-muted">{storeChinese ? '总计' : 'Total'}</span>
       <span class="text-lg tabular-nums">{formatPrice(totalCents)}</span>
     </div>
 
@@ -188,7 +224,7 @@ const METHOD: Record<string, { label: string; hint: string }> = {
                 zone — possibly the very country the Stripe filter removed. */}
             {m === 'stripe' && destination.showSelect && (
               <label class="mb-2 flex items-center justify-between gap-2 text-xs uppercase tracking-widest text-muted">
-                Ship to
+                {storeChinese ? '配送至' : 'Ship to'}
                 <select
                   name="country"
                   class="rounded-md border border-line px-2 py-1.5 text-sm normal-case tracking-normal text-ink"
@@ -231,7 +267,7 @@ const METHOD: Record<string, { label: string; hint: string }> = {
       href={backHref}
       class="mt-6 inline-block text-xs uppercase tracking-widest text-faint hover:text-brand"
     >
-      &larr; Back
+      &larr; {storeChinese ? '返回' : 'Back'}
     </a>
   </div>
 </Layout>

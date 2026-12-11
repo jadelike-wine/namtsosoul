@@ -1,3 +1,4 @@
+import { localeFromCookie, localized } from '../../../../features/i18n/locale';
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { getStorage } from '../../../../features/storage';
@@ -17,18 +18,18 @@ export const prerender = false;
  * the ZIP content is additionally protected by the token: even a logged-in
  * admin cannot fetch an export that is not theirs to download right now.
  */
-export const GET: APIRoute = async ({ url }) => {
+export const GET: APIRoute = async ({ url , cookies}) => {
   const token = url.searchParams.get('token');
-  if (!token) return new Response('Missing download token', { status: 404 });
+  if (!token) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Missing download token', '缺少下载令牌'), { status: 404 });
 
   let result: Awaited<ReturnType<typeof fetchExportZip>>;
   try {
     result = await fetchExportZip(env.DB, getStorage(), env.AUTH_SECRET ?? '', token);
   } catch (err) {
     console.error('Export download failed:', err);
-    return new Response('Download unavailable', { status: 500 });
+    return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Download unavailable', '下载不可用'), { status: 500 });
   }
-  if (!result) return new Response('Download not found or expired', { status: 404 });
+  if (!result) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Download not found or expired', '下载不存在或已过期'), { status: 404 });
 
   // Response() takes a BufferSource; a Uint8Array view is not one in the
   // Workers type surface, so hand it the exact byte range as an ArrayBuffer.

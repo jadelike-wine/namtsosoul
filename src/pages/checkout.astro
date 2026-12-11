@@ -2,6 +2,9 @@
 export const prerender = false;
 import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
+import { localeFromCookie, shippingOptionLabel } from '../features/i18n/locale';
+const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+const tr = (en: string, cn: string) => zh ? cn : en;
 import { getConfig, formatPrice } from '../config';
 import { readCart, resolveCart } from '../features/cart/cart';
 import { getProductByPublicId, type Product } from '../features/products/db';
@@ -12,7 +15,7 @@ import {
   deleteGuestAccessIfUnsettled,
 } from '../features/orders/guestAccess';
 import { lineUnitPriceCents } from '../features/cart/key';
-import { quoteShipping, allowedCountries, hasCatchAllZone } from '../features/shipping/calculator';
+import { quoteShipping, allowedCountries, hasCatchAllZone, shippingZoneFor, FREE_SHIPPING_LABEL } from '../features/shipping/calculator';
 import { countryOptions, countryName, isCountryCode } from '../features/shipping/countries';
 import { shippingFor } from '../features/shipping/effective';
 import { shipmentWeightFor } from '../features/shipping/lines';
@@ -140,9 +143,9 @@ const geoDefault =
 // The choices the address form offers: every shippable country, by name. Explicit
 // zones list their codes; a catch-all store offers the whole ISO list.
 const destinationChoices = shipsAnywhere
-  ? countryOptions()
-  : knownCountries.map((code) => ({ code, name: countryName(code) })).sort((a, b) =>
-      a.name.localeCompare(b.name),
+  ? countryOptions(zh ? 'zh-CN' : 'en')
+  : knownCountries.map((code) => ({ code, name: countryName(code, zh ? 'zh-CN' : 'en') })).sort((a, b) =>
+      countryName(a.code).localeCompare(countryName(b.code)),
     );
 // Weight (and whether shipping applies at all) always comes from the current D1
 // rows resolved above — never from the posted form.
@@ -159,9 +162,9 @@ const editAddressHref = (() => {
   return `/checkout?${params}`;
 })();
 const RAIL_LABEL: Record<InAppRail, string> = {
-  lightning: 'Pay with Lightning',
-  opennode: 'Pay with Bitcoin',
-  demo: 'Place demo order',
+  lightning: tr('Pay with Lightning', '使用闪电网络支付'),
+  opennode: tr('Pay with Bitcoin', '使用比特币支付'),
+  demo: tr('Place demo order', '提交演示订单'),
 };
 
 /**
@@ -201,12 +204,12 @@ const errors: string[] = [];
 // Demo submits itself: the sample address on the first GET, no typing.
 const submitted = isPost || rail === 'demo';
 if (submitted) {
-  if (!/.+@.+\..+/.test(addr.email)) errors.push('A valid email is required.');
-  if (!addr.name) errors.push('Name is required.');
-  if (!addr.line1) errors.push('Address is required.');
-  if (!addr.city) errors.push('City is required.');
-  if (!addr.postal) errors.push('Postal code is required.');
-  if (addr.country.length !== 2) errors.push('Use a 2-letter country code (e.g. US).');
+  if (!/.+@.+\..+/.test(addr.email)) errors.push(tr('A valid email is required.', '请输入有效的电子邮箱。'));
+  if (!addr.name) errors.push(tr('Name is required.', '请输入姓名。'));
+  if (!addr.line1) errors.push(tr('Address is required.', '请输入地址。'));
+  if (!addr.city) errors.push(tr('City is required.', '请输入城市。'));
+  if (!addr.postal) errors.push(tr('Postal code is required.', '请输入邮政编码。'));
+  if (addr.country.length !== 2) errors.push(tr('Use a 2-letter country code (e.g. US).', '请输入两位国家代码（例如 US）。'));
 
   if (errors.length === 0) {
     const quote = quoteShipping(effectiveShipping, {
@@ -233,12 +236,12 @@ if (submitted) {
           }),
         );
         errors.push(
-          `We can't calculate shipping for ${quote.missingWeight.map((m) => m.name).join(', ')} right now. Please contact us to complete this order.`,
+          tr(`We can't calculate shipping for ${quote.missingWeight.map((m) => m.name).join(', ')} right now. Please contact us to complete this order.`, `目前无法计算 ${quote.missingWeight.map((m) => m.name).join(', ')} 的配送费用，请联系我们完成订单。`),
         );
       } else if (overweight) {
-        errors.push('This order is too heavy for the available shipping services.');
+        errors.push(tr('This order is too heavy for the available shipping services.', '订单超出可用配送服务的重量限制。'));
       } else {
-        errors.push(`Sorry, we don't ship to ${addr.country} yet.`);
+        errors.push(tr(`Sorry, we don't ship to ${addr.country} yet.`, `抱歉，暂不配送至 ${addr.country}。`));
       }
     } else {
       stage = 'shipping';
@@ -247,7 +250,7 @@ if (submitted) {
       if (chosenLabel) {
         const chosen = options.find((o) => o.label === chosenLabel);
         if (!chosen) {
-          errors.push('Please choose a shipping option.');
+          errors.push(tr('Please choose a shipping option.', '请选择配送方式。'));
         } else {
           // Finalize: mint the invoice for subtotal + the chosen shipping.
           // Claim the order's public identity + guest credential BEFORE the
@@ -270,7 +273,7 @@ if (submitted) {
           );
           if (!reserved) {
             await deleteGuestAccessIfUnsettled(env.DB, publicId);
-            errors.push('Some inventory just sold out — please review your cart.');
+            errors.push(tr('Some inventory just sold out — please review your cart.', '部分商品刚刚售罄，请检查购物车。'));
           } else {
             const shippingAddress = {
               name: addr.name,
@@ -347,8 +350,8 @@ if (submitted) {
               );
               errors.push(
                 rail === 'lightning'
-                  ? 'Lightning is temporarily unavailable. Please try again in a moment, or choose another payment method.'
-                  : 'That payment method is temporarily unavailable. Please try again in a moment, or choose another.',
+                  ? tr('Lightning is temporarily unavailable. Please try again in a moment, or choose another payment method.', '闪电网络暂时不可用，请稍后重试或选择其他支付方式。')
+                  : tr('That payment method is temporarily unavailable. Please try again in a moment, or choose another.', '此支付方式暂时不可用，请稍后重试或选择其他方式。'),
               );
             }
           }
@@ -359,25 +362,41 @@ if (submitted) {
 }
 
 const showShipping = stage === 'shipping';
+const zone = shippingZoneFor(addr.country, effectiveShipping.zones);
+const generatedFree = zone?.freeOverCents != null && subtotalCents >= zone.freeOverCents;
 const hasErrors = errors.length > 0;
 ---
 
-<Layout title="Checkout" description="Enter your shipping details.">
+<Layout title={tr("Checkout", "结账")} description={tr("Enter your shipping details.", "请输入配送信息。")} >
   <div class="mx-auto max-w-lg">
     {
       rail === 'demo' && (
         <div class="mb-6 rounded-lg border-2 border-amber-400 bg-amber-50 px-4 py-4 text-center text-amber-900">
-          <p class="text-base font-bold uppercase tracking-wide">⚠️ Demo checkout — not a real payment</p>
+          <p class="text-base font-bold uppercase tracking-wide">{tr('⚠️ Demo checkout — not a real payment', '⚠️ 演示结账，不会实际付款')}</p>
           <p class="mt-1 text-sm">
-            No card is charged. Completing it places a real order tagged
-            <code class="rounded bg-amber-100 px-1">demo</code> so you can see the full flow.
+            {
+              zh ? (
+                <span>
+                  不会扣款。完成结账会生成一笔标记为
+                  <code class="rounded bg-amber-100 px-1">demo</code>的真实订单，便于查看完整流程。
+                </span>
+              ) : (
+                <span>
+                  No card is charged. Completing it places a real order tagged
+                  <code class="rounded bg-amber-100 px-1">demo</code> so you can see the full flow.
+                </span>
+              )
+            }
           </p>
         </div>
       )
     }
-    <h1 class="mb-1 font-serif text-3xl tracking-tight sm:text-4xl">Checkout</h1>
+    <h1 class="mb-1 font-serif text-3xl tracking-tight sm:text-4xl">{tr('Checkout', '结账')}</h1>
     <p class="mb-6 text-sm text-muted">
-      Subtotal {formatPrice(subtotalCents, currency)} · {lines.length} item{lines.length === 1 ? '' : 's'}
+      {tr('Subtotal', '小计')} {formatPrice(subtotalCents, currency)} · {tr(
+        `${lines.length} item${lines.length === 1 ? '' : 's'}`,
+        `${lines.length} 件商品`,
+      )}
     </p>
 
     {
@@ -409,27 +428,27 @@ const hasErrors = errors.length > 0;
           <input type="hidden" name="country" value={addr.country} />
 
           <div class="rounded-lg border border-line bg-surface p-4 text-sm">
-            <div class="mb-1 font-medium">Ship to</div>
+            <div class="mb-1 font-medium">{tr('Ship to', '配送至')}</div>
             <div class="text-muted">
               {addr.name}, {addr.line1}
               {addr.line2 ? `, ${addr.line2}` : ''}, {addr.city} {addr.state} {addr.postal}, {addr.country}
             </div>
             <a href={editAddressHref} class="mt-2 inline-block text-xs font-medium text-accent">
-              Edit address
+              {tr('Edit address', '修改地址')}
             </a>
           </div>
 
           <fieldset class="space-y-2">
-            <legend class="mb-1 text-sm font-medium">Shipping</legend>
+            <legend class="mb-1 text-sm font-medium">{tr('Shipping', '配送方式')}</legend>
             {options.map((o, i) => (
               <label class="flex cursor-pointer items-center justify-between rounded-lg border border-line bg-surface p-3 text-sm has-[:checked]:border-brand">
                 <span class="flex items-center gap-2">
                   <input type="radio" name="shipping_label" value={o.label} checked={i === 0} />
-                  {o.label}
+                  {shippingOptionLabel(zh ? 'zh-CN' : 'en', o.label, generatedFree && i === 0 && o.label === FREE_SHIPPING_LABEL && !o.pickup)}
                 </span>
                 <span class="text-muted">
-                  {o.amountCents === 0 ? 'Free' : formatPrice(o.amountCents, currency)} · total{' '}
-                  {formatPrice(subtotalCents + o.amountCents, currency)}
+                  {o.amountCents === 0 ? tr('Free', '免费') : formatPrice(o.amountCents, currency)} ·{' '}
+                  {tr('total', '合计')} {formatPrice(subtotalCents + o.amountCents, currency)}
                 </span>
               </label>
             ))}
@@ -451,7 +470,7 @@ const hasErrors = errors.length > 0;
             <input type="hidden" name="extra" value={id} />
           ))}
           <label class="block text-sm">
-            <span class="mb-1 block font-medium">Email</span>
+            <span class="mb-1 block font-medium">{tr('Email', '电子邮箱')}</span>
             <input
               type="email"
               name="email"
@@ -461,34 +480,34 @@ const hasErrors = errors.length > 0;
             />
           </label>
           <label class="block text-sm">
-            <span class="mb-1 block font-medium">Full name</span>
+            <span class="mb-1 block font-medium">{tr('Full name', '姓名')}</span>
             <input type="text" name="name" value={addr.name} required class="w-full rounded-md border border-line px-3 py-2" />
           </label>
           <label class="block text-sm">
-            <span class="mb-1 block font-medium">Address</span>
+            <span class="mb-1 block font-medium">{tr('Address', '地址')}</span>
             <input type="text" name="line1" value={addr.line1} required class="w-full rounded-md border border-line px-3 py-2" />
           </label>
           <label class="block text-sm">
-            <span class="mb-1 block font-medium">Apartment, suite, etc. (optional)</span>
+            <span class="mb-1 block font-medium">{tr('Apartment, suite, etc. (optional)', '公寓、楼层等（选填）')}</span>
             <input type="text" name="line2" value={addr.line2} class="w-full rounded-md border border-line px-3 py-2" />
           </label>
           <div class="grid grid-cols-2 gap-3">
             <label class="block text-sm">
-              <span class="mb-1 block font-medium">City</span>
+              <span class="mb-1 block font-medium">{tr('City', '城市')}</span>
               <input type="text" name="city" value={addr.city} required class="w-full rounded-md border border-line px-3 py-2" />
             </label>
             <label class="block text-sm">
-              <span class="mb-1 block font-medium">State / Province</span>
+              <span class="mb-1 block font-medium">{tr('State / Province', '省 / 州')}</span>
               <input type="text" name="state" value={addr.state} class="w-full rounded-md border border-line px-3 py-2" />
             </label>
           </div>
           <div class="grid grid-cols-2 gap-3">
             <label class="block text-sm">
-              <span class="mb-1 block font-medium">Postal code</span>
+              <span class="mb-1 block font-medium">{tr('Postal code', '邮政编码')}</span>
               <input type="text" name="postal" value={addr.postal} required class="w-full rounded-md border border-line px-3 py-2" />
             </label>
             <label class="block text-sm">
-              <span class="mb-1 block font-medium">Country</span>
+              <span class="mb-1 block font-medium">{tr('Country', '国家或地区')}</span>
               {/* A select, not a code field: shoppers should not need to know ISO
                   codes. Native type-ahead finds a country by typing its name; the
                   value stays the alpha-2 code the calculator expects. */}
@@ -507,14 +526,14 @@ const hasErrors = errors.length > 0;
           </div>
           {
             knownCountries.length > 0 && (
-              <p class="text-xs text-faint">Ships to: {knownCountries.join(', ')}</p>
+              <p class="text-xs text-faint">{tr('Ships to:', '可配送至：')} {knownCountries.join(', ')}</p>
             )
           }
           <button
             type="submit"
             class="w-full rounded-md bg-brand px-4 py-2.5 font-medium text-on-brand hover:bg-brand-hover"
           >
-            Continue to shipping →
+            {tr('Continue to shipping →', '继续选择配送方式 →')}
           </button>
         </form>
       )

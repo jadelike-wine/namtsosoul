@@ -1,3 +1,4 @@
+import { localeFromCookie, localized } from '../../../../features/i18n/locale';
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { listExportJobs, getExportJobByPublicId } from '../../../../features/shopify/db';
@@ -13,11 +14,11 @@ export const prerender = false;
  * identifier; the sensitive data lives in the private R2 ZIP, fetched only
  * through the signed download route.
  */
-export const GET: APIRoute = async ({ url }) => {
+export const GET: APIRoute = async ({ url , cookies}) => {
   const onlyId = url.searchParams.get('id');
   if (onlyId) {
     const row = await getExportJobByPublicId(env.DB, onlyId);
-    if (!row) return new Response('Not found', { status: 404 });
+    if (!row) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Not found', '未找到'), { status: 404 });
     return new Response(JSON.stringify(row), {
       headers: { 'content-type': 'application/json' },
     });

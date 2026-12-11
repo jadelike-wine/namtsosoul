@@ -6,6 +6,7 @@ import { getProductByPublicId } from '../../features/products/db';
 import { listVariants, getExtrasByPublicIds } from '../../features/products/variants';
 import { parsePublicId } from '../../features/ids/publicId.ts';
 import { getStoreSettings } from '../../features/settings/db';
+import { localeFromCookie, localized } from '../../features/i18n/locale';
 
 export const prerender = false;
 
@@ -17,6 +18,8 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   const form = await request.formData();
   const action = String(form.get('_action'));
   const cart = readCart(cookies);
+  // The one message this route surfaces travels through a redirect.
+  const tr = (en: string, zh: string) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
   const partial = request.headers.get('x-partial') === '1';
   // Cart switched off in Settings → browse-only; refuse all cart mutations.
   if (!(await getStoreSettings(env.DB)).cartEnabled) {
@@ -56,7 +59,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
       if (partial) return new Response(null, { status: 204 });
       const label = product.variant_label || 'option';
       return redirect(
-        `/products/${product.slug}?error=${encodeURIComponent(`Please choose a ${label}.`)}`,
+        `/products/${product.slug}?error=${encodeURIComponent(tr(`Please choose a ${label}.`, `请选择${label}。`))}`,
         303,
       );
     }

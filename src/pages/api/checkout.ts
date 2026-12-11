@@ -41,6 +41,7 @@ import { purgeStockProductCache } from '../../features/cache/purge';
 import { lifecycleActive } from '../../features/digitalDelivery/rollout.ts';
 import { mintLightningOrder } from '../../features/payments/lightning-provider';
 import { getLightningBackend } from '../../features/payments/lightning';
+import { localeFromCookie, localized } from '../../features/i18n/locale';
 
 export const prerender = false;
 
@@ -121,6 +122,9 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
 
   const form = await request.formData();
   const origin = url.origin;
+  // Every message below reaches the shopper through a redirect, so it is composed
+  // here rather than in a template — pick the language now, the same request.
+  const tr = (en: string, zh: string) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
 
   let lines: LineDraft[] = [];
   let cancelUrl = `${origin}/`;
@@ -131,12 +135,12 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   const productIdRaw = form.get('product_id');
   const productPublicId = parsePublicId(productIdRaw, 'product');
   if (productIdRaw != null && String(productIdRaw).trim() !== '' && !productPublicId) {
-    return new Response('Invalid product id (expected a prod_… public ID).', { status: 400 });
+    return new Response(tr('Invalid product id (expected a prod_… public ID).', '商品 ID 无效（需要 prod_… 格式的公开 ID）。'), { status: 400 });
   }
   if (productPublicId) {
     const product = await getProductByPublicId(env.DB, productPublicId);
     if (!product || !product.active) {
-      return new Response('Product unavailable', { status: 404 });
+      return new Response(tr('Product unavailable', '商品不可用'), { status: 404 });
     }
     // Express "Buy now" — resolve variant + extras right here so it checks out
     // WITHOUT the cart (works even when the cart is switched off).
@@ -148,7 +152,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
       if (!variant) {
         const label = product.variant_label || 'option';
         return redirect(
-          `/products/${product.slug}?error=${encodeURIComponent(`Please choose a ${label}.`)}`,
+          `/products/${product.slug}?error=${encodeURIComponent(tr(`Please choose a ${label}.`, `请选择${label}。`))}`,
           303,
         );
       }
@@ -199,8 +203,11 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   if (short) {
     const msg =
       short.availableStock <= 0
-        ? `${short.name} is sold out.`
-        : `Only ${short.availableStock} of ${short.name} left — please adjust your cart.`;
+        ? tr(`${short.name} is sold out.`, `${short.name} 已售罄。`)
+        : tr(
+            `Only ${short.availableStock} of ${short.name} left — please adjust your cart.`,
+            `${short.name} 仅剩 ${short.availableStock} 件，请调整购物车。`,
+          );
     return redirect(`${errorPath}?error=${encodeURIComponent(msg)}`, 303);
   }
 
@@ -290,7 +297,10 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   if (shippingApplies && shipCountry == null) {
     return redirect(
       `${errorPath}?error=${encodeURIComponent(
-        'The configured shipping destinations are not supported by card checkout. Please contact us to complete this order.',
+        tr(
+          'The configured shipping destinations are not supported by card checkout. Please contact us to complete this order.',
+          '当前配置的配送目的地不支持银行卡结账，请联系我们完成订单。',
+        ),
       )}`,
       303,
     );
@@ -322,10 +332,16 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
     return redirect(
       `${errorPath}?error=${encodeURIComponent(
         missing
-          ? "We can't calculate shipping for one of these items right now. Please contact us to complete this order."
+          ? tr(
+              "We can't calculate shipping for one of these items right now. Please contact us to complete this order.",
+              '暂时无法计算其中一件商品的运费，请联系我们完成订单。',
+            )
           : quote.omitted.some((o) => o.reason === 'overweight')
-            ? 'This order is too heavy for the available shipping services.'
-            : `Sorry, we don't ship to ${shipCountry} yet.`,
+            ? tr(
+                'This order is too heavy for the available shipping services.',
+                '该订单超出可用配送服务的重量上限。',
+              )
+            : tr(`Sorry, we don't ship to ${shipCountry} yet.`, `抱歉，我们目前不配送至 ${shipCountry}。`),
       )}`,
       303,
     );
@@ -341,7 +357,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   if (quote && !sessionCountries) {
     return redirect(
       `${errorPath}?error=${encodeURIComponent(
-        `Sorry, card checkout can't ship to ${shipCountry}.`,
+        tr(`Sorry, card checkout can't ship to ${shipCountry}.`, `抱歉，银行卡结账不支持配送至 ${shipCountry}。`),
       )}`,
       303,
     );
@@ -373,7 +389,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   if (!reserved) {
     await deleteGuestAccessIfUnsettled(env.DB, publicId);
     return redirect(
-      `${errorPath}?error=${encodeURIComponent('Some inventory just sold out — please review your cart.')}`,
+      `${errorPath}?error=${encodeURIComponent(tr('Some inventory just sold out — please review your cart.', '部分商品刚刚售罄，请检查购物车。'))}`,
       303,
     );
   }
