@@ -44,6 +44,14 @@
 		// tail spikes we chase are exactly the ones sampling would drop.
 		"traces": { "enabled": true, "head_sampling_rate": 1 }
 	},
+	// Cloudflare Access on the admin surface. The edge application "namtsosoul
+	// admin" covers shop.enovamotion.com/admin and …/api/admin; these two values
+	// make the Worker verify the edge-injected JWT itself (features/auth/access.ts),
+	// so a request that bypasses the edge is rejected instead of trusted.
+	"vars": {
+		"CF_ACCESS_TEAM_DOMAIN": "https://fragrant-sky-292c.cloudflareaccess.com",
+		"CF_ACCESS_AUD": "c512b15b53b656bddc1c8e6bb63ea7146e4a6c803257a27fe5f07185f3f036f7"
+	},
 	// Safe default for fresh workers.dev deployments. A rendered instance may
 	// enable Workers Caching only after it declares CANONICAL_ORIGIN and disables
 	// alternate ingress hostnames. cross_version_cache stays off unless the
