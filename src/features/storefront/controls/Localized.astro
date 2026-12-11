@@ -1,0 +1,6 @@
+---
+import { localeFromCookie } from '../../i18n/locale';
+interface Props { en: string; zh: string }
+const { en, zh } = Astro.props;
+---
+{localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN' ? zh : en}

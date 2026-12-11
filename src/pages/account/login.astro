@@ -1,4 +1,7 @@
 ---
+import { localeFromCookie as storeLocaleFromCookie } from '../../features/i18n/locale';
+const storeChinese = storeLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
 export const prerender = false;
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
@@ -17,7 +20,12 @@ if (!(await accountsEnabled())) return Astro.redirect('/', 303);
 if (await getCustomerEmail(Astro.cookies)) return Astro.redirect('/account', 303);
 
 let sent = false;
-let error = Astro.url.searchParams.get('error') === 'expired' ? 'That link expired — request a new one.' : '';
+let error =
+  Astro.url.searchParams.get('error') === 'expired'
+    ? storeChinese
+      ? '该链接已过期 — 请重新申请一个。'
+      : 'That link expired — request a new one.'
+    : '';
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
@@ -34,9 +42,9 @@ if (Astro.request.method === 'POST') {
     Astro.request.headers.get('CF-Connecting-IP'),
   );
   if (!tsOk) {
-    error = 'Verification failed — please try again.';
+    error = storeChinese ? '验证失败，请重试。' : 'Verification failed — please try again.';
   } else if (!isValidEmail(email)) {
-    error = 'Enter a valid email address.';
+    error = storeChinese ? '请输入有效的电子邮箱。' : 'Enter a valid email address.';
   } else {
     await requestLogin(email, Astro.url.origin);
     sent = true;
@@ -44,20 +52,23 @@ if (Astro.request.method === 'POST') {
 }
 ---
 
-<Layout title="Sign in">
+<Layout title={storeChinese ? '登录' : 'Sign in'}>
   <div class="mx-auto max-w-sm py-10">
-    <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">Sign in</h1>
+    <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">{storeChinese ? '登录' : 'Sign in'}</h1>
 
     {
       sent ? (
         <p class="rounded-md border border-line bg-surface px-4 py-3 text-sm text-muted">
-          Check your email — we sent a one-time sign-in link. It expires in 15 minutes.
+          {storeChinese
+            ? '请查收邮箱 — 我们已发送一次性登录链接，15 分钟内有效。'
+            : 'Check your email — we sent a one-time sign-in link. It expires in 15 minutes.'}
         </p>
       ) : (
         <Fragment>
           <p class="mb-5 text-sm text-muted">
-            Enter your email and we'll send a sign-in link — no password needed. Use the address
-            from your orders to see your order history.
+            {storeChinese
+              ? '输入你的电子邮箱，我们会发送登录链接 — 无需密码。请使用下单时的邮箱，以便查看订单历史。'
+              : "Enter your email and we'll send a sign-in link — no password needed. Use the address from your orders to see your order history."}
           </p>
           {error && (
             <p class="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -81,7 +92,7 @@ if (Astro.request.method === 'POST') {
               type="submit"
               class="w-full rounded-md bg-brand px-4 py-2.5 font-medium text-on-brand hover:bg-brand-hover"
             >
-              Send sign-in link
+              {storeChinese ? '发送登录链接' : 'Send sign-in link'}
             </button>
           </form>
         </Fragment>

@@ -36,6 +36,7 @@ export function stripeDestination(
   effectiveShipping: ShippingConfig,
   shippingRequired: boolean,
   geoCountry?: string | null,
+  locale: 'en' | 'zh-CN' = 'en',
 ): StripeDestination {
   // `enabledMethods`, not `isMethodAvailable`: a merchant who DISABLED their
   // configured Stripe rail gets no card button, so a card-only selector would be
@@ -57,6 +58,6 @@ export function stripeDestination(
     defaultCountry,
     showSelect: countries.length > 1,
     hiddenOnly: countries.length === 1,
-    label: (code) => `${countryName(code)} (${code})`,
+    label: (code) => `${countryName(code, locale)} (${code})`,
   };
 }

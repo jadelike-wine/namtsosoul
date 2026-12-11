@@ -27,6 +27,7 @@ import {
 import { addCacheTags, responseCacheTags } from './features/cache/tags';
 import { normalizeSearchQuery } from './features/search/query';
 import { isForbiddenFormOrigin } from './features/auth/formOrigin';
+import { localeFromCookie, localized } from './features/i18n/locale';
 
 /**
  * Admin auth gate. Protects BOTH the admin UI (`/admin/*`) and the admin API
@@ -139,7 +140,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
     try {
       if (!(await checkRateLimit(limiter, context.request, path))) {
         console.warn(JSON.stringify({ event: 'rate_limited', bucket, path }));
-        return rateLimitedResponse(path);
+        return rateLimitedResponse(path, localeFromCookie(context.cookies.get('locale')?.value));
       }
     } catch (error) {
       // A limiter outage must not make checkout or login unavailable. Binding
@@ -173,7 +174,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
     if (await verifySession(session, signingKey, cred.tagSource, Date.now() / 1000)) return next();
     // Not authenticated: humans go to the login form, API callers get 401.
     if (path.startsWith('/api/')) {
-      return new Response('Authentication required.', { status: 401 });
+      return new Response(localized(localeFromCookie(context.cookies.get('locale')?.value), 'Authentication required.', '需要身份验证。'), { status: 401 });
     }
     return context.redirect('/admin/login', 303);
   }
@@ -190,7 +191,8 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
     env.CF_ACCESS_AUD,
   );
   if (access.action === 'deny') {
-    return new Response(access.message, { status: 403 });
+    const labels: Record<string, string> = { 'Cloudflare Access is misconfigured: set both CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD.': 'Cloudflare Access 配置错误：请同时设置 CF_ACCESS_TEAM_DOMAIN 和 CF_ACCESS_AUD。', 'Cloudflare Access authentication required.': '需要 Cloudflare Access 身份验证。', 'Cloudflare Access is not configured: set CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD.': '尚未配置 Cloudflare Access：请设置 CF_ACCESS_TEAM_DOMAIN 和 CF_ACCESS_AUD。' };
+    return new Response(localeFromCookie(context.cookies.get('locale')?.value) === 'zh-CN' ? labels[access.message] ?? access.message : access.message, { status: 403 });
   }
   if (access.action === 'verify') {
     let identity = null;
@@ -206,7 +208,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
       context.locals.adminEmail = identity.email;
       return next();
     }
-    return new Response('Invalid Access token.', { status: 403 });
+    return new Response(localized(localeFromCookie(context.cookies.get('locale')?.value), 'Invalid Access token.', 'Access 令牌无效。'), { status: 403 });
   }
 
   // 4. Bootstrap (first run): no admin password and no Access configuration. The
@@ -216,7 +218,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
   //    Cloudflare Access, to close this window. See README → Admin auth.)
   if (path === '/admin/setup') return next();
   if (path.startsWith('/api/')) {
-    return new Response('Admin not set up yet — complete /admin/setup first.', { status: 401 });
+    return new Response(localized(localeFromCookie(context.cookies.get('locale')?.value), 'Admin not set up yet — complete /admin/setup first.', '管理后台尚未设置，请先完成 /admin/setup。'), { status: 401 });
   }
   return context.redirect('/admin/setup', 303);
 }
@@ -226,7 +228,7 @@ async function route(context: APIContext, next: MiddlewareNext): Promise<Respons
   const productError = path.startsWith('/products/') && context.url.searchParams.has('error');
 
   let response = isForbiddenFormOrigin(context.request, context.url)
-    ? new Response(`Cross-site ${context.request.method} form submissions are forbidden`, {
+    ? new Response(localized(localeFromCookie(context.cookies.get('locale')?.value), `Cross-site ${context.request.method} form submissions are forbidden`, `禁止跨站 ${context.request.method} 表单提交。`), {
         status: 403,
       })
     : await gate(context, next);
@@ -238,6 +240,7 @@ async function route(context: APIContext, next: MiddlewareNext): Promise<Respons
     response.status,
     response.headers.get('cache-control'),
     productError,
+    response.headers.get('content-type')?.includes('text/html') ?? false,
   );
   if (response.headers.get('cache-control') !== cacheControl) {
     try {

@@ -1,4 +1,6 @@
 ---
+import { localeFromCookie } from '../../i18n/locale';
+const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 /**
  * The account link. Thin, but it keeps the destination upstream: account URLs
  * are guarded by middleware, and a template inventing its own path would send
@@ -12,4 +14,4 @@ interface Props {
 const { href, class: className = 'hover:text-brand' } = Astro.props;
 ---
 
-<a href={href} class={className}>Account</a>
+<a href={href} class={className}>{zh ? '账户' : 'Account'}</a>

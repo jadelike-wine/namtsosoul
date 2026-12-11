@@ -1,4 +1,6 @@
 ---
+import { localeFromCookie } from '../../i18n/locale';
+const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 /**
  * The header cart link and its live count badge.
  *
@@ -19,7 +21,7 @@ const { href, class: className = 'inline-flex items-center hover:text-brand' } =
 ---
 
 <a href={href} data-cart-open class={className}>
-  Cart
+  {zh ? '购物车' : 'Cart'}
   <span
     data-cart-count-label
     class="inline-block min-w-[4ch] tabular-nums"

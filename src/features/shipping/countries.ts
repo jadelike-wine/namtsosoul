@@ -29,24 +29,25 @@ export function isCountryCode(value: unknown): value is string {
   return typeof value === 'string' && CODE_SET.has(value.toUpperCase());
 }
 
-let displayNames: Intl.DisplayNames | null | undefined;
+type CountryLocale = 'en' | 'zh-CN';
+const displayNames = new Map<CountryLocale, Intl.DisplayNames | null>();
 
 /** Human label for a code, falling back to the code itself if ICU has no name. */
-export function countryName(code: string): string {
+export function countryName(code: string, locale: CountryLocale = 'en'): string {
   const cc = code.toUpperCase();
-  if (displayNames === undefined) {
+  if (!displayNames.has(locale)) {
     try {
-      displayNames = new Intl.DisplayNames(['en'], { type: 'region' });
+      displayNames.set(locale, new Intl.DisplayNames([locale], { type: 'region' }));
     } catch {
-      displayNames = null;
+      displayNames.set(locale, null);
     }
   }
-  return displayNames?.of(cc) ?? cc;
+  return displayNames.get(locale)?.of(cc) ?? cc;
 }
 
-/** Codes with names, sorted for a picker. Built on demand; callers may cache. */
-export function countryOptions(): Array<{ code: string; name: string }> {
-  return COUNTRY_CODES.map((code) => ({ code, name: countryName(code) })).sort((a, b) =>
-    a.name.localeCompare(b.name),
+/** Keep the existing English ordering so locale does not change default destinations. */
+export function countryOptions(locale: CountryLocale = 'en'): Array<{ code: string; name: string }> {
+  return COUNTRY_CODES.map((code) => ({ code, name: countryName(code, locale) })).sort((a, b) =>
+    countryName(a.code).localeCompare(countryName(b.code)),
   );
 }

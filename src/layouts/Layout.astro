@@ -1,5 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
+import { localeFromCookie } from '../features/i18n/locale';
+import LanguageSelector from '../features/i18n/LanguageSelector.astro';
 import { getConfig } from '../config';
 import { publicOrigin } from '../features/http/origin';
 import { normalizeSearchQuery } from '../features/search/query';
@@ -21,6 +23,7 @@ interface Props {
 }
 
 const { title, description, image, canonical: canonicalOverride } = Astro.props;
+const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
 const config = getConfig();
 const { features } = config;
 // Runtime override (set by the setup wizard) wins over the build-time default.
@@ -62,7 +65,9 @@ const query =
     ? normalizeSearchQuery(Astro.url.searchParams.get('q') ?? '')
     : '';
 
-const desc = (description ?? `Shop ${storeName}.`).slice(0, 160);
+const desc = (
+  description ?? (locale === 'zh-CN' ? `在 ${storeName} 选购。` : `Shop ${storeName}.`)
+).slice(0, 160);
 const origin = publicOrigin(Astro.url.origin, env.CANONICAL_ORIGIN);
 const canonical = canonicalOverride ?? new URL(Astro.url.pathname, origin).href;
 const ogImage = image ? new URL(image, origin).href : undefined;
@@ -85,7 +90,7 @@ const shell = buildShellModel({
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={locale}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -138,6 +143,7 @@ const shell = buildShellModel({
     </main>
 
     <StoreFooter model={shell} />
+    <div class="mx-auto w-full max-w-6xl px-6 pb-6"><LanguageSelector /></div>
 
     {/* Slide-out cart drawer. Progressive enhancement: hidden + inert until JS
         opens it; the /cart page and plain form posts are the no-JS baseline. */}
@@ -146,7 +152,7 @@ const shell = buildShellModel({
       class="invisible pointer-events-none fixed inset-0 z-40"
       role="dialog"
       aria-modal="true"
-      aria-label="Cart"
+      aria-label={locale === 'zh-CN' ? '购物车' : 'Cart'}
     >
       <div data-cart-backdrop class="absolute inset-0 bg-black/30 opacity-0 transition-opacity duration-300"></div>
       <aside
@@ -154,7 +160,9 @@ const shell = buildShellModel({
         class="absolute right-0 top-0 flex h-full w-full max-w-md translate-x-full flex-col bg-paper shadow-xl transition-transform duration-300"
       >
         <div class="flex items-center justify-between border-b border-line px-6 py-5">
-          <h2 class="font-serif text-2xl tracking-tight">Your cart</h2>
+          <h2 class="font-serif text-2xl tracking-tight">
+            {locale === 'zh-CN' ? '购物车' : 'Your cart'}
+          </h2>
           {/* 44px box, not a bare glyph: the hit area was only as big as the
               × itself, which is well under the 44×44 minimum for a touch target
               — and this is the primary way out of a full-height mobile drawer.
@@ -163,7 +171,7 @@ const shell = buildShellModel({
           <button
             type="button"
             data-cart-close
-            aria-label="Close cart"
+            aria-label={locale === 'zh-CN' ? '关闭购物车' : 'Close cart'}
             class="-mr-2 flex h-11 w-11 items-center justify-center rounded-md text-3xl leading-none text-faint transition-colors hover:bg-surface hover:text-brand"
           >
             &times;

@@ -1,4 +1,10 @@
 ---
+import { localeFromCookie as storeLocaleFromCookie } from '../../i18n/locale';
+const storeChinese = storeLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
+// Preset labels only: a store that adds its own sort keeps its own wording.
+const SORT_ZH: Record<string, string> = { Newest: '最新', Price: '价格', Name: '名称' };
+
 import type { StorefrontSortModel } from '../models';
 
 /**
@@ -20,7 +26,7 @@ const {
 ---
 
 <div class={className}>
-  <span>Sort</span>
+  <span>{storeChinese ? '排序' : 'Sort'}</span>
   {
     model.options.map((option) => (
       <a
@@ -28,7 +34,7 @@ const {
         aria-current={option.current ? 'true' : undefined}
         class={`hover:text-brand ${option.current ? 'text-brand' : ''}`}
       >
-        {option.label}
+        {storeChinese ? (SORT_ZH[option.label] ?? option.label) : option.label}
         {option.direction === 'asc' ? ' ↑' : option.direction === 'desc' ? ' ↓' : ''}
       </a>
     ))

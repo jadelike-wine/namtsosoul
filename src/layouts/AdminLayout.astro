@@ -1,5 +1,7 @@
 ---
 import { getConfig } from '../config';
+import { localeFromCookie, translate, shippingConfigError } from '../features/i18n/locale';
+import LanguageSelector from '../features/i18n/LanguageSelector.astro';
 import { paymentsInDemoMode } from '../features/payments';
 import { shippingFor } from '../features/shipping/effective';
 import { env } from 'cloudflare:workers';
@@ -29,6 +31,7 @@ interface Props {
 }
 
 const { title, active } = Astro.props;
+const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
 const config = getConfig();
 const storeName = Astro.locals.settings?.storeName ?? config.storeName;
 // Nudge to finish first-run setup — except while on the wizard itself.
@@ -49,27 +52,27 @@ const inventoryExceptionCount = await countUnresolvedInventoryExceptions(env.DB)
 // `?warn=…`, so the merchant sees what actually happened on the page they land
 // on. Rendered by the layout rather than per page: the same codes reach the
 // list, the edit form, and the settings screen.
-const warnings = adminWarnings(Astro.url.searchParams);
+const warnings = adminWarnings(Astro.url.searchParams, locale);
 
 const nav: { key: Section; label: string; href: string }[] = [
-  { key: 'dashboard', label: 'Dashboard', href: '/admin' },
-  { key: 'products', label: 'Products', href: '/admin/products' },
-  { key: 'orders', label: 'Orders', href: '/admin/orders' },
-  { key: 'customers', label: 'Customers', href: '/admin/customers' },
-  { key: 'categories', label: 'Categories', href: '/admin/categories' },
-  { key: 'pages', label: 'Pages', href: '/admin/pages' },
-  { key: 'navigation', label: 'Navigation', href: '/admin/navigation' },
-  { key: 'shipping', label: 'Shipping', href: '/admin/shipping' },
-  { key: 'media', label: 'Media', href: '/admin/media' },
-  { key: 'settings', label: 'Settings', href: '/admin/settings' },
-  { key: 'shopify', label: 'Shopify Migration', href: '/admin/shopify' },
+  { key: 'dashboard', label: translate(locale, 'Dashboard'), href: '/admin' },
+  { key: 'products', label: translate(locale, 'Products'), href: '/admin/products' },
+  { key: 'orders', label: translate(locale, 'Orders'), href: '/admin/orders' },
+  { key: 'customers', label: translate(locale, 'Customers'), href: '/admin/customers' },
+  { key: 'categories', label: translate(locale, 'Categories'), href: '/admin/categories' },
+  { key: 'pages', label: translate(locale, 'Pages'), href: '/admin/pages' },
+  { key: 'navigation', label: translate(locale, 'Navigation'), href: '/admin/navigation' },
+  { key: 'shipping', label: translate(locale, 'Shipping'), href: '/admin/shipping' },
+  { key: 'media', label: translate(locale, 'Media'), href: '/admin/media' },
+  { key: 'settings', label: translate(locale, 'Settings'), href: '/admin/settings' },
+  { key: 'shopify', label: translate(locale, 'Shopify Migration'), href: '/admin/shopify' },
 ];
 // Label of the section we're on — shown in the collapsed mobile disclosure.
-const currentLabel = nav.find((n) => n.key === active)?.label ?? 'Menu';
+const currentLabel = nav.find((n) => n.key === active)?.label ?? translate(locale, 'Dashboard');
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={locale}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -94,7 +97,7 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? 'Menu';
           id="admin-nav"
           data-admin-nav-toggle
           class="peer sr-only"
-          aria-label="Toggle admin sections"
+          aria-label={locale === 'zh-CN' ? '展开后台导航' : 'Toggle admin sections'}
         />
         <label
           for="admin-nav"
@@ -102,7 +105,7 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? 'Menu';
           class="flex cursor-pointer select-none items-center justify-between gap-3 rounded-md border border-line bg-white/60 px-4 py-3 transition hover:border-brand sm:hidden"
         >
           <span class="flex flex-col gap-0.5">
-            <span class="text-[0.625rem] uppercase tracking-[0.25em] text-gray-400">Admin</span>
+            <span class="text-[0.625rem] uppercase tracking-[0.25em] text-gray-400">{locale === 'zh-CN' ? '管理后台' : 'Admin'}</span>
             <span class="font-serif text-lg leading-none tracking-tight text-gray-900">{currentLabel}</span>
           </span>
           <svg
@@ -142,9 +145,10 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? 'Menu';
           }
         </nav>
 
+        <LanguageSelector />
         <div class="mt-4 flex gap-4 text-xs uppercase tracking-widest text-gray-400 sm:mt-8 sm:flex-col sm:gap-2">
-          <a href="/" class="hover:text-brand">&larr; View store</a>
-          {showLogout && <a href="/admin/logout" class="hover:text-brand">Log out</a>}
+          <a href="/" class="hover:text-brand">&larr; {locale === 'zh-CN' ? '查看商店' : 'View store'}</a>
+          {showLogout && <a href="/admin/logout" class="hover:text-brand">{locale === 'zh-CN' ? '退出登录' : 'Log out'}</a>}
         </div>
       </aside>
 
@@ -156,8 +160,7 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? 'Menu';
               class="mb-6 flex items-center justify-between gap-3 rounded-md border border-brand/30 bg-brand/5 px-4 py-3 text-sm text-gray-700 transition hover:border-brand"
             >
               <span>
-                <strong class="font-semibold">Finish setting up your store</strong> — store name,
-                payment status, and more.
+                <strong class="font-semibold">{locale === 'zh-CN' ? '完成商店设置' : 'Finish setting up your store'}</strong> — {locale === 'zh-CN' ? '设置商店名称、支付状态等。' : 'store name, payment status, and more.'}
               </span>
               <span aria-hidden="true" class="text-brand">&rarr;</span>
             </a>
@@ -166,10 +169,11 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? 'Menu';
         {
           Astro.locals.settings && paymentsInDemoMode(Astro.locals.settings) && (
             <div class="mb-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              <strong class="font-semibold">No real payment method configured.</strong> Only{' '}
-              <strong>Demo checkout</strong> can take orders right now — they're recorded and tagged{' '}
-              <code class="rounded bg-amber-100 px-1 text-xs">demo</code>. Shoppers see setup links
-              for Card &amp; Lightning until you add a key. Demo stays available alongside real rails.
+              {locale === 'zh-CN' ? (
+                <span><strong class="font-semibold">尚未配置真实支付方式。</strong>目前只能使用演示结账，订单会标记为 <code class="rounded bg-amber-100 px-1 text-xs">demo</code>。配置密钥前，顾客会看到银行卡和闪电网络的设置链接。配置真实支付后，演示结账仍可使用。</span>
+              ) : (
+                <span><strong class="font-semibold">No real payment method configured.</strong> Only <strong>Demo checkout</strong> can take orders right now — they're recorded and tagged <code class="rounded bg-amber-100 px-1 text-xs">demo</code>. Shoppers see setup links for Card &amp; Lightning until you add a key. Demo stays available alongside real rails.</span>
+              )}
             </div>
           )
         }
@@ -180,8 +184,8 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? 'Menu';
               class="mb-6 flex items-center justify-between gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 transition hover:border-red-500"
             >
               <span>
-                <strong class="font-semibold">Shipping checkout is blocked by invalid configuration:</strong>{' '}
-                {shippingIssue.reason}
+                <strong class="font-semibold">{locale === 'zh-CN' ? '配送配置无效，结账已被阻止：' : 'Shipping checkout is blocked by invalid configuration:'}</strong>{' '}
+                {shippingConfigError(locale, shippingIssue.reason)}
               </span>
               <span aria-hidden="true">&rarr;</span>
             </a>
@@ -194,8 +198,8 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? 'Menu';
               class="mb-6 flex items-center justify-between gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 transition hover:border-red-500"
             >
               <span>
-                <strong class="font-semibold">Inventory needs attention.</strong>{' '}
-                {inventoryExceptionCount} paid order line{inventoryExceptionCount === 1 ? '' : 's'} arrived after its stock hold ended and could not be fully deducted. Open the affected orders and reconcile stock.
+                <strong class="font-semibold">{locale === 'zh-CN' ? '库存需要处理。' : 'Inventory needs attention.'}</strong>{' '}
+                {locale === 'zh-CN' ? `${inventoryExceptionCount} 个已付款订单明细在库存预留结束后到达，库存未能全部扣减。请打开相关订单并核对库存。` : `${inventoryExceptionCount} paid order line${inventoryExceptionCount === 1 ? '' : 's'} arrived after its stock hold ended and could not be fully deducted. Open the affected orders and reconcile stock.`}
               </span>
               <span aria-hidden="true">&rarr;</span>
             </a>
@@ -210,7 +214,7 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? 'Menu';
             >
               {warnings.map((warning) => (
                 <div class="mb-3 last:mb-0">
-                  <strong class="font-semibold">{warning.title}.</strong>
+                  <strong class="font-semibold">{warning.title}{locale === 'zh-CN' ? '。' : '.'}</strong>
                   <ul class="mt-1 list-disc space-y-1 pl-5">
                     {warning.detail.map((line) => (
                       <li>{line}</li>

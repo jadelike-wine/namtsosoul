@@ -61,12 +61,14 @@ export interface ReadinessInput {
   categoryCount: number;
   metafields?: MetafieldRow[];
   now?: string; // ISO timestamp; defaults to now (injected for tests)
+  locale?: 'en' | 'zh-CN';
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HANDLE_RE = /^[a-z0-9-]+$/;
 
 export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
+  const tr = (en: string, zh: string) => input.locale === 'zh-CN' ? zh : en;
   const findings: Finding[] = [];
   const now = input.now ?? new Date().toISOString();
 
@@ -82,9 +84,9 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'product.bad-handle',
         severity: 'error',
-        message: `Product "${p.name}" has no valid URL handle (got "${p.slug ?? ''}").`,
+        message: tr(`Product "${p.name}" has no valid URL handle (got "${p.slug ?? ''}").`, `商品“${p.name}”没有有效的网址标识（当前为“${p.slug ?? ''}”）。`),
         record: p.name,
-        suggestion: 'Set a URL-safe handle (lowercase letters, digits, dashes).',
+        suggestion: tr('Set a URL-safe handle (lowercase letters, digits, dashes).', '请设置适用于网址的标识（小写字母、数字及连字符）。'),
       });
     }
     if (p.slug) {
@@ -93,9 +95,9 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
         findings.push({
           code: 'product.duplicate-handle',
           severity: 'error',
-          message: `Two products share the handle "${p.slug}": "${prior}" and "${p.name}".`,
+          message: tr(`Two products share the handle "${p.slug}": "${prior}" and "${p.name}".`, `两个商品共用网址标识“${p.slug}”：“${prior}”和“${p.name}”。`),
           record: p.name,
-          suggestion: 'Give each product a unique URL handle.',
+          suggestion: tr('Give each product a unique URL handle.', '请为每件商品设置唯一的网址标识。'),
         });
       } else {
         handleSeen.set(p.slug, p.name);
@@ -107,7 +109,7 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'product.missing-title',
         severity: 'error',
-        message: `Product id ${p.id} has an empty title.`,
+        message: tr(`Product id ${p.id} has an empty title.`, `商品 ID ${p.id} 的标题为空。`),
         record: `#${p.id}`,
       });
     }
@@ -117,7 +119,7 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'product.invalid-price',
         severity: 'error',
-        message: `Product "${p.name}" has an invalid price (${p.price_cents}).`,
+        message: tr(`Product "${p.name}" has an invalid price (${p.price_cents}).`, `商品“${p.name}”的价格无效（${p.price_cents}）。`),
         record: p.name,
       });
     }
@@ -128,9 +130,9 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'product.too-many-tags',
         severity: 'error',
-        message: `Product "${p.name}" has ${nTags} tags (Shopify allows ${SHOPIFY_LIMITS.maxTagsPerProduct}); the overflow would be rejected.`,
+        message: tr(`Product "${p.name}" has ${nTags} tags (Shopify allows ${SHOPIFY_LIMITS.maxTagsPerProduct}); the overflow would be rejected.`, `商品“${p.name}”有 ${nTags} 个标签（Shopify 允许 ${SHOPIFY_LIMITS.maxTagsPerProduct} 个），超出部分会被拒绝。`),
         record: p.name,
-        suggestion: 'Reduce to 250 tags or fewer per product.',
+        suggestion: tr('Reduce to 250 tags or fewer per product.', '请将每件商品的标签减少至 250 个以内。'),
       });
     }
 
@@ -139,7 +141,7 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'product.too-many-variants',
         severity: 'error',
-        message: `Product "${p.name}" has ${p.variants.length} variants (Shopify allows ${SHOPIFY_LIMITS.maxVariantsPerProduct}).`,
+        message: tr(`Product "${p.name}" has ${p.variants.length} variants (Shopify allows ${SHOPIFY_LIMITS.maxVariantsPerProduct}).`, `商品“${p.name}”有 ${p.variants.length} 个规格（Shopify 允许 ${SHOPIFY_LIMITS.maxVariantsPerProduct} 个）。`),
         record: p.name,
       });
     }
@@ -150,9 +152,9 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'product.missing-variant-label',
         severity: 'warning',
-        message: `Product "${p.name}" has ${p.variants.length} variant(s) but no variant-group label (e.g. "Size").`,
+        message: tr(`Product "${p.name}" has ${p.variants.length} variant(s) but no variant-group label (e.g. "Size").`, `商品“${p.name}”有 ${p.variants.length} 个规格，但没有规格组名称（如“尺寸”）。`),
         record: p.name,
-        suggestion: 'Set the variant group name so the option imports with a real name.',
+        suggestion: tr('Set the variant group name so the option imports with a real name.', '请设置规格组名称，以便导入时使用实际名称。'),
       });
     }
 
@@ -162,9 +164,9 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'product.extras-not-mapped',
         severity: 'info',
-        message: `Product "${p.name}" has ${p.extras.length} checkbox add-on(s) that have no direct Shopify variant equivalent.`,
+        message: tr(`Product "${p.name}" has ${p.extras.length} checkbox add-on(s) that have no direct Shopify variant equivalent.`, `商品“${p.name}”有 ${p.extras.length} 个复选附加选项，Shopify 没有直接对应的规格。`),
         record: p.name,
-        suggestion: 'Decide whether to drop them, turn them into a variant option, or carry them as a metafield.',
+        suggestion: tr('Decide whether to drop them, turn them into a variant option, or carry them as a metafield.', '请选择舍弃、转换为规格选项或作为元字段迁移。'),
       });
     }
 
@@ -174,9 +176,9 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'product.no-images',
         severity: 'warning',
-        message: `Product "${p.name}" has no images.`,
+        message: tr(`Product "${p.name}" has no images.`, `商品“${p.name}”没有图片。`),
         record: p.name,
-        suggestion: 'Upload at least one product image before migrating.',
+        suggestion: tr('Upload at least one product image before migrating.', '迁移前请至少上传一张商品图片。'),
       });
     }
     for (const img of p.images) {
@@ -185,7 +187,7 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
         findings.push({
           code: 'product.invalid-image',
           severity: 'warning',
-          message: `Product "${p.name}" has an image row with an empty URL.`,
+          message: tr(`Product "${p.name}" has an image row with an empty URL.`, `商品“${p.name}”有一条图片记录的网址为空。`),
           record: p.name,
         });
       }
@@ -194,9 +196,9 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
         findings.push({
           code: 'product.alt-too-long',
           severity: 'warning',
-          message: `Product "${p.name}": an image alt text is ${alt.length} chars (Shopify's limit is ${SHOPIFY_LIMITS.imageAltMax}).`,
+          message: tr(`Product "${p.name}": an image alt text is ${alt.length} chars (Shopify's limit is ${SHOPIFY_LIMITS.imageAltMax}).`, `商品“${p.name}”的图片替代文本有 ${alt.length} 个字符（Shopify 上限为 ${SHOPIFY_LIMITS.imageAltMax}）。`),
           record: p.name,
-          suggestion: 'Shorten the alt text.',
+          suggestion: tr('Shorten the alt text.', '请缩短替代文本。'),
         });
       }
     }
@@ -210,9 +212,9 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
           findings.push({
             code: 'product.duplicate-sku',
             severity: 'error',
-            message: `SKU "${v.sku}" is used by more than one variant.`,
+            message: tr(`SKU "${v.sku}" is used by more than one variant.`, `SKU“${v.sku}”被多个规格使用。`),
             record: p.name,
-            suggestion: 'SKUs must be unique; add a suffix.',
+            suggestion: tr('SKUs must be unique; add a suffix.', 'SKU 必须唯一，请添加后缀。'),
           });
         } else {
           skuSeen.add(v.sku);
@@ -226,9 +228,9 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
         findings.push({
           code: 'product.variant-missing-sku',
           severity: 'warning',
-          message: `Variant "${v.label}" on "${p.name}" has stock but no SKU.`,
+          message: tr(`Variant "${v.label}" on "${p.name}" has stock but no SKU.`, `商品“${p.name}”的规格“${v.label}”有库存但没有 SKU。`),
           record: p.name,
-          suggestion: 'Add a SKU so inventory can be tracked on Shopify.',
+          suggestion: tr('Add a SKU so inventory can be tracked on Shopify.', '请添加 SKU，以便 Shopify 跟踪库存。'),
         });
       }
     }
@@ -238,9 +240,9 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'product.missing-weight',
         severity: 'info',
-        message: `Product "${p.name}" is shippable but has no weight.`,
+        message: tr(`Product "${p.name}" is shippable but has no weight.`, `商品“${p.name}”需要配送但没有重量。`),
         record: p.name,
-        suggestion: 'Add a weight so carrier shipping can be configured on Shopify.',
+        suggestion: tr('Add a weight so carrier shipping can be configured on Shopify.', '请添加重量，以便在 Shopify 配置承运商配送。'),
       });
     }
   }
@@ -252,7 +254,7 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'customer.invalid-email',
         severity: 'error',
-        message: `Customer id ${c.id} has an invalid email address (${c.email}).`,
+        message: tr(`Customer id ${c.id} has an invalid email address (${c.email}).`, `客户 ID ${c.id} 的邮箱地址无效（${c.email}）。`),
         record: String(c.id),
       });
     }
@@ -261,9 +263,9 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'customer.duplicate-email',
         severity: 'error',
-        message: `Multiple customer rows share the email "${c.email}".`,
+        message: tr(`Multiple customer rows share the email "${c.email}".`, `多条客户记录共用邮箱“${c.email}”。`),
         record: key,
-        suggestion: 'Merge the duplicate rows.',
+        suggestion: tr('Merge the duplicate rows.', '请合并重复记录。'),
       });
     }
     emailSeen.add(key);
@@ -275,9 +277,9 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'order.missing-customer',
         severity: 'info',
-        message: `Order ${o.public_id ?? o.id} has no customer email.`,
+        message: tr(`Order ${o.public_id ?? o.id} has no customer email.`, `订单 ${o.public_id ?? o.id} 没有客户邮箱。`),
         record: String(o.public_id ?? o.id),
-        suggestion: 'Assign a customer or leave it as a guest order on Shopify.',
+        suggestion: tr('Assign a customer or leave it as a guest order on Shopify.', '请关联客户，或在 Shopify 中保留为访客订单。'),
       });
     }
     // Amount integrity: total should be >= shipping + items (rough check).
@@ -287,9 +289,9 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'order.amount-mismatch',
         severity: 'error',
-        message: `Order ${o.public_id ?? o.id}: line items + shipping - discount + tax (= ${expected}) does not equal the stored total (${o.amount_total_cents}).`,
+        message: tr(`Order ${o.public_id ?? o.id}: line items + shipping - discount + tax (= ${expected}) does not equal the stored total (${o.amount_total_cents}).`, `订单 ${o.public_id ?? o.id}：商品金额 + 运费 - 折扣 + 税费（${expected}）与保存的总额（${o.amount_total_cents}）不一致。`),
         record: String(o.public_id ?? o.id),
-        suggestion: 'Reconcile the order amounts before exporting.',
+        suggestion: tr('Reconcile the order amounts before exporting.', '导出前请核对订单金额。'),
       });
     }
     // Refund cannot exceed total
@@ -297,7 +299,7 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'order.over-refunded',
         severity: 'error',
-        message: `Order ${o.public_id ?? o.id} is refunded for ${o.refunded_cents}, more than its total ${o.amount_total_cents}.`,
+        message: tr(`Order ${o.public_id ?? o.id} is refunded for ${o.refunded_cents}, more than its total ${o.amount_total_cents}.`, `订单 ${o.public_id ?? o.id} 退款 ${o.refunded_cents}，超过订单总额 ${o.amount_total_cents}。`),
         record: String(o.public_id ?? o.id),
       });
     }
@@ -307,7 +309,7 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'order.unsupported-currency',
         severity: 'warning',
-        message: `Order ${o.public_id ?? o.id} uses currency "${o.currency}", which is not a standard ISO 4217 code.`,
+        message: tr(`Order ${o.public_id ?? o.id} uses currency "${o.currency}", which is not a standard ISO 4217 code.`, `订单 ${o.public_id ?? o.id} 使用的货币“${o.currency}”不是标准 ISO 4217 代码。`),
         record: String(o.public_id ?? o.id),
       });
     }
@@ -319,9 +321,9 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'order.invalid-country',
         severity: 'warning',
-        message: `Order ${o.public_id ?? o.id}: shipping country "${country}" is not a valid ISO 3166-1 alpha-2 code.`,
+        message: tr(`Order ${o.public_id ?? o.id}: shipping country "${country}" is not a valid ISO 3166-1 alpha-2 code.`, `订单 ${o.public_id ?? o.id} 的配送国家代码“${country}”不是有效的 ISO 3166-1 两位代码。`),
         record: String(o.public_id ?? o.id),
-        suggestion: 'Correct the country code (use two uppercase letters).',
+        suggestion: tr('Correct the country code (use two uppercase letters).', '请更正国家代码（使用两个大写字母）。'),
       });
     }
   }
@@ -336,7 +338,7 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'redirect.invalid',
         severity: 'error',
-        message: `Redirect ${a.old_url} → ${a.new_url} has an empty source or target.`,
+        message: tr(`Redirect ${a.old_url} → ${a.new_url} has an empty source or target.`, `重定向 ${a.old_url} → ${a.new_url} 的来源或目标为空。`),
         record: a.old_url,
       });
       continue;
@@ -345,7 +347,7 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'redirect.reserved-path',
         severity: 'error',
-        message: `Redirect source "${a.old_url}" is a Shopify reserved path and cannot be redirected.`,
+        message: tr(`Redirect source "${a.old_url}" is a Shopify reserved path and cannot be redirected.`, `重定向来源“${a.old_url}”是 Shopify 保留路径，不能重定向。`),
         record: a.old_url,
       });
     }
@@ -353,7 +355,7 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'redirect.loop',
         severity: 'error',
-        message: `Redirect ${a.old_url} points back to itself (loop).`,
+        message: tr(`Redirect ${a.old_url} points back to itself (loop).`, `重定向 ${a.old_url} 指向自身，形成循环。`),
         record: a.old_url,
       });
     }
@@ -366,7 +368,7 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       findings.push({
         code: 'redirect.loop',
         severity: 'error',
-        message: `Redirects ${src} → ${dst} and ${dst} → ${src} form a 301 loop.`,
+        message: tr(`Redirects ${src} → ${dst} and ${dst} → ${src} form a 301 loop.`, `重定向 ${src} → ${dst} 和 ${dst} → ${src} 形成 301 循环。`),
         record: src,
       });
     }
@@ -381,9 +383,9 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
     findings.push({
       code: 'metafield.manual-definition',
       severity: 'info',
-      message: `Custom metafield ${m.namespace}.${m.key} (${m.resource_kind} #${m.resource_id}) needs a metafield definition created on the target store before metafieldsSet can apply it.`,
+      message: tr(`Custom metafield ${m.namespace}.${m.key} (${m.resource_kind} #${m.resource_id}) needs a metafield definition created on the target store before metafieldsSet can apply it.`, `自定义元字段 ${m.namespace}.${m.key}（${m.resource_kind} #${m.resource_id}）需要先在目标商店创建定义，metafieldsSet 才能应用。`),
       record: `${m.namespace}.${m.key}`,
-      suggestion: 'Run the CLI with --create-metafield-definitions (it lists every required definition first).',
+      suggestion: tr('Run the CLI with --create-metafield-definitions (it lists every required definition first).', '请运行 CLI 并添加 --create-metafield-definitions（它会先列出所有需要的定义）。'),
     });
   }
 
@@ -391,20 +393,20 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
   const byCode = new Map<string, Severity>();
   for (const f of findings) byCode.set(f.code, f.severity);
   const checks = [
-    check('products.handles', 'Product handles unique + valid', !byCode.has('product.bad-handle') && !byCode.has('product.duplicate-handle')),
-    check('products.titles', 'All products have titles', !byCode.has('product.missing-title')),
-    check('products.prices', 'All prices valid', !byCode.has('product.invalid-price')),
-    check('products.variants', 'Variant counts within limits', !byCode.has('product.too-many-variants')),
-    check('products.variant-groups', 'Variant group labels set', !byCode.has('product.missing-variant-label')),
-    check('products.tags', 'Tag counts within limits', !byCode.has('product.too-many-tags')),
-    check('products.images', 'Products have images', !byCode.has('product.no-images')),
-    check('products.image-alt', 'Image alt text within limits', !byCode.has('product.alt-too-long')),
-    check('products.skus', 'SKUs unique', !byCode.has('product.duplicate-sku') && !byCode.has('product.variant-missing-sku')),
-    check('customers.emails', 'Customer emails valid + unique', !byCode.has('customer.invalid-email') && !byCode.has('customer.duplicate-email')),
-    check('orders.amounts', 'Order amounts consistent', !byCode.has('order.amount-mismatch') && !byCode.has('order.over-refunded')),
-    check('orders.country', 'Order country codes valid', !byCode.has('order.invalid-country')),
-    check('orders.currency', 'Order currencies supported', !byCode.has('order.unsupported-currency')),
-    check('redirects.valid', 'Redirects valid + no loops', !byCode.has('redirect.invalid') && !byCode.has('redirect.loop') && !byCode.has('redirect.reserved-path')),
+    check('products.handles', tr('Product handles unique + valid', '商品网址标识有效且唯一'), !byCode.has('product.bad-handle') && !byCode.has('product.duplicate-handle')),
+    check('products.titles', tr('All products have titles', '所有商品均有标题'), !byCode.has('product.missing-title')),
+    check('products.prices', tr('All prices valid', '所有价格均有效'), !byCode.has('product.invalid-price')),
+    check('products.variants', tr('Variant counts within limits', '规格数量未超限'), !byCode.has('product.too-many-variants')),
+    check('products.variant-groups', tr('Variant group labels set', '已设置规格组名称'), !byCode.has('product.missing-variant-label')),
+    check('products.tags', tr('Tag counts within limits', '标签数量未超限'), !byCode.has('product.too-many-tags')),
+    check('products.images', tr('Products have images', '商品有图片'), !byCode.has('product.no-images')),
+    check('products.image-alt', tr('Image alt text within limits', '图片替代文本未超限'), !byCode.has('product.alt-too-long')),
+    check('products.skus', tr('SKUs unique', 'SKU 唯一'), !byCode.has('product.duplicate-sku') && !byCode.has('product.variant-missing-sku')),
+    check('customers.emails', tr('Customer emails valid + unique', '客户邮箱有效且唯一'), !byCode.has('customer.invalid-email') && !byCode.has('customer.duplicate-email')),
+    check('orders.amounts', tr('Order amounts consistent', '订单金额一致'), !byCode.has('order.amount-mismatch') && !byCode.has('order.over-refunded')),
+    check('orders.country', tr('Order country codes valid', '订单国家代码有效'), !byCode.has('order.invalid-country')),
+    check('orders.currency', tr('Order currencies supported', '订单货币受支持'), !byCode.has('order.unsupported-currency')),
+    check('redirects.valid', tr('Redirects valid + no loops', '重定向有效且无循环'), !byCode.has('redirect.invalid') && !byCode.has('redirect.loop') && !byCode.has('redirect.reserved-path')),
   ];
 
   const report: ReadinessReport = {

@@ -1,4 +1,6 @@
 ---
+import { localeFromCookie } from '../../i18n/locale';
+const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 /**
  * The storefront search form. Owns the GET method, the `q` field name, the
  * search landmark role, and the accessible label — the parts that make search
@@ -34,8 +36,8 @@ const {
     type="search"
     name="q"
     value={query}
-    placeholder="Search"
-    aria-label="Search products"
+    placeholder={zh ? '搜索' : 'Search'}
+    aria-label={zh ? '搜索商品' : 'Search products'}
     class={inputClass}
   />
 </form>

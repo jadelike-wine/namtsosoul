@@ -1,4 +1,6 @@
 ---
+import { localeFromCookie } from '../../i18n/locale';
+const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 import type { StorefrontLink } from '../models';
 
 /**
@@ -57,7 +59,7 @@ const {
        visually it belongs at the edge, past the store controls. */
     <details data-nav-disclosure class={disclosureClass}>
       <summary
-        aria-label="Menu"
+        aria-label={zh ? '菜单' : 'Menu'}
         class="flex cursor-pointer list-none items-center hover:text-brand"
       >
         <svg

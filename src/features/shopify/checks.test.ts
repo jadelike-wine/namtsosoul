@@ -577,3 +577,12 @@ describe('isIsoCountry', () => {
     expect(isIsoCountry('USA')).toBe(false);
   });
 });
+
+it('localizes readiness findings for the dashboard while retaining English by default', () => {
+  const input = makeInput({ products: [makeProduct({ name: 'Example', slug: '' })] });
+  const en = runReadinessCheck(input);
+  const zh = runReadinessCheck({ ...input, locale: 'zh-CN' });
+  expect(en.findings.find(f => f.code === 'product.bad-handle')?.message).toContain('valid URL handle');
+  expect(zh.findings.find(f => f.code === 'product.bad-handle')?.message).toContain('有效的网址标识');
+  expect(zh.checks[0]?.name).toBe('商品网址标识有效且唯一');
+});
