@@ -4,6 +4,7 @@ import { paymentsInDemoMode } from '../features/payments';
 import { shippingFor } from '../features/shipping/effective';
 import { env } from 'cloudflare:workers';
 import { countUnresolvedInventoryExceptions } from '../features/orders/db';
+import { adminWarnings } from '../features/admin/notices';
 // Admin's OWN stylesheet — never global.css, which carries the active
 // storefront set's tokens and base-layer rules. A dark set would otherwise
 // restyle every authenticated Admin page (see src/styles/admin.css).
@@ -44,6 +45,11 @@ const pageTitle = title ? `${title} — ${storeName} admin` : `${storeName} admi
 // so this costs no query.
 const shippingIssue = shippingFor(Astro.locals.settings).issue;
 const inventoryExceptionCount = await countUnresolvedInventoryExceptions(env.DB);
+// A mutation that committed but could not finish every step redirects here with
+// `?warn=…`, so the merchant sees what actually happened on the page they land
+// on. Rendered by the layout rather than per page: the same codes reach the
+// list, the edit form, and the settings screen.
+const warnings = adminWarnings(Astro.url.searchParams);
 
 const nav: { key: Section; label: string; href: string }[] = [
   { key: 'dashboard', label: 'Dashboard', href: '/admin' },
@@ -193,6 +199,26 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? 'Menu';
               </span>
               <span aria-hidden="true">&rarr;</span>
             </a>
+          )
+        }
+        {
+          warnings.length > 0 && (
+            <div
+              role="alert"
+              data-admin-warnings
+              class="mb-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+            >
+              {warnings.map((warning) => (
+                <div class="mb-3 last:mb-0">
+                  <strong class="font-semibold">{warning.title}.</strong>
+                  <ul class="mt-1 list-disc space-y-1 pl-5">
+                    {warning.detail.map((line) => (
+                      <li>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
           )
         }
         <slot />
