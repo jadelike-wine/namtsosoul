@@ -22,4 +22,11 @@ describe('aggregateStockTargets', () => {
       { productId: 1, variantId: 11, quantity: 1 },
     ]);
   });
+
+  it('aggregates different sizes against the same shared product stock', () => {
+    expect(aggregateStockTargets([
+      { productId: 1, variantId: 10, stockShared: true, name: 'Small', priceCents: 1000, quantity: 2 },
+      { productId: 1, variantId: 11, stockShared: true, name: 'Large', priceCents: 1000, quantity: 3 },
+    ])).toEqual([{ productId: 1, variantId: null, quantity: 5 }]);
+  });
 });

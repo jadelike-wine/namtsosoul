@@ -165,10 +165,12 @@ export function createStripeProvider(
               n: string;
               p: number;
               v?: number | null;
+              s?: number;
             }>;
             items = parsed.map((x) => ({
               productId: x.id,
               variantId: x.v ?? null,
+              ...(x.s === 1 ? { stockShared: true } : {}),
               name: x.n,
               priceCents: x.p,
               quantity: x.q,

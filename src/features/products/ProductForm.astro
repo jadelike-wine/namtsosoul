@@ -224,8 +224,8 @@ const inputClass =
   <label class="flex items-start gap-2 text-sm">
     <input type="checkbox" name="bracelet_size_defaults" value="1" checked class="mt-1" />
     <span>{storeChinese
-      ? '选择手链分类时，为尚无规格的商品添加默认尺寸（每个尺寸库存初始为 0，可保存后单独调整）。已有规格不会覆盖。'
-      : 'For bracelet categories, add default sizes when this product has no variants (each starts with zero stock; edit after saving). Existing variants are never overwritten.'}</span>
+      ? '选择手链分类时，为尚无规格的商品添加默认尺寸，所有尺寸共用上方商品库存。已有规格不会覆盖。'
+      : 'For bracelet categories, add default sizes when this product has no variants. Sizes share the product stock above. Existing variants are never overwritten.'}</span>
   </label>
 
   <label class="flex items-center gap-2 text-sm">

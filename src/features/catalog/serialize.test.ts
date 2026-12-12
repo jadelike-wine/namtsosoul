@@ -92,4 +92,12 @@ describe('toCatalogProduct', () => {
       { id: 'xtra_q3vr8jm2np', label: 'Gift wrap', price_delta: { amount: 5, cents: 500, currency: 'USD' } },
     ]);
   });
+
+  it('uses product stock for sizes sharing one inventory pool', () => {
+    const variant = { id: 1, public_id: 'var_n9fx2km7qc', product_id: 4, label: 'S 7-8 in', price_cents: 2400,
+      stock: 0, stock_shared: 1, sku: null, position: 0, active: 1, image_id: null, weight_grams: null,
+      compare_at_cents: null, cost_cents: null, barcode: null };
+    expect(toCatalogProduct({ ...base, stock: 5 }, [], ORIGIN, { variants: [variant] }).variants?.[0].in_stock).toBe(true);
+    expect(toCatalogProduct({ ...base, stock: 0 }, [], ORIGIN, { variants: [variant] }).variants?.[0].in_stock).toBe(false);
+  });
 });

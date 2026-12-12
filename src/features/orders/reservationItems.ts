@@ -14,6 +14,7 @@ export interface ReservationLine {
   name: string; // composed: product + variant + extras
   unitPriceCents: number; // variant/base + extras
   variantId: number | null;
+  stockShared?: boolean;
 }
 
 export interface LineDraft extends ReservationLine {
@@ -36,6 +37,7 @@ export const reservationItems = (lines: ReservationLine[]): ReservationItem[] =>
   lines.map((line) => ({
     productId: line.product.id,
     variantId: line.variantId,
+    ...(line.stockShared ? { stockShared: true } : {}),
     name: line.name,
     priceCents: line.unitPriceCents,
     quantity: line.qty,

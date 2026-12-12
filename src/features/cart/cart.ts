@@ -9,6 +9,7 @@ import {
   type ProductExtra,
 } from '../products/variants';
 import { parseCartKey, lineUnitPriceCents } from './key';
+import { availableStock } from '../products/stock';
 
 const COOKIE = 'cart';
 /** Script-readable item count (see writeCart). Mirrors COOKIE's lifetime. */
@@ -160,7 +161,7 @@ export async function resolveCart(
       qty,
       unitPriceCents,
       lineTotalCents: unitPriceCents * qty,
-      availableStock: variant ? variant.stock : product.stock,
+      availableStock: availableStock(product, variant),
     });
   }
   const subtotalCents = lines.reduce((sum, l) => sum + l.lineTotalCents, 0);

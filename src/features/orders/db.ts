@@ -51,6 +51,8 @@ export interface Order {
 export interface OrderItemInput {
   productId: number | null;
   variantId?: number | null; // which variant sold (stock target); null = no variant
+  /** The stock target selected when checkout began. */
+  stockShared?: boolean;
   name: string;
   priceCents: number;
   quantity: number;
@@ -603,7 +605,7 @@ export async function recordPaidOrder(
     // A reservation already consumed this inventory before provider handoff.
     if (skipStock) continue;
     const exceptionPublicId = await mintInventoryExceptionId();
-    if (variantId != null) {
+    if (variantId != null && !it.stockShared) {
       stmts.push(
         db
           .prepare(
@@ -658,7 +660,7 @@ export async function recordPaidOrder(
           .prepare(
             `INSERT INTO order_inventory_exceptions
                (public_id, order_id, product_id, variant_id, requested_qty, consumed_qty, shortfall_qty)
-             SELECT ?, o.id, ?, NULL, ?,
+             SELECT ?, o.id, ?, ?, ?,
                     MIN(COALESCE((SELECT stock FROM products WHERE id = ?), 0), ?),
                     ? - MIN(COALESCE((SELECT stock FROM products WHERE id = ?), 0), ?)
                FROM orders o
@@ -668,6 +670,7 @@ export async function recordPaidOrder(
           .bind(
             exceptionPublicId,
             it.productId,
+            variantId,
             it.quantity,
             it.productId,
             it.quantity,

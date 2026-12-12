@@ -55,7 +55,7 @@ interface ProductPublicIdRow {
 export function aggregateStockTargets(items: ReservationItem[]): StockTarget[] {
   const targets = new Map<string, StockTarget>();
   for (const item of items) {
-    const variantId = item.variantId ?? null;
+    const variantId = item.stockShared ? null : (item.variantId ?? null);
     const key = variantId == null ? `p:${item.productId}` : `v:${variantId}`;
     const current = targets.get(key);
     if (current) current.quantity += item.quantity;
@@ -79,6 +79,7 @@ function parseItems(value: string): ReservationItem[] | null {
           !Number.isInteger(item.priceCents) ||
           item.priceCents < 0 ||
           (item.variantId != null && (!Number.isInteger(item.variantId) || item.variantId < 1)) ||
+          (item.stockShared != null && typeof item.stockShared !== 'boolean') ||
           (item.publicId != null && (typeof item.publicId !== 'string' || !item.publicId.startsWith('itm_'))) ||
           (item.fileKey != null && typeof item.fileKey !== 'string') ||
           (item.fileName != null && typeof item.fileName !== 'string') ||
@@ -292,7 +293,20 @@ export async function reserveInventory(
 
   const targets = aggregateStockTargets(items);
   const checks: string[] = [];
-  const checkValues: number[] = [];
+  const checkValues: (number | string)[] = [];
+  // The shared pool is product-level, but the selected option must still be
+  // active and belong to that product when the atomic reservation is made.
+  const sharedSelections = items.filter((item) => item.stockShared);
+  if (sharedSelections.length) {
+    if (sharedSelections.some((item) => !item.variantId)) return false;
+    checks.push(`NOT EXISTS (
+      SELECT 1 FROM json_each(?) AS choice
+      LEFT JOIN product_variants v ON v.id = json_extract(choice.value, '$[0]')
+        AND v.product_id = json_extract(choice.value, '$[1]')
+      WHERE v.id IS NULL OR v.active != 1 OR v.stock_shared != 1
+    )`);
+    checkValues.push(JSON.stringify(sharedSelections.map((item) => [item.variantId, item.productId])));
+  }
   for (const target of targets) {
     if (target.variantId == null) {
       checks.push('COALESCE((SELECT stock FROM products WHERE id = ? AND active = 1), -1) >= ?');

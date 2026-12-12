@@ -7,7 +7,7 @@ import { getRelatedStored, storeRelatedIds } from '../search';
 import { enabledMethods } from '../payments';
 import { markdownExcerpt, renderMarkdown } from '../pages/markdown.ts';
 import { productImageSources, productImageUrl, type ImageDelivery } from '../products/image';
-import { stockState } from '../products/stock';
+import { availableStock, stockState } from '../products/stock';
 import { isCustomSizeVariant, sizeLabels } from '../products/braceletSize';
 import { catalogPath } from '../settings/home';
 import { formatMoney, toMajorUnits, currencyDecimals } from '../../money';
@@ -114,7 +114,7 @@ export async function loadProductDetail(
   const state = stockState(product.stock);
   // With variants the inventory unit is the variant, so availability comes from
   // them; otherwise from the product's own stock.
-  const soldOut = hasVariants ? variants.every((v) => v.stock <= 0) : state === 'out';
+  const soldOut = hasVariants ? variants.every((v) => availableStock(product, v) <= 0) : state === 'out';
 
   const variantPrices = variants.map((v) => v.price_cents);
   const displayPriceCents = hasVariants ? Math.min(...variantPrices) : product.price_cents;
@@ -129,7 +129,7 @@ export async function loadProductDetail(
     const image = imageId == null ? undefined : gallery.find((g) => g.id === imageId);
     return image ? requirePublicId(image.public_id, image.id, 'product image') : '';
   };
-  const firstInStockIndex = variants.findIndex((v) => v.stock > 0);
+  const firstInStockIndex = variants.findIndex((v) => availableStock(product, v) > 0);
 
   const images: StorefrontGalleryImage[] = gallery.map((image, index) => {
     const hero = productImageSources(image.image_key, {
@@ -246,7 +246,7 @@ export async function loadProductDetail(
         label: variant.label,
         formattedPrice: formatMoney(variant.price_cents, options.currency),
         priceCents: variant.price_cents,
-        soldOut: variant.stock <= 0,
+        soldOut: availableStock(product, variant) <= 0,
         defaultSelected: index === firstInStockIndex,
         imageAnchor: galleryAnchor(variant.image_id),
         sizeLabels: variant.size_kind === 1 ? sizeLabels(variant.label) : null,

@@ -83,6 +83,7 @@ interface CheckoutLine {
   name: string;
   unitPriceCents: number;
   variantId: number | null;
+  stockShared: boolean;
   /** Carried (not just its id) because shipment weight needs the variant's own
    *  weight, which overrides the product's. */
   variant: ProductVariant | null;
@@ -110,6 +111,7 @@ if (productPublicId) {
           (extras.length ? ` (${extras.map((e) => e.label).join(', ')})` : ''),
         unitPriceCents: lineUnitPriceCents(product.price_cents, variant, extras),
         variantId: variant?.id ?? null,
+        stockShared: variant?.stock_shared === 1,
         variant,
       },
     ];
@@ -126,6 +128,7 @@ if (productPublicId) {
       (l.extras.length ? ` (${l.extras.map((e) => e.label).join(', ')})` : ''),
     unitPriceCents: l.unitPriceCents,
     variantId: l.variant?.id ?? null,
+    stockShared: l.variant?.stock_shared === 1,
     variant: l.variant,
   }));
 }
@@ -288,7 +291,7 @@ if (submitted) {
               country: addr.country,
             };
             const itemsJson = JSON.stringify(
-              lines.map((l) => ({ id: l.product.id, v: l.variantId, q: l.qty, n: l.name, p: l.unitPriceCents })),
+              lines.map((l) => ({ id: l.product.id, v: l.variantId, q: l.qty, n: l.name, p: l.unitPriceCents, ...(l.stockShared ? { s: 1 } : {}) })),
             );
             try {
               await saveCheckoutNote(env.DB, publicId, orderNote ?? '');

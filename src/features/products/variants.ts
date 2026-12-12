@@ -19,6 +19,8 @@ export interface ProductVariant {
   image_id: number | null; // → product_images.id; NULL = use the gallery primary
   /** 0 ordinary, 1 bracelet range, 2 custom wrist measurement. */
   size_kind?: number;
+  /** 1 = this option draws inventory from the product rather than its own row. */
+  stock_shared?: number;
   /** Overrides the product's weight in grams; NULL inherits it. An explicit 0 is a
    *  known weight, so this is `?? product.weight_grams`, never `|| `. */
   weight_grams: number | null;
@@ -210,6 +212,7 @@ export async function createVariant(
     position?: number;
     weight_grams?: number | null;
     size_kind?: number;
+    stock_shared?: number;
   },
 ): Promise<void> {
   // Default position appends to the end of the list (so new rows don't jump up top).
@@ -217,10 +220,10 @@ export async function createVariant(
   await withPublicId('variant', (publicId) =>
     db
       .prepare(
-        `INSERT INTO product_variants (product_id, label, price_cents, stock, sku, image_id, position, weight_grams, public_id, size_kind)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO product_variants (product_id, label, price_cents, stock, sku, image_id, position, weight_grams, public_id, size_kind, stock_shared)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(productId, v.label, v.price_cents, v.stock, v.sku, v.image_id ?? null, position, v.weight_grams ?? null, publicId, v.size_kind ?? 0)
+      .bind(productId, v.label, v.price_cents, v.stock, v.sku, v.image_id ?? null, position, v.weight_grams ?? null, publicId, v.size_kind ?? 0, v.stock_shared ?? 0)
       .run(),
   );
 }
@@ -247,8 +250,8 @@ export async function seedBraceletSizes(
     db.prepare(`UPDATE products SET variant_label = 'Size' WHERE id = ? AND NOT EXISTS
       (SELECT 1 FROM product_variants WHERE product_id = ?)`).bind(productId, productId),
     db.prepare(`WITH sizes(public_id, label, position, size_kind) AS (VALUES ${defaults.map(() => '(?, ?, ?, ?)').join(', ')})
-      INSERT INTO product_variants (product_id, public_id, label, position, size_kind, price_cents, stock)
-      SELECT ?, public_id, label, position, size_kind, ?, 0 FROM sizes
+      INSERT INTO product_variants (product_id, public_id, label, position, size_kind, price_cents, stock, stock_shared)
+      SELECT ?, public_id, label, position, size_kind, ?, 0, 1 FROM sizes
       WHERE NOT EXISTS (SELECT 1 FROM product_variants WHERE product_id = ?)`)
       .bind(...rows, productId, priceCents, productId),
   ]);
@@ -451,7 +454,7 @@ export async function applyVariantForm(
         size_kind: vSizeKinds[i] === undefined ? (v.size_kind ?? 0) : fields.size_kind,
       });
     } else if (label) {
-      await createVariant(db, productId, fields);
+      await createVariant(db, productId, { ...fields, stock_shared: fields.size_kind ? 1 : 0 });
     }
   }
 

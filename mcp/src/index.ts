@@ -280,6 +280,7 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
             .min(1),
           method: z.string().optional().describe('One of payment_methods; omit for the default'),
           discount_code: z.string().optional(),
+          order_note: z.string().max(500).optional().describe('Required to specify the measurement for a custom size'),
           ship_to: z.record(z.string(), z.string()).optional().describe('Required for physical goods'),
         },
       },

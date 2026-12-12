@@ -17,6 +17,7 @@ import { readCart, resolveCart } from '../features/cart/cart';
 import { enabledMethods } from '../features/payments';
 import ProductImage from '../features/products/ProductImage.astro';
 import { isCustomSizeVariant } from '../features/products/braceletSize';
+import { availableStock } from '../features/products/stock';
 
 // Express checkout — a single payment-method-picker step (first listed = the
 // store's default). Two sources: "Buy now" (a single product_id [+ variant/extras])
@@ -74,7 +75,7 @@ if (isBuyNow && productPublicId) {
   const extras = extraPublicIds.length
     ? await getExtrasByPublicIds(env.DB, product.id, extraPublicIds)
     : [];
-  if ((variant ? variant.stock : product.stock) <= 0) {
+  if (availableStock(product, variant) <= 0) {
     return Astro.redirect(
       `/products/${product.slug}?error=${encodeURIComponent(storeChinese ? '已售罄' : 'Sold out')}`,
       303,

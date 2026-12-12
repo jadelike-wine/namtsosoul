@@ -4,6 +4,14 @@ export const LOW_STOCK = 5;
 export type StockState = 'out' | 'low' | 'in';
 export type StockTransitionPurger = (publicIds: string[]) => Promise<void>;
 
+/** A shared option draws on the product's single finite inventory pool. */
+export function availableStock(
+  product: { stock: number },
+  variant: { stock: number; stock_shared?: number } | null | undefined,
+): number {
+  return variant && variant.stock_shared !== 1 ? variant.stock : product.stock;
+}
+
 /** Classify stock for display: out (0), low (≤ LOW_STOCK), or in stock. */
 export function stockState(stock: number): StockState {
   if (stock <= 0) return 'out';

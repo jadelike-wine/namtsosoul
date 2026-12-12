@@ -126,10 +126,12 @@ export function pendingToPaidOrder(p: PendingPayment): PaidOrderInput {
         n: string;
         p: number;
         v?: number | null;
+        s?: number;
       }[];
       items = raw.map((r) => ({
         productId: r.id,
         variantId: r.v ?? null,
+        ...(r.s === 1 ? { stockShared: true } : {}),
         name: r.n,
         priceCents: r.p,
         quantity: r.q,

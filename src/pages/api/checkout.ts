@@ -44,6 +44,7 @@ import { getLightningBackend } from '../../features/payments/lightning';
 import { localeFromCookie, localized } from '../../features/i18n/locale';
 import { isCustomSizeVariant } from '../../features/products/braceletSize';
 import { parseOrderNote, saveCheckoutNote } from '../../features/orders/checkoutNote';
+import { availableStock as stockForOption } from '../../features/products/stock';
 
 export const prerender = false;
 
@@ -177,8 +178,9 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
           (variant ? ` — ${variant.label}` : '') +
           (extras.length ? ` (${extras.map((e) => e.label).join(', ')})` : ''),
         unitPriceCents: lineUnitPriceCents(product.price_cents, variant, extras),
-        availableStock: variant ? variant.stock : product.stock,
+        availableStock: stockForOption(product, variant),
         variantId: variant?.id ?? null,
+        stockShared: variant?.stock_shared === 1,
       },
     ];
     cancelUrl = `${origin}/products/${product.slug}?canceled=1`;
@@ -198,6 +200,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
       unitPriceCents: l.unitPriceCents,
       availableStock: l.availableStock,
       variantId: l.variant?.id ?? null,
+      stockShared: l.variant?.stock_shared === 1,
     }));
     cancelUrl = `${origin}/cart?canceled=1`;
   }
@@ -424,7 +427,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
       allowPromotionCodes: settings.discountsEnabled ?? cfg.discounts.enabled,
       automaticTax: settings.taxEnabled ?? cfg.tax.enabled,
       orderItemsJson: JSON.stringify(
-        lines.map((l) => ({ id: l.product.id, q: l.qty, n: l.name, p: l.unitPriceCents, v: l.variantId })),
+        lines.map((l) => ({ id: l.product.id, q: l.qty, n: l.name, p: l.unitPriceCents, v: l.variantId, ...(l.stockShared ? { s: 1 } : {}) })),
       ),
       // Provider metadata stays bounded (and NEVER carries the access token);
       // the cart snapshot is held in D1.
@@ -582,7 +585,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
             error: `"${slug}" requires a valid "variant_id" (${product.variant_label || 'option'}).`,
             product_id: product.public_id,
             slug,
-            variants: variants.map((v) => ({ id: v.public_id, label: v.label, in_stock: v.stock > 0 })),
+            variants: variants.map((v) => ({ id: v.public_id, label: v.label, in_stock: stockForOption(product, v) > 0 })),
           },
           400,
         );
@@ -609,7 +612,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       extras = wantExtras.length ? await getExtrasByPublicIds(env.DB, product.id, wantExtras) : [];
     }
 
-    const availableStock = variant ? variant.stock : product.stock;
+    const availableStock = stockForOption(product, variant);
     if (availableStock < qty) {
       const label = variant ? `${product.name} — ${variant.label}` : product.name;
       return cjson(
@@ -633,6 +636,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       unitPriceCents: lineUnitPriceCents(product.price_cents, variant, extras),
       availableStock,
       variantId: variant?.id ?? null,
+      stockShared: variant?.stock_shared === 1,
       variant,
       extras,
     });
@@ -824,7 +828,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
         shippingWeightGrams: inAppQuote.shipmentWeightGrams,
         deliveryMethod: chosen.pickup ? 'pickup' : 'shipping',
         itemsJson: JSON.stringify(
-          lines.map((l) => ({ id: l.product.id, v: l.variantId, q: l.qty, n: l.name, p: l.unitPriceCents })),
+          lines.map((l) => ({ id: l.product.id, v: l.variantId, q: l.qty, n: l.name, p: l.unitPriceCents, ...(l.stockShared ? { s: 1 } : {}) })),
         ),
         email: shipTo.email,
         shippingAddress: {
@@ -941,7 +945,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       allowPromotionCodes: jsonSettings.discountsEnabled ?? cfg.discounts.enabled,
       automaticTax: jsonSettings.taxEnabled ?? cfg.tax.enabled,
       orderItemsJson: JSON.stringify(
-        lines.map((l) => ({ id: l.product.id, q: l.qty, n: l.name, p: l.unitPriceCents, v: l.variantId })),
+        lines.map((l) => ({ id: l.product.id, q: l.qty, n: l.name, p: l.unitPriceCents, v: l.variantId, ...(l.stockShared ? { s: 1 } : {}) })),
       ),
       metadata: {
         public_id: publicId,

@@ -6,6 +6,7 @@ import {
   getReservationStatusSnapshot,
   expireSelfRenderedReservation,
   markInventoryReservationPaymentPending,
+  markInventoryReservationTerminal,
   releaseExpiredReservations,
   releaseInventoryReservation,
   reserveInventory,
@@ -34,7 +35,7 @@ try {
     'CREATE TABLE products (id INTEGER PRIMARY KEY AUTOINCREMENT, public_id TEXT UNIQUE, name TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, description TEXT NOT NULL, price_cents INTEGER NOT NULL, currency TEXT NOT NULL, stock INTEGER NOT NULL, active INTEGER NOT NULL, file_key TEXT, file_name TEXT, file_mime TEXT, file_size_bytes INTEGER)',
     'CREATE TABLE orders (id INTEGER PRIMARY KEY AUTOINCREMENT, provider_session_id TEXT NOT NULL UNIQUE, public_id TEXT NOT NULL UNIQUE, email TEXT, amount_total_cents INTEGER NOT NULL, shipping_cents INTEGER NOT NULL DEFAULT 0, shipping_label TEXT, shipping_weight_grams INTEGER, delivery_method TEXT, discount_cents INTEGER NOT NULL DEFAULT 0, tax_cents INTEGER NOT NULL DEFAULT 0, currency TEXT NOT NULL, ship_address TEXT, status TEXT NOT NULL, payment_method TEXT, settlement_token TEXT, provider_payment_id TEXT)',
     'CREATE TABLE order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, product_id INTEGER, variant_id INTEGER, name TEXT NOT NULL, price_cents INTEGER NOT NULL, quantity INTEGER NOT NULL, public_id TEXT UNIQUE, file_key TEXT, file_name TEXT, file_mime TEXT, file_size_bytes INTEGER, downloads INTEGER NOT NULL DEFAULT 0)',
-    'CREATE TABLE product_variants (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL, label TEXT NOT NULL, price_delta_cents INTEGER NOT NULL DEFAULT 0, stock INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1)',
+    'CREATE TABLE product_variants (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL, label TEXT NOT NULL, price_delta_cents INTEGER NOT NULL DEFAULT 0, stock INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, stock_shared INTEGER NOT NULL DEFAULT 0)',
     "CREATE TABLE checkout_reservations (public_id TEXT PRIMARY KEY, items TEXT NOT NULL, payment_method TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', expires_at TEXT NOT NULL, terminal_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))",
     "CREATE TABLE order_item_ids (public_id TEXT PRIMARY KEY, order_public_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))",
     "CREATE TABLE order_inventory_exceptions (id INTEGER PRIMARY KEY AUTOINCREMENT, public_id TEXT NOT NULL UNIQUE, order_id INTEGER NOT NULL, product_id INTEGER NOT NULL, variant_id INTEGER, requested_qty INTEGER NOT NULL, consumed_qty INTEGER NOT NULL, shortfall_qty INTEGER NOT NULL, resolved_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))",
@@ -716,6 +717,36 @@ try {
     true,
   );
   assert.deepEqual(purged, ['prod_purgeboundary'], 'crossing In stock → Sold out purged the product');
+
+  // Different bracelet sizes must compete for the same five items, including
+  // simultaneous checkouts and late settlement after an expired hold.
+  await db.prepare(`INSERT INTO products (public_id, name, slug, description, price_cents, currency, stock, active)
+    VALUES ('prod_shared1234', 'Shared bracelet', 'shared-bracelet', '', 1200, 'usd', 5, 1)`).run();
+  const shared = await db.prepare("SELECT id FROM products WHERE slug = 'shared-bracelet'").first();
+  await db.prepare("INSERT INTO product_variants (product_id, label, stock, stock_shared) VALUES (?, 'S', 0, 1), (?, 'L', 0, 1)")
+    .bind(shared.id, shared.id).run();
+  const sharedVariants = (await db.prepare('SELECT id FROM product_variants WHERE product_id = ? ORDER BY id').bind(shared.id).all()).results;
+  const sizes = sharedVariants.map((v, index) => ({ productId: shared.id, variantId: v.id, stockShared: true,
+    name: index ? 'Bracelet — L' : 'Bracelet — S', priceCents: 1200, quantity: 3 }));
+  assert.equal(await reserveInventory(db, crypto.randomUUID(), sizes, 600, 'stripe'), false, 'six across two sizes cannot exceed five');
+  const ids = [crypto.randomUUID(), crypto.randomUUID()];
+  const race = await Promise.all(ids.map((id, index) => reserveInventory(db, id, [sizes[index]], 600, 'stripe')));
+  assert.equal(race.filter(Boolean).length, 1, 'only one competing size can reserve three of five');
+  assert.equal((await db.prepare('SELECT stock FROM products WHERE id = ?').bind(shared.id).first()).stock, 2);
+  await releaseInventoryReservation(db, ids[race.indexOf(true)]);
+  assert.equal((await db.prepare('SELECT stock FROM products WHERE id = ?').bind(shared.id).first()).stock, 5);
+  const lateId = crypto.randomUUID();
+  assert.equal(await reserveInventory(db, lateId, [{ ...sizes[0], quantity: 4 }], 600, 'stripe'), true);
+  await markInventoryReservationTerminal(db, lateId, 'expired');
+  assert.equal(await reserveInventory(db, crypto.randomUUID(), [sizes[1]], 600, 'stripe'), true);
+  const late = await getSettlementReservation(db, lateId);
+  assert.equal(late.items[0].stockShared, true);
+  assert(await recordPaidOrder(db, { providerSessionId: 'shared-late', publicId: lateId, reservationId: lateId,
+    reservationStatus: late.status, email: null, amountTotalCents: 4800, currency: 'usd', items: late.items }));
+  assert.equal((await db.prepare('SELECT stock FROM products WHERE id = ?').bind(shared.id).first()).stock, 0);
+  const sharedException = await db.prepare('SELECT variant_id, shortfall_qty FROM order_inventory_exceptions WHERE product_id = ?').bind(shared.id).first();
+  assert.equal(sharedException.variant_id, sharedVariants[0].id, 'the order retains the selected size');
+  assert.equal(sharedException.shortfall_qty, 2, 'late payment reports the shared-stock shortage');
 
   console.log('Reservation integration passed: concurrency + pending + terminal settlement + inventory exception + legacy + cross-release rollback + stock purge offset');
 } finally {
