@@ -4,6 +4,7 @@ import { getProductsByPublicIds, type Product } from '../products/db';
 import {
   getActiveExtrasByPublicIds,
   getActiveVariantsByPublicIds,
+  productIdsWithActiveVariants,
   type ProductVariant,
   type ProductExtra,
 } from '../products/variants';
@@ -28,6 +29,7 @@ export interface CartLine {
   key: string; // the exact cart key (for update/remove)
   product: Product;
   variant: ProductVariant | null;
+  customSize?: string;
   extras: ProductExtra[];
   qty: number;
   unitPriceCents: number; // variant/base + selected extras
@@ -120,6 +122,11 @@ export async function resolveCart(
     ),
   ]);
   const productsByPid = new Map(products.map((product) => [product.public_id, product]));
+  const variantRequired = await productIdsWithActiveVariants(db, requested.flatMap(({ parsed }) => {
+    if (parsed.variantPublicId) return [];
+    const product = productsByPid.get(parsed.productPublicId);
+    return product ? [product.id] : [];
+  }));
   const variantsByPid = new Map(variants.map((variant) => [variant.public_id, variant]));
   const extrasByPid = new Map(extras.map((extra) => [extra.public_id, extra]));
 
@@ -127,6 +134,7 @@ export async function resolveCart(
   for (const { key, qty, parsed } of requested) {
     const product = productsByPid.get(parsed.productPublicId);
     if (!product) continue;
+    if (!parsed.variantPublicId && variantRequired.has(product.id)) continue;
 
     // Variant (if the key names one) must exist, be active, and belong here.
     let variant: ProductVariant | null = null;
@@ -147,6 +155,7 @@ export async function resolveCart(
       key,
       product,
       variant,
+      ...(parsed.customSize ? { customSize: parsed.customSize } : {}),
       extras: lineExtras,
       qty,
       unitPriceCents,

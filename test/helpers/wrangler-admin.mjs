@@ -23,6 +23,7 @@ import { signSession } from '../../src/features/auth/session.ts';
 
 export const repoRoot = path.resolve(import.meta.dirname, '../..');
 const builtConfig = path.join(repoRoot, 'dist/server/wrangler.json');
+const wranglerCli = path.join(repoRoot, 'node_modules/wrangler/bin/wrangler.js');
 const HASH_KEY = 'admin_password_hash';
 
 /** Every response observed in any phase — the "never a 500" gate reads this. */
@@ -51,12 +52,13 @@ export function dumpLogs() {
 
 /** Run a setup command (wrangler CLI) and die with its stderr if it fails. */
 export function run(args, label) {
-  const result = spawnSync('npx', args, {
+  if (args[0] !== 'wrangler') throw new Error('Expected a Wrangler command');
+  const result = spawnSync(process.execPath, [wranglerCli, ...args.slice(1)], {
     cwd: repoRoot,
     encoding: 'utf8',
     env: {
       ...process.env,
-      PATH: `${path.dirname(process.execPath)}:${process.env.PATH ?? ''}`,
+      PATH: `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH ?? ''}`,
       X_LOCAL_OBSERVABILITY: 'false',
     },
   });
@@ -110,13 +112,13 @@ export async function startWorker({ stateDir, port, authSecret, cacheEnabled = f
 
   // detached: wrangler spawns workerd, so kill the whole group — a worker left
   // listening after the test would make the next run non-deterministic.
-  const child = spawn('npx', args, {
+  const child = spawn(process.execPath, [wranglerCli, ...args.slice(1)], {
     cwd: repoRoot,
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       ...process.env,
-      PATH: `${path.dirname(process.execPath)}:${process.env.PATH ?? ''}`,
+      PATH: `${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH ?? ''}`,
       // Observability capture adds collector/tail services to the dev proxy, and
       // with it on the proxy has been seen answering its own bare 500 without
       // ever invoking the Worker. See test/integration/d1-integration.sh.
@@ -161,6 +163,12 @@ export async function stopWorker() {
   if (child.exitCode !== null || child.signalCode !== null) return;
 
   const exited = new Promise((resolve) => child.once('exit', resolve));
+  if (process.platform === 'win32') {
+    // Windows does not support signalling a negative process-group id.
+    spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' });
+    await Promise.race([exited, sleep(8_000)]);
+    return;
+  }
   try {
     process.kill(-child.pid, 'SIGTERM');
   } catch {

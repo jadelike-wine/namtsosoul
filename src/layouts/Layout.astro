@@ -278,11 +278,21 @@ const shell = buildShellModel({
             return;
           if (location.pathname === '/cart') return;
           e.preventDefault();
-          await fetch('/api/cart', {
+          const response = await fetch('/api/cart', {
             method: 'POST',
             headers: { 'X-Partial': '1' },
             body: new URLSearchParams(new FormData(form)),
           });
+          if (!response.ok) {
+            const message = await response.text();
+            const measurement = form.querySelector('[name="custom_size"]');
+            if (measurement instanceof HTMLInputElement) {
+              measurement.setCustomValidity(message || 'Please check the measurement.');
+              measurement.reportValidity();
+              measurement.addEventListener('input', () => measurement.setCustomValidity(''), { once: true });
+            }
+            return;
+          }
           await refresh();
           open();
         });

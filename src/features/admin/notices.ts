@@ -19,6 +19,8 @@ export type AdminWarningCode =
   | 'created-without-file'
   | 'created-without-categories'
   | 'created-without-image'
+  | 'created-without-sizes'
+  | 'saved-without-sizes'
   | 'saved-without-file'
   | 'saved-without-categories'
   | 'saved-without-image';
@@ -31,6 +33,8 @@ export interface AdminWarning {
 }
 
 const WARNINGS: Record<AdminWarningCode, AdminWarning> = {
+  'created-without-sizes': { title: 'Product created, but default sizes could not be added', detail: ['Open the product and check its sizes and inventory before selling it.'] },
+  'saved-without-sizes': { title: 'Product saved, but default sizes could not be added', detail: ['Open the product and check its sizes and inventory before selling it.'] },
   // The write committed and only the cache invalidation failed. This is the
   // message that replaces the misleading generic 500.
   'cache-not-refreshed': {
@@ -87,6 +91,8 @@ const WARNINGS: Record<AdminWarningCode, AdminWarning> = {
 };
 
 const ZH_WARNINGS: Record<AdminWarningCode, AdminWarning> = {
+  'created-without-sizes': { title: '商品已创建，但默认尺寸未能完整添加', detail: ['请打开商品检查尺寸和库存后再销售。'] },
+  'saved-without-sizes': { title: '商品已保存，但默认尺寸未能完整添加', detail: ['请打开商品检查尺寸和库存后再销售。'] },
   'cache-not-refreshed': {
     title: '已保存，但商店缓存未清除',
     detail: [

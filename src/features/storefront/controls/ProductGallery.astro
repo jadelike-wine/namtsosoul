@@ -3,13 +3,12 @@ import type { StorefrontGalleryImage, StorefrontImage } from '../models';
 import StoreImage from './StoreImage.astro';
 
 /**
- * The product hero: a snap-scrolling gallery when there is more than one image,
+ * The product hero: a 2-column image grid when there is more than one image,
  * a single image otherwise.
  *
- * Owns the anchor ids the thumbnails and the variant selector scroll to, and
- * the LCP treatment on the first frame — eager and high priority, with every
- * later frame lazy. Both are easy to lose when restyling and invisible when
- * they go missing.
+ * Owns the anchor ids the variant selector can reference, and the LCP treatment
+ * on the first frame — eager and high priority, every later frame lazy.
+ * Both are easy to lose when restyling and invisible when they go missing.
  *
  * The priority frame is never faded, for the same reason StoreImage refuses the
  * combination: an opacity:0 element is not a valid LCP candidate, so fading it
@@ -38,7 +37,7 @@ const hasGallery = images.length > 1;
     <div class={className}>
       <div
         data-hero-track
-        class="no-scrollbar relative flex snap-x snap-mandatory overflow-x-auto scroll-smooth rounded-lg bg-surface"
+        class="relative grid grid-cols-2 gap-0.5 overflow-hidden rounded-lg bg-surface"
       >
         {images.map((image) => (
           <img
@@ -53,7 +52,7 @@ const hasGallery = images.length > 1;
             fetchpriority={image.hero.priority ? 'high' : 'auto'}
             decoding="async"
             {...(image.hero.priority ? {} : { 'data-image-fade': '' })}
-            class={`aspect-square w-full shrink-0 snap-center bg-surface object-cover${soldOut ? ' opacity-60' : ''}`}
+            class={`aspect-square w-full bg-surface object-cover${soldOut ? ' opacity-60' : ''}`}
           />
         ))}
         {soldOut && (
@@ -61,27 +60,6 @@ const hasGallery = images.length > 1;
             {soldOutLabel}
           </span>
         )}
-      </div>
-      <div class="no-scrollbar mt-3 flex gap-2 overflow-x-auto">
-        {images.map((image) => (
-          <a
-            href={`#pi-${image.anchor}`}
-            class="shrink-0 overflow-hidden rounded border border-line bg-surface transition hover:border-brand"
-          >
-            <img
-              src={image.thumbnail.src}
-              srcset={image.thumbnail.srcset}
-              sizes={image.thumbnail.sizes}
-              alt=""
-              width="64"
-              height="64"
-              loading="lazy"
-              decoding="async"
-              data-image-fade
-              class="h-16 w-16 bg-surface object-cover"
-            />
-          </a>
-        ))}
       </div>
     </div>
   ) : (

@@ -187,10 +187,10 @@ const inputClass =
   {
     showImage && (
       <div>
-        <label class="block text-sm font-medium" for="image">
-          {storeChinese ? '图片' : 'Image'}
+        <label class="block text-sm font-medium" for="images">
+          {storeChinese ? '图片（可多选）' : 'Images (multiple)'}
         </label>
-        <input id="image" name="image" type="file" accept="image/*" class="mt-1 block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-on-brand hover:file:bg-brand-hover" />
+        <input id="images" name="images" type="file" multiple accept="image/*" class="mt-1 block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-on-brand hover:file:bg-brand-hover" />
       </div>
     )
   }
@@ -220,6 +220,13 @@ const inputClass =
       </fieldset>
     )
   }
+
+  <label class="flex items-start gap-2 text-sm">
+    <input type="checkbox" name="bracelet_size_defaults" value="1" checked class="mt-1" />
+    <span>{storeChinese
+      ? '选择手链分类时，为尚无规格的商品添加默认尺寸（每个尺寸库存初始为 0，可保存后单独调整）。已有规格不会覆盖。'
+      : 'For bracelet categories, add default sizes when this product has no variants (each starts with zero stock; edit after saving). Existing variants are never overwritten.'}</span>
+  </label>
 
   <label class="flex items-center gap-2 text-sm">
     <input name="active" type="checkbox" checked={product ? product.active === 1 : true} class="h-4 w-4" />

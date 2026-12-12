@@ -42,6 +42,8 @@ import { lifecycleActive } from '../../features/digitalDelivery/rollout.ts';
 import { mintLightningOrder } from '../../features/payments/lightning-provider';
 import { getLightningBackend } from '../../features/payments/lightning';
 import { localeFromCookie, localized } from '../../features/i18n/locale';
+import { isCustomSizeVariant } from '../../features/products/braceletSize';
+import { parseOrderNote, saveCheckoutNote } from '../../features/orders/checkoutNote';
 
 export const prerender = false;
 
@@ -127,6 +129,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   const tr = (en: string, zh: string) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
 
   let lines: LineDraft[] = [];
+  let needsOrderNote = false;
   let cancelUrl = `${origin}/`;
   // Where to send the shopper if a stock check fails (cart, or the product).
   let errorPath = '/cart';
@@ -157,6 +160,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
         );
       }
     }
+    needsOrderNote = isCustomSizeVariant(variant);
     const extraPublicIds = form
       .getAll('extra')
       .map((v) => parsePublicId(v, 'extra'))
@@ -181,6 +185,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
     errorPath = `/products/${product.slug}`;
   } else {
     const { lines: cartLines } = await resolveCart(env.DB, readCart(cookies));
+    needsOrderNote = cartLines.some((l) => isCustomSizeVariant(l.variant));
     lines = cartLines.map((l) => ({
       product: l.product,
       qty: l.qty,
@@ -188,6 +193,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
       name:
         l.product.name +
         (l.variant ? ` — ${l.variant.label}` : '') +
+        (l.customSize ? ` (${l.customSize})` : '') +
         (l.extras.length ? ` (${l.extras.map((e) => e.label).join(', ')})` : ''),
       unitPriceCents: l.unitPriceCents,
       availableStock: l.availableStock,
@@ -197,6 +203,8 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   }
 
   if (lines.length === 0) return redirect('/cart', 303);
+  const orderNote = parseOrderNote(form.get('order_note'), needsOrderNote);
+  if (orderNote === null) return new Response(tr('Please enter an order note for your custom size (up to 500 characters).', '请在订单备注中填写定制尺寸（最多 500 字符）。'), { status: 400 });
 
   // Don't oversell — check the variant's stock (or the product's), not the base.
   const short = lines.find((l) => l.availableStock < l.qty);
@@ -252,6 +260,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   // edit rates. Stripe collects the address itself and continues below.
   const IN_APP_SHIPPING_RAILS = ['lightning', 'opennode', 'demo'];
   if (IN_APP_SHIPPING_RAILS.includes(selected) && shippingApplies) {
+    if (orderNote) return new Response(tr('Please return to checkout to enter your order note.', '请返回结账页面填写订单备注。'), { status: 400 });
     const params = new URLSearchParams({ method: selected });
     if (productPublicId) {
       params.set('product_id', productPublicId);
@@ -396,6 +405,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
 
   let checkoutUrl: string;
   try {
+    await saveCheckoutNote(env.DB, publicId, orderNote);
     const result = await provider.createCheckout({
       lineItems: lines.map((l) => ({
         name: l.name,
@@ -519,6 +529,8 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       variant_id?: unknown;
       extra_ids?: unknown;
       extras?: unknown;
+      custom_size?: unknown;
+      custom_size_unit?: unknown;
     };
     // The legacy numeric `extras` array is rejected outright, not silently read.
     if (r.extras !== undefined) {
@@ -625,6 +637,9 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       extras,
     });
   }
+
+  const orderNote = parseOrderNote((body as { order_note?: unknown }).order_note, lines.some((l) => isCustomSizeVariant(l.variant)));
+  if (orderNote === null) return cjson({ error: 'A custom size requires an order_note (maximum 500 characters).' }, 400);
 
   const storeCurrency = cfg.currency;
   const subtotalCents = lines.reduce((s, l) => s + l.unitPriceCents * l.qty, 0);
@@ -797,6 +812,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       return cjson({ error: 'Some inventory just sold out. Refresh the catalog and retry.' }, 409);
     }
     try {
+      await saveCheckoutNote(env.DB, lnPublicId, orderNote);
       const minted = await mintLightningOrder(env.DB, await getLightningBackend(), {
         origin,
         publicId: lnPublicId,
@@ -891,6 +907,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
 
   let result;
   try {
+    await saveCheckoutNote(env.DB, publicId, orderNote);
     result = await provider.createCheckout({
       lineItems: lines.map((l) => ({
         name: l.name,

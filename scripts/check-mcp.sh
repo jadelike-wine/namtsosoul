@@ -17,3 +17,4 @@ sed \
 
 npx tsc -p "$root/mcp/tsconfig.json" --noEmit
 npx wrangler deploy --config "$check_config" --dry-run
+node test/integration/mcp.mjs

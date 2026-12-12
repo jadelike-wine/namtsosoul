@@ -8,11 +8,28 @@ worker_log="$state_dir/worker.log"
 worker_pid=""
 test_port="${D1_TEST_PORT:-8791}"
 
-cleanup() {
+stop_worker() {
   if [[ -n "$worker_pid" ]] && kill -0 "$worker_pid" 2>/dev/null; then
-    kill "$worker_pid" 2>/dev/null || true
+    # Git Bash's $! is an MSYS PID, not the Windows PID taskkill expects.
+    # Convert it through ps -W and terminate the whole Wrangler process tree.
+    case "${OSTYPE:-}" in
+      msys* | cygwin*)
+        windows_pid="$(ps -W | awk -v pid="$worker_pid" '$1 == pid { print $4; exit }')"
+        if [[ -n "$windows_pid" ]]; then
+          taskkill //F //T //PID "$windows_pid" >/dev/null 2>&1 || kill "$worker_pid" 2>/dev/null || true
+        else
+          kill "$worker_pid" 2>/dev/null || true
+        fi
+        ;;
+      *) kill "$worker_pid" 2>/dev/null || true ;;
+    esac
     wait "$worker_pid" 2>/dev/null || true
   fi
+  worker_pid=""
+}
+
+cleanup() {
+  stop_worker
   rm -rf "$state_dir"
 }
 trap cleanup EXIT INT TERM
@@ -65,14 +82,18 @@ done
 # services to the dev proxy; with it on, the proxy intermittently answered a
 # request with its own bare 500 without ever invoking the Worker.
 export X_LOCAL_OBSERVABILITY=false
-npx wrangler dev \
-  --config dist/server/wrangler.json \
-  --persist-to "$state_dir" \
-  --var CANONICAL_ORIGIN:https://canonical.example \
-  --var AUTH_SECRET:integration-auth-secret \
-  --ip 127.0.0.1 \
-  --port "$test_port" >"$worker_log" 2>&1 &
-worker_pid="$!"
+start_worker() {
+  # Restrict debug logging to the dev server: other Wrangler commands emit JSON.
+  ( export WRANGLER_LOG=debug; exec node node_modules/wrangler/bin/wrangler.js dev \
+    --config dist/server/wrangler.json \
+    --persist-to "$state_dir" \
+    --var CANONICAL_ORIGIN:https://canonical.example \
+    --var AUTH_SECRET:integration-auth-secret \
+    --ip 127.0.0.1 \
+    --port "$test_port" ) >>"$worker_log" 2>&1 &
+  worker_pid="$!"
+}
+start_worker
 
 # Every curl is bounded with --max-time. The readiness loop below bounds RETRIES,
 # not individual requests: if wrangler accepts the connection and then never
@@ -211,6 +232,56 @@ fi
 # responses. Crawl every GET/HEAD route class so only known public responses can
 # ever leave with a shared directive; redirects, errors, and private routes must
 # also be explicit.
+# The dev server sometimes reports its OWN dropped connection to the Worker as
+# an HTTP 500 whose body is the miniflare transport error, rather than failing
+# the request at the transport layer. Observed on Windows, where the reload of
+# the bundled Worker mid-run is enough to lose an in-flight connection.
+#
+# That is the same event the retry loop below already tolerates, so recognize it
+# by the dev server's exact signature — miniflare's entry-worker stack frame,
+# which no application 500 can produce. Every other completed exchange stays
+# unretried, so a real regression is still a failure.
+is_dev_server_transport_error() {
+  local body_file="$1"
+  [[ -s "$body_file" ]] || return 1
+  grep -qi 'Network connection lost' "$body_file" || return 1
+  grep -q 'miniflare/dist/src/workers/core/entry.worker' "$body_file"
+}
+
+# A transport failure here almost always means the dev server is reloading the
+# bundled Worker (its own reload, not a crash): the first request afterwards is
+# lost, and the next one is served normally. Retrying on a fixed sleep races the
+# reload — a retry against a socket that is still closed fails instantly and
+# burns an attempt — so wait until the server actually answers again.
+wait_for_worker_ready() {
+  for _ in {1..40}; do
+    if curl --max-time 5 --fail --silent --output /dev/null \
+      "http://127.0.0.1:$test_port/api/products?limit=1" 2>/dev/null; then
+      return 0
+    fi
+    # Gone for good: stop waiting so the failure is reported now, not after 10s.
+    if [[ -n "$worker_pid" ]] && ! kill -0 "$worker_pid" 2>/dev/null; then
+      return 1
+    fi
+    sleep 0.25
+  done
+  return 1
+}
+
+worker_restarts=0
+recover_worker() {
+  # Restart only for the known Wrangler proxy crash, never for an application
+  # response. Keep the same isolated D1/R2 state and repeat the failed request.
+  (( worker_restarts < 2 )) || return 1
+  grep -q 'Error inside ProxyWorker' "$worker_log" || return 1
+  grep -q 'Network connection lost' "$worker_log" || return 1
+  worker_restarts=$((worker_restarts + 1))
+  echo "  (restarting crashed Wrangler proxy: $worker_restarts/2)" >&2
+  stop_worker
+  start_worker
+  wait_for_worker_ready
+}
+
 assert_cache_control() {
   local path="$1"
   local expected="$2"
@@ -235,10 +306,15 @@ assert_cache_control() {
         --write-out '%{http_code}' \
         "http://127.0.0.1:$test_port$path")" && curl_rc=0 || curl_rc=$?
     fi
+    # A dev-server transport error dressed as a 500 is a transport failure.
+    if [[ "$curl_rc" == 0 && "$status" == "500" ]] && is_dev_server_transport_error "$body"; then
+      curl_rc=52
+      status=""
+    fi
     [[ "$curl_rc" == 0 ]] && break
     if (( attempt < 3 )); then
-      echo "  (retrying $method $path — curl exit $curl_rc, no response)" >&2
-      sleep 1
+      echo "  (retrying $method $path — transport failure, curl exit $curl_rc)" >&2
+      wait_for_worker_ready || recover_worker || break
     fi
   done
 

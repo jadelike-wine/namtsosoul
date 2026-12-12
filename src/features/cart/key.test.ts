@@ -24,6 +24,14 @@ describe('cartKey', () => {
     expect(cartKey(P, null)).toBe(P);
     expect(cartKey(P, '')).toBe(P);
   });
+  it('keeps distinct custom measurements on separate cart lines', () => {
+    const first = cartKey(P, V, [XA], '16.5cm');
+    expect(first).not.toBe(cartKey(P, V, [XA], '17cm'));
+    expect(parseCartKey(first)).toEqual({ productPublicId: P, variantPublicId: V, extraPublicIds: [XA], customSize: '16.5cm' });
+    expect(parseCartKey(`${P}:${V}~0cm`)).toBeNull();
+    expect(parseCartKey(`${P}~16cm`)).toBeNull();
+    expect(parseCartKey(`${P}:${V}~16cm~17cm`)).toBeNull();
+  });
 });
 
 describe('parseCartKey', () => {

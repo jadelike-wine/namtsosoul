@@ -151,6 +151,8 @@ export interface StorefrontVariant {
   defaultSelected: boolean;
   /** Gallery anchor to scroll to when this variant is chosen; '' when none. */
   imageAnchor: string;
+  sizeLabels?: { inch: string; cm: string } | null;
+  customSize?: boolean;
 }
 
 /** A checkbox add-on layered on the line price. */
@@ -198,6 +200,9 @@ export interface ProductSeoModel {
 export interface ProductDetailModel {
   id: string;
   name: string;
+  /** Short plain-text introduction and published policy links, when available. */
+  summary?: string | null;
+  policyLinks?: StorefrontLink[];
   /** Raw Markdown source (also what the catalog API returns). */
   description: string | null;
   /** Rendered, sanitized HTML (renderMarkdown: raw HTML escaped, schemes

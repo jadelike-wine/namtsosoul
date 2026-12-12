@@ -6,6 +6,7 @@ import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import { formatPrice, getConfig } from '../../config';
 import { getOrderByPublicId, listOrderItems } from '../../features/orders/db';
+import { getCheckoutNote } from '../../features/orders/checkoutNote';
 import { orderNumber } from '../../features/orders/number';
 import { carrierName, trackingUrl } from '../../features/orders/tracking';
 import { isLegacyPublicId, publicIdToken } from '../../features/ids/publicId.ts';
@@ -39,6 +40,7 @@ Astro.response.headers.set('referrer-policy', 'no-referrer');
 // and the header badge can't survive the purchase.
 if (order) clearCart(Astro.cookies);
 const items = order ? await listOrderItems(env.DB, order.id) : [];
+const orderNote = order ? await getCheckoutNote(env.DB, order.public_id) : null;
 
 // Customer reference: the ord_ token portion for new orders; legacy orders keep
 // showing their previously communicated calculated number.
@@ -112,6 +114,7 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
         <p class="mt-4 text-lg font-semibold">
           {storeChinese ? '总计' : 'Total'}：{formatPrice(order.amount_total_cents, order.currency)}
         </p>
+        {orderNote && <section class="mt-6 rounded-lg border border-line p-4"><h2 class="mb-2 font-medium">Order note / 订单备注</h2><p class="whitespace-pre-wrap text-sm">{orderNote}</p></section>}
         {items.some((item) => item.file_key) && isAccessToken(token) && (
           <section class="mt-8 rounded-lg border border-line bg-surface p-5">
             <h2 class="font-serif text-2xl">{storeChinese ? '下载' : 'Downloads'}</h2>

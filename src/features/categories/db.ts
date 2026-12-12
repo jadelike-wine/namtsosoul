@@ -8,6 +8,7 @@ export interface Category {
   slug: string;
   parent_id: number | null;
   public_id: string | null;
+  size_template?: string | null;
   created_at: string;
 }
 
@@ -29,6 +30,7 @@ export interface CategoryFields {
   name: string;
   slug: string;
   parent_id: number | null;
+  size_template?: string | null;
 }
 
 export async function listCategories(db: D1Database): Promise<Category[]> {
@@ -71,8 +73,8 @@ export async function getCategoriesByPublicIds(
 export async function createCategory(db: D1Database, c: CategoryFields): Promise<number> {
   return withPublicId('category', async (publicId) => {
     const row = await db
-      .prepare('INSERT INTO categories (name, slug, parent_id, public_id) VALUES (?, ?, ?, ?) RETURNING id')
-      .bind(c.name, c.slug, c.parent_id, publicId)
+      .prepare('INSERT INTO categories (name, slug, parent_id, public_id, size_template) VALUES (?, ?, ?, ?, ?) RETURNING id')
+      .bind(c.name, c.slug, c.parent_id, publicId, c.size_template ?? null)
       .first<{ id: number }>();
     return row!.id;
   });
@@ -80,8 +82,8 @@ export async function createCategory(db: D1Database, c: CategoryFields): Promise
 
 export async function updateCategory(db: D1Database, id: number, c: CategoryFields): Promise<void> {
   await db
-    .prepare('UPDATE categories SET name = ?, slug = ?, parent_id = ? WHERE id = ?')
-    .bind(c.name, c.slug, c.parent_id, id)
+    .prepare('UPDATE categories SET name = ?, slug = ?, parent_id = ?, size_template = ? WHERE id = ?')
+    .bind(c.name, c.slug, c.parent_id, c.size_template ?? null, id)
     .run();
 }
 

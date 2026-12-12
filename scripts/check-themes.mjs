@@ -35,6 +35,19 @@ const CONTROLS_DIR = 'src/features/storefront/controls';
 const MODELS_MODULE = 'src/features/storefront/models.ts';
 
 /**
+ * Every path this checker compares, prints, or hands to `relative()` is
+ * repo-relative with FORWARD slashes, on every platform.
+ *
+ * `node:path` yields backslashes on Windows, and the allowlist, the denylist,
+ * and the models module are all forward-slash literals — so without this the
+ * checker rejects every legitimate import on Windows and reports paths that no
+ * editor can open. Normalizing at the two boundaries that produce paths (the
+ * directory walk and the specifier resolver) keeps the rules themselves
+ * platform-neutral: path.relative() accepts either separator as input.
+ */
+const toPosix = (path) => path.replace(/\\/g, '/');
+
+/**
  * Every theme is its own root, whether it is the selected one or not.
  *
  * This deliberately does NOT call resolveTheme(): if the checker
@@ -142,6 +155,8 @@ function importsOf(source) {
 /** Resolve a relative specifier to an actual file, repo-relative. */
 async function resolveLocal(specifier, fromFile) {
   if (!specifier.startsWith('.')) return null;
+  // `fromFile` is POSIX (it came from walk()), but join() reintroduces the
+  // platform separator on Windows, so the result is normalized back.
   const base = normalize(join(dirname(fromFile), specifier));
   const candidates = [
     base,
@@ -150,7 +165,7 @@ async function resolveLocal(specifier, fromFile) {
   ];
   for (const candidate of candidates) {
     try {
-      if ((await stat(candidate)).isFile()) return candidate;
+      if ((await stat(candidate)).isFile()) return toPosix(candidate);
     } catch {
       // Keep trying; an unresolvable specifier is reported by the caller.
     }
@@ -170,7 +185,7 @@ async function* walk(dir) {
   for (const entry of entries) {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) yield* walk(full);
-    else if (SOURCE_EXTENSIONS.some((extension) => entry.name.endsWith(extension))) yield full;
+    else if (SOURCE_EXTENSIONS.some((extension) => entry.name.endsWith(extension))) yield toPosix(full);
   }
 }
 
@@ -281,7 +296,9 @@ async function checkEntry(entry, rootDir, policy) {
 
 const paths = process.argv.slice(2);
 for (const rawRoot of paths.length > 0 ? paths : defaultPaths()) {
-  const root = rawRoot.replace(/\/+$/, '');
+  // Normalized like everything else: a root passed as `src\themes\default`
+  // (a Windows shell's idea of a path) must be the same root as the default.
+  const root = toPosix(rawRoot).replace(/\/+$/, '');
   // A root named `controls` takes the core-control policy. Matching the
   // directory name rather than one hardcoded path lets the same checker be
   // pointed at a candidate theme or a future preset.

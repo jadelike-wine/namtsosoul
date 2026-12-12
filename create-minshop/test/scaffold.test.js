@@ -105,7 +105,12 @@ test('scaffolds a clean storefront repository', () => {
     stdio: 'pipe',
   });
 
-  assert.equal(readFileSync(join(result.target, 'store.txt'), 'utf8'), 'storefront\n');
+  // The scaffold step clones the template, and a clone checks files out with
+  // the developer's line-ending policy — CRLF wherever core.autocrlf is set,
+  // which is the Windows default. The file's CONTENT is what the scaffolder
+  // promises; the endings belong to git.
+  const storeText = readFileSync(join(result.target, 'store.txt'), 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(storeText, 'storefront\n');
   assert.equal(readFileSync(join(result.target, 'package.json'), 'utf8').includes('minshop'), true);
   assert.equal(spawnSync('git', ['rev-parse', '--is-inside-work-tree'], {
     cwd: result.target,

@@ -2,7 +2,8 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { listProductImages } from './db';
 import { toMinorUnits } from '../../money';
 import { toGrams, type WeightUnit } from '../shipping/weight';
-import { withPublicId } from '../ids/publicId.ts';
+import { generatePublicId, withPublicId } from '../ids/publicId.ts';
+import { BRACELET_SIZE_LABELS, isBraceletCategory, parseSizeTemplate } from './braceletSize';
 
 /** A purchasable variant (the SKU/inventory unit). A product has 0 or N. */
 export interface ProductVariant {
@@ -16,6 +17,8 @@ export interface ProductVariant {
   position: number;
   active: number;
   image_id: number | null; // → product_images.id; NULL = use the gallery primary
+  /** 0 ordinary, 1 bracelet range, 2 custom wrist measurement. */
+  size_kind?: number;
   /** Overrides the product's weight in grams; NULL inherits it. An explicit 0 is a
    *  known weight, so this is `?? product.weight_grams`, never `|| `. */
   weight_grams: number | null;
@@ -87,6 +90,17 @@ export async function getActiveVariantsByIds(
     .bind(...unique)
     .all<ProductVariant>();
   return results ?? [];
+}
+
+/** Products for which a cart must name an active variant. */
+export async function productIdsWithActiveVariants(db: D1Database, ids: number[]): Promise<Set<number>> {
+  const unique = [...new Set(ids)];
+  if (!unique.length) return new Set();
+  const placeholders = unique.map(() => '?').join(',');
+  const { results } = await db.prepare(
+    `SELECT DISTINCT product_id FROM product_variants WHERE active = 1 AND product_id IN (${placeholders})`,
+  ).bind(...unique).all<{ product_id: number }>();
+  return new Set((results ?? []).map((row) => row.product_id));
 }
 
 /** Active variants for many public IDs in one cart-resolution read. */
@@ -195,6 +209,7 @@ export async function createVariant(
     image_id?: number | null;
     position?: number;
     weight_grams?: number | null;
+    size_kind?: number;
   },
 ): Promise<void> {
   // Default position appends to the end of the list (so new rows don't jump up top).
@@ -202,12 +217,41 @@ export async function createVariant(
   await withPublicId('variant', (publicId) =>
     db
       .prepare(
-        `INSERT INTO product_variants (product_id, label, price_cents, stock, sku, image_id, position, weight_grams, public_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO product_variants (product_id, label, price_cents, stock, sku, image_id, position, weight_grams, public_id, size_kind)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(productId, v.label, v.price_cents, v.stock, v.sku, v.image_id ?? null, position, v.weight_grams ?? null, publicId)
+      .bind(productId, v.label, v.price_cents, v.stock, v.sku, v.image_id ?? null, position, v.weight_grams ?? null, publicId, v.size_kind ?? 0)
       .run(),
   );
+}
+
+/** Seed only a product without variants; existing merchant choices are untouched. */
+export async function seedBraceletSizes(
+  db: D1Database,
+  productId: number,
+  categories: { name: string; slug: string; size_template?: string | null }[],
+  priceCents: number,
+): Promise<void> {
+  const category = categories.find((item) => item.size_template || isBraceletCategory(item));
+  if (!category) return;
+  const defaults = category.size_template
+    ? parseSizeTemplate(category.size_template)
+    : BRACELET_SIZE_LABELS.map((label) => ({ label, sizeKind: label === 'Customize' ? 2 : 1 }));
+  if (!defaults) throw new Error('Invalid saved size template');
+  const rows = defaults.flatMap(({ label, sizeKind }, position) => [
+    generatePublicId('variant'), label, position, sizeKind,
+  ]);
+  // One guarded INSERT is atomic: competing saves cannot duplicate sizes or
+  // leave half a preset if a write fails. Existing variants are never changed.
+  await db.batch([
+    db.prepare(`UPDATE products SET variant_label = 'Size' WHERE id = ? AND NOT EXISTS
+      (SELECT 1 FROM product_variants WHERE product_id = ?)`).bind(productId, productId),
+    db.prepare(`WITH sizes(public_id, label, position, size_kind) AS (VALUES ${defaults.map(() => '(?, ?, ?, ?)').join(', ')})
+      INSERT INTO product_variants (product_id, public_id, label, position, size_kind, price_cents, stock)
+      SELECT ?, public_id, label, position, size_kind, ?, 0 FROM sizes
+      WHERE NOT EXISTS (SELECT 1 FROM product_variants WHERE product_id = ?)`)
+      .bind(...rows, productId, priceCents, productId),
+  ]);
 }
 
 export async function updateVariant(
@@ -220,13 +264,14 @@ export async function updateVariant(
     sku: string | null;
     image_id?: number | null;
     weight_grams?: number | null;
+    size_kind?: number;
   },
 ): Promise<void> {
   await db
     .prepare(
-      `UPDATE product_variants SET label = ?, price_cents = ?, stock = ?, sku = ?, image_id = ?, weight_grams = ? WHERE id = ?`,
+      `UPDATE product_variants SET label = ?, price_cents = ?, stock = ?, sku = ?, image_id = ?, weight_grams = ?, size_kind = ? WHERE id = ?`,
     )
-    .bind(v.label, v.price_cents, v.stock, v.sku, v.image_id ?? null, v.weight_grams ?? null, id)
+    .bind(v.label, v.price_cents, v.stock, v.sku, v.image_id ?? null, v.weight_grams ?? null, v.size_kind ?? 0, id)
     .run();
 }
 
@@ -383,6 +428,7 @@ export async function applyVariantForm(
   const vSkus = str('v_sku');
   const vImages = str('v_image');
   const vWeights = str('v_weight');
+  const vSizeKinds = str('v_size_kind');
   for (let i = 0; i < vLabels.length; i++) {
     const id = Number(vIds[i]);
     const label = (vLabels[i] ?? '').trim();
@@ -395,11 +441,15 @@ export async function applyVariantForm(
       sku: (vSkus[i] ?? '').trim() || null,
       image_id: pickImage(vImages[i] ?? ''),
       weight_grams: parsedWeight ?? null,
+      size_kind: ['1', '2'].includes(vSizeKinds[i] ?? '') ? Number(vSizeKinds[i]) : 0,
     };
     if (Number.isInteger(id) && id > 0) {
       if (!label) continue; // a cleared label on an existing row → ignore (use Remove to delete)
       const v = await getVariant(db, id);
-      if (v && v.product_id === productId) await updateVariant(db, id, fields);
+      if (v && v.product_id === productId) await updateVariant(db, id, {
+        ...fields,
+        size_kind: vSizeKinds[i] === undefined ? (v.size_kind ?? 0) : fields.size_kind,
+      });
     } else if (label) {
       await createVariant(db, productId, fields);
     }

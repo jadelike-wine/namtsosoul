@@ -118,7 +118,7 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
                   <span class="block truncate">{l.product.name}</span>
                   {(l.variant || l.extras.length > 0) && (
                     <span class="block truncate text-xs text-muted">
-                      {[l.variant?.label, ...l.extras.map((e) => e.label)].filter(Boolean).join(' · ')}
+                      {[l.variant?.label, l.customSize, ...l.extras.map((e) => e.label)].filter(Boolean).join(' · ')}
                     </span>
                   )}
                   <span class="block text-xs tabular-nums text-muted">

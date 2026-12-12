@@ -208,14 +208,14 @@ describe('the purchase form', () => {
 describe('the product gallery', () => {
   it('gives only the first frame LCP treatment', async () => {
     const html = await render(ProductGallery, {
-      images: galleryFrames('pimg_one', 'pimg_two'),
+      images: galleryFrames('pimg_one', 'pimg_two', 'pimg_three'),
       hero: { ...image('/images/tee.jpg'), priority: true },
       soldOut: false,
     });
 
     expect(html.match(/loading="eager"/g)?.length).toBe(1);
     expect(html).toContain('fetchpriority="high"');
-    expect(html.match(/loading="lazy"/g)?.length).toBeGreaterThan(1);
+    expect(html.match(/loading="lazy"/g)?.length).toBe(2);
   });
 
   it('never fades the LCP frame', async () => {
@@ -235,7 +235,7 @@ describe('the product gallery', () => {
     expect(frames[1]).toContain('data-image-fade');
   });
 
-  it('anchors each frame so variants and thumbnails can target it', async () => {
+  it('anchors each frame so variants can target it', async () => {
     const html = await render(ProductGallery, {
       images: galleryFrames('pimg_one', 'pimg_two'),
       hero: { ...image('/images/tee.jpg'), priority: true },
@@ -243,7 +243,7 @@ describe('the product gallery', () => {
     });
 
     expect(html).toContain('id="pi-pimg_one"');
-    expect(html).toContain('href="#pi-pimg_one"');
+    expect(html).toContain('id="pi-pimg_two"');
     expect(html).toContain('data-hero-track');
   });
 

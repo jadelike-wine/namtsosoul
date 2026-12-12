@@ -8,6 +8,7 @@ import { loadProductDetail } from '../../features/storefront/productDetail';
 import { getConfig } from '../../config';
 import { publicOrigin } from '../../features/http/origin';
 import { addCacheTags, productCacheTags } from '../../features/cache/tags';
+import { EMPTY_MENUS, visibleItems } from '../../features/navigation/db';
 
 const loaded = await loadProductDetail(env.DB, {
   slug: Astro.params.slug,
@@ -27,6 +28,10 @@ if (loaded.status === 'not_found') {
 }
 
 const { model, purchase, seo } = loaded;
+// Only link to published policy pages the merchant has actually put in the menu.
+model.policyLinks = visibleItems((Astro.locals.menus ?? EMPTY_MENUS).footer)
+  .filter((item) => item.targetType === 'page' && /shipping|delivery|returns?|refund|配送|物流|退货|退款|退换/i.test(`${item.text} ${item.targetName ?? ''} ${item.href}`))
+  .map(({ text, href }) => ({ text, href }));
 addCacheTags(Astro.response.headers, productCacheTags(loaded.cacheTagIds));
 if (loaded.backfillRelated) {
   // After the response is sent, so the shopper never waits on it.
@@ -53,15 +58,15 @@ if (loaded.backfillRelated) {
       const fmt = new Intl.NumberFormat('en-US', { style: 'currency', currency });
       const divisor = 10 ** (fmt.resolvedOptions().maximumFractionDigits ?? 2);
 
-      // Scroll the gallery carousel to the variant's linked image (if any). The
-      // track is position:relative, so each image's offsetLeft is measured from the
-      // track's content box — exactly the scrollLeft needed to bring it flush left.
+      // A carousel can move without scrolling the page. A grid shows all images,
+      // so only bring the selected image into view after an explicit change.
       // data-image-id carries the gallery anchor (pimg_ public ID), never a row id.
-      const showImage = (imageId) => {
+      const showImage = (imageId, userChanged) => {
         if (!(track instanceof HTMLElement) || !imageId) return;
         const img = document.getElementById(`pi-${imageId}`);
         if (img instanceof HTMLElement && track.contains(img)) {
-          track.scrollLeft = img.offsetLeft;
+          if (track.scrollWidth > track.clientWidth) track.scrollLeft = img.offsetLeft;
+          else if (userChanged) img.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
         }
       };
 
@@ -72,12 +77,11 @@ if (loaded.backfillRelated) {
           cents += Number(e.getAttribute('data-price')) || 0;
         }
         out.textContent = fmt.format(cents / divisor);
-        if (scroll && v) showImage(v.getAttribute('data-image-id') || '');
+        if (v) showImage(v.getAttribute('data-image-id') || '', scroll);
       };
-      // Sync price + carousel to the default-selected variant on load, and on every
-      // change. Setting track.scrollLeft only moves the carousel, never the page.
+      // Sync price and image with the default selection, then with each change.
       form.addEventListener('change', () => update(true));
-      update(true);
+      update(false);
     }
   </script>
 

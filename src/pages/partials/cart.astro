@@ -51,7 +51,7 @@ const count = cartCount(cart);
                 </a>
                 {(l.variant || l.extras.length > 0) && (
                   <span class="mt-0.5 text-xs text-muted">
-                    {[l.variant?.label, ...l.extras.map((e) => e.label)].filter(Boolean).join(' · ')}
+                    {[l.variant?.label, l.customSize, ...l.extras.map((e) => e.label)].filter(Boolean).join(' · ')}
                   </span>
                 )}
                 <span class="mt-1 text-xs tabular-nums text-muted">

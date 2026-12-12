@@ -15,6 +15,7 @@ import { CACHE_TAG } from '../../../../features/cache/tags';
 import { invalidateCacheTags } from '../../../../features/cache/purge';
 import { withAdminWarnings } from '../../../../features/admin/notices';
 import { localeFromCookie, localized } from '../../../../features/i18n/locale';
+import { parseSizeTemplate } from '../../../../features/products/braceletSize';
 
 export const prerender = false;
 
@@ -69,6 +70,8 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
 
   const parsed = parseCategoryForm(form);
   if ('error' in parsed) return fail(parsed.error);
+  const sizeTemplate = form.has('size_template') ? String(form.get('size_template') ?? '').trim() : (category.size_template ?? '');
+  if (sizeTemplate && !parseSizeTemplate(sizeTemplate)) return fail(tr('Invalid size template. Use inch ranges or custom:label, one per line.', '尺寸模板无效，请每行填写英寸范围或 custom:名称。'));
 
   // The parent selector submits a cat_ public ID; resolve it once, here.
   let parentId: number | null = null;
@@ -96,6 +99,7 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
     name: parsed.data.name,
     slug,
     parent_id: parentId,
+    size_template: sizeTemplate || null,
   });
   // If the slug moved, record the old URL for the redirect export (301 history).
   if (category.slug && slug !== category.slug) {

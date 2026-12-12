@@ -7,6 +7,7 @@ import { CACHE_TAG } from '../../../features/cache/tags';
 import { invalidateCacheTags } from '../../../features/cache/purge';
 import { withAdminWarnings } from '../../../features/admin/notices';
 import { localeFromCookie, localized } from '../../../features/i18n/locale';
+import { parseSizeTemplate } from '../../../features/products/braceletSize';
 
 export const prerender = false;
 
@@ -19,6 +20,8 @@ export const POST: APIRoute = async ({ request, redirect, cookies }) => {
   const tr = (en: string, zh: string) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
   const parsed = parseCategoryForm(form);
   if ('error' in parsed) return redirect(fail(parsed.error), 303);
+  const sizeTemplate = String(form.get('size_template') ?? '').trim();
+  if (sizeTemplate && !parseSizeTemplate(sizeTemplate)) return redirect(fail(tr('Invalid size template. Use inch ranges or custom:label, one per line.', '尺寸模板无效，请每行填写英寸范围或 custom:名称。')), 303);
 
   // The parent selector submits a cat_ public ID; resolve it to the row id here
   // at the boundary — relationship writes stay integer internally.
@@ -36,6 +39,7 @@ export const POST: APIRoute = async ({ request, redirect, cookies }) => {
     name: parsed.data.name,
     slug,
     parent_id: parentId,
+    size_template: sizeTemplate || null,
   });
   // The row is COMMITTED here, so the purge reports instead of throwing: a cache
   // miss must not answer a finished create with a bare 500 and invite a duplicate.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Miniflare } from 'miniflare';
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import {
   MENU_ITEMS_SQL,
   MENU_CAPS,
@@ -29,12 +29,12 @@ import {
 // Schema is hand-rolled to the production shape, matching test-media.mjs.
 // test/integration/d1-integration.sh remains the sole full-migration gate.
 
-const mf = new Miniflare({
+const mf = new Miniflare(convertV4MiniflareOptions({
   modules: true,
   script: 'export default { fetch() { return new Response("ok") } }',
   compatibilityDate: '2026-07-20',
   d1Databases: ['DB'],
-});
+}));
 
 let failures = 0;
 const check = async (name, fn) => {
@@ -77,12 +77,18 @@ const MIGRATION = readFileSync(new URL('../../migrations/0028_nav_menus.sql', im
  */
 const statements = (sql) =>
   sql
-    .split('\n')
+    .split(/\r?\n/)
     .map((line) => line.replace(/^\s*--.*$/, ''))
     .join('\n')
     .split(';')
     .map((s) => s.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
+
+assert.deepEqual(
+  statements(MIGRATION.replace(/\r?\n/g, '\r\n')),
+  statements(MIGRATION.replace(/\r?\n/g, '\n')),
+  'migration parsing must be independent of Git checkout line endings',
+);
 
 async function freshDb({ seedBefore } = {}) {
   const db = await mf.getD1Database('DB');

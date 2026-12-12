@@ -22,6 +22,7 @@ import {
   validateVariantWeights,
   listVariants,
   listExtras,
+  seedBraceletSizes,
 } from '../../../../features/products/variants';
 import { validateImage } from '../../../../features/products/image';
 import { optimizeUpload } from '../../../../features/products/imageOptimize';
@@ -289,6 +290,14 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
   // validates every weight before it writes anything.
   const variantResult = await applyVariantForm(env.DB, id, form, parsed.data.currency, weightUnit);
   if (variantResult.error) return fail(variantResult.error);
+  if (form.get('bracelet_size_defaults')) {
+    try {
+      await seedBraceletSizes(env.DB, id, await getCategoriesByPublicIds(env.DB, categoryPublicIds), parsed.data.price_cents);
+    } catch (err) {
+      console.error('Product size defaults failed:', err);
+      incomplete.push('saved-without-sizes');
+    }
+  }
 
   // Re-embed for semantic search (no-op unless vector search is on).
   try {

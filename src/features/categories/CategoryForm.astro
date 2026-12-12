@@ -55,6 +55,14 @@ const inputClass =
     </select>
   </div>
 
+  <div>
+    <label class="block text-sm font-medium" for="size_template">{storeChinese ? '默认手链尺寸（可选）' : 'Default bracelet sizes (optional)'}</label>
+    <p class="mt-1 text-xs text-muted">{storeChinese
+      ? '每行一个尺寸，使用英寸范围，例如 S 7-8 in；定制选项使用 custom:Customize。留空时，手链分类使用内置尺寸。更改只影响以后自动创建的规格。'
+      : 'One size per line in inches, e.g. S 7-8 in; use custom:Customize for a custom option. Blank uses the built-in preset for bracelet categories. Changes affect future generated variants only.'}</p>
+    <textarea id="size_template" name="size_template" rows="6" placeholder={'XS 6-7 in\nS 7-8 in\nM 8-9 in\nL 9-10 in\nXL 10-11 in\ncustom:Customize'} class={inputClass}>{category?.size_template ?? ''}</textarea>
+  </div>
+
   <div class="flex gap-3 pt-2">
     <button type="submit" class="rounded-md bg-brand px-5 py-2 font-medium text-on-brand hover:bg-brand-hover">
       {submitLabel}

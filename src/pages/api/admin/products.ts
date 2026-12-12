@@ -25,6 +25,7 @@ import { CACHE_TAG } from '../../../features/cache/tags';
 import { invalidateCacheTags } from '../../../features/cache/purge';
 import { withAdminWarnings, type AdminWarningCode } from '../../../features/admin/notices';
 import { runWritebackSteps } from '../../../features/admin/steps';
+import { seedBraceletSizes } from '../../../features/products/variants';
 
 export const prerender = false;
 
@@ -43,14 +44,23 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   });
   if ('error' in parsed) return redirect(fail(parsed.error), 303);
 
-  let mediaId: number | null = null;
-  const file = form.get('image');
-  if (file instanceof File && file.size > 0) {
+  let mediaIds: number[] = [];
+  const files = (form.getAll('images') as unknown as File[]).filter(
+    (f): f is File => f instanceof File && f.size > 0,
+  );
+  for (const file of files) {
     const imgErr = validateImage(file);
     if (imgErr) return redirect(fail(imgErr), 303);
-    // Every upload becomes a library item, whichever screen it came from.
     const media = await uploadMedia(env.DB, getStorage(), await optimizeUpload(file), file.name);
-    mediaId = media.id;
+    mediaIds.push(media.id);
+  }
+  // Backward-compat: the edit form still sends a single `image` field.
+  const legacyFile = form.get('image');
+  if (legacyFile instanceof File && legacyFile.size > 0) {
+    const imgErr = validateImage(legacyFile);
+    if (imgErr) return redirect(fail(imgErr), 303);
+    const media = await uploadMedia(env.DB, getStorage(), await optimizeUpload(legacyFile), legacyFile.name);
+    mediaIds.push(media.id);
   }
 
   const deliverable = form.get('deliverable');
@@ -73,8 +83,8 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   // the row would otherwise advertise a photo the library may no longer own.
   // The claim needs a product id, so the row has to exist first — undo it rather
   // than leaving a half-made product behind for the next attempt to trip over.
-  if (mediaId !== null) {
-    const attached = await attachMediaToProduct(env.DB, productId, mediaId);
+  for (const mid of mediaIds) {
+    const attached = await attachMediaToProduct(env.DB, productId, mid);
     if (!attached.ok) {
       await deleteProduct(env.DB, productId);
       return redirect(fail(attached.error), 303);
@@ -105,7 +115,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
           },
         ]
       : []),
-    ...(mediaId !== null
+    ...(mediaIds.length > 0
       ? [
           {
             // The photo is claimed and stays in the gallery even if this fails;
@@ -125,6 +135,10 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
         if (categoryIds.length > 0) await setProductCategories(env.DB, productId, categoryIds);
       },
     },
+    ...(form.get('bracelet_size_defaults') ? [{
+      code: 'created-without-sizes' as const,
+      run: async () => seedBraceletSizes(env.DB, productId, await getCategoriesByPublicIds(env.DB, categoryPublicIds), parsed.data.price_cents),
+    }] : []),
   ], {
     onError: (code, err) => console.error(`Product create follow-up failed (${code}):`, err),
   });

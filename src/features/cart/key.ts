@@ -4,7 +4,7 @@
  * variant/extras are distinct lines. Pure (no bindings) so it's unit-testable and
  * shared by the cookie parser, the add-to-cart route, and checkout.
  *
- * Key format (prefixed public IDs only):  product[:variant][#extra,extra,…]
+ * Key format: product[:variant][#extra,extra,…][~wrist measurement]
  *   "prod_x"                     product, no variant, no extras
  *   "prod_x:var_y"               product + variant
  *   "prod_x#xtra_a,xtra_b"       product + extras (no variant)
@@ -13,11 +13,13 @@
  * Legacy numeric keys are NOT parsed — they fail validation and the line drops.
  */
 import { parsePublicId } from '../ids/publicId.ts';
+import { parseEncodedSize } from '../products/braceletSize';
 
 export interface ParsedKey {
   productPublicId: string;
   variantPublicId: string | null;
   extraPublicIds: string[];
+  customSize?: string;
 }
 
 /** Canonical extras list: valid xtra_ IDs only, de-duped, sorted lexicographically. */
@@ -29,17 +31,21 @@ export function cartKey(
   productPublicId: string,
   variantPublicId?: string | null,
   extraPublicIds: string[] = [],
+  customSize?: string | null,
 ): string {
   let key = productPublicId;
   if (variantPublicId) key += `:${variantPublicId}`;
   const ex = canonicalExtras(extraPublicIds);
   if (ex.length) key += `#${ex.join(',')}`;
+  if (customSize && parseEncodedSize(customSize) === customSize) key += `~${customSize}`;
   return key;
 }
 
 /** Parse a cart key back to its parts, or null if ANY part is malformed (never trust cookies). */
 export function parseCartKey(key: string): ParsedKey | null {
-  const [left, extrasPart, spill] = key.split('#');
+  const [base, sizePart, sizeSpill] = key.split('~');
+  if (sizeSpill !== undefined || (sizePart !== undefined && parseEncodedSize(sizePart) !== sizePart)) return null;
+  const [left, extrasPart, spill] = base.split('#');
   if (spill !== undefined) return null; // more than one '#' → malformed
   const [pidStr, vidStr, extra] = left.split(':');
   if (extra !== undefined) return null; // more than one ':' → malformed
@@ -60,7 +66,8 @@ export function parseCartKey(key: string): ParsedKey | null {
     if (extraPublicIds.length !== new Set(parts).size) return null; // any invalid extra → reject
     if (extraPublicIds.length === 0) return null; // bare '#' → malformed
   }
-  return { productPublicId, variantPublicId, extraPublicIds };
+  if (sizePart && !variantPublicId) return null;
+  return { productPublicId, variantPublicId, extraPublicIds, ...(sizePart ? { customSize: sizePart } : {}) };
 }
 
 /**

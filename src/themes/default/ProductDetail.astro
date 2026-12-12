@@ -5,133 +5,146 @@ import ProductCard from './ProductCard.astro';
 import ProductGallery from '../../features/storefront/controls/ProductGallery.astro';
 import ProductPurchaseForm from '../../features/storefront/controls/ProductPurchaseForm.astro';
 
-/**
- * STORE-OWNED. Edit freely — this file belongs to your store.
- *
- * Composition only. Every price, URL, availability flag, and image on `model`
- * is already resolved; the route owns the 404, the metadata, and the JSON-LD.
- *
- * Keep <ProductGallery> and <ProductPurchaseForm>. The gallery owns the anchors
- * the variant selector scrolls to and the LCP treatment on the first frame; the
- * purchase form owns the field names, the sold-out states, and `data-fullpage`,
- * without which Buy now is captured by the cart drawer instead of navigating.
- *
- * See CUSTOMIZING.md for the full contract.
- */
 interface Props {
   model: ProductDetailModel;
   purchase: ProductPurchaseModel;
 }
 
 const { model, purchase } = Astro.props;
-/* Interface language only: a template may read the locale cookie, never request
-   state. Values that arrive as PROPS on a control cannot use <Localized>. */
 const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
+const isBracelet = !model.digitalDelivery && (/bracelet|手链|手串/i.test(model.name) || purchase.variants.some((v) => v.sizeLabels || v.customSize));
 ---
 
-<a href={model.backHref} class="text-xs uppercase tracking-widest text-faint hover:text-brand">
-  &larr; <Localized en="Back to shop" zh="返回商店" />
-</a>
+<article class="product-detail">
+  <nav class="product-breadcrumb" aria-label={zh ? '面包屑导航' : 'Breadcrumb'}>
+    <a href={model.backHref}><Localized en="Shop" zh="商店" /></a>
+    {model.categories.map((category) => <><span aria-hidden="true">/</span><a href={category.href}>{category.text}</a></>)}
+    <span aria-hidden="true">/</span><span aria-current="page">{model.name}</span>
+  </nav>
 
-{
-  model.error && (
-    <p class="mt-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-      {model.error}
-    </p>
-  )
-}
+  {model.error && <p role="alert" class="product-error">{model.error}</p>}
 
+  <div class="product-layout">
+    <div class="product-gallery">
+      <ProductGallery images={model.images} hero={model.heroImage} soldOut={model.soldOut} soldOutLabel={zh ? '已售罄' : 'Sold out'} />
+    </div>
 
-<div class="mt-6 grid gap-10 md:grid-cols-2 md:gap-16">
-  <ProductGallery
-    images={model.images}
-    hero={model.heroImage}
-    soldOut={model.soldOut}
-    soldOutLabel={zh ? '已售罄' : 'Sold out'}
-    class="reveal"
-  />
+    <div class="product-info">
+      <p class="product-eyebrow"><Localized en="A piece for your journey" zh="为你的旅途而作" /></p>
+      <h1>{model.name}</h1>
+      {model.digitalDelivery && <p class="product-digital"><Localized en="Digital download" zh="数字下载" /></p>}
+      <p class="product-price" data-price-display data-base={model.priceCents} data-currency={model.currency}>
+        {model.priceVaries && <span><Localized en="from " zh="起价 " /></span>}{model.formattedPrice}
+      </p>
+      {model.lowStock && <p data-low-stock class="product-stock"><Localized en="Low stock" zh="库存紧张" /></p>}
+      {model.summary && <p class="product-intro">{model.summary}</p>}
 
-  <div class="reveal flex flex-col" style="animation-delay:90ms">
-    {
-      model.categories.length > 0 && (
-        <div class="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs uppercase tracking-widest text-faint">
-          {model.categories.map((category) => (
-            <a href={category.href} class="hover:text-brand">
-              {category.text}
-            </a>
-          ))}
-        </div>
-      )
-    }
+      <div class="product-commerce"><ProductPurchaseForm model={purchase} sizeGuideHref={isBracelet ? '#size-guide' : undefined} /></div>
 
-    <h1 class="font-serif text-4xl tracking-tight">{model.name}</h1>
-    {model.digitalDelivery && <p class="mt-2 text-xs uppercase tracking-widest text-brand"><Localized zh='数字下载' en='Digital download' /></p>}
-    <p
-      class="mt-4 text-2xl tabular-nums text-muted"
-      data-price-display
-      data-base={model.priceCents}
-      data-currency={model.currency}
-    >
-      {model.priceVaries && <span class="text-base text-faint"><Localized zh='起价 ' en='from ' /></span>}
-      {model.formattedPrice}
-    </p>
-    {
-      /* data-low-stock is the contract, not the wording. Reword or restyle it
-         freely; keep the marker so scarcity stays distinguishable from normal
-         availability without pinning copy. */
-      model.lowStock && (
-        <p data-low-stock class="mt-2 text-sm text-amber-700">
-          <Localized en="Low stock" zh="库存紧张" />
-        </p>
-      )
-    }
-    {
-      model.descriptionHtml && (
-        <div class="markdown-content mt-6 max-w-prose text-muted" set:html={model.descriptionHtml} />
-      )
-    }
+      <div class="product-disclosures">
+        {isBracelet && (
+          <details id="size-guide">
+            <summary><Localized en="Size & fit" zh="尺寸与佩戴" /><span aria-hidden="true">+</span></summary>
+            <div class="disclosure-body">
+              <p><Localized en="Wrap a flexible measuring tape around your wrist where you would wear the bracelet. Compare your measurement with the size or adjustable range in the product details before ordering." zh="用软尺测量手链佩戴位置的手腕周长，购买前请与商品详情中的尺寸或可调节范围比较。" /></p>
+              <p><Localized en="If the size is not listed, please contact us before ordering." zh="如未列出尺寸，请在购买前联系我们。" /></p>
+            </div>
+          </details>
+        )}
+        {!model.digitalDelivery && (
+          <details>
+            <summary><Localized en="Shipping & returns" zh="配送与退换" /><span aria-hidden="true">+</span></summary>
+            <div class="disclosure-body">
+              <p><Localized en="Available delivery options and shipping costs are shown at checkout. Please review the store's policies for delivery and returns before ordering." zh="可用配送方式及运费会在结账时显示。下单前请查看店铺的配送与退换政策。" /></p>
+              {(model.policyLinks ?? []).length > 0 && <ul>{model.policyLinks!.map((link) => <li><a href={link.href}>{link.text} ↗</a></li>)}</ul>}
+            </div>
+          </details>
+        )}
+        {model.descriptionHtml && (
+          <details>
+            <summary><Localized en="Product details & story" zh="商品详情与故事" /><span aria-hidden="true">+</span></summary>
+            <div class="disclosure-body markdown-content" set:html={model.descriptionHtml} />
+          </details>
+        )}
+      </div>
 
-    <ProductPurchaseForm model={purchase} />
-
-    {/* Share — hidden until JS confirms the browser can share or copy. Uses the
-        Web Share API (mobile/native sheet) with a clipboard-copy fallback. */}
-    <button
-      type="button"
-      data-share
-      data-share-title={model.name}
-      class="mt-6 hidden w-fit items-center gap-2 text-xs uppercase tracking-widest text-faint transition hover:text-brand"
-    >
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <circle cx="18" cy="5" r="3" />
-        <circle cx="6" cy="12" r="3" />
-        <circle cx="18" cy="19" r="3" />
-        <line x1="8.6" y1="13.5" x2="15.4" y2="17.5" />
-        <line x1="15.4" y1="6.5" x2="8.6" y2="10.5" />
-      </svg>
-      <span data-share-label><Localized zh='分享' en='Share' /></span>
-    </button>
+      <button type="button" data-share data-share-title={model.name} class="product-share hidden">
+        <span aria-hidden="true">↗</span> <span data-share-label><Localized en="Share" zh="分享" /></span>
+      </button>
+    </div>
   </div>
-</div>
 
-{
-  model.related.length > 0 && (
-    <section class="mt-20 border-t border-line pt-12">
-      <h2 class="mb-8 text-xs uppercase tracking-[0.25em] text-faint"><Localized zh='你可能也喜欢' en='You may also like' /></h2>
-      <ul class="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4">
-        {model.related.map((card, i) => (
-          <ProductCard card={card} index={i} headingLevel="h3" />
-        ))}
-      </ul>
+  {model.related.length > 0 && (
+    <section class="product-related">
+      <p class="product-eyebrow"><Localized en="Continue the journey" zh="继续探索" /></p>
+      <h2><Localized en="You may also like" zh="你可能也喜欢" /></h2>
+      <ul>{model.related.map((card, i) => <ProductCard card={card} index={i} headingLevel="h3" />)}</ul>
     </section>
-  )
-}
+  )}
+</article>
+
+<style>
+  .product-detail { --gold: #d2a668; --rule: #5a5042; background: #242321; color: #f6f0e6; padding: clamp(1.25rem, 3vw, 2.6rem); }
+  .product-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; color: #c8b79f; font-size: .67rem; letter-spacing: .12em; text-transform: uppercase; line-height: 1.6; }
+  .product-breadcrumb a:hover { color: #fff; }
+  .product-breadcrumb [aria-current] { color: #f6f0e6; }
+  .product-error { margin-top: 1rem; padding: .75rem; border: 1px solid #d2a668; color: #fff; }
+  .product-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: clamp(2rem, 4vw, 4rem); margin-top: 1.75rem; align-items: start; }
+  .product-gallery { min-width: 0; align-self: start; }
+  .product-gallery :global([data-hero-track]), .product-gallery > :global(div) { border-radius: 0; background: #302d28; }
+  .product-gallery :global(img) { border-radius: 0; }
+  .product-info { min-width: 0; }
+  .product-eyebrow { margin: 0 0 1rem; color: var(--gold); font-size: .68rem; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; }
+  h1 { margin: 0; font-family: var(--font-serif); font-size: clamp(2rem, 3vw, 3.15rem); font-weight: 400; line-height: 1.08; letter-spacing: -.02em; }
+  .product-digital { margin-top: .75rem; color: #dfc39b; font-size: .75rem; text-transform: uppercase; }
+  .product-price { margin-top: 1.25rem; color: var(--gold); font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+  .product-price span { font-size: .85rem; }
+  .product-stock { margin-top: .55rem; color: #e6c28e; font-size: .75rem; }
+  .product-stock::before { content: '●'; margin-right: .5rem; color: var(--gold); }
+  .product-intro { margin-top: 1.4rem; padding-left: 1rem; border-left: 2px solid var(--gold); color: #dfd6c9; font-size: .94rem; line-height: 1.7; }
+  .product-commerce :global(form[data-options-form]) { max-width: none; margin-top: 1.5rem; }
+  .product-commerce > :global(div) { display: flex; gap: .65rem; margin-top: 1.5rem; }
+  .product-commerce > :global(div > form) { flex: 1; min-width: 0; }
+  .product-commerce :global(fieldset legend) { color: #e2d4c0; font-size: .7rem; letter-spacing: .14em; }
+  .product-commerce :global(fieldset > div:not(.size-units)) { display: flex; flex-direction: row; flex-wrap: wrap; gap: .5rem; }
+  .product-commerce :global(fieldset label:has(input[name='variant_id'])), .product-commerce :global(fieldset label:has(input[name='extra'])) { flex: 1 1 9rem; border: 1px solid #766958; border-radius: 0; color: #f6f0e6; }
+  .product-commerce :global(fieldset label:has(input[name='variant_id']:checked)), .product-commerce :global(fieldset label:has(input[name='extra']:checked)) { border-color: var(--gold); background: #42372a; }
+  .product-commerce :global(fieldset input) { accent-color: #d2a668; }
+  .product-commerce :global(fieldset label span) { color: inherit; }
+  .product-commerce :global(.size-picker .size-options) { display: flex; flex-direction: row; flex-wrap: wrap; gap: 0; margin-left: 1px; }
+  .product-commerce :global(.size-picker .size-options label[data-size-choice]) { position: relative; flex: 0 1 auto; justify-content: flex-start; min-height: 48px; max-width: 100%; margin: -1px 0 0 -1px; padding: 10px 15px; border: 1px solid #d1d1d1; border-radius: 0; color: #fff; font-family: Arial, sans-serif; font-size: .875rem; font-weight: 600; line-height: 1.3; }
+  .product-commerce :global(.size-picker .size-options label[data-size-choice]:has(input:checked)) { background: #000; border-color: #d1d1d1; color: #e39431; }
+  .product-commerce :global(.size-picker .size-options label[data-size-choice]:has(input:disabled)) { color: #8c8c8c; }
+  .product-commerce :global(.size-picker .size-options label[data-size-choice] > span:first-of-type) { gap: 0; }
+  .product-commerce :global(.size-picker .size-units label) { flex: none; border: 0; padding: 0; }
+  .product-commerce :global(.size-picker .size-heading-label) { color: #fff; font-family: Arial, sans-serif; font-size: .8125rem; letter-spacing: 0; }
+  .product-commerce :global(.size-picker .size-guide-link) { color: #ddd; }
+  .product-commerce :global(.custom-size-field select) { color: #f6f0e6; background: #242321; }
+  .product-commerce :global(.custom-size-field option) { color: #f6f0e6; background: #242321; }
+  .product-commerce :global(button[type='submit']) { width: 100%; min-height: 3.25rem; padding: .8rem 1rem; border: 1px solid var(--gold); border-radius: 0; background: var(--gold); color: #211c16; font-size: .72rem; font-weight: 700; letter-spacing: .13em; }
+  .product-commerce :global(button[type='submit']:hover) { background: #e2bf8d; border-color: #e2bf8d; color: #211c16; }
+  .product-commerce :global(button[data-fullpage]), .product-commerce :global(form[action='/express'] button) { background: transparent; color: #f6f0e6; }
+  .product-commerce :global(form[data-options-form] > div:last-child) { display: flex; flex-wrap: nowrap; }
+  .product-commerce :global(form[data-options-form] > div:last-child button) { flex: 1; }
+  .product-commerce :global(span.cursor-not-allowed) { color: #d8c5aa; border-color: #766958; border-radius: 0; }
+  .product-disclosures { margin-top: 2rem; border-top: 1px solid var(--rule); }
+  .product-disclosures details { border-bottom: 1px solid var(--rule); }
+  .product-disclosures summary { display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: 1rem 0; list-style: none; font-size: .75rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+  .product-disclosures summary::-webkit-details-marker { display: none; }
+  .product-disclosures details[open] summary span { transform: rotate(45deg); }
+  .product-disclosures summary span { color: var(--gold); font-size: 1.2rem; font-weight: 400; }
+  .disclosure-body { padding: 0 0 1.2rem; color: #e0d6c8; font-size: .9rem; line-height: 1.7; }
+  .disclosure-body p + p { margin-top: .6rem; }
+  .disclosure-body a { color: #e7c08a; text-decoration: underline; }
+  .disclosure-body ul { margin-top: .6rem; }
+  .product-share { margin-top: 1.3rem; gap: .5rem; color: #d5c2a8; font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; }
+  .product-related { margin-top: 4rem; padding-top: 2.5rem; border-top: 1px solid var(--rule); }
+  .product-related h2 { font-family: var(--font-serif); font-size: 2rem; font-weight: 400; }
+  .product-related ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.5rem; }
+  .product-related :global(li p) { color: #dfc39b; }
+  @media (max-width: 767px) {
+    .product-layout { grid-template-columns: minmax(0, 1fr); gap: 1.8rem; }
+    .product-related ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .product-commerce > :global(div), .product-commerce :global(form[data-options-form] > div:last-child) { flex-direction: column; }
+  }
+</style>

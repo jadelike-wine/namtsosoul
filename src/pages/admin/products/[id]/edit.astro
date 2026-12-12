@@ -256,6 +256,9 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
         here saves together with the <strong class="font-medium text-gray-700">Save changes</strong>
         button at the top.</span>
       )}</p>
+      <p class="mt-2 max-w-prose text-xs text-gray-500">{adminChinese
+        ? '手链尺寸范围请按“ S 7-8 in ”格式填写，以启用英寸／厘米切换。将尺寸类型设为“定制手腕尺寸”后，顾客必须填写具体尺寸；名称可以自行修改。'
+        : 'For inch/cm switching, enter bracelet ranges like “S 7-8 in”. A variant marked Custom wrist size requires a measurement, even if you rename it.'}</p>
     </div>
 
     {/* Variant group label (e.g. "Size") — submits with the product form. */}
@@ -403,6 +406,14 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 placeholder={adminChinese ? '选填' : 'optional'}
                 class="w-32 rounded-md border border-line bg-transparent px-3 py-1.5 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
               />
+            </label>
+            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
+              {adminChinese ? '尺寸类型' : 'Size type'}
+              <select form="product-form" name="v_size_kind" class="rounded-md border border-line bg-transparent px-2 py-1.5 text-sm normal-case text-gray-900">
+                <option value="0" selected={!v?.size_kind}>{adminChinese ? '普通规格' : 'Standard'}</option>
+                <option value="1" selected={v?.size_kind === 1}>{adminChinese ? '手链尺寸范围' : 'Bracelet size range'}</option>
+                <option value="2" selected={v?.size_kind === 2}>{adminChinese ? '定制手腕尺寸' : 'Custom wrist size'}</option>
+              </select>
             </label>
             <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
               {adminChinese ? '重量' : 'Weight'} ({weightUnit})

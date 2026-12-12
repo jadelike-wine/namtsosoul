@@ -32,6 +32,8 @@ import {
 } from '../features/orders/reservations';
 import { reservationItems } from '../features/orders/reservationItems.ts';
 import { purgeStockProductCache } from '../features/cache/purge';
+import { isCustomSizeVariant } from '../features/products/braceletSize';
+import { parseOrderNote, saveCheckoutNote } from '../features/orders/checkoutNote';
 
 const cfg = getConfig();
 const isPost = Astro.request.method === 'POST';
@@ -94,6 +96,7 @@ if (productPublicId) {
       variants.length > 0 && buyNowVariantId
         ? (variants.find((v) => v.public_id === buyNowVariantId) ?? null)
         : null;
+    if (variants.length > 0 && !variant) return Astro.redirect(`/products/${product.slug}?error=${encodeURIComponent(tr('Please choose an option.', '请选择规格。'))}`, 303);
     const extras = buyNowExtraIds.length
       ? await getExtrasByPublicIds(env.DB, product.id, buyNowExtraIds)
       : [];
@@ -119,6 +122,7 @@ if (productPublicId) {
     name:
       l.product.name +
       (l.variant ? ` — ${l.variant.label}` : '') +
+      (l.customSize ? ` (${l.customSize})` : '') +
       (l.extras.length ? ` (${l.extras.map((e) => e.label).join(', ')})` : ''),
     unitPriceCents: l.unitPriceCents,
     variantId: l.variant?.id ?? null,
@@ -154,13 +158,6 @@ const carry = productPublicId ?? '';
 const carryVariantId = buyNowVariantId ?? '';
 const carryExtraIds = buyNowExtraIds;
 
-const editAddressHref = (() => {
-  const params = new URLSearchParams({ method: rail });
-  if (carry) params.set('product_id', carry);
-  if (carryVariantId) params.set('variant_id', carryVariantId);
-  for (const id of carryExtraIds) params.append('extra', id);
-  return `/checkout?${params}`;
-})();
 const RAIL_LABEL: Record<InAppRail, string> = {
   lightning: tr('Pay with Lightning', '使用闪电网络支付'),
   opennode: tr('Pay with Bitcoin', '使用比特币支付'),
@@ -185,7 +182,12 @@ const DEMO_ADDRESS = {
   postal: '12345',
   country: (geoDefault || knownCountries[0] || 'US').toUpperCase(),
 };
-const prefill = rail === 'demo' && !isPost ? DEMO_ADDRESS : null;
+const fromExpress = fld('checkout_start') === '1';
+const editingAddress = fld('edit_address') === '1';
+const needsOrderNote = lines.some((l) => isCustomSizeVariant(l.variant));
+const noteValue = fld('order_note');
+const orderNote = parseOrderNote(form?.get('order_note'), needsOrderNote);
+const prefill = rail === 'demo' && (!isPost || fromExpress) ? DEMO_ADDRESS : null;
 const addr = {
   email: fld('email') || (prefill?.email ?? ''),
   name: fld('name') || (prefill?.name ?? ''),
@@ -202,8 +204,9 @@ let options: { label: string; amountCents: number; pickup?: boolean }[] = [];
 const errors: string[] = [];
 
 // Demo submits itself: the sample address on the first GET, no typing.
-const submitted = isPost || rail === 'demo';
+const submitted = !editingAddress && ((isPost && !fromExpress) || (rail === 'demo' && (!needsOrderNote || orderNote !== null)));
 if (submitted) {
+  if (orderNote === null) errors.push(tr('Please enter your custom size in the order note (up to 500 characters).', '请在订单备注中填写定制尺寸（最多 500 字符）。'));
   if (!/.+@.+\..+/.test(addr.email)) errors.push(tr('A valid email is required.', '请输入有效的电子邮箱。'));
   if (!addr.name) errors.push(tr('Name is required.', '请输入姓名。'));
   if (!addr.line1) errors.push(tr('Address is required.', '请输入地址。'));
@@ -288,6 +291,7 @@ if (submitted) {
               lines.map((l) => ({ id: l.product.id, v: l.variantId, q: l.qty, n: l.name, p: l.unitPriceCents })),
             );
             try {
+              await saveCheckoutNote(env.DB, publicId, orderNote ?? '');
               // OpenNode and Demo reach their adapters with the rate ALREADY chosen,
               // so they charge and snapshot the merchant's real configuration
               // instead of ignoring shipping or guessing at the first option.
@@ -415,6 +419,7 @@ const hasErrors = errors.length > 0;
           <input type="hidden" name="method" value={rail} />
           <input type="hidden" name="product_id" value={carry} />
           {carryVariantId && <input type="hidden" name="variant_id" value={carryVariantId} />}
+          <input type="hidden" name="order_note" value={noteValue} />
           {carryExtraIds.map((id) => (
             <input type="hidden" name="extra" value={id} />
           ))}
@@ -433,9 +438,7 @@ const hasErrors = errors.length > 0;
               {addr.name}, {addr.line1}
               {addr.line2 ? `, ${addr.line2}` : ''}, {addr.city} {addr.state} {addr.postal}, {addr.country}
             </div>
-            <a href={editAddressHref} class="mt-2 inline-block text-xs font-medium text-accent">
-              {tr('Edit address', '修改地址')}
-            </a>
+            <button type="submit" name="edit_address" value="1" class="mt-2 inline-block text-xs font-medium text-accent">{tr('Edit address', '修改地址')}</button>
           </div>
 
           <fieldset class="space-y-2">
@@ -466,6 +469,10 @@ const hasErrors = errors.length > 0;
           <input type="hidden" name="method" value={rail} />
           <input type="hidden" name="product_id" value={carry} />
           {carryVariantId && <input type="hidden" name="variant_id" value={carryVariantId} />}
+          <label class="block text-sm">
+            <span class="mb-1 block font-medium">{tr('Order note', '订单备注')}{needsOrderNote ? tr(' (required for custom size)', '（定制尺寸必填）') : tr(' (optional)', '（选填）')}</span>
+            <textarea name="order_note" rows="3" maxlength="500" required={needsOrderNote} class="w-full rounded-md border border-line px-3 py-2" placeholder={tr('Enter your custom size and unit.', '请填写定制尺寸和单位。')}>{noteValue}</textarea>
+          </label>
           {carryExtraIds.map((id) => (
             <input type="hidden" name="extra" value={id} />
           ))}

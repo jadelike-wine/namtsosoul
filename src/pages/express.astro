@@ -16,6 +16,7 @@ import { stripeDestination } from '../features/shipping/destination';
 import { readCart, resolveCart } from '../features/cart/cart';
 import { enabledMethods } from '../features/payments';
 import ProductImage from '../features/products/ProductImage.astro';
+import { isCustomSizeVariant } from '../features/products/braceletSize';
 
 // Express checkout — a single payment-method-picker step (first listed = the
 // store's default). Two sources: "Buy now" (a single product_id [+ variant/extras])
@@ -121,6 +122,7 @@ if (isBuyNow && productPublicId) {
     name:
       l.product.name +
       (l.variant ? ` — ${l.variant.label}` : '') +
+      (l.customSize ? ` (${l.customSize})` : '') +
       (l.extras.length ? ` (${l.extras.map((e) => e.label).join(', ')})` : ''),
     imageKey: l.product.image_key,
     unitPriceCents: l.unitPriceCents,
@@ -130,6 +132,7 @@ if (isBuyNow && productPublicId) {
   carry = [{ name: 'source', value: 'cart' }];
 }
 
+const needsOrderNote = weightLines.some((line) => isCustomSizeVariant(line.variant ?? null));
 const totalCents = lines.reduce((s, l) => s + l.unitPriceCents * l.qty, 0);
 
 // Only the actually-usable rails, default first. None → no checkout (cart-style).
@@ -208,60 +211,32 @@ const METHOD: Record<string, { label: string; hint: string }> = {
       <span class="text-lg tabular-nums">{formatPrice(totalCents)}</span>
     </div>
 
-    {/* One button per enabled method (first = the store's default → primary). Each
-        re-sends the same source to /api/checkout with its method. */}
-    <div class="mt-6 space-y-2">
-      {
-        methods.map((m, i) => (
-          <form method="POST" action="/api/checkout">
-            {carry.map((c) => (
-              <input type="hidden" name={c.name} value={c.value} />
-            ))}
-            <input type="hidden" name="method" value={m} />
-            {/* Stripe prices its static rate list from this choice; the other
-                rails collect the address on /checkout. A single remaining country
-                still submits, or the server would fall back to the raw first
-                zone — possibly the very country the Stripe filter removed. */}
-            {m === 'stripe' && destination.showSelect && (
-              <label class="mb-2 flex items-center justify-between gap-2 text-xs uppercase tracking-widest text-muted">
-                {storeChinese ? '配送至' : 'Ship to'}
-                <select
-                  name="country"
-                  class="rounded-md border border-line px-2 py-1.5 text-sm normal-case tracking-normal text-ink"
-                >
-                  {destination.countries.map((c) => (
-                    <option value={c} selected={c === destination.defaultCountry}>
-                      {destination.label(c)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {m === 'stripe' && destination.hiddenOnly && (
-              <input type="hidden" name="country" value={destination.countries[0]} />
-            )}
-            <button
-              type="submit"
-              class={`flex w-full items-center justify-between gap-3 rounded-lg px-5 py-3 text-left transition ${
-                i === 0
-                  ? 'bg-brand text-on-brand hover:bg-brand-hover'
-                  : 'border border-line text-muted hover:border-brand'
-              }`}
-            >
-              <span>
-                <span class="block text-sm font-medium">{METHOD[m]?.label ?? m}</span>
-                <span class={`block text-xs ${i === 0 ? 'text-on-brand/70' : 'text-muted'}`}>
-                  {METHOD[m]?.hint ?? ''}
-                </span>
-              </span>
-              <span aria-hidden="true" class={i === 0 ? 'text-on-brand/80' : 'text-faint'}>
-                &rarr;
-              </span>
-            </button>
-          </form>
-        ))
-      }
-    </div>
+    <form method="POST" action="/api/checkout" class="mt-6 space-y-3">
+      {carry.map((c) => <input type="hidden" name={c.name} value={c.value} />)}
+      <input type="hidden" name="checkout_start" value="1" />
+      <label class="block text-sm" for="order-note">
+        <span class="mb-2 block font-medium">{storeChinese ? '订单备注' : 'Order note'}{needsOrderNote ? (storeChinese ? '（定制尺寸必填）' : ' (required for custom size)') : (storeChinese ? '（选填）' : ' (optional)')}</span>
+        <textarea id="order-note" name="order_note" rows="3" maxlength="500" required={needsOrderNote}
+          placeholder={storeChinese ? '请填写定制尺寸及单位；多件商品请分别注明。' : 'Please include your custom size and unit. For multiple items, specify each one.'}
+          class="w-full rounded-md border border-line bg-transparent px-3 py-2"></textarea>
+      </label>
+      {methods.includes('stripe') && destination.showSelect && (
+        <label class="flex items-center justify-between gap-2 text-xs uppercase tracking-widest text-muted">
+          {storeChinese ? '配送至' : 'Ship to'}
+          <select name="country" class="rounded-md border border-line px-2 py-1.5 text-sm normal-case tracking-normal text-ink">
+            {destination.countries.map((c) => <option value={c} selected={c === destination.defaultCountry}>{destination.label(c)}</option>)}
+          </select>
+        </label>
+      )}
+      {methods.includes('stripe') && destination.hiddenOnly && <input type="hidden" name="country" value={destination.countries[0]} />}
+      {methods.map((m, i) => (
+        <button type="submit" name="method" value={m} formaction={m === 'stripe' || !effectiveShipping.enabled || !shipmentWeightFor(weightLines).shippingRequired ? '/api/checkout' : '/checkout'}
+          class={`flex w-full items-center justify-between gap-3 rounded-lg px-5 py-3 text-left transition ${i === 0 ? 'bg-brand text-on-brand hover:bg-brand-hover' : 'border border-line text-muted hover:border-brand'}`}>
+          <span><span class="block text-sm font-medium">{METHOD[m]?.label ?? m}</span><span class={`block text-xs ${i === 0 ? 'text-on-brand/70' : 'text-muted'}`}>{METHOD[m]?.hint ?? ''}</span></span>
+          <span aria-hidden="true" class={i === 0 ? 'text-on-brand/80' : 'text-faint'}>&rarr;</span>
+        </button>
+      ))}
+    </form>
 
     <a
       href={backHref}

@@ -8,6 +8,7 @@ import { enabledMethods } from '../payments';
 import { markdownExcerpt, renderMarkdown } from '../pages/markdown.ts';
 import { productImageSources, productImageUrl, type ImageDelivery } from '../products/image';
 import { stockState } from '../products/stock';
+import { isCustomSizeVariant, sizeLabels } from '../products/braceletSize';
 import { catalogPath } from '../settings/home';
 import { formatMoney, toMajorUnits, currencyDecimals } from '../../money';
 import { requirePublicId } from '../catalog/serialize';
@@ -198,6 +199,7 @@ export async function loadProductDetail(
     model: {
       id: requirePublicId(product.public_id, product.id, 'product'),
       name: product.name,
+      summary: product.description ? markdownExcerpt(product.description, 210) : null,
       description: product.description,
       descriptionHtml: product.description
         ? renderMarkdown(product.description, { baseUrl: options.imageBaseUrl })
@@ -247,6 +249,8 @@ export async function loadProductDetail(
         soldOut: variant.stock <= 0,
         defaultSelected: index === firstInStockIndex,
         imageAnchor: galleryAnchor(variant.image_id),
+        sizeLabels: variant.size_kind === 1 ? sizeLabels(variant.label) : null,
+        customSize: isCustomSizeVariant(variant),
       })),
       extras: extras.map((extra) => ({
         id: requirePublicId(extra.public_id, extra.id, 'extra'),

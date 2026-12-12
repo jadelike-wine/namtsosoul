@@ -24,10 +24,14 @@ const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
  */
 interface Props {
   model: ProductPurchaseModel;
+  sizeGuideHref?: string;
 }
 
-const { model } = Astro.props;
+const { model, sizeGuideHref } = Astro.props;
 const showAny = model.showAddToCart || model.showBuyNow;
+const pricesDiffer = new Set(model.variants.map((v) => v.priceCents)).size > 1;
+const sizePicker = model.variants.some((v) => v.sizeLabels || v.customSize);
+const customHint = zh ? '（请在结账时备注尺寸）' : ' (Note your size at checkout)';
 ---
 
 {
@@ -38,13 +42,32 @@ const showAny = model.showAddToCart || model.showBuyNow;
         <input type="hidden" name="product_id" value={model.productId} />
 
         {model.variants.length > 0 && (
-          <fieldset class="mb-6">
-            <legend class="mb-2 text-xs uppercase tracking-widest text-muted">
+          <fieldset class:list={['mb-6', sizePicker && 'size-picker']} data-variant-options>
+            <legend class:list={[sizePicker ? 'sr-only' : 'mb-2 text-xs uppercase tracking-widest text-muted']}>
               {model.variantLabel || (zh ? '选项' : 'Option')}
             </legend>
-            <div class="flex flex-col gap-2">
+            {sizePicker && (
+              <div class="size-heading">
+                <div class="size-heading-label"><span class="size-heading-name">{model.variantLabel || (zh ? '尺寸' : 'Size')}</span>: <span data-current-size hidden aria-live="polite"></span></div>
+                <div class="size-heading-controls">
+                  {model.variants.some((v) => v.sizeLabels) && (
+                    <div class="size-units" aria-label={zh ? '显示单位' : 'Display unit'}>
+                      <label><input type="radio" name="display_unit" value="in" checked /><span>INCH</span></label>
+                      <label><input type="radio" name="display_unit" value="cm" /><span>CM</span></label>
+                    </div>
+                  )}
+                  {sizeGuideHref && <a class="size-guide-link" href={sizeGuideHref} aria-label={zh ? '尺寸指南' : 'Size guide'}>
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="m3 16 13-13 5 5L8 21 3 16Z" /><path d="m12 7 2 2m-5 1 2 2m-5 1 2 2" /></svg>
+                  </a>}
+                </div>
+              </div>
+            )}
+            <div class:list={['flex flex-col gap-2', sizePicker && 'size-options']}>
               {model.variants.map((variant) => (
+                <>
+                {sizePicker && variant.customSize && <span class="size-row-break" aria-hidden="true"></span>}
                 <label
+                  data-size-choice={sizePicker ? '' : undefined}
                   class={`flex items-center justify-between gap-3 rounded-md border px-4 py-2.5 text-sm transition ${
                     variant.soldOut
                       ? 'cursor-not-allowed border-line text-faint'
@@ -61,15 +84,20 @@ const showAny = model.showAddToCart || model.showBuyNow;
                       checked={variant.defaultSelected}
                       data-price={variant.priceCents}
                       data-image-id={variant.imageAnchor}
-                      class="accent-brand"
+                      data-custom-size={variant.customSize ? '' : undefined}
+                      data-size-in={variant.sizeLabels?.inch ?? `${variant.label}${variant.customSize ? customHint : ''}`}
+                      data-size-cm={variant.sizeLabels?.cm ?? `${variant.label}${variant.customSize ? customHint : ''}`}
+                      class:list={[sizePicker ? 'size-radio' : 'accent-brand']}
                     />
                     <span>
-                      {variant.label}
+                      {variant.sizeLabels ? <><span class="size-in">{variant.sizeLabels.inch}</span><span class="size-cm">{variant.sizeLabels.cm}</span></> : variant.label}
+                      {sizePicker && variant.customSize && customHint}
                       {variant.soldOut && (zh ? ' — 已售罄' : ' — sold out')}
                     </span>
                   </span>
-                  <span class="tabular-nums text-muted">{variant.formattedPrice}</span>
+                  {pricesDiffer && <span class="tabular-nums text-muted">{variant.formattedPrice}</span>}
                 </label>
+                </>
               ))}
             </div>
           </fieldset>
@@ -159,3 +187,43 @@ const showAny = model.showAddToCart || model.showBuyNow;
       </div>
     ))
 }
+
+<style>
+  .size-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .9rem; }
+  .size-heading-label { color: inherit; font-size: .85rem; font-weight: 600; }
+  .size-heading-name { text-transform: uppercase; }
+  .size-heading-controls, .size-units { display: flex; align-items: center; }
+  .size-units { border: 1px solid currentColor; font-size: .62rem; }
+  .size-units label { cursor: pointer; }
+  .size-units input, .size-radio { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+  .size-units span { display: block; padding: .42rem .5rem; color: inherit; line-height: 1; }
+  .size-units input:checked + span { background: #fff; color: #242321; }
+  .size-units input:focus-visible + span, .size-options label:has(input:focus-visible) { outline: 2px solid #e39431; outline-offset: 2px; z-index: 1; }
+  .size-guide-link { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; margin-right: -.5rem; }
+  .size-guide-link svg { width: 15px; height: 15px; }
+  .size-cm { display: none; }
+  fieldset:has(.size-units input[value='cm']:checked) .size-in { display: none; }
+  fieldset:has(.size-units input[value='cm']:checked) .size-cm { display: inline; }
+  .size-row-break { flex-basis: 100%; height: 0; }
+</style>
+
+<script>
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-options-form]')) {
+    const current = form.querySelector<HTMLElement>('[data-current-size]');
+    const updateSelection = () => {
+      const selected = form.querySelector<HTMLInputElement>('input[name="variant_id"]:checked');
+      if (current) {
+        const cm = !!form.querySelector('input[name="display_unit"][value="cm"]:checked');
+        current.textContent = selected ? (cm ? selected.dataset.sizeCm : selected.dataset.sizeIn) || '' : '';
+        current.hidden = !selected;
+      }
+    };
+    form.addEventListener('change', updateSelection);
+    updateSelection();
+    const guide = form.querySelector<HTMLAnchorElement>('.size-guide-link');
+    guide?.addEventListener('click', () => {
+      const target = document.getElementById(guide.hash.slice(1));
+      if (target instanceof HTMLDetailsElement) target.open = true;
+    });
+  }
+</script>
