@@ -1,4 +1,3 @@
-import { getConfig } from '../../config';
 import type { Order } from '../orders/db';
 import { orderReference } from '../orders/number';
 import type { EmailMessage } from './provider';
@@ -17,7 +16,7 @@ export function guestLinkReissueEmail(
   storeName: string,
   guestOrderUrl: string,
 ): EmailMessage {
-  const num = orderReference(order.public_id, order.id, getConfig().orderNumber);
+  const num = orderReference(order.public_id);
 
   const text = [
     `Here is a fresh link to your ${storeName} order #${num}.`,

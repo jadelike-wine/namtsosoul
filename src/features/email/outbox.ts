@@ -139,7 +139,7 @@ export async function deliverOrderNotifications(
         // Customer email is an allowlisted token position (the ONLY delivery
         // path for a reissued credential — admin output never shows it).
         const msg = guestLinkReissueEmail(order, storeName, `${origin}/order/${access.access_token}`);
-        await emailer.send({ ...msg, idempotencyKey: `${kind}/${order.public_id ?? orderId}` });
+        await emailer.send({ ...msg, idempotencyKey: `${kind}/${order.public_id}` });
         await markSent(db, orderId, kind, attempts);
         continue;
       }
@@ -157,7 +157,7 @@ export async function deliverOrderNotifications(
           continue;
         }
         const msg = orderShippedEmail(order, storeName, await guestOrderUrl(db, order.public_id, origin));
-        await emailer.send({ ...msg, idempotencyKey: `${kind}/${order.public_id ?? orderId}` });
+        await emailer.send({ ...msg, idempotencyKey: `${kind}/${order.public_id}` });
         await markSent(db, orderId, kind, attempts);
         continue;
       }
@@ -187,9 +187,8 @@ export async function deliverOrderNotifications(
       // Keyed on public_id, not the row id: D1 ids restart per store, so two
       // stores sharing one Resend account would both mint customer-receipt/1 —
       // and Resend 409s a reused key with a different payload, walking the
-      // second store's row to 'dead'. public_id is globally random; the id
-      // fallback is only for pre-0005 legacy rows without one.
-      await emailer.send({ ...msg, idempotencyKey: `${kind}/${order.public_id ?? orderId}` });
+      // second store's row to 'dead'. public_id is globally random.
+      await emailer.send({ ...msg, idempotencyKey: `${kind}/${order.public_id}` });
       await markSent(db, orderId, kind, attempts);
     } catch (err) {
       console.error(`Order notification ${kind}/${order?.public_id ?? '(unresolved order)'} failed:`, err);

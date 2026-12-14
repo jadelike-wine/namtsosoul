@@ -172,16 +172,6 @@ describe('deliverOrderNotifications', () => {
     ]);
   });
 
-  it('falls back to the numeric id only for legacy orders without a public id', async () => {
-    vi.mocked(getOrder).mockResolvedValue({ ...ORDER, public_id: null } as never);
-    const rows = freshRows();
-    await deliverOrderNotifications(fakeDb(rows), 7, 'https://x', SETTINGS);
-    expect(send.mock.calls.map(([m]) => m.idempotencyKey)).toEqual([
-      'customer-receipt/7',
-      'owner-notification/7',
-    ]);
-  });
-
   it('is a no-op on a second pass (claim exclusivity)', async () => {
     const rows = freshRows();
     const db = fakeDb(rows);

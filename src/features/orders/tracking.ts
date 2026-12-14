@@ -20,31 +20,17 @@ export const CARRIERS = [
   { code: 'other', name: 'Other' },
 ] as const;
 
-/**
- * Orders fulfilled before the DHL split stored the bare code `dhl`. Those rows
- * keep resolving (to Express, the product that existed then) instead of showing
- * a dead carrier and no link.
- */
-const LEGACY_CARRIER_CODES: Record<string, string> = { dhl: 'dhl_express' };
-
-function normalizeCarrier(code: string | null): string | null {
-  if (!code) return null;
-  return LEGACY_CARRIER_CODES[code] ?? code;
-}
-
 export function carrierName(code: string | null): string {
-  const normalized = normalizeCarrier(code);
-  if (!normalized) return '—';
-  return CARRIERS.find((c) => c.code === normalized)?.name ?? normalized;
+  if (!code) return '—';
+  return CARRIERS.find((c) => c.code === code)?.name ?? code;
 }
 
 /** Public tracking URL for a carrier + number, or null when not linkable. */
 export function trackingUrl(carrier: string | null, number: string | null): string | null {
-  const normalized = normalizeCarrier(carrier);
-  if (!normalized || !number) return null;
+  if (!carrier || !number) return null;
   const n = encodeURIComponent(number.trim());
   if (!n) return null;
-  switch (normalized) {
+  switch (carrier) {
     case 'dhl_express':
     case 'dhl_ecommerce':
       // DHL's own resolver: accepts an Express AWB and an eCommerce parcel

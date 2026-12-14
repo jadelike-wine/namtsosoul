@@ -54,17 +54,4 @@ describe('orderNotificationEmail', () => {
     expect(message.html).toContain('/admin/orders/ord_zdpyy315je');
   });
 
-  it('does not render null when a legacy order has no public ID', () => {
-    const message = orderNotificationEmail(
-      order({ public_id: null }),
-      [],
-      'owner@example.com',
-      'https://demo.minshop.dev',
-      'Minshop',
-    );
-
-    expect(message.subject).toBe('New Minshop order #105');
-    expect(message.text).toContain('Public ID: —');
-    expect(message.html).not.toContain('null');
-  });
 });

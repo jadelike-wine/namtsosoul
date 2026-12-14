@@ -63,14 +63,6 @@ describe('orderFilterClause', () => {
     expect(where).toContain('refunded_cents > 0');
   });
 
-  it('treats a legacy NULL payment_method as Stripe', () => {
-    // The column postdates those orders, which were card-only — a Stripe filter
-    // that ignored them would hide real card orders.
-    const { where, params } = orderFilterClause(parse('method=stripe'));
-    expect(where).toBe('WHERE (payment_method = ? OR payment_method IS NULL)');
-    expect(params).toEqual(['stripe']);
-  });
-
   it('combines filters with AND', () => {
     const { where, params } = orderFilterClause(parse('status=paid&fulfillment=unfulfilled'));
     expect(where).toBe("WHERE (status = 'paid' AND refunded_cents = 0) AND fulfillment_status = ?");

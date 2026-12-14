@@ -74,15 +74,17 @@ export function orderConfirmationEmail(
   /** Tokenized guest link (allowlisted email position); null = omit the link. */
   guestOrderUrl?: string | null,
 ): EmailMessage {
-  const cfg = getConfig();
-  const num = orderReference(order.public_id, order.id, cfg.orderNumber);
+  const num = orderReference(order.public_id);
   const money = (cents: number) => formatPrice(cents, order.currency);
   const orderUrl = guestOrderUrl ?? null;
   const hasDigital = items.some((item) => Boolean(item.file_key));
 
-  const rows = items.map(
-    (it) => `${it.name} × ${it.quantity}: ${money(it.price_cents * it.quantity)}`,
-  );
+  // One row per line; a line's own note follows it, indented, so it can never be
+  // read as belonging to the item above or to the whole order.
+  const rows = items.flatMap((it) => [
+    `${it.name} × ${it.quantity}: ${money(it.price_cents * it.quantity)}`,
+    ...(it.note ? [`    Note: ${it.note.replace(/\n/g, '\n    ')}`] : []),
+  ]);
 
   const text = [
     `Thanks for your order!`,
@@ -109,6 +111,7 @@ export function orderConfirmationEmail(
           name: it.name,
           quantity: it.quantity,
           amount: money(it.price_cents * it.quantity),
+          note: it.note,
         })),
         totalRows(order, money),
       ) +
@@ -148,9 +151,11 @@ export function orderNotificationEmail(
   const shipText = formatShipAddress(order);
   const adminUrl = `${baseUrl}/admin/orders/${order.public_id ?? order.id}`;
 
-  const rows = items.map(
-    (it) => `${it.name} × ${it.quantity}: ${money(it.price_cents * it.quantity)}`,
-  );
+  // Same shape as the customer receipt: each line, then that line's own note.
+  const rows = items.flatMap((it) => [
+    `${it.name} × ${it.quantity}: ${money(it.price_cents * it.quantity)}`,
+    ...(it.note ? [`    Note: ${it.note.replace(/\n/g, '\n    ')}`] : []),
+  ]);
 
   const text = [
     `New order #${order.id}`,
@@ -185,6 +190,7 @@ export function orderNotificationEmail(
           name: it.name,
           quantity: it.quantity,
           amount: money(it.price_cents * it.quantity),
+          note: it.note,
         })),
         totalRows(order, money),
       ) +
@@ -206,8 +212,7 @@ export function orderShippedEmail(
   /** Tokenized guest link (allowlisted email position); null = omit the link. */
   guestOrderUrl?: string | null,
 ): EmailMessage {
-  const cfg = getConfig();
-  const num = orderReference(order.public_id, order.id, cfg.orderNumber);
+  const num = orderReference(order.public_id);
   const url = trackingUrl(order.tracking_carrier, order.tracking_number);
   const orderUrl = guestOrderUrl ?? null;
 
@@ -274,8 +279,7 @@ export function orderRefundedEmail(
   /** Tokenized guest link (allowlisted email position); null = omit the link. */
   guestOrderUrl?: string | null,
 ): EmailMessage {
-  const cfg = getConfig();
-  const num = orderReference(order.public_id, order.id, cfg.orderNumber);
+  const num = orderReference(order.public_id);
   const orderUrl = guestOrderUrl ?? null;
   const full = refundedCents >= order.amount_total_cents;
   const remaining = Math.max(0, order.amount_total_cents - refundedCents);

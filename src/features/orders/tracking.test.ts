@@ -9,11 +9,6 @@ describe('carrierName', () => {
     expect(carrierName('dhl_ecommerce')).toBe('DHL eCommerce');
   });
 
-  it('resolves the legacy bare `dhl` code to Express', () => {
-    // Rows written before the split must not show a dead carrier name.
-    expect(carrierName('dhl')).toBe('DHL Express');
-  });
-
   it('falls back to the raw code for an unknown carrier', () => {
     expect(carrierName('canada_post')).toBe('canada_post');
   });
@@ -26,8 +21,6 @@ describe('carrierName', () => {
     const codes = CARRIERS.map((c) => c.code);
     expect(codes).toContain('dhl_express');
     expect(codes).toContain('dhl_ecommerce');
-    // The legacy code is for reading old rows only — never a new choice.
-    expect(codes).not.toContain('dhl');
   });
 });
 
@@ -39,10 +32,6 @@ describe('trackingUrl', () => {
     expect(ecommerce).toBe(
       'https://www.dhl.com/global-en/home/tracking.html?tracking-id=GM1234567890123456',
     );
-  });
-
-  it('treats a legacy `dhl` row as Express', () => {
-    expect(trackingUrl('dhl', '1234567890')).toBe(trackingUrl('dhl_express', '1234567890'));
   });
 
   it('builds the carrier-specific URLs for the other three', () => {

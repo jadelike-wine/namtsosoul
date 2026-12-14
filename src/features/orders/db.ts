@@ -4,6 +4,7 @@ import {
   type StockTransitionPurger,
 } from '../products/stock.ts';
 import { generatePublicId } from '../ids/publicId.ts';
+import { settleItemNote } from './itemNote.ts';
 
 export interface ShippingAddress {
   name: string | null;
@@ -28,7 +29,7 @@ export interface Order {
   tax_cents: number;
   currency: string;
   status: string; // payment status (e.g. 'paid' | 'refunded')
-  payment_method: string | null; // 'stripe' | 'lightning' | 'opennode' (NULL = legacy/default)
+  payment_method: string | null; // 'stripe' | 'lightning' | 'opennode' | 'demo'
   provider_payment_id: string | null; // Stripe PaymentIntent (NULL = pre-0025 order)
   provider_refunded_cents: number; // absolute total confirmed by the provider
   external_refunded_cents: number; // additive total recorded by hand
@@ -61,6 +62,12 @@ export interface OrderItemInput {
   fileName?: string | null;
   fileMime?: string | null;
   fileSizeBytes?: number | null;
+  /**
+   * The buyer's note for this one line (custom request, gift message…). Plain
+   * text that changes nothing about the charge; absent = none. Distinct from
+   * the order-level note in checkout_notes.
+   */
+  note?: string;
 }
 
 /** A persisted order_items row. */
@@ -78,6 +85,8 @@ export interface OrderItem {
   file_mime: string | null;
   file_size_bytes: number | null;
   downloads: number;
+  /** The buyer's note for this line (see OrderItemInput.note); null = none. */
+  note: string | null;
 }
 
 export interface InventoryException {
@@ -153,8 +162,8 @@ export async function resolveInventoryException(
 /** A paid order to persist, in provider-agnostic terms. */
 export interface PaidOrderInput {
   providerSessionId: string;
-  /** Unguessable public token for the customer-facing order URL. */
-  publicId?: string;
+  /** The order's `ord_` public ID (claimed at checkout, carried in provider metadata). */
+  publicId: string;
   /** Inventory reservation already holding this order's stock. */
   reservationId?: string;
   reservationStatus?: 'active' | 'payment_pending' | 'expired' | 'failed';
@@ -321,21 +330,6 @@ export async function getOrderByPublicId(db: D1Database, publicId: string): Prom
   return db.prepare('SELECT * FROM orders WHERE public_id = ?').bind(publicId).first<Order>();
 }
 
-/**
- * Resolve a legacy calculated order number to its order public ID through
- * order_reference_aliases (admin/support lookup; see the public-ID plan).
- */
-export async function findOrderPublicIdByReference(
-  db: D1Database,
-  reference: string,
-): Promise<string | null> {
-  const row = await db
-    .prepare('SELECT order_public_id FROM order_reference_aliases WHERE reference = ?')
-    .bind(reference)
-    .first<{ order_public_id: string }>();
-  return row?.order_public_id ?? null;
-}
-
 /** Find an already-settled order by the provider's idempotency/session id. */
 export async function getOrderByProviderSessionId(
   db: D1Database,
@@ -428,8 +422,8 @@ export async function listOrderItemsWithImages(
 /**
  * Record a paid order and write its line items. New real checkouts atomically
  * reserve stock before leaving the store, so settlement consumes that reservation
- * without decrementing twice. Legacy/unreserved orders retain the old settlement
- * decrement path for rolling-deploy compatibility.
+ * without decrementing twice. Unreserved settlements (an expired reservation
+ * that still has to record its stock) take the conditional decrement path.
  *
  * Idempotent on the provider session id (column is `provider_session_id` for
  * historical reasons; holds whichever provider's session id). A unique settlement
@@ -448,13 +442,9 @@ export async function recordPaidOrder(
   o: PaidOrderInput,
   stockPurger?: StockTransitionPurger,
 ): Promise<number | null> {
-  // Post-cutover checkouts ALWAYS pass the ord_ id claimed with the guest
-  // registry row. The fallback exists only for legacy webhooks whose session
-  // metadata predates the cutover — those get a legacy-shaped UUID, which the
-  // guest routes and email builders accept AS the credential. A bare ord_ id
-  // here would mint an order no guest URL can ever reach (ord_ never grants
-  // access and no registry row exists to tokenize).
-  const publicId = o.publicId ?? crypto.randomUUID();
+  // Every checkout passes the ord_ id claimed with the guest registry row, so
+  // an order no guest URL can reach cannot be minted here.
+  const publicId = o.publicId;
   const settlementToken = crypto.randomUUID();
   const pendingExceptionIds = new Set<string>();
   const mintInventoryExceptionId = async (): Promise<string> => {
@@ -583,8 +573,8 @@ export async function recordPaidOrder(
         .prepare(
           `INSERT INTO order_items
              (order_id, product_id, variant_id, name, price_cents, quantity,
-              public_id, file_key, file_name, file_mime, file_size_bytes)
-           SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM orders
+              public_id, file_key, file_name, file_mime, file_size_bytes, note)
+           SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM orders
             WHERE provider_session_id = ? AND settlement_token = ?`,
         )
         .bind(
@@ -598,6 +588,9 @@ export async function recordPaidOrder(
           it.fileName ?? null,
           it.fileMime ?? null,
           it.fileSizeBytes ?? null,
+          // Display-only text, bounded again here so nothing unvalidated can
+          // reach a settled order whatever path built the item.
+          settleItemNote(it.note),
           o.providerSessionId,
           settlementToken,
         ),
@@ -763,9 +756,9 @@ export async function recordPaidOrder(
   const changedProductIds = stockUpdates.flatMap((update) => {
     const after = results[update.statementIndex]?.results[0]?.stock;
     if (typeof after !== 'number') return [];
-    // A clamped legacy decrement returning zero started above zero because the
-    // update guard excludes an already-empty row. Any positive result can
-    // reconstruct the exact prior quantity.
+    // A clamped decrement returning zero started above zero because the update
+    // guard excludes an already-empty row. Any positive result can reconstruct
+    // the exact prior quantity.
     const before = after === 0 ? 1 : after + update.quantity;
     return visibleStockChanged(update.hasVariant, before, after)
       ? [update.productId]

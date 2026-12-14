@@ -4,7 +4,6 @@ import { applyRefundEvent } from '../../../features/refunds/sync';
 import { listUnmatchedRefundEvents, dismissRefundEvent } from '../../../features/refunds/db';
 import { sendRefundNotice } from '../../../features/refunds/notify';
 import { getOrder } from '../../../features/orders/db';
-import { getPaymentProvider, type PaymentMethod } from '../../../features/payments';
 import { localeFromCookie, localized } from '../../../features/i18n/locale';
 
 export const prerender = false;
@@ -33,29 +32,14 @@ export const POST: APIRoute = async ({ request, redirect, cookies }) => {
       return fail(tr('That event is no longer waiting to be reconciled.', '该事件已不在待核对列表中。'));
     }
 
-    // Retry runs the same correlation the webhook did, including the provider
-    // session lookup — so a merchant clicking Retry after a transient provider
-    // failure gets the automatic backfill rather than having to edit the database.
-    let findSessionIdForPayment;
-    try {
-      const provider = await getPaymentProvider(stored.provider as PaymentMethod);
-      findSessionIdForPayment = provider.findSessionIdForPayment?.bind(provider);
-    } catch {
-      // Rail no longer configured — correlate against what's already stored.
-    }
-
-    const outcome = await applyRefundEvent(
-      env.DB,
-      stored.provider,
-      {
-        eventId: stored.provider_event_id,
-        providerPaymentId: stored.provider_payment_id ?? '',
-        providerChargeId: stored.provider_charge_id,
-        cumulativeRefundedCents: stored.cumulative_refunded_cents,
-        currency: stored.currency,
-      },
-      { findSessionIdForPayment },
-    );
+    // Retry re-runs the same correlation the webhook did.
+    const outcome = await applyRefundEvent(env.DB, stored.provider, {
+      eventId: stored.provider_event_id,
+      providerPaymentId: stored.provider_payment_id ?? '',
+      providerChargeId: stored.provider_charge_id,
+      cumulativeRefundedCents: stored.cumulative_refunded_cents,
+      currency: stored.currency,
+    });
 
     if (outcome.status === 'unmatched') {
       return fail(

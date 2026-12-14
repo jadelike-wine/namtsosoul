@@ -242,13 +242,20 @@ export function createStripeProvider(
           typeof session.payment_intent === 'string'
             ? session.payment_intent
             : (session.payment_intent?.id ?? null);
+        // Every checkout we create stamps the claimed ord_ id into metadata. A
+        // session without it is not one of ours, and recording an order with no
+        // reachable guest URL would be worse than failing loudly.
+        const orderPublicId = session.metadata?.public_id;
+        if (!orderPublicId) {
+          throw new Error(`Stripe session ${session.id} has no order public id.`);
+        }
 
         return {
           type: event.type,
           order: {
             providerSessionId: session.id,
             providerPaymentId: paymentIntentId,
-            publicId: session.metadata?.public_id ?? undefined,
+            publicId: orderPublicId,
             reservationId: session.metadata?.reservation_id ?? undefined,
             email: session.customer_details?.email ?? null,
             amountTotalCents: session.amount_total ?? 0,
@@ -308,16 +315,5 @@ export function createStripeProvider(
       await stripe.refunds.create({ payment_intent: pi });
     },
 
-    // Orders settled before minshop stored the PaymentIntent have only a
-    // session id, so a charge.refunded naming that payment can't find them.
-    // Stripe can map one to the other, which is what makes those historical
-    // orders reconcilable instead of needing a hand-edit of the database.
-    async findSessionIdForPayment(providerPaymentId: string): Promise<string | null> {
-      const sessions = await stripe.checkout.sessions.list({
-        payment_intent: providerPaymentId,
-        limit: 1,
-      });
-      return sessions.data[0]?.id ?? null;
-    },
   };
 }

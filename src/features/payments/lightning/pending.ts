@@ -1,5 +1,6 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { PaidOrderInput, OrderItemInput, ShippingAddress } from '../../orders/db';
+import { settleItemNote } from '../../orders/itemNote.ts';
 
 /**
  * Pending Lightning payments — the in-flight state between minting a BOLT11
@@ -17,15 +18,15 @@ export interface PendingPayment {
   amount_total_cents: number;
   currency: string;
   email: string | null;
-  items: string | null; // JSON: [{ id, q, n, p }]
+  items: string | null; // JSON: [{ id, v, q, n, p, s, nt }] (nt = that line's item note)
   shipping_cents: number;
   /** Which service was chosen, and what the shipment weighed when it was priced.
    *  Under weight bands the amount alone no longer explains itself. */
   shipping_label: string | null;
   shipping_weight_grams: number | null;
-  delivery_method: string | null; // 'pickup' | 'shipping' | NULL (legacy/none)
+  delivery_method: string | null; // 'pickup' | 'shipping' | NULL (not a delivery)
   ship_address: string | null; // JSON (ShippingAddress) or null
-  /** Explicit link for post-0021 rows; null preserves legacy settlement. */
+  /** Inventory hold created with this payment; null means the row predates holds. */
   reservation_id: string | null;
   status: string; // 'pending' | 'settled' | 'expired'
   expires_at: string | null;
@@ -49,7 +50,7 @@ export interface NewPendingPayment {
   deliveryMethod?: 'pickup' | 'shipping' | null;
   /** Pre-serialized JSON ShippingAddress, or null. */
   shipAddressJson?: string | null;
-  /** Inventory hold created with this payment; absent for legacy rows. */
+  /** Inventory hold created with this payment. */
   reservationId?: string | null;
   expiresAt: string | null;
 }
@@ -112,7 +113,9 @@ export async function markPendingSettled(db: D1Database, paymentHash: string): P
 
 /**
  * Build a PaidOrderInput from a settled pending row (pure). The cart snapshot was
- * stored as the compact checkout snapshot shape: [{ id, q, n, p }].
+ * stored as the compact checkout snapshot shape: [{ id, v, q, n, p, s, nt }],
+ * where `nt` is the buyer's note for that line (absent on rows written before
+ * item notes existed).
  * Lives here (not in a provider) so it stays free of `cloudflare:workers` imports
  * and is unit-testable. Shared by the Lightning and OpenNode providers.
  */
@@ -127,15 +130,20 @@ export function pendingToPaidOrder(p: PendingPayment): PaidOrderInput {
         p: number;
         v?: number | null;
         s?: number;
+        nt?: unknown;
       }[];
-      items = raw.map((r) => ({
-        productId: r.id,
-        variantId: r.v ?? null,
-        ...(r.s === 1 ? { stockShared: true } : {}),
-        name: r.n,
-        priceCents: r.p,
-        quantity: r.q,
-      }));
+      items = raw.map((r) => {
+        const note = settleItemNote(r.nt);
+        return {
+          productId: r.id,
+          variantId: r.v ?? null,
+          ...(r.s === 1 ? { stockShared: true } : {}),
+          name: r.n,
+          priceCents: r.p,
+          quantity: r.q,
+          ...(note ? { note } : {}),
+        };
+      });
     } catch {
       items = [];
     }

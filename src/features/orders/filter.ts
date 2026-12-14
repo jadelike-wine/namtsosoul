@@ -92,9 +92,7 @@ export function orderFilterClause(f: OrderFilters): { where: string; params: str
     params.push(f.fulfillment);
   }
   if (f.method) {
-    // NULL payment_method predates the column and was Stripe-only, so a Stripe
-    // filter that ignored those would hide real card orders.
-    parts.push(f.method === 'stripe' ? '(payment_method = ? OR payment_method IS NULL)' : 'payment_method = ?');
+    parts.push('payment_method = ?');
     params.push(f.method);
   }
   if (f.review) parts.push('refund_review_reason IS NOT NULL AND refund_reviewed_at IS NULL');

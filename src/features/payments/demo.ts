@@ -52,9 +52,9 @@ export function createDemoProvider(db: D1Database): PaymentProvider {
         expiresAt: new Date(Date.now() + DEMO_CHECKOUT_TTL_SECONDS * 1000).toISOString(),
       });
       // Point at the unified self-rendered pay page, absolute (origin from
-      // successUrl). New checkouts address it by guest access token; the bare
-      // public-id fallback only serves legacy in-flight sessions.
-      return { url: new URL(`/pay/${params.accessToken ?? publicId}`, params.successUrl).href };
+      // successUrl). Every checkout addresses it by guest access token.
+      if (!params.accessToken) throw new Error('Demo checkout requires a guest access token.');
+      return { url: new URL(`/pay/${params.accessToken}`, params.successUrl).href };
     },
 
     async verifyWebhook(): Promise<WebhookResult> {

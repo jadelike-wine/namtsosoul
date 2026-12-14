@@ -1,10 +1,10 @@
 // Applying a provider's refund event to an order.
 //
 // The order of operations matters more than it looks. The verified event is
-// persisted BEFORE the order is resolved, so an event we can't correlate yet
-// (a legacy order with no stored PaymentIntent) is never lost and the provider
-// is never made to retry a perfectly valid event forever. Only a failure to
-// persist is worth a 500 — that is the one case where a retry helps.
+// persisted BEFORE the order is resolved, so an event we can't correlate yet is
+// never lost and the provider is never made to retry a perfectly valid event
+// forever. Only a failure to persist is worth a 500 — that is the one case
+// where a retry helps.
 
 import type { RefundSyncInput } from '../payments/provider';
 // Explicit .ts extension: this module is imported directly by
@@ -84,14 +84,6 @@ export async function applyRefundEvent(
   db: D1Database,
   provider: string,
   input: RefundSyncInput,
-  opts: {
-    /**
-     * Maps a provider payment id back to the checkout session that produced it,
-     * for orders settled before the payment id was stored. Passed in rather
-     * than imported so this module stays free of provider/runtime bindings.
-     */
-    findSessionIdForPayment?: (providerPaymentId: string) => Promise<string | null>;
-  } = {},
 ): Promise<SyncOutcome> {
   const selectOrder = `SELECT id, currency, payment_method, amount_total_cents,
               provider_refunded_cents, external_refunded_cents
@@ -109,34 +101,6 @@ export async function applyRefundEvent(
     .prepare(`${selectOrder} WHERE provider_payment_id = ?`)
     .bind(input.providerPaymentId)
     .first<OrderRow>();
-
-  // Orders settled before minshop stored payment ids have only a session id, so
-  // the lookup above finds nothing. Ask the provider which session produced this
-  // payment, then backfill — otherwise these orders can never be reconciled
-  // without hand-editing the database.
-  if (!order && opts.findSessionIdForPayment) {
-    try {
-      const sessionId = await opts.findSessionIdForPayment(input.providerPaymentId);
-      if (sessionId) {
-        // Guarded so a session already claimed by another payment is never
-        // overwritten; the correlation only fills a genuine gap.
-        await db
-          .prepare(
-            `UPDATE orders SET provider_payment_id = ?
-              WHERE provider_session_id = ? AND provider_payment_id IS NULL`,
-          )
-          .bind(input.providerPaymentId, sessionId)
-          .run();
-        order = await db
-          .prepare(`${selectOrder} WHERE provider_payment_id = ?`)
-          .bind(input.providerPaymentId)
-          .first<OrderRow>();
-      }
-    } catch (err) {
-      // A provider outage must not lose the event. It stays queued for Retry.
-      console.error('Refund correlation lookup failed:', err);
-    }
-  }
 
   if (!order) {
     // Still uncorrelated: keep the event for the admin reconciliation queue

@@ -4,7 +4,6 @@ import { recordPaidOrder, getOrderByProviderSessionId } from './db';
 import { deliverOrderNotifications, sweepStaleNotifications } from '../email/outbox';
 import { persistRefundEvent, applyRefundEvent } from '../refunds/sync';
 import { sendRefundNotice } from '../refunds/notify';
-import { getPaymentProvider, type PaymentMethod } from '../payments';
 import type { StoreSettings } from '../settings/db';
 import {
   getSettlementReservation,
@@ -65,19 +64,7 @@ export async function recordPaidWebhookOrder(
   // the provider redeliver a valid event forever.
   if (result.refundSync) {
     await persistRefundEvent(env.DB, paymentMethod, result.refundSync);
-    // Building the client throws if the rail isn't fully configured. That must
-    // not turn a valid, already-persisted event into a 500 and an endless
-    // provider retry — without the lookup the event simply stays queued.
-    let findSessionIdForPayment;
-    try {
-      const provider = await getPaymentProvider(paymentMethod as PaymentMethod);
-      findSessionIdForPayment = provider.findSessionIdForPayment?.bind(provider);
-    } catch (err) {
-      console.error('Refund correlation provider unavailable:', err);
-    }
-    const outcome = await applyRefundEvent(env.DB, paymentMethod, result.refundSync, {
-      findSessionIdForPayment,
-    });
+    const outcome = await applyRefundEvent(env.DB, paymentMethod, result.refundSync);
     if (outcome.status === 'processed') {
       await sendRefundNotice(outcome.orderId, outcome.deltaCents, origin);
     }
@@ -134,7 +121,7 @@ export async function recordPaidWebhookOrder(
       await deliverOrderNotifications(env.DB, existing.id, origin, settings);
       return;
     }
-    throw new Error(`Could not settle inventory reservation ${paidOrder.reservationId ?? 'legacy'}.`);
+    throw new Error(`Could not settle inventory reservation ${paidOrder.reservationId ?? paidOrder.publicId}.`);
   }
   // Orders built from a pending payment settle it inside the batch above
   // (settlePaymentHash); the separate round trip is only for results that
