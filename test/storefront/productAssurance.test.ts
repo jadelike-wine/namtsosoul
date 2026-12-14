@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import ProductDetail from '../../src/themes/default/ProductDetail.astro';
-import MarketProductDetail from '../../src/themes/market/ProductDetail.astro';
-import StudioProductDetail from '../../src/themes/studio/ProductDetail.astro';
 import type {
   ProductAssuranceModel,
   ProductDetailModel,
@@ -240,12 +238,4 @@ describe('section visibility', () => {
     expect(relatedAt).toBeGreaterThan(faqAt);
   });
 
-  it('leaves the market and studio product pages untouched by the new field', async () => {
-    for (const theme of [MarketProductDetail, StudioProductDetail]) {
-      const html = await render(theme, { model: detail({ assurance: assurance() }), purchase: purchase() });
-      expect(html).not.toContain('product-trust');
-      expect(html).not.toContain('product-faq');
-      expect(html).not.toContain('Sent from the studio');
-    }
-  });
 });

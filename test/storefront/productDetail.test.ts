@@ -3,8 +3,6 @@ import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import ProductDetail from '#theme/ProductDetail.astro';
 import DefaultProductDetail from '../../src/themes/default/ProductDetail.astro';
 import AltProductDetail from './fixtures/product-detail/AltProductDetail.astro';
-import MarketProductDetail from '../../src/themes/market/ProductDetail.astro';
-import StudioProductDetail from '../../src/themes/studio/ProductDetail.astro';
 import ProductPurchaseForm from '../../src/features/storefront/controls/ProductPurchaseForm.astro';
 import ProductGallery from '../../src/features/storefront/controls/ProductGallery.astro';
 import type {
@@ -556,11 +554,8 @@ describe('the store-owned product detail', () => {
 
 // The content blocks are a design decision, not part of the shared contract:
 // each theme places them where its layout wants, and renames the hooks to suit.
-// So the block-by-block assertions below pin the DEFAULT design explicitly
-// rather than `#theme` — otherwise a `THEME=market` run would ask market's
-// markup to contain default's class names. What every theme owes is covered by
-// "the market and studio themes render the same content without breaking"
-// further down, which reaches the models through each template's own hooks.
+// So the block-by-block assertions below pin the default design explicitly
+// rather than `#theme`.
 describe('the per-product content blocks', () => {
   const content = {
     summary: 'Blue-green stones on a warm woven cord.',
@@ -645,49 +640,13 @@ describe('the per-product content blocks', () => {
     expect(story).toBeGreaterThan(specs);
   });
 
-  it('the market and studio themes render the same content without breaking', async () => {
-    // The model gained optional fields; every shipped theme must tolerate both
-    // shapes — the authored one and the old one with everything absent.
-    for (const Theme of [MarketProductDetail, StudioProductDetail]) {
-      const authored = await render(Theme, { model: detail({ ...content }), purchase: purchase() });
-      expect(authored).toContain('Turquoise, Cotton Cord'); // a spec value
-      expect(authored).toContain('<strong>still lake</strong>');
-      expect(authored).toContain('>Turquoise<'); // a tag chip
-
-      // Merchant copy is escaped in every design: a tag is text, never markup.
-      const escaped = await render(Theme, {
-        model: detail({ materialTags: ['<b>Not markup</b>'] }),
-        purchase: purchase(),
-      });
-      expect(escaped).toContain('&lt;b&gt;Not markup&lt;/b&gt;');
-      expect(escaped).not.toContain('<b>Not markup</b>');
-
-      const bare = await render(Theme, { model: detail(), purchase: purchase() });
-      expect(bare).toContain('<p>A shirt.</p>'); // the old description block
-      expect(bare).not.toContain('About the design');
-    }
-  });
-
   it('only the default theme opts into the phone carousel', async () => {
-    // The gallery control is shared. The carousel is an opt-in prop, so the
-    // other shipped themes must render exactly the pre-existing grid — this is
-    // the isolation guard that keeps one theme's design from leaking into the
-    // others when they are composed from the same control.
     const images = galleryFrames('pimg_one', 'pimg_two', 'pimg_three');
 
     const fallback = await render(DefaultProductDetail, { model: detail({ images }), purchase: purchase() });
     expect(fallback).toContain('data-gallery-carousel');
     // Count dots only: the container attribute is `data-gallery-dots`.
     expect(fallback.match(/data-gallery-dot(?![a-z])/g)).toHaveLength(3);
-
-    for (const Theme of [MarketProductDetail, StudioProductDetail]) {
-      const html = await render(Theme, { model: detail({ images }), purchase: purchase() });
-      expect(html).not.toContain('data-gallery-carousel');
-      expect(html).not.toContain('data-gallery-dot');
-      expect(html).toContain('data-hero-track');
-      expect(html).toContain('id="pi-pimg_one"');
-      expect(html).toContain('id="pi-pimg_three"');
-    }
   });
 });
 

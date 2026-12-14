@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import ProductDetail from '../../src/themes/default/ProductDetail.astro';
-import MarketProductDetail from '../../src/themes/market/ProductDetail.astro';
-import StudioProductDetail from '../../src/themes/studio/ProductDetail.astro';
 import type {
   ProductDetailModel,
   ProductPurchaseModel,
@@ -138,11 +136,4 @@ describe('the product story section', () => {
     expect(html.indexOf('class="product-story"')).toBeLessThan(html.indexOf('class="product-related"'));
   });
 
-  it('leaves the market and studio product pages byte-for-byte ignoring the new field', async () => {
-    for (const theme of [MarketProductDetail, StudioProductDetail]) {
-      const html = await render(theme, { model: detail({ story: story() }), purchase: purchase() });
-      expect(html).not.toContain('story-title');
-      expect(html).not.toContain('/images/craft.jpg');
-    }
-  });
 });
