@@ -1,0 +1,65 @@
+{
+	// LOCAL-DEV-ONLY config: the same deployed resources as wrangler.jsonc, but with
+	// `"remote": true` on each binding, so `npm run dev:remote` (astro dev) reads and
+	// writes the PRODUCTION D1 + R2 instead of the local .wrangler/state simulators.
+	//
+	// Selected via configPath from the MINSHOP_WRANGLER_CONFIG env var (see
+	// astro.config.mjs). Plain `npm run dev` / `npm run preview` / `npm run deploy`
+	// still read wrangler.jsonc, so this file is never used for a deploy.
+	//
+	// WARNING: writes here are writes to the live shop. Anything the local admin UI
+	// does (product edits, settings saves, media uploads) lands in production.
+	// Reverts: `npm run reset:local` touches local state only — use the deployed
+	// admin, or `npm run reset:remote`, to undo a mistake made through this config.
+	//
+	// Keep the resource ids in sync with wrangler.jsonc when a binding changes; this
+	// file exists only because Wrangler has no config inheritance.
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "namtsosoul",
+	"main": "./src/worker.ts",
+	"compatibility_date": "2026-07-20",
+	"compatibility_flags": ["nodejs_compat"],
+	// Same var the Worker reads to decide whether content writes must purge the edge
+	// cache. Caching stays off, exactly as in the committed production config.
+	"vars": {
+		"CACHE_ENABLED": "false"
+	},
+	"ratelimits": [
+		{
+			"name": "AUTH_RATE_LIMITER",
+			"namespace_id": "10001",
+			"simple": { "limit": 10, "period": 60 }
+		},
+		{
+			"name": "CHECKOUT_RATE_LIMITER",
+			"namespace_id": "10002",
+			"simple": { "limit": 20, "period": 60 }
+		},
+		{
+			"name": "SEARCH_RATE_LIMITER",
+			"namespace_id": "10003",
+			"simple": { "limit": 60, "period": 60 }
+		}
+	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "namtsosoul-db",
+			"database_id": "3041230d-1f55-412f-9098-e2430bd85036",
+			"migrations_dir": "migrations",
+			"remote": true
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "BUCKET",
+			"bucket_name": "namtsosoul-images",
+			"remote": true
+		},
+		{
+			"binding": "FILES",
+			"bucket_name": "namtsosoul-files",
+			"remote": true
+		}
+	]
+}

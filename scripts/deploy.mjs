@@ -22,11 +22,23 @@ console.log(`Deploying theme: ${theme.id} (from ${theme.source})`);
 
 
 function run(command, args) {
-  const result = spawnSync(command, args, {
-    cwd: root,
-    env: process.env,
-    stdio: 'inherit',
-  });
+  // Windows resolves `npx` to npx.cmd, which spawnSync cannot execute directly.
+  // Build one command line (every argument here is a simple token, so no
+  // escaping is needed) rather than passing args with shell:true, which Node
+  // deprecates.
+  const windows = process.platform === 'win32';
+  const result = windows
+    ? spawnSync([command, ...args].join(' '), {
+        cwd: root,
+        env: process.env,
+        stdio: 'inherit',
+        shell: true,
+      })
+    : spawnSync(command, args, {
+        cwd: root,
+        env: process.env,
+        stdio: 'inherit',
+      });
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
 }

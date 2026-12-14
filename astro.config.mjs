@@ -51,6 +51,13 @@ export default defineConfig({
     // IMAGES binding even though minshop stores and serves originals from R2.
     imageService: 'passthrough',
     platformProxy: { enabled: true },
+    // Alternate Wrangler config for a dev session that must see DEPLOYED resources
+    // (`npm run dev:remote` → wrangler.dev-remote.jsonc, whose bindings set
+    // `"remote": true`). Unset by default, so the committed wrangler.jsonc — and
+    // every build/deploy — is what this file normally resolves to.
+    ...(process.env.MINSHOP_WRANGLER_CONFIG
+      ? { configPath: process.env.MINSHOP_WRANGLER_CONFIG }
+      : {}),
   }),
   vite: {
     plugins: [tailwindcss()],

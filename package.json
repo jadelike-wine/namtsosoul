@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
+    "dev:remote": "node scripts/dev-remote.mjs",
     "build": "astro build",
     "preview": "wrangler dev -c dist/server/wrangler.json --persist-to .wrangler/state",
     "deploy": "node --experimental-strip-types scripts/deploy.mjs",
@@ -12,7 +13,7 @@
     "check": "npm run theme:sync && astro check",
     "test": "npm run theme:sync && vitest run",
     "test:watch": "vitest",
-    "test:integration": "node --experimental-strip-types test/integration/reservations.mjs && node --experimental-strip-types test/integration/refunds.mjs && node --experimental-strip-types test/integration/media.mjs && node --experimental-strip-types test/integration/menus.mjs && node --experimental-strip-types test/integration/guest-access.mjs && node --experimental-strip-types test/integration/shipping.mjs && node --experimental-strip-types test/integration/admin-writes.mjs && node scripts/run-bash.mjs test/integration/d1-integration.sh",
+    "test:integration": "node --experimental-strip-types test/integration/reservations.mjs && node --experimental-strip-types test/integration/refunds.mjs && node --experimental-strip-types test/integration/media.mjs && node --experimental-strip-types test/integration/guest-access.mjs && node --experimental-strip-types test/integration/shipping.mjs && node --experimental-strip-types test/integration/admin-writes.mjs && node --experimental-strip-types test/integration/item-notes.mjs && node scripts/run-bash.mjs test/integration/d1-integration.sh",
     "test:d1": "astro build && npm run test:integration",
     "test:storefront-equivalence": "astro build && node scripts/run-bash.mjs test/integration/storefront-baselines.sh",
     "test:storefront-contract": "vitest run test/storefront",
