@@ -1,26 +1,37 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
-import { readCart, writeCart, CART_QTY_MAX } from '../../features/cart/cart';
-import { cartKey, parseCartKey } from '../../features/cart/key';
+import {
+  addCartItem,
+  CART_QTY_MAX,
+  parseAddQuantity,
+  readCart,
+  writeCart,
+} from '../../features/cart/cart';
+import { parseCartKey } from '../../features/cart/key';
 import { getProductByPublicId } from '../../features/products/db';
 import { listVariants, getExtrasByPublicIds } from '../../features/products/variants';
 import { parsePublicId } from '../../features/ids/publicId.ts';
 import { getStoreSettings } from '../../features/settings/db';
 import { localeFromCookie, localized } from '../../features/i18n/locale';
+import { MAX_ITEM_NOTE_LENGTH, parseItemNote } from '../../features/orders/itemNote.ts';
+import { isCustomSizeVariant, parseCustomSizeField } from '../../features/products/braceletSize';
 
 export const prerender = false;
 
 // POST /api/cart — add / update / remove a line, then back to the cart.
-// Lines are keyed by product[:variant][#extras] public-ID tuples. `add` resolves
-// the chosen variant + extras (validated against D1); `update`/`remove` act on
-// the line key. Numeric row IDs are never accepted.
+// Lines are keyed by product[:variant][#extras][@note] public-ID tuples. `add`
+// resolves the chosen variant + extras (validated against D1) and takes the
+// quantity and the optional per-item note; `update`/`remove` act on the line
+// key. Numeric row IDs are never accepted.
 export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   const form = await request.formData();
   const action = String(form.get('_action'));
   const cart = readCart(cookies);
-  // The one message this route surfaces travels through a redirect.
+  // Every message this route surfaces travels through a redirect or a plain
+  // text body, so it is composed here rather than in a template.
   const tr = (en: string, zh: string) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
   const partial = request.headers.get('x-partial') === '1';
+  const secure = url.protocol === 'https:';
   // Cart switched off in Settings → browse-only; refuse all cart mutations.
   if (!(await getStoreSettings(env.DB)).cartEnabled) {
     return partial ? new Response(null, { status: 204 }) : redirect('/', 303);
@@ -28,30 +39,93 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   const done = () =>
     partial ? new Response(null, { status: 204 }) : redirect('/cart', 303);
 
+  // A refused change is never silent. The cart drawer's fetch (partial) gets the
+  // message as text plus the field to flag; a plain form post is sent back to a
+  // page that shows it. Both keep the cart exactly as it was.
+  const refuse = (
+    status: number,
+    message: string,
+    field: '' | 'qty' | 'item_note' | 'custom_size',
+    backTo = '/cart',
+  ): Response =>
+    partial
+      ? new Response(message, { status, headers: { 'x-cart-field': field } })
+      : redirect(`${backTo}?error=${encodeURIComponent(message)}`, 303);
+  const tooLarge = (field: '' | 'item_note' | 'custom_size', backTo: string): Response =>
+    refuse(
+      413,
+      field
+        ? tr(
+            'Your cart is full and cannot hold this note. Shorten it or remove an item, then try again.',
+            '购物车空间不足，无法保存这条备注。请缩短备注或移除部分商品后重试。',
+          )
+        : tr(
+            'Your cart is full. Remove an item, then try again.',
+            '购物车已满，请先移除部分商品再试。',
+          ),
+      field,
+      backTo,
+    );
+
   // ── update / remove: operate on the exact line key ──────────────────────────
   if (action === 'update' || action === 'remove') {
     const key = String(form.get('key') ?? '');
     if (parseCartKey(key)) {
+      // A line's note goes wherever the line goes: it can never be left behind
+      // on a key that is no longer in the cart.
       if (action === 'remove') {
-        delete cart[key];
+        delete cart.items[key];
+        delete cart.notes[key];
       } else {
         const qty = Number(form.get('qty'));
-        if (Number.isInteger(qty) && qty > 0) cart[key] = Math.min(qty, CART_QTY_MAX);
-        else delete cart[key];
+        if (Number.isInteger(qty) && qty > 0) cart.items[key] = Math.min(qty, CART_QTY_MAX);
+        else {
+          delete cart.items[key];
+          delete cart.notes[key];
+        }
       }
     }
-    writeCart(cookies, cart, url.protocol === 'https:');
+    if (!writeCart(cookies, cart, secure)) return tooLarge('', '/cart');
     return done();
   }
 
-  // ── add: product + (required) variant + (optional) extras ───────────────────
+  // ── add: product + (required) variant + (optional) extras + qty + note ─────
   const productPublicId = parsePublicId(form.get('product_id'), 'product');
   const product = productPublicId ? await getProductByPublicId(env.DB, productPublicId) : null;
   if (!product || !product.active || !product.public_id) return done();
+  const backTo = `/products/${product.slug}`;
+
+  // The quantity is the shopper's own claim about the order, so it is validated
+  // rather than corrected: 0, negatives, decimals, and anything past the line
+  // maximum are refused instead of quietly becoming a different order.
+  const qty = parseAddQuantity(form.get('qty'));
+  if (qty === null) {
+    return refuse(
+      422,
+      tr(`Please enter a quantity from 1 to ${CART_QTY_MAX}.`, `请输入 1 到 ${CART_QTY_MAX} 之间的数量。`),
+      'qty',
+      backTo,
+    );
+  }
+  // Null = not text, or too long. An over-long note is refused, never truncated:
+  // half a custom request is worse than a message asking for a shorter one.
+  const note = parseItemNote(form.get('item_note'));
+  if (note === null) {
+    return refuse(
+      422,
+      tr(
+        `Please keep the note to ${MAX_ITEM_NOTE_LENGTH} characters or fewer.`,
+        `商品备注不能超过 ${MAX_ITEM_NOTE_LENGTH} 个字符。`,
+      ),
+      'item_note',
+      backTo,
+    );
+  }
 
   // Variant is required when the product has any.
   const variants = await listVariants(env.DB, product.id);
   let variantPublicId: string | null = null;
+  let customSize: string | null = null;
   if (variants.length > 0) {
     const wanted = parsePublicId(form.get('variant_id'), 'variant');
     const chosen = wanted ? variants.find((v) => v.public_id === wanted) : undefined;
@@ -64,6 +138,23 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
       );
     }
     variantPublicId = chosen.public_id;
+    // A custom-size option needs an actual measurement, not just a note that
+    // happens to mention one: the size is its own field, so the merchant is not
+    // left guessing (and two different sizes stay two cart lines).
+    if (isCustomSizeVariant(chosen)) {
+      customSize = parseCustomSizeField(form.get('custom_size'), form.get('custom_size_unit'));
+      if (!customSize) {
+        return refuse(
+          422,
+          tr(
+            'Please enter your wrist size (1–100 cm, or the same in inches).',
+            '请填写手围尺寸（1–100 厘米，或等值英寸）。',
+          ),
+          'custom_size',
+          backTo,
+        );
+      }
+    }
   }
 
   // Extras: keep only valid, active ones that belong to the product.
@@ -75,13 +166,19 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
     ? await getExtrasByPublicIds(env.DB, product.id, wantExtras)
     : [];
 
-  const key = cartKey(
-    product.public_id,
+  // Merging is by line identity INCLUDING the note: the same item with the same
+  // note adds to one line, the same item with a different note becomes its own
+  // line. Null = the result would not fit the cart cookie.
+  const next = addCartItem(cart, {
+    productPublicId: product.public_id,
     variantPublicId,
-    extras.flatMap((e) => (e.public_id ? [e.public_id] : [])),
-  );
-  cart[key] = Math.min((cart[key] ?? 0) + 1, CART_QTY_MAX);
+    extraPublicIds: extras.flatMap((e) => (e.public_id ? [e.public_id] : [])),
+    ...(customSize ? { customSize } : {}),
+    qty,
+    note,
+  });
+  if (!next) return tooLarge(note ? 'item_note' : '', backTo);
 
-  writeCart(cookies, cart, url.protocol === 'https:');
+  writeCart(cookies, next, secure);
   return done();
 };
