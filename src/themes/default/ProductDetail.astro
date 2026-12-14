@@ -1,9 +1,11 @@
 ---
 import Localized from '../../features/storefront/controls/Localized.astro';
+import AssuranceIcon from '../../features/storefront/controls/AssuranceIcon.astro';
 import type { ProductDetailModel, ProductPurchaseModel } from '../../features/storefront/models';
 import ProductCard from './ProductCard.astro';
 import ProductGallery from '../../features/storefront/controls/ProductGallery.astro';
 import ProductPurchaseForm from '../../features/storefront/controls/ProductPurchaseForm.astro';
+import StoreImage from '../../features/storefront/controls/StoreImage.astro';
 
 interface Props {
   model: ProductDetailModel;
@@ -16,95 +18,264 @@ const isBracelet = !model.digitalDelivery && (/bracelet|手链|手串/i.test(mod
 ---
 
 <article class="product-detail">
-  <nav class="product-breadcrumb" aria-label={zh ? '面包屑导航' : 'Breadcrumb'}>
-    <a href={model.backHref}><Localized en="Shop" zh="商店" /></a>
-    {model.categories.map((category) => <><span aria-hidden="true">/</span><a href={category.href}>{category.text}</a></>)}
-    <span aria-hidden="true">/</span><span aria-current="page">{model.name}</span>
-  </nav>
+  <div class="product-container">
+    <nav class="product-breadcrumb" aria-label={zh ? '面包屑导航' : 'Breadcrumb'}>
+      <a href={model.backHref}><Localized en="Shop" zh="商店" /></a>
+      {model.categories.map((category) => <><span aria-hidden="true">/</span><a href={category.href}>{category.text}</a></>)}
+      <span aria-hidden="true">/</span><span aria-current="page">{model.name}</span>
+    </nav>
 
-  {model.error && <p role="alert" class="product-error">{model.error}</p>}
+    {model.error && <p role="alert" class="product-error">{model.error}</p>}
 
-  <div class="product-layout">
-    <div class="product-gallery">
-      <ProductGallery images={model.images} hero={model.heroImage} soldOut={model.soldOut} soldOutLabel={zh ? '已售罄' : 'Sold out'} />
-    </div>
-
-    <div class="product-info">
-      <p class="product-eyebrow"><Localized en="A piece for your journey" zh="为你的旅途而作" /></p>
-      <h1>{model.name}</h1>
-      {model.digitalDelivery && <p class="product-digital"><Localized en="Digital download" zh="数字下载" /></p>}
-      <p class="product-price" data-price-display data-base={model.priceCents} data-currency={model.currency}>
-        {model.priceVaries && <span><Localized en="from " zh="起价 " /></span>}{model.formattedPrice}
-      </p>
-      {model.lowStock && <p data-low-stock class="product-stock"><Localized en="Low stock" zh="库存紧张" /></p>}
-      {model.summary && <p class="product-intro">{model.summary}</p>}
-
-      <div class="product-commerce"><ProductPurchaseForm model={purchase} sizeGuideHref={isBracelet ? '#size-guide' : undefined} /></div>
-
-      <div class="product-disclosures">
-        {isBracelet && (
-          <details id="size-guide">
-            <summary><Localized en="Size & fit" zh="尺寸与佩戴" /><span aria-hidden="true">+</span></summary>
-            <div class="disclosure-body">
-              <p><Localized en="Wrap a flexible measuring tape around your wrist where you would wear the bracelet. Compare your measurement with the size or adjustable range in the product details before ordering." zh="用软尺测量手链佩戴位置的手腕周长，购买前请与商品详情中的尺寸或可调节范围比较。" /></p>
-              <p><Localized en="If the size is not listed, please contact us before ordering." zh="如未列出尺寸，请在购买前联系我们。" /></p>
-            </div>
-          </details>
-        )}
-        {!model.digitalDelivery && (
-          <details>
-            <summary><Localized en="Shipping & returns" zh="配送与退换" /><span aria-hidden="true">+</span></summary>
-            <div class="disclosure-body">
-              <p><Localized en="Available delivery options and shipping costs are shown at checkout. Please review the store's policies for delivery and returns before ordering." zh="可用配送方式及运费会在结账时显示。下单前请查看店铺的配送与退换政策。" /></p>
-              {(model.policyLinks ?? []).length > 0 && <ul>{model.policyLinks!.map((link) => <li><a href={link.href}>{link.text} ↗</a></li>)}</ul>}
-            </div>
-          </details>
-        )}
-        {model.descriptionHtml && (
-          <details>
-            <summary><Localized en="Product details & story" zh="商品详情与故事" /><span aria-hidden="true">+</span></summary>
-            <div class="disclosure-body markdown-content" set:html={model.descriptionHtml} />
-          </details>
-        )}
+    <div class="product-layout">
+      {/* Phones get the opt-in carousel (one frame per screen, swipe/snap, a
+          dot per frame); the desktop keeps the 2-column grid this design was
+          signed off on. The control renders both from the same markup, so the
+          frame order, anchors, and LCP treatment are identical either way. */}
+      <div class="product-gallery">
+        <ProductGallery
+          images={model.images}
+          hero={model.heroImage}
+          soldOut={model.soldOut}
+          soldOutLabel={zh ? '已售罄' : 'Sold out'}
+          carousel
+          galleryLabel={zh ? '商品图片' : 'Product images'}
+          goToLabel={zh ? '查看图片' : 'Show image'}
+        />
       </div>
 
-      <button type="button" data-share data-share-title={model.name} class="product-share hidden">
-        <span aria-hidden="true">↗</span> <span data-share-label><Localized en="Share" zh="分享" /></span>
-      </button>
-    </div>
-  </div>
+      <div class="product-info">
+        <p class="product-eyebrow"><Localized en="A piece for your journey" zh="为你的旅途而作" /></p>
+        <h1>{model.name}</h1>
+        {model.digitalDelivery && <p class="product-digital"><Localized en="Digital download" zh="数字下载" /></p>}
+        <p class="product-price" data-price-display data-base={model.priceCents} data-currency={model.currency}>
+          {model.priceVaries && <span><Localized en="from " zh="起价 " /></span>}{model.formattedPrice}
+        </p>
+        {model.lowStock && <p data-low-stock class="product-stock"><Localized en="Low stock" zh="库存紧张" /></p>}
+        {model.summary && <p class="product-intro">{model.summary}</p>}
+        {model.materialTags && model.materialTags.length > 0 && (
+          <ul class="product-tags" role="list">
+            {model.materialTags.map((tag) => <li>{tag}</li>)}
+          </ul>
+        )}
 
-  {model.related.length > 0 && (
-    <section class="product-related">
-      <p class="product-eyebrow"><Localized en="Continue the journey" zh="继续探索" /></p>
-      <h2><Localized en="You may also like" zh="你可能也喜欢" /></h2>
-      <ul>{model.related.map((card, i) => <ProductCard card={card} index={i} headingLevel="h3" />)}</ul>
-    </section>
-  )}
+        <div class="product-commerce"><ProductPurchaseForm model={purchase} sizeGuideHref={isBracelet ? '#size-guide' : undefined} /></div>
+
+        <div class="product-disclosures">
+          {isBracelet && (
+            <details id="size-guide">
+              <summary><Localized en="Size & fit" zh="尺寸与佩戴" /><span aria-hidden="true">+</span></summary>
+              <div class="disclosure-body">
+                <p><Localized en="Wrap a flexible measuring tape around your wrist where you would wear the bracelet. Compare your measurement with the size or adjustable range in the product details before ordering." zh="用软尺测量手链佩戴位置的手腕周长，购买前请与商品详情中的尺寸或可调节范围比较。" /></p>
+                <p><Localized en="If the size is not listed, please contact us before ordering." zh="如未列出尺寸，请在购买前联系我们。" /></p>
+              </div>
+            </details>
+          )}
+          {!model.digitalDelivery && (
+            <details>
+              <summary><Localized en="Shipping & returns" zh="配送与退换" /><span aria-hidden="true">+</span></summary>
+              <div class="disclosure-body">
+                <p><Localized en="Available delivery options and shipping costs are shown at checkout. Please review the store's policies for delivery and returns before ordering." zh="可用配送方式及运费会在结账时显示。下单前请查看店铺的配送与退换政策。" /></p>
+                {(model.policyLinks ?? []).length > 0 && <ul>{model.policyLinks!.map((link) => <li><a href={link.href}>{link.text} ↗</a></li>)}</ul>}
+              </div>
+            </details>
+          )}
+          {model.descriptionHtml && (
+            <details>
+              <summary><Localized en="Product details & story" zh="商品详情与故事" /><span aria-hidden="true">+</span></summary>
+              <div class="disclosure-body markdown-content" set:html={model.descriptionHtml} />
+            </details>
+          )}
+          {model.specs && model.specs.length > 0 && (
+            <details>
+              <summary><Localized en="Specs" zh="商品规格" /><span aria-hidden="true">+</span></summary>
+              <div class="disclosure-body">
+                <dl class="spec-list">
+                  {model.specs.map((spec) => (
+                    <div class="spec-row">
+                      <dt>{spec.name}</dt>
+                      <dd>{spec.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </details>
+          )}
+          {model.designStoryHtml && (
+            <details>
+              <summary><Localized en="About the design" zh="设计故事" /><span aria-hidden="true">+</span></summary>
+              <div class="disclosure-body markdown-content" set:html={model.designStoryHtml} />
+            </details>
+          )}
+        </div>
+
+        <button type="button" data-share data-share-title={model.name} class="product-share hidden">
+          <span aria-hidden="true">↗</span> <span data-share-label><Localized en="Share" zh="分享" /></span>
+        </button>
+      </div>
+    </div>
+
+    {/* Store-wide brand & craft blocks (Admin → Product story). Rendered from
+        ONE merchant-managed document, below the purchase area and above the
+        recommendations — the reference page's order. Empty when unset, switched
+        off, or blank, so an old product page looks exactly as it did. */}
+    {(model.story ?? []).length > 0 && (
+      <section class="product-story" aria-label={zh ? '品牌与工艺' : 'Brand and craft'}>
+        {(model.story ?? []).map((block, index) => (
+          <article
+            class="story-block"
+            data-layout={index % 2 === 0 ? 'image-first' : 'text-first'}
+            data-media={block.image ? 'image' : 'text'}
+          >
+            {block.image && (
+              <figure class="story-media">
+                <StoreImage image={block.image} class="story-image" fade />
+              </figure>
+            )}
+            <div class="story-content">
+              {block.eyebrow && <p class="story-eyebrow">{block.eyebrow}</p>}
+              {block.title && <h2 class="story-title">{block.title}</h2>}
+              {block.bodyHtml && <div class="story-body markdown-content" set:html={block.bodyHtml} />}
+              {block.link && (
+                <p class="story-action">
+                  <a class="story-link" href={block.link.href}>
+                    {block.link.text} <span aria-hidden="true">↗</span>
+                  </a>
+                </p>
+              )}
+            </div>
+          </article>
+        ))}
+      </section>
+    )}
+
+    {/* Store-wide reassurance (Admin → Product assurance & FAQ). ONE document
+        shared by every product page, rendered after the brand story and before
+        the recommendations. Each section disappears independently when it is
+        switched off or has no complete item, so an unconfigured store sees no
+        empty heading or card shell. */}
+    {(model.assurance?.trust || model.assurance?.faq) && (
+      <div class="product-assurance">
+        {model.assurance?.trust && (
+          <section
+            class="product-trust"
+            aria-label={model.assurance.trust.title ?? (zh ? '购物说明' : 'What to expect')}
+          >
+            {model.assurance.trust.title && (
+              <h2 class="assurance-heading">{model.assurance.trust.title}</h2>
+            )}
+            <ul class="trust-grid" role="list">
+              {model.assurance.trust.items.map((item) => (
+                <li class="trust-card">
+                  <span class="trust-icon"><AssuranceIcon icon={item.icon} /></span>
+                  <h3 class="trust-title">{item.title}</h3>
+                  {item.body && <p class="trust-body">{item.body}</p>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {model.assurance?.faq && (
+          <section
+            class="product-faq"
+            aria-label={model.assurance.faq.title ?? (zh ? '常见问题' : 'Frequently asked questions')}
+          >
+            {model.assurance.faq.title && (
+              <h2 class="assurance-heading">{model.assurance.faq.title}</h2>
+            )}
+            <div class="faq-list">
+              {model.assurance.faq.items.map((item, index) => (
+                // Native disclosure: works without JavaScript, is keyboard
+                // operable, and lets several answers stay open at once. The
+                // first opens by default so the section does not read as a row
+                // of closed labels (the reference page opens its first too).
+                <details class="faq-item" open={index === 0}>
+                  <summary>
+                    <span class="faq-question">{item.question}</span>
+                    <span class="faq-toggle" aria-hidden="true">+</span>
+                  </summary>
+                  <div class="faq-answer markdown-content" set:html={item.answerHtml} />
+                </details>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    )}
+
+    {model.related.length > 0 && (
+      <section class="product-related">
+        <p class="product-eyebrow"><Localized en="Continue the journey" zh="继续探索" /></p>
+        <h2><Localized en="You may also like" zh="你可能也喜欢" /></h2>
+        <ul>{model.related.map((card, i) => <ProductCard card={card} index={i} headingLevel="h3" />)}</ul>
+      </section>
+    )}
+  </div>
 </article>
 
 <style>
-  .product-detail { --gold: #d2a668; --rule: #5a5042; background: #242321; color: #f6f0e6; padding: clamp(1.25rem, 3vw, 2.6rem); }
-  .product-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; color: #c8b79f; font-size: .67rem; letter-spacing: .12em; text-transform: uppercase; line-height: 1.6; }
+  /* The page renders full-bleed (Layout `fullBleed`): this article IS the dark
+     canvas, running edge-to-edge under the header and down to the footer (the
+     flex grow covers short content). All horizontal measure lives in
+     .product-container below, so background and content width stay independent. */
+  .product-detail { --gold: #d2a668; --amber: #e39431; --rule: #5a5042; background: #282828; color: #f6f0e6; flex: 1 0 auto; }
+  /* Measure: Kailash runs the product body near full width (a 1340px column at
+     1440 with ~50px margins), wider than the shell's editorial 72rem. This
+     stays scoped to the product page; every other route keeps the shell. */
+  .product-container { width: 100%; max-width: 84rem; margin-inline: auto; padding-inline: clamp(1.5rem, 3.5vw, 3.125rem); padding-block: clamp(1.25rem, 2.5vw, 2rem); }
+  .product-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; color: #c8b79f; font-size: clamp(.7rem, .9vw, .8rem); letter-spacing: .12em; text-transform: uppercase; line-height: 1.6; }
   .product-breadcrumb a:hover { color: #fff; }
-  .product-breadcrumb [aria-current] { color: #f6f0e6; }
+  .product-breadcrumb [aria-current] { color: #f6f0e6; font-weight: 600; }
   .product-error { margin-top: 1rem; padding: .75rem; border: 1px solid #d2a668; color: #fff; }
-  .product-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: clamp(2rem, 4vw, 4rem); margin-top: 1.75rem; align-items: start; }
+  /* Reference proportions at 1440: gallery ≈ 53%, gutter ≈ 4.5%, info ≈ 42% —
+     i.e. the media column gets a quarter more room than the buy column. */
+  .product-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(2rem, 4.2vw, 3.75rem); margin-top: 1.5rem; align-items: start; }
   .product-gallery { min-width: 0; align-self: start; }
   .product-gallery :global([data-hero-track]), .product-gallery > :global(div) { border-radius: 0; background: #302d28; }
+  .product-gallery :global([data-hero-track]) { gap: 3px; }
   .product-gallery :global(img) { border-radius: 0; }
+  /* Kailash-style portrait frames: the shared control crops gallery cells to
+     squares; this design's product photography is 3:4 portrait, so restore the
+     full frame here rather than changing the control for every theme.
+     Frame ratio is fixed for a tidy grid, but the bitmap is letterboxed with
+     `contain` instead of `cover`-cropped: uploads keep their natural ratio, and
+     a square photo in a 3:4 frame would lose its sides to `cover`. Portrait
+     shots (most of the catalog) fill the frame edge to edge, so the reference
+     look is unchanged where it matters. */
+  .product-gallery :global(img.aspect-square) { aspect-ratio: 3 / 4; object-fit: contain; background: #302d28; }
+  /* The carousel's slides are plain wrappers: on desktop they are the grid
+     cells, on phones they are the full-width scroll stops. */
+  .product-gallery :global(.gallery-slide) { min-width: 0; }
+  /* The dots are a phone affordance. On the grid every frame is already on
+     screen, so a position control there would be noise. */
+  .product-gallery :global(.gallery-dots) { display: none; }
   .product-info { min-width: 0; }
-  .product-eyebrow { margin: 0 0 1rem; color: var(--gold); font-size: .68rem; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; }
-  h1 { margin: 0; font-family: var(--font-serif); font-size: clamp(2rem, 3vw, 3.15rem); font-weight: 400; line-height: 1.08; letter-spacing: -.02em; }
+  .product-eyebrow { margin: 0 0 .8rem; color: var(--gold); font-size: .68rem; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; }
+  /* Reference: a compact, loud sans title (Archivo Narrow 26px/1.3 semibold,
+     uppercase) rather than the display-serif the shell uses. */
+  h1 { margin: 0; font-family: var(--font-sans); font-size: clamp(1.4rem, 2vw, 1.7rem); font-weight: 600; line-height: 1.3; letter-spacing: .01em; text-transform: uppercase; }
   .product-digital { margin-top: .75rem; color: #dfc39b; font-size: .75rem; text-transform: uppercase; }
-  .product-price { margin-top: 1.25rem; color: var(--gold); font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+  .product-price { margin-top: 1.1rem; color: var(--amber); font-size: 1.375rem; font-variant-numeric: tabular-nums; }
   .product-price span { font-size: .85rem; }
   .product-stock { margin-top: .55rem; color: #e6c28e; font-size: .75rem; }
   .product-stock::before { content: '●'; margin-right: .5rem; color: var(--gold); }
-  .product-intro { margin-top: 1.4rem; padding-left: 1rem; border-left: 2px solid var(--gold); color: #dfd6c9; font-size: .94rem; line-height: 1.7; }
-  .product-commerce :global(form[data-options-form]) { max-width: none; margin-top: 1.5rem; }
-  .product-commerce > :global(div) { display: flex; gap: .65rem; margin-top: 1.5rem; }
-  .product-commerce > :global(div > form) { flex: 1; min-width: 0; }
+  .product-intro { margin-top: 1.5rem; padding-left: 1.1rem; border-left: 2px solid var(--gold); color: #e3d8c9; font-size: 1rem; font-style: italic; line-height: 1.6; }
+  /* Material tag chips under the intro. Inline list so the row wraps on narrow
+     screens instead of overflowing; the whole element is absent when a product
+     has no tags. */
+  .product-tags { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.1rem 0 0; padding: 0; list-style: none; }
+  .product-tags li { padding: .3rem .75rem; border: 1px solid #6d604f; color: #dfc9a8; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; }
+  /* Spec rows: label / value on one line, wrapping on narrow screens — the
+     label column stays readable while the value reflows. */
+  .spec-list { margin: 0; }
+  .spec-row { display: flex; gap: .75rem; padding: .45rem 0; border-bottom: 1px solid #453e34; }
+  .spec-row:last-child { border-bottom: 0; }
+  .spec-row dt { flex: 0 0 38%; max-width: 38%; color: #c8b79f; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; }
+  .spec-row dd { margin: 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  /* One purchase form for every product (options or not): Add to cart and Buy
+     now share the variant, add-ons, quantity, and note. */
+  .product-commerce :global(form[data-purchase-form]) { max-width: none; margin-top: 1.5rem; }
   .product-commerce :global(fieldset legend) { color: #e2d4c0; font-size: .7rem; letter-spacing: .14em; }
   .product-commerce :global(fieldset > div:not(.size-units)) { display: flex; flex-direction: row; flex-wrap: wrap; gap: .5rem; }
   .product-commerce :global(fieldset label:has(input[name='variant_id'])), .product-commerce :global(fieldset label:has(input[name='extra'])) { flex: 1 1 9rem; border: 1px solid #766958; border-radius: 0; color: #f6f0e6; }
@@ -124,8 +295,22 @@ const isBracelet = !model.digitalDelivery && (/bracelet|手链|手串/i.test(mod
   .product-commerce :global(button[type='submit']) { width: 100%; min-height: 3.25rem; padding: .8rem 1rem; border: 1px solid var(--gold); border-radius: 0; background: var(--gold); color: #211c16; font-size: .72rem; font-weight: 700; letter-spacing: .13em; }
   .product-commerce :global(button[type='submit']:hover) { background: #e2bf8d; border-color: #e2bf8d; color: #211c16; }
   .product-commerce :global(button[data-fullpage]), .product-commerce :global(form[action='/express'] button) { background: transparent; color: #f6f0e6; }
-  .product-commerce :global(form[data-options-form] > div:last-child) { display: flex; flex-wrap: nowrap; }
-  .product-commerce :global(form[data-options-form] > div:last-child button) { flex: 1; }
+  /* The buttons stay the last row of the form; the quantity and the note sit
+     above them in the same square, light-bordered language as the size buttons. */
+  .product-commerce :global(form[data-purchase-form] > div:last-child) { display: flex; flex-wrap: nowrap; }
+  .product-commerce :global(form[data-purchase-form] > div:last-child button) { flex: 1; }
+  .product-commerce :global(.qty-field) { margin-bottom: .8rem; }
+  .product-commerce :global(.qty-label) { color: #fff; font-family: Arial, sans-serif; font-size: .8125rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .product-commerce :global(.qty-stepper) { border-color: #d1d1d1; border-radius: 0; }
+  .product-commerce :global(.qty-stepper button) { width: 3rem; min-height: 3rem; color: #fff; font-size: 1.1rem; }
+  .product-commerce :global(.qty-stepper button:hover) { background: #000; color: #e39431; }
+  .product-commerce :global(.qty-input) { color: #f6f0e6; border-color: #d1d1d1; font-size: 1rem; }
+  .product-commerce :global(.item-note) { margin-bottom: .8rem; border-color: #766958; border-radius: 0; }
+  .product-commerce :global(.item-note summary) { padding: .85rem 1rem; color: #fff; font-family: Arial, sans-serif; font-size: .75rem; letter-spacing: .08em; }
+  .product-commerce :global(.item-note-toggle) { color: var(--gold); }
+  .product-commerce :global(.item-note textarea) { border-color: #766958; border-radius: 0; background: #242321; color: #f6f0e6; }
+  .product-commerce :global(.item-note textarea::placeholder) { color: #9a8f80; }
+  .product-commerce :global(.item-note-hint) { color: #c8b79f; }
   .product-commerce :global(span.cursor-not-allowed) { color: #d8c5aa; border-color: #766958; border-radius: 0; }
   .product-disclosures { margin-top: 2rem; border-top: 1px solid var(--rule); }
   .product-disclosures details { border-bottom: 1px solid var(--rule); }
@@ -138,6 +323,77 @@ const isBracelet = !model.digitalDelivery && (/bracelet|手链|手串/i.test(mod
   .disclosure-body a { color: #e7c08a; text-decoration: underline; }
   .disclosure-body ul { margin-top: .6rem; }
   .product-share { margin-top: 1.3rem; gap: .5rem; color: #d5c2a8; font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; }
+  /* Store-wide brand & craft blocks.
+     Reference proportions (Kailash at 1440, measured): the section is 1340px
+     wide with a 46% / 1fr image-and-text split, a 64px gutter, an ~11px
+     tracked-uppercase kicker, a large uppercase display title, 18px body on a
+     1.6 line, and 32-40px of vertical padding per block. Everything here is
+     scoped to .product-story, so no other route or theme inherits it. */
+  .product-story { margin-top: 4.5rem; padding-top: 2.5rem; border-top: 1px solid var(--rule); }
+  .story-block { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); gap: clamp(2rem, 4vw, 3.5rem); align-items: center; padding-block: clamp(2rem, 3.5vw, 3rem); }
+  .story-block + .story-block { border-top: 1px solid #453e34; }
+  /* Alternate the composition so two blocks never read as a repeated table. */
+  .story-block[data-layout='text-first'] .story-media { order: 2; }
+  /* A text-only block would leave half the row empty beside it; let it use the
+     full measure instead of hugging one column. */
+  .story-block[data-media='text'] { grid-template-columns: minmax(0, 1fr); }
+  .story-block[data-media='text'] .story-content { max-width: 52rem; }
+  .story-media { margin: 0; min-width: 0; border: 1px solid #5a5042; background: #302d28; }
+  .story-media :global(img) { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+  .story-content { min-width: 0; }
+  .story-eyebrow { margin: 0 0 1.1rem; color: var(--gold); font-size: .68rem; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; }
+  /* Reference: an Archivo-Narrow-style tracked uppercase display line, 44px at
+     1440. The shell's display serif would read as a different brand here. */
+  .story-title { margin: 0; font-family: var(--font-sans); font-size: clamp(1.5rem, 2.8vw, 2.4rem); font-weight: 600; line-height: 1.2; letter-spacing: .04em; text-transform: uppercase; }
+  /* The shared .markdown-content prose styles are light-paper editorial rules;
+     inside the dark canvas they are overridden here rather than globally. */
+  .story-body { max-width: none; margin: 1.35rem 0 0; color: #e0d6c8; font-size: 1.0625rem; line-height: 1.8; }
+  .story-body :global(h2) { margin: 2rem 0 .5rem; font-family: var(--font-sans); font-size: 1.25rem; letter-spacing: .02em; }
+  .story-body :global(h3) { margin: 1.5rem 0 .4rem; font-size: 1.05rem; }
+  .story-body :global(a) { color: #e7c08a; text-decoration: underline; text-underline-offset: 2px; }
+  .story-body :global(blockquote) { border-left-color: var(--gold); color: #d8c9b4; }
+  .story-body :global(code) { background: #1f1e1c; color: #e9dcc4; }
+  .story-body :global(pre) { background: #1f1e1c; }
+  .story-body :global(hr) { border-top-color: #453e34; }
+  .story-body :global(th), .story-body :global(td) { border-bottom-color: #453e34; }
+  .story-body :global(img) { border-radius: 0; }
+  .story-action { margin: 1.75rem 0 0; }
+  .story-link { display: inline-flex; align-items: center; gap: .6rem; padding: .75rem 1.25rem; border: 1px solid var(--gold); color: #e7c08a; font-size: .7rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+  .story-link:hover { background: var(--gold); color: #211c16; }
+  /* Store-wide trust cards + FAQ.
+     Reference rhythm (Kailash at 1440, from the rendered page): a centered
+     section heading, a row of four short icon-led items, then a centered FAQ
+     heading above full-width question rows separated by hairlines. The cards
+     here are our own composition: local SVG icons, merchant text, no outer
+     card frame (the section rule above is the only separator), so the block
+     blends into the same dark canvas as the story instead of adding a box. */
+  .product-assurance { margin-top: 4rem; }
+  .product-trust, .product-faq { padding-top: 2.5rem; border-top: 1px solid var(--rule); }
+  .product-faq { margin-top: 3.5rem; }
+  .assurance-heading { margin: 0 0 clamp(1.75rem, 3vw, 2.5rem); font-family: var(--font-sans); font-size: clamp(1.35rem, 2.2vw, 1.9rem); font-weight: 600; line-height: 1.25; letter-spacing: .06em; text-align: center; text-transform: uppercase; }
+  .trust-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); gap: clamp(1.75rem, 3vw, 2.75rem); margin: 0; padding: 0; list-style: none; }
+  .trust-card { display: flex; flex-direction: column; align-items: center; max-width: 24rem; margin-inline: auto; text-align: center; }
+  .trust-icon :global(.assurance-icon) { display: block; width: 2rem; height: 2rem; color: var(--gold); }
+  .trust-title { margin: 1.1rem 0 0; font-family: var(--font-sans); font-size: .82rem; font-weight: 600; letter-spacing: .14em; line-height: 1.4; text-transform: uppercase; }
+  .trust-body { margin: .7rem 0 0; color: #cdc0ae; font-size: .9rem; line-height: 1.7; overflow-wrap: anywhere; }
+  /* FAQ: one hairline per question, a gold +/− indicator that rotates on open,
+     and an answer that inherits the dark-canvas prose overrides (the shared
+     .markdown-content rules are light-paper). Measure stays readable rather
+     than spanning the 84rem product column. */
+  .faq-list { max-width: 54rem; margin-inline: auto; border-top: 1px solid var(--rule); }
+  .faq-item { border-bottom: 1px solid var(--rule); }
+  .faq-item summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 1.25rem; padding: 1.15rem 0; list-style: none; cursor: pointer; }
+  .faq-item summary::-webkit-details-marker { display: none; }
+  .faq-item summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  .faq-question { color: #f2ebdf; font-size: .98rem; font-weight: 500; line-height: 1.55; overflow-wrap: anywhere; }
+  .faq-toggle { flex: none; margin-top: -.1em; color: var(--gold); font-size: 1.35rem; font-weight: 400; line-height: 1; transition: transform .18s ease; }
+  .faq-item[open] .faq-toggle { transform: rotate(45deg); }
+  .faq-answer { padding: 0 0 1.35rem; color: #d8ccbb; font-size: .95rem; line-height: 1.75; overflow-wrap: anywhere; }
+  .faq-answer :global(p + p) { margin-top: .7rem; }
+  .faq-answer :global(a) { color: #e7c08a; text-decoration: underline; text-underline-offset: 2px; }
+  .faq-answer :global(ul), .faq-answer :global(ol) { margin: .6rem 0 0 1.2rem; }
+  .faq-answer :global(code) { background: #1f1e1c; color: #e9dcc4; }
+  .faq-answer :global(img) { border-radius: 0; }
   .product-related { margin-top: 4rem; padding-top: 2.5rem; border-top: 1px solid var(--rule); }
   .product-related h2 { font-family: var(--font-serif); font-size: 2rem; font-weight: 400; }
   .product-related ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.5rem; }
@@ -145,6 +401,59 @@ const isBracelet = !model.digitalDelivery && (/bracelet|手链|手串/i.test(mod
   @media (max-width: 767px) {
     .product-layout { grid-template-columns: minmax(0, 1fr); gap: 1.8rem; }
     .product-related ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .product-commerce > :global(div), .product-commerce :global(form[data-options-form] > div:last-child) { flex-direction: column; }
+    .product-commerce :global(form[data-purchase-form] > div:last-child) { flex-direction: column; }
+    /* Phones: one frame at a time inside a native horizontal scroller. Nothing
+       here needs JavaScript — the overflow track swipes (and scrolls with the
+       arrow keys when focused) and every dot is an anchor to its frame. The
+       frame is narrowed slightly so the next image peeks in, the reference's
+       cue that the gallery continues sideways. The fixed 3:4 frame plus
+       `contain` (above) shows portrait photos edge to edge and letterboxes
+       square/landscape ones on the existing dark surface rather than cropping
+       the product. `scroll-snap-stop: always` keeps a fast swipe from skipping
+       past two frames at once. */
+    .product-gallery :global([data-hero-track]) {
+      display: flex;
+      gap: .625rem;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+      overscroll-behavior-x: contain;
+    }
+    .product-gallery :global([data-hero-track]::-webkit-scrollbar) { display: none; }
+    /* 100% minus the gutter and the gap leaves ~30px of the next frame visible. */
+    .product-gallery :global(.gallery-slide) { flex: 0 0 calc(100% - 2.5rem); scroll-snap-align: start; scroll-snap-stop: always; }
+    .product-gallery :global([data-hero-track]:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
+    .product-gallery :global(.gallery-dots) { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem; margin-top: .35rem; }
+    /* 36px hit area around a 8px mark: easy to hit, invisible chrome. */
+    .product-gallery :global(.gallery-dot) { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: 999px; }
+    .product-gallery :global(.gallery-dot > span) { width: .5rem; height: .5rem; border: 1px solid #b9a27f; border-radius: 999px; transition: background-color .18s ease, border-color .18s ease; }
+    .product-gallery :global(.gallery-dot[aria-current='true'] > span) { background: var(--gold); border-color: var(--gold); }
+    .product-gallery :global(.gallery-dot:focus-visible) { outline: 2px solid var(--gold); outline-offset: -2px; }
+    /* New story blocks stack image-then-text on phones; the alternation is a
+       desktop composition and must not put text above its image on mobile. */
+    .product-story { margin-top: 3rem; padding-top: 2rem; }
+    .story-block { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; padding-block: 2rem; }
+    .story-block[data-layout='text-first'] .story-media { order: 0; }
+    .story-media :global(img) { aspect-ratio: 4 / 3; }
+    .story-title { font-size: clamp(1.4rem, 5.6vw, 1.9rem); }
+    .story-body { font-size: .95rem; line-height: 1.75; }
+    /* Phones: one card per row, and the FAQ measure is the screen. Only the
+       open FAQ's first item keeps its default state; nothing here changes the
+       gallery or the purchase controls. */
+    .product-assurance { margin-top: 3rem; }
+    .product-trust, .product-faq { padding-top: 2rem; }
+    .product-faq { margin-top: 2.75rem; }
+    .trust-grid { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+    .faq-question { font-size: .95rem; }
+  }
+  /* Anchor jumps inside the track (the no-JS dot fallback) and the dot's colour
+     fade only animate when the shopper has not asked for reduced motion. The
+     route's script makes the same check for its own scrolls. */
+  @media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+    .product-gallery :global([data-hero-track]) { scroll-behavior: smooth; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .product-gallery :global(.gallery-dot > span) { transition: none; }
   }
 </style>
