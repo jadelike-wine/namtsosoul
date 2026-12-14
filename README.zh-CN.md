@@ -113,7 +113,7 @@ npm run test:watch
 npm run test:d1   # fresh migrations + seed + built Worker against isolated D1
 ```
 
-覆盖的都是纯函数 —— `slugify`、FTS 搜索输入净化器 + 编辑距离、`parseProductForm`、图片校验、购物车计数、库存预留目标聚合、订单号方案、Access JWT 校验器、分页参数钳制，以及白名单化的 `orderByClause` 排序构造器（可排序表格的 SQL 注入边界）。`npm run test:d1` 在此基础上补上净室 D1 校验，覆盖库存预留的并发 / 释放 / 结算 / 旧数据兼容，然后把生产 Worker 启动在隔离数据库上，跑一遍演示结账，直到已支付订单的结算与确认完成。`npm run verify` 会运行上述两套测试、完整的 Astro 诊断、生产构建，以及 MCP 的类型检查 / 部署 dry run。
+覆盖的都是纯函数 —— `slugify`、FTS 搜索输入净化器 + 编辑距离、`parseProductForm`、图片校验、购物车计数、库存预留目标聚合、Access JWT 校验器、分页参数钳制，以及白名单化的 `orderByClause` 排序构造器（可排序表格的 SQL 注入边界）。`npm run test:d1` 在此基础上补上净室 D1 校验，覆盖库存预留的并发 / 释放 / 结算，然后把生产 Worker 启动在隔离数据库上，跑一遍演示结账，直到已支付订单的结算与确认完成。`npm run verify` 会运行上述两套测试、完整的 Astro 诊断、生产构建，以及 MCP 的类型检查 / 部署 dry run。
 
 ### 本地测试支付
 
@@ -312,8 +312,6 @@ src/
     products/[slug].astro
     categories/[slug].astro
     pages/[slug].astro        merchant-authored Markdown pages
-    product/[slug].astro      301 → /products/[slug] (retired URL)
-    category/[slug].astro     301 → /categories/[slug] (retired URL)
     admin/                    products, categories, pages, media, orders, customers, settings
     images/[...key].ts        serves private R2 objects
     api/                      catalog, checkout, webhooks, admin mutations
@@ -328,14 +326,16 @@ src/
 
 ## 数据库迁移
 
-表结构放在 `migrations/` 目录下，是一批带编号的增量 SQL 文件（D1 会记录哪些已执行，因此部署时只会应用新的文件）。要演进表结构就新增文件 —— 永远不要修改已经执行过的迁移：
+当前表结构收敛为单个文件 `migrations/0001_init.sql`（本店从未公开上线，历史上的 0001–0046 升级链已经折叠）。要演进表结构仍然新增带编号的文件 —— 永远不要修改已经在任何地方执行过的迁移：
 
 ```sh
-npx wrangler d1 migrations create minshop-db add_product_sku   # writes migrations/0002_…
+npx wrangler d1 migrations create namtsosoul-db add_product_sku   # writes migrations/0002_…
 # edit it (ALTER TABLE / CREATE TABLE — additive, no destructive DROP)
 npm run db:migrate            # local
 npm run db:migrate:remote     # production
 ```
+
+由旧迁移链创建的数据库与 `0001_init.sql` 完全等价，因此只有仍带上市前历史的数据库需要一次性重建（`npm run reset:local` / `reset:remote`）。
 
 `seed.sql` 是仅用于开发的示例数据（可重复执行），与表结构分开存放。
 
@@ -357,7 +357,6 @@ npm run db:migrate:remote     # production
 |---|---|---|
 | 货币 | `src/store.config.ts` 中的 `currency` | 全店统一的一种货币 —— 价格以绑定该货币的整数最小单位存储，因此不能在运行时安全切换 |
 | 图片宽度 | `src/store.config.ts` 中的 `images.maxWidth` | 在后台启用图片优化时使用的最大宽度 |
-| 订单号 | `src/store.config.ts` 中的 `orderNumber.{offset,step,randomStep}` | 由内部 id 派生的、面向顾客的友好编号（例如 `#1000`）。`step` 用于拉开间距；`randomStep` 加入抖动以模糊真实单量（保持 `step > randomStep`）。URL 与安全性使用的是随机的 `public_id`，不是这个编号 |
 | 站点图标 | 替换 `public/favicon.svg` 并重新生成 `public/favicon.ico` | 浏览器标签页图标，并为老旧客户端保留回退 |
 
 改完值后执行 `npm run deploy`。货币使用 `Intl.NumberFormat`，因此 `usd → $`、`eur → €`、`gbp → £`、`jpy → ¥`（小数位数按币种处理）。
@@ -396,7 +395,7 @@ npm run db:migrate:remote     # production
 2. 在 **Sources** 下，把 `IMAGE_BASE_URL` 配置的 R2 图片主机名（例如 `images.example.com`）加入允许列表。请保持来源受限，不要放开任意 origin。
 3. 在 **后台 → 设置 → 图片** 中选择 **Cloudflare on-demand**。
 
-URL 接口本身不需要 `IMAGES` Worker binding，那个 binding 只用于独立的**上传时优化图片**功能。已有的商品图无需回填即可立即生效，包括旧的以 slug 命名的对象。新的上传和替换总会获得唯一的对象 key，因此同一个图片 URL 永远不会返回不同的字节，也就不需要任何缓存失效参数。
+URL 接口本身不需要 `IMAGES` Worker binding，那个 binding 只用于独立的**上传时优化图片**功能。已有的商品图无需回填即可立即生效。新的上传和替换总会获得唯一的对象 key，因此同一个图片 URL 永远不会返回不同的字节，也就不需要任何缓存失效参数。
 
 每一个「源 + 参数」组合都是一次独立的变换。应用只会输出它那套固定的宽度阶梯并使用 `onerror=redirect`，但 `/cdn-cgi/image/` 的参数本身仍是公开的。在开启付费用量之前请先看 [Cloudflare Images 定价](https://developers.cloudflare.com/images/pricing/)；对高流量的付费部署来说，只允许预设参数集的 Worker 路由或 WAF 规则都是合理的加固手段。
 
@@ -427,8 +426,6 @@ URL 接口本身不需要 `IMAGES` Worker binding，那个 binding 只用于独�
 - 这就是文件被从某个商品上移除后依然存在的原因：它可能是 logo，可能在某个页面里，也可能用在另一个商品上。
 
 上传支持 JPEG、PNG、WebP 和 GIF，单个最大 5 MB。**不接受 SVG** —— 上传文件是从商店自己的 origin 提供的，在那里 SVG 会成为脚本执行的入口。
-
-已有的商品图片由迁移 `0026` 纳入媒体库，**没有移动或重命名任何一个 R2 对象**。这些记录早于媒体库存在，因此不带文件类型和大小，网格中显示为*历史图片*；其它方面一切正常。
 
 删除文件是唯一没有撤销的操作。从商品上移除图片会清除受影响的店面缓存；如果那次清除恰好暂时不可用，而你又立刻在媒体库里删掉了文件，那么旧的页面可能仍会引用它，直到 10 分钟的 TTL 上限到期。
 
@@ -466,9 +463,9 @@ URL 接口本身不需要 `IMAGES` Worker binding，那个 binding 只用于独�
 
 每个中间文件都会在自身内容里写明需要哪个 Admin GraphQL mutation 来重建它，因此不会被误当成可以手动导入的文件。
 
-**导出是无损的。** 迁移 `0040` 只新增可空列和新表，店面里没有任何代码读取它们 —— 因此一家商店可以被导出、继续卖货，之后再导一次。归档包本身会落到一个**私有**的 R2 key 上，只能通过后台鉴权之后签发的 15 分钟签名链接访问；审计记录会保留它的 SHA-256，一个定时清理任务会在 30 天后删除这些字节。
+**导出是无损的。** 相关 Shopify 列均可空，店面里没有任何代码读取它们 —— 因此一家商店可以被导出、继续卖货、之后再导一次。归档包本身会落到一个**私有**的 R2 key 上，只能通过后台鉴权之后签发的 15 分钟签名链接访问；审计记录会保留它的 SHA-256，一个定时清理任务会在 30 天后删除这些字节。
 
-**CLI** 会把中间文件回放进去，支持 dry-run、mock、分阶段以及 `--since` 增量等模式，并为每个源 id → Shopify GID 做检查点，这样重跑会接着上次继续而不是产生重复：
+**CLI** 会把中间文件应用到 Shopify，支持 dry-run、mock、分阶段等模式，并为每一条已落地的写入做检查点，这样重跑会接着上次继续而不是产生重复。它只使用一个固定的 Admin API 版本，Shopify 实际提供的是别的版本时会立即停止；其中的请求对照过该版本的官方参考文档，但**尚未在真实商店上验证**：
 
 ```sh
 export SHOPIFY_STORE_DOMAIN=your-store.myshopify.com
@@ -477,7 +474,7 @@ node --experimental-strip-types tools/shopify-migrate/index.ts \
   --dir ./migration-package --dry-run
 ```
 
-历史订单会以**已支付、不带交易也不带履约**的方式创建，因此不会有任何东西重新扣卡、重新分配库存或给客户发邮件。完全不会迁移的内容 —— 卡数据、支付处理方 token、折扣码定义、评论、博客文章 —— 都会在文档里如实列出。
+历史订单**目前不由 CLI 迁移** —— 订单阶段会拒绝运行、不创建任何内容，因此不会有任何东西重新扣卡、重新分配库存或给客户发邮件；`orders.jsonl` 是可用于重建它们的完整记录。完全不会迁移的内容 —— 卡数据、支付处理方 token、折扣码定义、评论、博客文章 —— 都会在文档里如实列出。
 
 完整细节：[docs/shopify-migration.md](docs/shopify-migration.md)（工作原理与无法迁移的内容）、[docs/shopify-data-mapping.md](docs/shopify-data-mapping.md)（逐字段对照）、[docs/shopify-migration-checklist.md](docs/shopify-migration-checklist.md)（操作手册）。
 
@@ -509,7 +506,7 @@ Minshop 提供可选的**主题** —— 和其它平台一样可选，区别在
 - **CSRF 默认开启** —— Astro 会拒绝跨源表单 POST（403）。真实浏览器会自动带上 `Origin` 从而通过；只有脚本发起的请求需要手动设置。
 - **webhook 需要用 `constructEventAsync`** —— 同步校验器使用 Node 的 crypto，而 Workers 上没有。
 - **本地同时只跑一个开发服务器** —— 两个 `astro dev` 实例会共用同一份 `.wrangler` 本地 D1 状态并互相竞争，表现为时隐时现的 `no such table` 错误。用一个服务器，或者为它们指定不同的 persist 目录。
-- **`wrangler d1 export` 遇到 FTS5 虚拟表会失败** —— D1 无法导出含虚拟表的数据库。要备份：先 drop `products_fts`，导出，再重建它（重跑迁移 `0003`）。
+- **`wrangler d1 export` 遇到 FTS5 虚拟表会失败** —— D1 无法导出含虚拟表的数据库。要备份：先 drop `products_fts`，导出，再用 `migrations/0001_init.sql` 里的 `CREATE VIRTUAL TABLE products_fts` 语句重建它。
 - **FTS5 的 `MATCH` 对原始输入会抛异常** —— 特殊字符（`-`、`"`、`:`、`*`）会引发 `fts5: syntax error`。查询前先净化成字母数字前缀 token（见 `features/products/search.ts`）。
 
 ## 搜索
@@ -580,7 +577,7 @@ wrangler vectorize create minshop-products --dimensions=768 --metric=cosine
 
 **发现机制：** 在*店面*一侧把 `MCP_URL` 设为这个接口地址，它就会被写进 `llms.txt` 的公告里，于是找到商店的 Agent 也能找到 MCP 服务器。不设置就什么都不公布 —— 店面无法推导出另一个独立 Worker 的主机名，而且很多实例根本不部署它。
 
-**标识符是带前缀的公开 ID**（服务器版本 2.0.0，相对 1.x 是破坏性变更）：每个工具收发的都是公开 ID，绝不使用数据库行 ID。`get_product` / `update_product` 接收 `prod_…` ID（为方便起见，slug 也可用）；`get_order` / `fulfill_order` 接收 `ord_…` ID（旧的十六进制 / UUID 形式的订单公开 ID 仍被接受）。数字 ID 会以明确的错误被拒绝。返回结果是投影后的 DTO：`id` 是公开 ID（退款保留其原有的 legacy UUID），订单带有面向客户的 `reference`（即 `ord_<token>` 中的 token 部分），`create_product` / `update_product` 返回 `{ id, slug }`。
+**标识符是带前缀的公开 ID**（服务器版本 2.0.0，相对 1.x 是破坏性变更）：每个工具收发的都是公开 ID，绝不使用数据库行 ID。`get_product` / `update_product` 接收 `prod_…` ID（为方便起见，slug 也可用）；`get_order` / `fulfill_order` 接收 `ord_…` ID。数字 ID 会以明确的错误被拒绝。返回结果是投影后的 DTO：`id` 是公开 ID，订单带有面向客户的 `reference`（即 `ord_<token>` 中的 token 部分），`create_product` / `update_product` 返回 `{ id, slug }`。
 
 两个列表工具都接受 `limit` 和 `offset`，并在返回当页数据的同时返回 `total`、`limit` 和 `offset`，这样客户端可以分页遍历庞大的商品目录和订单历史，而不必依赖一个超大响应。
 
@@ -619,7 +616,7 @@ npm run mcp:check                            # dry-run build
   "url": "https://…/products/merino-wool-beanie" }
 ```
 
-`POST /api/checkout` 会依据 D1 重新计算价格与库存。条目选择器使用的是商品目录的公开 ID：`product_id`（`prod_…`）是规范形式，`slug` 作为有文档说明的便利写法也被接受；`variant_id`（`var_…`）和 `extra_ids`（`["xtra_…"]`）来自商品详情路由。**数字 ID 会被 400 拒绝**（包括遗留的数字 `extras` 数组）。把 `method` 设为 `GET /api/checkout` 返回的某个值；省略则使用默认方式。Stripe 和 OpenNode 返回 `flow: "redirect"` 以及托管的 `checkout_url`。Lightning 返回 `flow: "invoice"`、`checkout_url` 中的浏览器 / 二维码兜底链接，以及一份可直接支付的 BOLT11 账单：
+`POST /api/checkout` 会依据 D1 重新计算价格与库存。条目选择器使用的是商品目录的公开 ID：`product_id`（`prod_…`）是规范形式，`slug` 作为有文档说明的便利写法也被接受；`variant_id`（`var_…`）和 `extra_ids`（`["xtra_…"]`）来自商品详情路由。**数字 ID 会被 400 拒绝**。把 `method` 设为 `GET /api/checkout` 返回的某个值；省略则使用默认方式。Stripe 和 OpenNode 返回 `flow: "redirect"` 以及托管的 `checkout_url`。Lightning 返回 `flow: "invoice"`、`checkout_url` 中的浏览器 / 二维码兜底链接，以及一份可直接支付的 BOLT11 账单：
 
 ```json
 {

@@ -107,6 +107,39 @@ npm run dev                        # http://localhost:4321
 
 Storefront is at `/`, admin at `/admin` — first visit lands on the **setup wizard**. There are no provider secrets to fill in by hand: payment/email/Turnstile keys are pasted in **Admin → Settings** and stored encrypted in D1 (see [Settings](#settings)). Granular scripts also exist (`db:migrate`, `db:seed`), `npm run preview` runs the built worker in prod-mode (admin gate active), and `npm run destroy:local` resets the local store.
 
+### Dev against the deployed shop
+
+`npm run dev` reads the local D1/R2 simulators under `.wrangler/state`. To see and
+edit the LIVE catalog instead, run dev with remote bindings:
+
+```sh
+npm run dev:remote                 # http://localhost:4321, deployed DB + buckets
+npm run dev:remote -- --port 4400  # extra astro flags pass through
+```
+
+This only changes which Wrangler config the dev server loads:
+`wrangler.dev-remote.jsonc` is the same resource set as `wrangler.jsonc` with
+`"remote": true` on the `DB` / `BUCKET` / `FILES` bindings. Cloudflare's Vite
+plugin routes a binding to the deployed resource only when that per-binding flag is
+set — there is no CLI flag for it — so the config is selected through
+`MINSHOP_WRANGLER_CONFIG` (see `astro.config.mjs`). Builds and deploys still read
+`wrangler.jsonc`, so a production config never points at remote storage by accident.
+
+What to expect:
+
+- **Writes are live.** Admin edits, settings saves, and media uploads made through
+  this session land in the deployed shop. `npm run reset:local` does not undo them.
+- **Every D1 read is a network round trip** (~50–150 ms each; a storefront page
+  spends 2–4 s on a cold compile). Expect slower page loads than `npm run dev`.
+- **The admin gate is off** in dev (`import.meta.env.DEV`), so `/admin` is open —
+  it listens on `localhost` only; never bind it to a public interface.
+- **Secrets do not travel.** `.dev.vars` supplies `SECRETS_KEK` / `AUTH_SECRET`
+  locally and cannot read the deployed values back, so the encrypted provider-key
+  vault and signed sessions behave as their local defaults. Reads of catalog,
+  settings, orders, menus, and images are unaffected.
+- **Local Explorer shows local state**, not the remote database — use
+  `npx wrangler d1 execute DB --remote --command "…"` for live SQL.
+
 ### Tests
 
 ```sh
@@ -115,7 +148,7 @@ npm run test:watch
 npm run test:d1   # fresh migrations + seed + built Worker against isolated D1
 ```
 
-Covers the pure functions — `slugify`, the FTS search sanitizer + edit-distance, `parseProductForm`, image validation, cart counting, reservation target aggregation, the order-number scheme, the Access-JWT verifier, pagination clamping, and the whitelisted `orderByClause` sort builders (the SQL-injection boundary for sortable tables). `npm run test:d1` adds clean-room D1 gates for reservation concurrency/release/settlement/legacy compatibility, then boots the production Worker against an isolated database and runs a demo checkout through paid-order settlement and confirmation. `npm run verify` runs both suites, full Astro diagnostics, the production build, and the MCP typecheck/deployment dry run.
+Covers the pure functions — `slugify`, the FTS search sanitizer + edit-distance, `parseProductForm`, image validation, cart counting, reservation target aggregation, the Access-JWT verifier, pagination clamping, and the whitelisted `orderByClause` sort builders (the SQL-injection boundary for sortable tables). `npm run test:d1` adds clean-room D1 gates for reservation concurrency/release/settlement, then boots the production Worker against an isolated database and runs a demo checkout through paid-order settlement and confirmation. `npm run verify` runs both suites, full Astro diagnostics, the production build, and the MCP typecheck/deployment dry run.
 
 ### Testing payments locally
 
@@ -400,8 +433,6 @@ src/
     products/[slug].astro
     categories/[slug].astro
     pages/[slug].astro        merchant-authored Markdown pages
-    product/[slug].astro      301 → /products/[slug] (retired URL)
-    category/[slug].astro     301 → /categories/[slug] (retired URL)
     admin/                    products, categories, pages, media, orders, customers, settings
     images/[...key].ts        serves private R2 objects
     api/                      catalog, checkout, webhooks, admin mutations
@@ -416,14 +447,16 @@ Deliberately **no runtime plugin system** — Workers bundle at build time, so c
 
 ## Database migrations
 
-Schema lives in `migrations/` as numbered, additive SQL files (D1 tracks which have run, so deploys only apply new ones). To evolve the schema, add a new file — never edit an applied one:
+The current schema is one squashed file, `migrations/0001_init.sql` (the historical 0001–0046 upgrade chain was collapsed because this store has never been public). New changes still go in a new numbered file — never edit one that has run anywhere:
 
 ```sh
-npx wrangler d1 migrations create minshop-db add_product_sku   # writes migrations/0002_…
+npx wrangler d1 migrations create namtsosoul-db add_product_sku   # writes migrations/0002_…
 # edit it (ALTER TABLE / CREATE TABLE — additive, no destructive DROP)
 npm run db:migrate            # local
 npm run db:migrate:remote     # production
 ```
+
+Databases created by the old chain match `0001_init.sql` exactly, so only a database that still carries pre-launch history needs a one-time rebuild (`npm run reset:local` / `reset:remote`).
 
 `seed.sql` is dev-only sample data (re-runnable), kept separate from schema.
 
@@ -445,7 +478,6 @@ A few **data-coupled** settings stay build-time (change + `npm run deploy`):
 |---|---|---|
 | Currency | `currency` in `src/store.config.ts` | One store-wide currency — prices are stored as integer minor-units bound to it, so it can't safely flip at runtime |
 | Image width | `images.maxWidth` in `src/store.config.ts` | Maximum width used when image optimization is enabled in Admin |
-| Order number | `orderNumber.{offset,step,randomStep}` in `src/store.config.ts` | Friendly customer-facing number derived from the internal id (e.g. `#1000`). `step` spaces them out; `randomStep` adds jitter to obscure the count (keep `step > randomStep`). The URL/security uses the random `public_id`, not this number |
 | Favicon | replace `public/favicon.svg` and regenerate `public/favicon.ico` | Browser tab icon with a legacy-client fallback |
 
 Change a value, then `npm run deploy`. Currency uses `Intl.NumberFormat`, so `usd → $`, `eur → €`, `gbp → £`, `jpy → ¥` (decimals handled per-currency).
@@ -493,7 +525,7 @@ fallback if a transformation fails.
 
 The URL interface does not require an `IMAGES` Worker binding. That binding is only
 needed for the separate **Optimize images on upload** feature. Existing product
-images work immediately without a backfill, including legacy slug-named objects.
+images work immediately without a backfill.
 New uploads and replacements always receive unique object keys, so a source URL
 never serves different bytes and needs no cache-busting parameter.
 
@@ -530,8 +562,6 @@ The library **owns the files**. Products, pages, and the logo only record *how* 
 - That's why the file survives being removed from one product: it may be the logo, or in a page, or on another product.
 
 Uploads accept JPEG, PNG, WebP, and GIF up to 5 MB. **SVG is not accepted** — uploads are served from the store's own origin, where an SVG is a script-execution vector.
-
-Existing product images are adopted into the library by migration `0026` **without moving or renaming a single R2 object**. Those rows predate the library, so they carry no file type or size and the grid shows them as *Legacy image*; everything else about them works normally.
 
 Deleting a file is the one action with no undo. Removing an image from a product purges the affected storefront cache; if that purge is transiently unavailable and you immediately delete the file from Media, an older page can reference it until the bounded 10-minute TTL expires.
 
@@ -582,16 +612,18 @@ the data that has no import path:
 Each intermediate file states in its own body which Admin GraphQL mutation
 rebuilds it, so it cannot be mistaken for something to hand-import.
 
-**The export is non-destructive.** Migration `0040` only adds nullable columns
-and new tables, and nothing in the storefront reads them — so a store can be
-exported, keep selling, and export again later. The archive itself lands in a
+**The export is non-destructive.** The Shopify columns are nullable and nothing
+in the storefront reads them — so a store can be exported, keep selling, and
+export again later. The archive itself lands in a
 **private** R2 key and is reachable only through a signed 15-minute link behind
 the admin gate; the audit row keeps its SHA-256, and a scheduled sweep deletes
 the bytes after 30 days.
 
-**The CLI** replays the intermediate files with dry-run, mock, per-phase, and
-`--since` incremental modes, checkpointing every source id → Shopify GID so a
-re-run resumes instead of duplicating:
+**The CLI** applies the intermediate files with dry-run, mock, and per-phase
+modes, checkpointing every landed write so a re-run resumes instead of
+duplicating. It talks to one pinned Admin API version and stops if Shopify
+serves another; its requests are checked against that version's reference, not
+yet against a real store:
 
 ```sh
 export SHOPIFY_STORE_DOMAIN=your-store.myshopify.com
@@ -600,10 +632,12 @@ node --experimental-strip-types tools/shopify-migrate/index.ts \
   --dir ./migration-package --dry-run
 ```
 
-Historical orders are created **paid, with no transaction and no fulfillment**,
-so nothing re-charges a card, re-allocates inventory, or emails the customer.
-What does not move at all — card data, processor tokens, discount code
-definitions, reviews, blog articles — is listed honestly in the docs.
+Historical orders are **not migrated by the CLI yet** — its orders phase refuses
+to run and creates nothing, so nothing re-charges a card, re-allocates
+inventory, or emails the customer; `orders.jsonl` is the complete record to
+rebuild them from. What does not move at all — card data, processor tokens,
+discount code definitions, reviews, blog articles — is listed honestly in the
+docs.
 
 Full details: [docs/shopify-migration.md](docs/shopify-migration.md) (how it
 works and what cannot move), [docs/shopify-data-mapping.md](docs/shopify-data-mapping.md)
@@ -640,7 +674,7 @@ Collected while building (the kind of thing that costs an afternoon):
 - **CSRF is on by default** — Astro rejects cross-origin form POSTs (403). Real browsers send `Origin` and pass; only scripted requests need to set it.
 - **Webhooks need `constructEventAsync`** — the sync verifier uses Node crypto, which isn't available on Workers.
 - **One local dev server at a time** — two `astro dev` instances share the same `.wrangler` local-D1 state and race, surfacing as transient `no such table` errors. Use one server, or pass a separate persist dir.
-- **`wrangler d1 export` fails with FTS5 virtual tables** — D1 can't export a DB that has virtual tables. To back up: drop `products_fts`, export, then recreate it (re-run migration `0003`).
+- **`wrangler d1 export` fails with FTS5 virtual tables** — D1 can't export a DB that has virtual tables. To back up: drop `products_fts`, export, then recreate it from the `CREATE VIRTUAL TABLE products_fts` block in `migrations/0001_init.sql`.
 - **FTS5 `MATCH` throws on raw input** — special chars (`-`, `"`, `:`, `*`) cause `fts5: syntax error`. Sanitize to alphanumeric prefix tokens before querying (see `features/products/search.ts`).
 
 ## Search
@@ -711,7 +745,7 @@ The tier is fixed when the session opens and carried into the Durable Object as 
 
 **Discovery:** set `MCP_URL` on the *storefront* to this endpoint and it is advertised in `llms.txt`, so an agent that finds the store also finds the MCP server. Unset, nothing is advertised — the storefront cannot derive a separate Worker's hostname, and many instances never deploy one.
 
-**Identifiers are prefixed public IDs** (server version 2.0.0, a breaking change from 1.x): every tool takes and returns public IDs, never database row IDs. `get_product`/`update_product` take a `prod_…` ID (a slug also works as a convenience); `get_order`/`fulfill_order` take an `ord_…` ID (legacy hex/UUID order public IDs are still accepted). Numeric IDs are rejected with a clear error. Results are projected DTOs: `id` is the public ID (refunds keep their preserved legacy UUIDs), orders carry a customer-facing `reference` (the token part of `ord_<token>`), and `create_product`/`update_product` return `{ id, slug }`.
+**Identifiers are prefixed public IDs** (server version 2.0.0, a breaking change from 1.x): every tool takes and returns public IDs, never database row IDs. `get_product`/`update_product` take a `prod_…` ID (a slug also works as a convenience); `get_order`/`fulfill_order` take an `ord_…` ID. Numeric IDs are rejected with a clear error. Results are projected DTOs: `id` is the public ID, orders carry a customer-facing `reference` (the token part of `ord_<token>`), and `create_product`/`update_product` return `{ id, slug }`.
 
 The two list tools accept `limit` and `offset` and return the page alongside `total`, `limit`, and `offset`, so clients can walk large catalogs and order histories without one oversized response.
 
@@ -750,7 +784,7 @@ Each product is self-describing — `id` is the prefixed public ID (`prod_…`; 
   "url": "https://…/products/merino-wool-beanie" }
 ```
 
-`POST /api/checkout` recalculates price and stock from D1. Item selectors are the catalog's public IDs: `product_id` (`prod_…`) is canonical, with `slug` accepted as a documented convenience; `variant_id` (`var_…`) and `extra_ids` (`["xtra_…"]`) come from the product detail route. **Numeric IDs are rejected with 400** (including the legacy numeric `extras` array). Set `method` to one of the values returned by `GET /api/checkout`; omitting it uses the default. Stripe and OpenNode return `flow: "redirect"` with a hosted `checkout_url`. Lightning returns `flow: "invoice"`, a browser/QR fallback in `checkout_url`, and a directly payable BOLT11 invoice:
+`POST /api/checkout` recalculates price and stock from D1. Item selectors are the catalog's public IDs: `product_id` (`prod_…`) is canonical, with `slug` accepted as a documented convenience; `variant_id` (`var_…`) and `extra_ids` (`["xtra_…"]`) come from the product detail route. **Numeric IDs are rejected with 400.** Set `method` to one of the values returned by `GET /api/checkout`; omitting it uses the default. Stripe and OpenNode return `flow: "redirect"` with a hosted `checkout_url`. Lightning returns `flow: "invoice"`, a browser/QR fallback in `checkout_url`, and a directly payable BOLT11 invoice:
 
 ```json
 {

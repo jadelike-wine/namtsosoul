@@ -53,9 +53,8 @@ Use the narrowest customization surface that fits the change:
    storefront toggles, payment rails, email, bot protection, and search. These
    values live in D1 and apply without a deploy.
 2. **`src/store.config.ts`** for versioned, build-time settings: currency,
-   shipping zones and rates, image dimensions, order numbering, and
-   template-only features. Override only changed keys; never customize
-   `src/config.ts` defaults directly.
+   shipping zones and rates, image dimensions, and template-only features.
+   Override only changed keys; never customize `src/config.ts` defaults directly.
 3. **`src/themes/<theme>/tokens.css`** for brand colors, fonts, surfaces, and
    corner radii — each theme owns its `@theme` block. `src/styles/overrides.css` is a
    normally-empty override layer applied after the theme's tokens. Keep
@@ -74,7 +73,8 @@ local environment files in the repository.
 
 Before handing off a customized shop, run `npm run verify` and review
 `git diff --check` plus `git status --short`. Add a new numbered migration for
-schema changes; never rewrite a migration that may already have run.
+schema changes (the current schema is one squashed `migrations/0001_init.sql`;
+new files start at 0002). Never edit a migration that has already run anywhere.
 
 ## Architecture in one screen
 
@@ -105,7 +105,6 @@ src/
                checks (readiness + score) — all pure · db (keyset D1 reads) · export (R2/crypto)
   pages/
     index, products/[slug], categories/[slug], pages/[slug], search, cart, checkout
-    product/[slug], category/[slug] — 301s to the plural URLs; keep indefinitely
     pay/[publicId] (Lightning invoice page), order/[token] (confirmation)
     admin/ (CRUD UI, login, logout)
     api/ (cart, webhook, admin/*; checkout — form OR JSON {items} → checkout_url;
@@ -147,9 +146,13 @@ To swap/add a provider, write one adapter file + wire the factory:
 5. **Admin is fail-closed.** In production, if nothing is configured the admin is
    blocked. Don't add an open admin path. Don't make `/admin` a "secret" path
    (security-through-obscurity) — the auth gate is the protection.
-6. **Migrations are additive.** Numbered files in `migrations/`, `CREATE TABLE IF
-   NOT EXISTS` / `ALTER TABLE ADD COLUMN`. Never edit an applied migration; never
-   `DROP` destructively.
+6. **Migrations are additive.** `migrations/0001_init.sql` is the current schema
+   in one file (the historical 0001–0046 chain was collapsed because the store
+   has never been public); new changes are numbered files after it, using
+   `CREATE TABLE IF NOT EXISTS` / `ALTER TABLE ADD COLUMN`. Never edit a
+   migration that has already run anywhere. Numbered migration references in
+   older comments (e.g. “migration 0026”) point at the collapsed chain; the
+   behavior now lives in `0001_init.sql`.
 7. **Money is integer minor units** (cents) end to end; format only at the edge
    via `formatPrice()`. Use `toMajorUnits()` / `minorUnitsPerMajor()` for
    currency math (handles JPY/BHD, not just 2-decimal).
@@ -159,9 +162,11 @@ To swap/add a provider, write one adapter file + wire the factory:
 9. **Public routes are plural for browsable collections** — `/products/<slug>`,
    `/categories/<slug>` — matching the admin (`/admin/products`), the JSON API
    (`/api/products/<slug>`), and the feature directories. Token-addressed single
-   resources stay singular: `/order/<token>`, `/pay/<publicId>`. Retiring a
-   public URL means leaving a 301 stub behind permanently; these paths appear in
-   sitemaps, `llms.txt`, and search indexes on stores you don't control.
+   resources stay singular: `/order/<token>`, `/pay/<publicId>`. This store has
+   never been public, so retired URLs are deleted rather than redirected; once a
+   store IS public, retiring a URL means leaving a 301 stub behind permanently
+   (those paths appear in sitemaps, `llms.txt`, and search indexes you don't
+   control).
 
 10. **Media is the only owner of stored files.** Products, pages, and the logo
     record USAGE by `image_key`; removing an image from any of them deletes the
@@ -205,6 +210,7 @@ To swap/add a provider, write one adapter file + wire the factory:
   `store.config.ts`). Pure logic lives in `shipping/calculator.ts` — unit-test it.
 - **A migration:** `npx wrangler d1 migrations create minshop-db <name>` → edit →
   `npm run db:migrate` (local) → `npm run db:migrate:remote` (prod, before deploy).
+  (The database name in this checkout is `namtsosoul-db`.)
 - **An admin page:** `src/pages/admin/<x>.astro` using `AdminLayout` (add a nav
   entry there). Mutations go through `/api/admin/*` (covered by the auth gate).
 - **A storefront feature behind a flag:** `config.features.<x>` toggle; gate the
@@ -255,7 +261,8 @@ These cost afternoons. Most are in the README "Gotchas" section too.
 - **FTS5 `MATCH` throws on raw input** — sanitize to alphanumeric prefix tokens
   (`features/products/search.ts`).
 - **`wrangler d1 export` fails with FTS5 virtual tables** — drop `products_fts`,
-  export, recreate (re-run migration `0003`).
+  export, then recreate it with the `CREATE VIRTUAL TABLE products_fts` block
+  from `migrations/0001_init.sql`.
 - **The `mcp/` Worker has its OWN `package.json` + `node_modules`.** Never add
   `agents` / `@modelcontextprotocol/sdk` to the ROOT package.json — the Agents SDK
   pulls in workerd/miniflare deps that silently break the storefront's Astro build
