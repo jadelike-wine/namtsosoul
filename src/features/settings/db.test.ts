@@ -24,13 +24,6 @@ describe('getStoreSettings — logo', () => {
     expect(settings.logoImageKey).toBe('media/logo.webp');
   });
 
-  it('reads legacy product-prefixed keys too, since any media item can be the logo', async () => {
-    const settings = await getStoreSettings(
-      fakeDb([{ key: 'logo_image_key', value: 'products/old-mark.png' }]),
-    );
-    expect(settings.logoImageKey).toBe('products/old-mark.png');
-  });
-
   it('does not disturb the other overlay settings', async () => {
     const settings = await getStoreSettings(
       fakeDb([

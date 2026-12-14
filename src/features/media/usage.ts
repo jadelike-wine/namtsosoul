@@ -1,18 +1,21 @@
 import type { D1Database } from '@cloudflare/workers-types';
+import { productStoryImageKeys } from '../settings/productStory.ts';
 
 /** Everywhere one media item is currently used. Empty everywhere = deletable. */
 export interface MediaUsage {
   products: Array<{ id: number; public_id: string | null; name: string }>;
   pages: Array<{ id: number; public_id: string | null; title: string }>;
   logo: boolean;
+  /** Used by a store-wide product-page story block. */
+  story: boolean;
 }
 
 export function emptyUsage(): MediaUsage {
-  return { products: [], pages: [], logo: false };
+  return { products: [], pages: [], logo: false, story: false };
 }
 
 export function isUnused(usage: MediaUsage): boolean {
-  return usage.products.length === 0 && usage.pages.length === 0 && !usage.logo;
+  return usage.products.length === 0 && usage.pages.length === 0 && !usage.logo && !usage.story;
 }
 
 /**
@@ -58,10 +61,11 @@ export async function mediaUsageForIds(
   if (ids.length === 0) return usage;
 
   const placeholders = ids.map(() => '?').join(', ');
-  const [products, pages, logo] = await db.batch<Record<string, unknown>>([
+  const [products, pages, logo, story] = await db.batch<Record<string, unknown>>([
     db.prepare(PRODUCT_USAGE_SQL.replace('%IDS%', placeholders)).bind(...ids),
     db.prepare(PAGE_USAGE_SQL.replace('%IDS%', placeholders)).bind(...ids),
     db.prepare("SELECT value FROM settings WHERE key = 'logo_image_key'"),
+    db.prepare("SELECT value FROM settings WHERE key = 'product_story'"),
   ]);
 
   for (const row of (products.results ?? []) as Array<{
@@ -96,6 +100,22 @@ export async function mediaUsageForIds(
     if (entry) entry.logo = true;
   }
 
+  // Story image keys live inside one JSON document rather than in a join table,
+  // so resolve them here instead of adding per-row queries.
+  const storyKeys = productStoryImageKeys(
+    ((story.results ?? []) as Array<{ value: string }>)[0]?.value,
+  );
+  if (storyKeys.length > 0) {
+    const rows = await db
+      .prepare(`SELECT id FROM media WHERE image_key IN (${storyKeys.map(() => '?').join(', ')})`)
+      .bind(...storyKeys)
+      .all<{ id: number }>();
+    for (const row of rows.results ?? []) {
+      const entry = usage.get(row.id);
+      if (entry) entry.story = true;
+    }
+  }
+
   return usage;
 }
 
@@ -108,7 +128,7 @@ export async function mediaUsage(db: D1Database, id: number): Promise<MediaUsage
 export interface UsageLink {
   href: string;
   label: string;
-  kind: 'product' | 'page' | 'logo';
+  kind: 'product' | 'page' | 'logo' | 'story';
   /** Tooltip. Per-kind rather than templated: "the logo that uses this image"
    *  reads wrong, because the logo IS the use rather than a thing having one. */
   title: string;
@@ -144,6 +164,20 @@ export function usageLinks(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'): Us
           },
         ]
       : []),
+    // The story blocks are one setting document, so this links to its editor.
+    ...(usage.story
+      ? [
+          {
+            href: '/admin/product-story',
+            label: locale === 'zh-CN' ? '商品故事' : 'Product story',
+            kind: 'story' as const,
+            title:
+              locale === 'zh-CN'
+                ? '在商品故事中更换图片'
+                : 'Change the image in the product story',
+          },
+        ]
+      : []),
   ];
 }
 
@@ -154,6 +188,7 @@ export function describeUsage(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'):
     if (usage.products.length) parts.push(`${usage.products.length} 个商品（${usage.products.map(p => p.name).join('、')}）`);
     if (usage.pages.length) parts.push(`${usage.pages.length} 个页面（${usage.pages.map(p => p.title).join('、')}）`);
     if (usage.logo) parts.push('商店标志');
+    if (usage.story) parts.push('商品故事');
     return parts.join('和');
   }
   const parts: string[] = [];
@@ -172,5 +207,6 @@ export function describeUsage(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'):
     );
   }
   if (usage.logo) parts.push('the store logo');
+  if (usage.story) parts.push('the product story');
   return parts.join(' and ');
 }

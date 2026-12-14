@@ -138,6 +138,11 @@ export async function deleteMediaRecord(
             SELECT 1 FROM settings
              WHERE settings.key = 'logo_image_key' AND settings.value = media.image_key
           )
+          AND NOT EXISTS (
+            SELECT 1 FROM settings
+             WHERE settings.key = 'product_story'
+               AND settings.value LIKE '%"' || media.image_key || '"%'
+          )
         RETURNING image_key`,
     )
     .bind(id)

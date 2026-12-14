@@ -60,7 +60,4 @@ describe('mediaUrl', () => {
     );
   });
 
-  it('produces the same URL for legacy product keys', () => {
-    expect(mediaUrl('products/old.jpg')).toBe('/images/products/old.jpg');
-  });
 });

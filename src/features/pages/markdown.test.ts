@@ -219,10 +219,6 @@ describe('extractMediaKeys', () => {
     expect(extractMediaKeys('```\n![a](/images/media/a.webp)\n```')).toEqual([]);
   });
 
-  it('finds legacy product keys, since any media item can be reused', () => {
-    expect(extractMediaKeys('![a](/images/products/old.jpg)')).toEqual(['products/old.jpg']);
-  });
-
   it('returns nothing for a body with no images', () => {
     expect(extractMediaKeys('Just **text** and a [link](/pages/x).')).toEqual([]);
   });

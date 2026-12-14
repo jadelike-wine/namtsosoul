@@ -35,6 +35,21 @@ describe('usageLinks', () => {
     ]);
   });
 
+  it('links a product story image to its editor and counts it as used', () => {
+    const inStory = usage({ story: true });
+    expect(usageLinks(inStory)).toEqual([
+      {
+        href: '/admin/product-story',
+        label: 'Product story',
+        kind: 'story',
+        title: 'Change the image in the product story',
+      },
+    ]);
+    expect(isUnused(inStory)).toBe(false);
+    expect(describeUsage(inStory)).toContain('the product story');
+    expect(usageLinks(inStory, 'zh-CN')[0]!.label).toBe('商品故事');
+  });
+
   it('lists every use of a file shared across features', () => {
     const links = usageLinks(
       usage({

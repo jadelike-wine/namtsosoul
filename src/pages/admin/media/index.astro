@@ -23,7 +23,7 @@ const hrefFor = (p: number) => queryHref('/admin/media', { page: p > 1 ? p : und
 const dateFmt = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
 const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 'T')}Z`));
 
-/** Legacy rows backfilled from R2 have no size — show nothing, not "0 B". */
+  /** Adopted rows have no file metadata — show nothing, not "0 B". */
 function formatSize(bytes: number | null): string | null {
   if (bytes == null) return null;
   if (bytes < 1024) return `${bytes} B`;
@@ -108,7 +108,7 @@ function formatSize(bytes: number | null): string | null {
                 {formatDate(m.created_at)}
                 {dimensions ? ` · ${dimensions}` : ''}
                 {size ? ` · ${size}` : ''}
-                {!m.mime_type && !size ? ' · Legacy image' : ''}
+                {!m.mime_type && !size ? (adminChinese ? ' · 无文件信息' : ' · No file info') : ''}
               </p>
               <p class="text-xs text-gray-600">
                 {unused ? (
