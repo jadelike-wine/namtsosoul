@@ -1,4 +1,5 @@
 import type { Product } from '../products/db';
+import { materialTagList, parseSpecsJson, type ProductSpec } from '../products/form';
 import type { ProductVariant, ProductExtra } from '../products/variants';
 import { productImageUrl } from '../products/image';
 import { toMajorUnits } from '../../money';
@@ -43,6 +44,15 @@ export interface CatalogProduct {
   slug: string;
   name: string;
   description: string | null;
+  /** Authored short intro; null when the merchant left it blank (the page then
+   *  falls back to a description excerpt). */
+  short_description: string | null;
+  /** Material tags as a list (empty = none). */
+  tags: string[];
+  /** Ordered name/value specs (empty = none). */
+  specs: ProductSpec[];
+  /** Raw Markdown of the design story; null when not authored. */
+  design_story: string | null;
   price: { amount: number; cents: number; currency: string };
   in_stock: boolean;
   variant_label: string | null;
@@ -80,6 +90,10 @@ export function toCatalogProduct(
     slug: p.slug,
     name: p.name,
     description: p.description,
+    short_description: p.short_description,
+    tags: materialTagList(p.tags),
+    specs: parseSpecsJson(p.specs_json),
+    design_story: p.design_story,
     price: money(p.price_cents, p.currency),
     // With variants, availability comes from them (the variant is the SKU).
     in_stock: hasVariants ? variants!.some((v) => availableStock(p, v) > 0) : p.stock > 0,
