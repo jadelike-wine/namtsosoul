@@ -121,9 +121,25 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
                       {[l.variant?.label, l.customSize, ...l.extras.map((e) => e.label)].filter(Boolean).join(' · ')}
                     </span>
                   )}
+                  {/* This line's own note, exactly as the shopper wrote it (plain
+                      text, newlines kept) — distinct from the order note at
+                      checkout, which is for the whole order. */}
+                  {l.note && (
+                    <span class="block text-xs whitespace-pre-wrap break-words text-muted">
+                      <span class="uppercase tracking-widest">{tr('Note:', '备注：')}</span> {l.note}
+                    </span>
+                  )}
                   <span class="block text-xs tabular-nums text-muted">
                     {formatPrice(l.unitPriceCents)}{tr(' each', ' / 件')}
                   </span>
+                  {l.customSizeMissing && (
+                    <span class="mt-1 block text-xs font-medium text-red-600">
+                      {tr(
+                        'This custom-size item has no wrist size. Remove it, then add it again from the product page with your size.',
+                        '该定制商品缺少手围尺寸。请删除此行，返回商品页填写尺寸后重新添加。',
+                      )}
+                    </span>
+                  )}
                   {l.availableStock <= 0 ? (
                     <span class="mt-1 block text-xs uppercase tracking-widest text-red-600">
                       {tr('Out of stock', '缺货')}

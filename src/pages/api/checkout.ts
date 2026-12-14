@@ -14,7 +14,15 @@ import {
 } from '../../features/orders/guestAccess.ts';
 import { lineUnitPriceCents } from '../../features/cart/key';
 import { productImageUrl } from '../../features/products/image';
-import { readCart, resolveCart } from '../../features/cart/cart';
+import {
+  CART_QTY_MAX,
+  parseAddQuantity,
+  readCart,
+  resolveCart,
+  firstMissingCustomSize,
+} from '../../features/cart/cart';
+import { stashExpressNote } from '../../features/cart/expressNote.ts';
+import { MAX_ITEM_NOTE_LENGTH, parseItemNote } from '../../features/orders/itemNote.ts';
 import {
   getPaymentProvider,
   enabledMethods,
@@ -36,15 +44,15 @@ import {
   reserveInventory,
   releaseInventoryReservation,
 } from '../../features/orders/reservations';
-import { reservationItems, type LineDraft } from '../../features/orders/reservationItems.ts';
+import { reservationItems, compactItemsJson, type LineDraft } from '../../features/orders/reservationItems.ts';
 import { purgeStockProductCache } from '../../features/cache/purge';
 import { lifecycleActive } from '../../features/digitalDelivery/rollout.ts';
 import { mintLightningOrder } from '../../features/payments/lightning-provider';
 import { getLightningBackend } from '../../features/payments/lightning';
 import { localeFromCookie, localized } from '../../features/i18n/locale';
-import { isCustomSizeVariant } from '../../features/products/braceletSize';
 import { parseOrderNote, saveCheckoutNote } from '../../features/orders/checkoutNote';
 import { availableStock as stockForOption } from '../../features/products/stock';
+import { isCustomSizeVariant, parseCustomSizeField } from '../../features/products/braceletSize';
 
 export const prerender = false;
 
@@ -130,7 +138,6 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   const tr = (en: string, zh: string) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
 
   let lines: LineDraft[] = [];
-  let needsOrderNote = false;
   let cancelUrl = `${origin}/`;
   // Where to send the shopper if a stock check fails (cart, or the product).
   let errorPath = '/cart';
@@ -161,7 +168,6 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
         );
       }
     }
-    needsOrderNote = isCustomSizeVariant(variant);
     const extraPublicIds = form
       .getAll('extra')
       .map((v) => parsePublicId(v, 'extra'))
@@ -169,25 +175,78 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
     const extras = extraPublicIds.length
       ? await getExtrasByPublicIds(env.DB, product.id, extraPublicIds)
       : [];
+    // The quantity and the item note set on the product page. Absent → 1 and no
+    // note (an older Buy-now form); anything else is validated exactly as the
+    // cart validates it, because this is the last stop before stock is held.
+    const buyNowQty = parseAddQuantity(form.get('qty'));
+    if (buyNowQty === null) {
+      return new Response(
+        tr(`Please enter a quantity from 1 to ${CART_QTY_MAX}.`, `请输入 1 到 ${CART_QTY_MAX} 之间的数量。`),
+        { status: 400 },
+      );
+    }
+    const buyNowNote = parseItemNote(form.get('item_note'));
+    if (buyNowNote === null) {
+      return new Response(
+        tr(
+          `Please keep the note to ${MAX_ITEM_NOTE_LENGTH} characters or fewer.`,
+          `商品备注不能超过 ${MAX_ITEM_NOTE_LENGTH} 个字符。`,
+        ),
+        { status: 400 },
+      );
+    }
+    // The explicit wrist-size field. A custom-size line without it is refused
+    // here (the checkout page is the last stop before stock is held) rather than
+    // shipping a "Customize" piece with no measurement.
+    const buyNowSize = isCustomSizeVariant(variant)
+      ? parseCustomSizeField(form.get('custom_size'), form.get('custom_size_unit'))
+      : null;
+    if (isCustomSizeVariant(variant) && !buyNowSize) {
+      return new Response(
+        tr(
+          'Please enter your wrist size (1–100 cm, or the same in inches).',
+          '请填写手围尺寸（1–100 厘米，或等值英寸）。',
+        ),
+        { status: 400 },
+      );
+    }
     lines = [
       {
         product,
-        qty: 1,
+        qty: buyNowQty,
         name:
           product.name +
           (variant ? ` — ${variant.label}` : '') +
+          (buyNowSize ? ` (${buyNowSize})` : '') +
           (extras.length ? ` (${extras.map((e) => e.label).join(', ')})` : ''),
         unitPriceCents: lineUnitPriceCents(product.price_cents, variant, extras),
         availableStock: stockForOption(product, variant),
         variantId: variant?.id ?? null,
         stockShared: variant?.stock_shared === 1,
+        ...(buyNowSize ? { customSize: buyNowSize } : {}),
+        ...(buyNowNote ? { note: buyNowNote } : {}),
       },
     ];
     cancelUrl = `${origin}/products/${product.slug}?canceled=1`;
     errorPath = `/products/${product.slug}`;
   } else {
     const { lines: cartLines } = await resolveCart(env.DB, readCart(cookies));
-    needsOrderNote = cartLines.some((l) => isCustomSizeVariant(l.variant));
+    // A cart saved before the size field existed can hold a custom-size line
+    // with no measurement. It is never sold as an ordinary item: block the
+    // checkout and send the shopper to remove that line and re-add it with a
+    // size on the product page.
+    const unsized = firstMissingCustomSize(cartLines);
+    if (unsized) {
+      return redirect(
+        `/cart?error=${encodeURIComponent(
+          tr(
+            `${unsized.product.name} — ${unsized.variant?.label ?? 'custom size'} has no wrist size. Remove that line, then add it again from the product page with your size.`,
+            `${unsized.product.name} — ${unsized.variant?.label ?? '定制尺寸'} 缺少手围尺寸。请删除该商品行，返回商品页填写尺寸后重新添加。`,
+          ),
+        )}`,
+        303,
+      );
+    }
     lines = cartLines.map((l) => ({
       product: l.product,
       qty: l.qty,
@@ -201,13 +260,23 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
       availableStock: l.availableStock,
       variantId: l.variant?.id ?? null,
       stockShared: l.variant?.stock_shared === 1,
+      ...(l.note ? { note: l.note } : {}),
     }));
     cancelUrl = `${origin}/cart?canceled=1`;
   }
 
   if (lines.length === 0) return redirect('/cart', 303);
-  const orderNote = parseOrderNote(form.get('order_note'), needsOrderNote);
-  if (orderNote === null) return new Response(tr('Please enter an order note for your custom size (up to 500 characters).', '请在订单备注中填写定制尺寸（最多 500 字符）。'), { status: 400 });
+  // Order-level note: optional, and never a stand-in for a wrist size.
+  const orderNote = parseOrderNote(form.get('order_note'));
+  if (orderNote === null) {
+    return new Response(
+      tr(
+        'The order note must be 500 characters or fewer.',
+        '订单备注不能超过 500 个字符。',
+      ),
+      { status: 400 },
+    );
+  }
 
   // Don't oversell — check the variant's stock (or the product's), not the base.
   const short = lines.find((l) => l.availableStock < l.qty);
@@ -273,13 +342,19 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
         const xid = parsePublicId(ex, 'extra');
         if (xid) params.append('extra', xid);
       }
+      // The quantity may sit in a URL; the item note may not (logs, history,
+      // Referer). It crosses this redirect in the short-lived stash cookie, bound
+      // to the nonce that does go in the query.
+      params.set('qty', String(lines[0]!.qty));
+      if (lines[0]!.customSize) params.set('size', lines[0]!.customSize);
+      params.set('n', stashExpressNote(cookies, lines[0]!.note ?? '', url.protocol === 'https:'));
     }
     return redirect(`/checkout?${params}`, 303);
   }
 
   const provider = await getPaymentProvider(selected);
   // Single store currency: charge every line in it (Stripe can't mix currencies
-  // in one session). New products already default to this; legacy rows are coerced.
+  // in one session).
   const storeCurrency = cfg.currency;
 
   // Shipping (when enabled): rates come from the shared zone calculator. Stripe
@@ -426,9 +501,8 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
       shipping,
       allowPromotionCodes: settings.discountsEnabled ?? cfg.discounts.enabled,
       automaticTax: settings.taxEnabled ?? cfg.tax.enabled,
-      orderItemsJson: JSON.stringify(
-        lines.map((l) => ({ id: l.product.id, q: l.qty, n: l.name, p: l.unitPriceCents, v: l.variantId, ...(l.stockShared ? { s: 1 } : {}) })),
-      ),
+      // The line snapshot (each line with its note) that settlement reads back.
+      orderItemsJson: compactItemsJson(items),
       // Provider metadata stays bounded (and NEVER carries the access token);
       // the cart snapshot is held in D1.
       metadata: {
@@ -450,12 +524,13 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
 
 /**
  * Programmatic checkout for agents/tools. Body:
- *   { items: [{ product_id, quantity, variant_id?, extra_ids?: string[] }], method? }
+ *   { items: [{ product_id, quantity, variant_id?, extra_ids?: string[], note? }], method? }
  * `product_id` is the prefixed public ID (`prod_…`) from the catalog; `slug` is
  * accepted as a documented convenience selector. `variant_id` (`var_…`) is
  * required for products that have a variant group; `extra_ids` (`xtra_…`) are
- * optional add-ons — all from the catalog (GET /api/products/:slug). Numeric
- * row IDs and the legacy numeric `extras` array are rejected with 400.
+ * optional add-ons — all from the catalog (GET /api/products/:slug). `note` is an
+ * optional buyer's note for THAT line (plain text, at most 300 characters).
+ * Numeric row IDs are rejected with 400.
  * Resolves selectors → priced lines (variant/extra-aware), validates stock,
  * creates a hosted checkout session, and returns { checkout_url } as JSON — the
  * agent hands that URL to the human to pay (honest given agentic-payment
@@ -531,17 +606,10 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       quantity?: unknown;
       variant_id?: unknown;
       extra_ids?: unknown;
-      extras?: unknown;
       custom_size?: unknown;
       custom_size_unit?: unknown;
+      note?: unknown;
     };
-    // The legacy numeric `extras` array is rejected outright, not silently read.
-    if (r.extras !== undefined) {
-      return cjson(
-        { error: 'The numeric "extras" array is no longer accepted; pass "extra_ids": ["xtra_…"].' },
-        400,
-      );
-    }
     const qty = Number(r.quantity);
 
     // Product selector: prefixed public ID (canonical) or slug (convenience).
@@ -612,6 +680,42 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       extras = wantExtras.length ? await getExtrasByPublicIds(env.DB, product.id, wantExtras) : [];
     }
 
+    // A per-line note: optional plain text, validated exactly as the storefront
+    // validates it. Invalid (not text, or too long) is a 400 naming the line —
+    // never a silently shortened request.
+    const note = parseItemNote(r.note);
+    if (note === null) {
+      return cjson(
+        {
+          error: `"note" for "${slug}" must be text of ${MAX_ITEM_NOTE_LENGTH} characters or fewer.`,
+          product_id: product.public_id,
+          slug,
+        },
+        400,
+      );
+    }
+
+    // The explicit wrist measurement. Only a custom-size variant may carry one;
+    // a custom-size variant MUST carry one, exactly as the storefront requires.
+    let customSize: string | null = null;
+    if (isCustomSizeVariant(variant)) {
+      customSize = parseCustomSizeField(r.custom_size, r.custom_size_unit);
+      if (!customSize) {
+        return cjson(
+          {
+            error: `"${slug}" defines a custom size: pass "custom_size" and "custom_size_unit" ("cm" or "in").`,
+            product_id: product.public_id,
+            slug,
+          },
+          400,
+        );
+      }
+    } else if (r.custom_size !== undefined || r.custom_size_unit !== undefined) {
+      // Ignore rather than refuse: a client that always sends the fields is not
+      // wrong, but an ordinary size must never be altered by them.
+      customSize = null;
+    }
+
     const availableStock = stockForOption(product, variant);
     if (availableStock < qty) {
       const label = variant ? `${product.name} — ${variant.label}` : product.name;
@@ -632,6 +736,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       name:
         product.name +
         (variant ? ` — ${variant.label}` : '') +
+        (customSize ? ` (${customSize})` : '') +
         (extras.length ? ` (${extras.map((e) => e.label).join(', ')})` : ''),
       unitPriceCents: lineUnitPriceCents(product.price_cents, variant, extras),
       availableStock,
@@ -639,11 +744,17 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       stockShared: variant?.stock_shared === 1,
       variant,
       extras,
+      ...(customSize ? { customSize } : {}),
+      ...(note ? { note } : {}),
     });
   }
 
-  const orderNote = parseOrderNote((body as { order_note?: unknown }).order_note, lines.some((l) => isCustomSizeVariant(l.variant)));
-  if (orderNote === null) return cjson({ error: 'A custom size requires an order_note (maximum 500 characters).' }, 400);
+  // Order-level note: optional, and never a stand-in for a wrist size (each
+  // custom line already carries its own measurement).
+  const orderNote = parseOrderNote((body as { order_note?: unknown }).order_note);
+  if (orderNote === null) {
+    return cjson({ error: 'The order note must be 500 characters or fewer.' }, 400);
+  }
 
   const storeCurrency = cfg.currency;
   const subtotalCents = lines.reduce((s, l) => s + l.unitPriceCents * l.qty, 0);
@@ -827,9 +938,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
         shippingLabel: chosen.label,
         shippingWeightGrams: inAppQuote.shipmentWeightGrams,
         deliveryMethod: chosen.pickup ? 'pickup' : 'shipping',
-        itemsJson: JSON.stringify(
-          lines.map((l) => ({ id: l.product.id, v: l.variantId, q: l.qty, n: l.name, p: l.unitPriceCents, ...(l.stockShared ? { s: 1 } : {}) })),
-        ),
+        itemsJson: compactItemsJson(reservationItems(lines)),
         email: shipTo.email,
         shippingAddress: {
           name: shipTo.name,
@@ -869,6 +978,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
           quantity: l.qty,
           variant: l.variant ? { id: l.variant.public_id, label: l.variant.label } : null,
           extras: l.extras.map((e) => ({ id: e.public_id, label: e.label })),
+          ...(l.note ? { note: l.note } : {}),
           unit_price_cents: l.unitPriceCents,
           line_total_cents: l.unitPriceCents * l.qty,
         })),
@@ -944,9 +1054,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
         }),
       allowPromotionCodes: jsonSettings.discountsEnabled ?? cfg.discounts.enabled,
       automaticTax: jsonSettings.taxEnabled ?? cfg.tax.enabled,
-      orderItemsJson: JSON.stringify(
-        lines.map((l) => ({ id: l.product.id, q: l.qty, n: l.name, p: l.unitPriceCents, v: l.variantId, ...(l.stockShared ? { s: 1 } : {}) })),
-      ),
+      orderItemsJson: compactItemsJson(items),
       metadata: {
         public_id: publicId,
         reservation_id: publicId,
@@ -993,6 +1101,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       quantity: l.qty,
       variant: l.variant ? { id: l.variant.public_id, label: l.variant.label } : null,
       extras: l.extras.map((e) => ({ id: e.public_id, label: e.label })),
+      ...(l.note ? { note: l.note } : {}),
       unit_price_cents: l.unitPriceCents,
       line_total_cents: l.unitPriceCents * l.qty,
     })),

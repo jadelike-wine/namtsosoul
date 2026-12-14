@@ -26,6 +26,31 @@
   padding-block: var(--page-pad-y, 3rem);
 }
 
+/* Full-bleed variant (Layout `fullBleed`). The page's root element paints an
+   edge-to-edge background (the product detail's dark canvas), so the shell
+   drops its measure and padding and becomes a plain column that stretches that
+   element down to the footer even when the content is short. The theme then
+   owns the content column itself — see .page-shell-inner. */
+.page-shell--flush {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  padding-inline: 0;
+  padding-block: 0;
+}
+
+/* The content column inside a full-bleed page: the same measure and padding
+   .page-shell provided, re-created inside the theme's own background element.
+   Theme tokens decide wide-and-dense vs narrow-and-editorial exactly as they
+   do for the shell. */
+.page-shell-inner {
+  width: 100%;
+  max-width: var(--page-max, 72rem);
+  margin-inline: auto;
+  padding-inline: var(--page-pad-x, 1.5rem);
+  padding-block: var(--page-pad-y, 3rem);
+}
+
 @layer base {
   button:not(:disabled),
   [role='button']:not([aria-disabled='true']),

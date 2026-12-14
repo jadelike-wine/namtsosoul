@@ -6,7 +6,9 @@ import { localeFromCookie, shippingOptionLabel } from '../features/i18n/locale';
 const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 const tr = (en: string, cn: string) => zh ? cn : en;
 import { getConfig, formatPrice } from '../config';
-import { readCart, resolveCart } from '../features/cart/cart';
+import { CART_QTY_MAX, firstMissingCustomSize, readCart, parseAddQuantity, resolveCart } from '../features/cart/cart';
+import { readExpressNote } from '../features/cart/expressNote.ts';
+import { MAX_ITEM_NOTE_LENGTH, parseItemNote } from '../features/orders/itemNote.ts';
 import { getProductByPublicId, type Product } from '../features/products/db';
 import { listVariants, getExtrasByPublicIds, type ProductVariant } from '../features/products/variants';
 import { parsePublicId } from '../features/ids/publicId';
@@ -30,10 +32,10 @@ import {
   reserveInventory,
   releaseInventoryReservation,
 } from '../features/orders/reservations';
-import { reservationItems } from '../features/orders/reservationItems.ts';
+import { reservationItems, compactItemsJson } from '../features/orders/reservationItems.ts';
 import { purgeStockProductCache } from '../features/cache/purge';
-import { isCustomSizeVariant } from '../features/products/braceletSize';
 import { parseOrderNote, saveCheckoutNote } from '../features/orders/checkoutNote';
+import { isCustomSizeVariant, parseCustomSizeField } from '../features/products/braceletSize';
 
 const cfg = getConfig();
 const isPost = Astro.request.method === 'POST';
@@ -84,9 +86,13 @@ interface CheckoutLine {
   unitPriceCents: number;
   variantId: number | null;
   stockShared: boolean;
+  /** A validated wrist measurement for a custom-size line. */
+  customSize?: string;
   /** Carried (not just its id) because shipment weight needs the variant's own
    *  weight, which overrides the product's. */
   variant: ProductVariant | null;
+  /** The buyer's note for this line; absent when they left none. */
+  note?: string;
 }
 let lines: CheckoutLine[] = [];
 if (productPublicId) {
@@ -101,23 +107,76 @@ if (productPublicId) {
     const extras = buyNowExtraIds.length
       ? await getExtrasByPublicIds(env.DB, product.id, buyNowExtraIds)
       : [];
+    // The quantity and the item note set on the product page. Absent → 1 and no
+    // note (an older Buy-now link); anything else is validated here exactly as
+    // the cart validates it — this page is the last place before stock is held.
+    const backWith = (message: string) =>
+      Astro.redirect(`/products/${product.slug}?error=${encodeURIComponent(message)}`, 303);
+    const buyNowQty = parseAddQuantity(form?.get('qty') ?? Astro.url.searchParams.get('qty'));
+    if (buyNowQty === null) {
+      return backWith(tr(`Please enter a quantity from 1 to ${CART_QTY_MAX}.`, `请输入 1 到 ${CART_QTY_MAX} 之间的数量。`));
+    }
+    // The note arrives in the POST body (the address → shipping steps re-send it)
+    // or, on the first GET, from the stash /api/checkout left for this request —
+    // never in the URL itself.
+    const buyNowNote = parseItemNote(
+      isPost ? form!.get('item_note') : readExpressNote(Astro.cookies, Astro.url.searchParams.get('n')),
+    );
+    if (buyNowNote === null) {
+      return backWith(tr(`Please keep the note to ${MAX_ITEM_NOTE_LENGTH} characters or fewer.`, `商品备注不能超过 ${MAX_ITEM_NOTE_LENGTH} 个字符。`));
+    }
+    // The wrist measurement, on the first GET from the query or across the
+    // address → shipping steps as a hidden field. A custom-size line cannot be
+    // ordered without one: asking here beats shipping "Customize" with no size.
+    const buyNowSize = isCustomSizeVariant(variant)
+      ? parseCustomSizeField(
+          fld('custom_size') || Astro.url.searchParams.get('size'),
+          fld('custom_size_unit'),
+        )
+      : null;
+    if (isCustomSizeVariant(variant) && !buyNowSize) {
+      return backWith(
+        tr(
+          'Please enter your wrist size (1–100 cm, or the same in inches).',
+          '请填写手围尺寸（1–100 厘米，或等值英寸）。',
+        ),
+      );
+    }
     lines = [
       {
         product,
-        qty: 1,
+        qty: buyNowQty,
         name:
           product.name +
           (variant ? ` — ${variant.label}` : '') +
+          (buyNowSize ? ` (${buyNowSize})` : '') +
           (extras.length ? ` (${extras.map((e) => e.label).join(', ')})` : ''),
         unitPriceCents: lineUnitPriceCents(product.price_cents, variant, extras),
         variantId: variant?.id ?? null,
         stockShared: variant?.stock_shared === 1,
         variant,
+        ...(buyNowSize ? { customSize: buyNowSize } : {}),
+        ...(buyNowNote ? { note: buyNowNote } : {}),
       },
     ];
   }
 } else {
   const { lines: cartLines } = await resolveCart(env.DB, readCart(Astro.cookies));
+  // A cart from before the size field existed can hold a custom-size line with
+  // no measurement. Never sell it as an ordinary item: send the shopper back to
+  // remove that line and re-add it with a size on the product page.
+  const unsized = firstMissingCustomSize(cartLines);
+  if (unsized) {
+    return Astro.redirect(
+      `/cart?error=${encodeURIComponent(
+        tr(
+          `${unsized.product.name} — ${unsized.variant?.label ?? 'custom size'} has no wrist size. Remove that line, then add it again from the product page with your size.`,
+          `${unsized.product.name} — ${unsized.variant?.label ?? '定制尺寸'} 缺少手围尺寸。请删除该商品行，返回商品页填写尺寸后重新添加。`,
+        ),
+      )}`,
+      303,
+    );
+  }
   lines = cartLines.map((l) => ({
     product: l.product,
     qty: l.qty,
@@ -130,6 +189,8 @@ if (productPublicId) {
     variantId: l.variant?.id ?? null,
     stockShared: l.variant?.stock_shared === 1,
     variant: l.variant,
+    ...(l.customSize ? { customSize: l.customSize } : {}),
+    ...(l.note ? { note: l.note } : {}),
   }));
 }
 if (lines.length === 0) return Astro.redirect('/cart', 303);
@@ -160,6 +221,12 @@ const shipment = shipmentWeightFor(lines);
 const carry = productPublicId ?? '';
 const carryVariantId = buyNowVariantId ?? '';
 const carryExtraIds = buyNowExtraIds;
+// A Buy-now line's quantity and item note ride along the address → shipping
+// steps as hidden fields, so the order that is reserved is exactly the one the
+// shopper built on the product page.
+const carryQty = String(lines[0]?.qty ?? 1);
+const carryNote = lines[0]?.note ?? '';
+const carrySize = lines[0]?.customSize ?? '';
 
 const RAIL_LABEL: Record<InAppRail, string> = {
   lightning: tr('Pay with Lightning', '使用闪电网络支付'),
@@ -187,9 +254,9 @@ const DEMO_ADDRESS = {
 };
 const fromExpress = fld('checkout_start') === '1';
 const editingAddress = fld('edit_address') === '1';
-const needsOrderNote = lines.some((l) => isCustomSizeVariant(l.variant));
 const noteValue = fld('order_note');
-const orderNote = parseOrderNote(form?.get('order_note'), needsOrderNote);
+// Order-level note: always optional, and never a stand-in for a wrist size.
+const orderNote = parseOrderNote(form?.get('order_note'));
 const prefill = rail === 'demo' && (!isPost || fromExpress) ? DEMO_ADDRESS : null;
 const addr = {
   email: fld('email') || (prefill?.email ?? ''),
@@ -207,9 +274,9 @@ let options: { label: string; amountCents: number; pickup?: boolean }[] = [];
 const errors: string[] = [];
 
 // Demo submits itself: the sample address on the first GET, no typing.
-const submitted = !editingAddress && ((isPost && !fromExpress) || (rail === 'demo' && (!needsOrderNote || orderNote !== null)));
+const submitted = !editingAddress && (isPost && !fromExpress || rail === 'demo');
 if (submitted) {
-  if (orderNote === null) errors.push(tr('Please enter your custom size in the order note (up to 500 characters).', '请在订单备注中填写定制尺寸（最多 500 字符）。'));
+  if (orderNote === null) errors.push(tr('The order note must be 500 characters or fewer.', '订单备注不能超过 500 个字符。'));
   if (!/.+@.+\..+/.test(addr.email)) errors.push(tr('A valid email is required.', '请输入有效的电子邮箱。'));
   if (!addr.name) errors.push(tr('Name is required.', '请输入姓名。'));
   if (!addr.line1) errors.push(tr('Address is required.', '请输入地址。'));
@@ -290,9 +357,9 @@ if (submitted) {
               postal: addr.postal,
               country: addr.country,
             };
-            const itemsJson = JSON.stringify(
-              lines.map((l) => ({ id: l.product.id, v: l.variantId, q: l.qty, n: l.name, p: l.unitPriceCents, ...(l.stockShared ? { s: 1 } : {}) })),
-            );
+            // The line snapshot kept beside the pending payment — each line with
+            // its note — that settlement reads back for the self-rendered rails.
+            const itemsJson = compactItemsJson(reservedItems);
             try {
               await saveCheckoutNote(env.DB, publicId, orderNote ?? '');
               // OpenNode and Demo reach their adapters with the rate ALREADY chosen,
@@ -422,6 +489,9 @@ const hasErrors = errors.length > 0;
           <input type="hidden" name="method" value={rail} />
           <input type="hidden" name="product_id" value={carry} />
           {carryVariantId && <input type="hidden" name="variant_id" value={carryVariantId} />}
+          {carry && <input type="hidden" name="qty" value={carryQty} />}
+          {carry && carrySize && <input type="hidden" name="custom_size" value={carrySize} />}
+          {carry && carryNote && <input type="hidden" name="item_note" value={carryNote} />}
           <input type="hidden" name="order_note" value={noteValue} />
           {carryExtraIds.map((id) => (
             <input type="hidden" name="extra" value={id} />
@@ -472,9 +542,12 @@ const hasErrors = errors.length > 0;
           <input type="hidden" name="method" value={rail} />
           <input type="hidden" name="product_id" value={carry} />
           {carryVariantId && <input type="hidden" name="variant_id" value={carryVariantId} />}
+          {carry && <input type="hidden" name="qty" value={carryQty} />}
+          {carry && carrySize && <input type="hidden" name="custom_size" value={carrySize} />}
+          {carry && carryNote && <input type="hidden" name="item_note" value={carryNote} />}
           <label class="block text-sm">
-            <span class="mb-1 block font-medium">{tr('Order note', '订单备注')}{needsOrderNote ? tr(' (required for custom size)', '（定制尺寸必填）') : tr(' (optional)', '（选填）')}</span>
-            <textarea name="order_note" rows="3" maxlength="500" required={needsOrderNote} class="w-full rounded-md border border-line px-3 py-2" placeholder={tr('Enter your custom size and unit.', '请填写定制尺寸和单位。')}>{noteValue}</textarea>
+            <span class="mb-1 block font-medium">{tr('Order note', '订单备注')}{tr(' (optional)', '（选填）')}</span>
+            <textarea name="order_note" rows="3" maxlength="500" class="w-full rounded-md border border-line px-3 py-2" placeholder={tr('Optional — instructions for the whole order. A wrist size goes on the product page, not here.', '选填 — 针对整个订单的说明。手围尺寸请在商品页填写，不要写在这里。')}>{noteValue}</textarea>
           </label>
           {carryExtraIds.map((id) => (
             <input type="hidden" name="extra" value={id} />

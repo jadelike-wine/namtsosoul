@@ -25,7 +25,7 @@ const shipping = pending.shipping_cents
   : null;
 
 // Parse the cart snapshot for a line summary (same shape checkout stored).
-type Snap = { id: number; q: number; n: string; p: number };
+type Snap = { id: number; q: number; n: string; p: number; nt?: string };
 let items: Snap[] = [];
 try {
   items = pending.items ? (JSON.parse(pending.items) as Snap[]) : [];
@@ -63,9 +63,17 @@ try {
   <div class="mb-6 rounded-lg border border-line bg-surface p-4">
     <ul class="divide-y divide-line text-sm">
       {items.map((it) => (
-        <li class="flex items-center justify-between gap-3 py-2">
-          <span class="min-w-0 truncate">
-            {it.n} <span class="text-faint">× {it.q}</span>
+        <li class="flex items-start justify-between gap-3 py-2">
+          {/* The line's own note, so the buyer can check it before paying. */}
+          <span class="min-w-0">
+            <span class="block truncate">
+              {it.n} <span class="text-faint">× {it.q}</span>
+            </span>
+            {it.nt && (
+              <span class="block text-xs whitespace-pre-wrap break-words text-muted">
+                <span class="uppercase tracking-widest">{storeChinese ? '商品备注：' : 'Item note:'}</span> {it.nt}
+              </span>
+            )}
           </span>
           <span class="shrink-0 tabular-nums">{formatPrice(it.p * it.q, pending.currency)}</span>
         </li>

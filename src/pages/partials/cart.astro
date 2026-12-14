@@ -54,9 +54,23 @@ const count = cartCount(cart);
                     {[l.variant?.label, l.customSize, ...l.extras.map((e) => e.label)].filter(Boolean).join(' · ')}
                   </span>
                 )}
+                {/* This line's own note, exactly as the shopper wrote it (plain
+                    text, newlines kept) — so they can check it before paying. */}
+                {l.note && (
+                  <p class="mt-1 text-xs whitespace-pre-wrap break-words text-muted">
+                    <span class="uppercase tracking-widest">{storeChinese ? '备注：' : 'Note:'}</span> {l.note}
+                  </p>
+                )}
                 <span class="mt-1 text-xs tabular-nums text-muted">
                   {formatPrice(l.unitPriceCents)}
                 </span>
+                {l.customSizeMissing && (
+                  <p class="mt-1 text-xs font-medium text-red-600">
+                    {storeChinese
+                      ? '缺少手围尺寸：请删除此行，返回商品页填写尺寸后重新添加。'
+                      : 'Missing wrist size: remove this line, then add it again from the product page with your size.'}
+                  </p>
+                )}
                 <div class="mt-auto flex items-center gap-4 pt-2">
                   <form method="POST" action="/api/cart" class="flex items-center gap-2">
                     <input type="hidden" name="_action" value="update" />
