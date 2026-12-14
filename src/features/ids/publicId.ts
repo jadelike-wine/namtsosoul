@@ -65,50 +65,6 @@ export function publicIdToken(publicId: string, kind: PublicIdKind): string | nu
   return parsed ? parsed.slice(PUBLIC_ID_PREFIXES[kind].length + 1) : null;
 }
 
-/**
- * Legacy order/refund public-ID shapes that predate prefixes and are preserved
- * indefinitely: 32-char lowercase hex (migration 0005 backfill) and UUIDv4
- * (crypto.randomUUID creation paths).
- */
-const LEGACY_HEX32_RE = /^[0-9a-f]{32}$/;
-const LEGACY_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-export function isLegacyPublicId(value: unknown): value is string {
-  if (typeof value !== 'string') return false;
-  const v = value.trim().toLowerCase();
-  return LEGACY_HEX32_RE.test(v) || LEGACY_UUID_RE.test(v);
-}
-
-/** Accepts the new prefixed form or a preserved legacy shape (orders/refunds). */
-export function parseOrderOrLegacyPublicId(value: unknown, kind: 'order' | 'refund'): string | null {
-  const prefixed = parsePublicId(value, kind);
-  if (prefixed) return prefixed;
-  if (isLegacyPublicId(value)) return (value as string).trim().toLowerCase();
-  return null;
-}
-
-/** Rendered width of a current-format ID: prefix + separator + token. */
-export function publicIdDisplayLength(kind: PublicIdKind): number {
-  return PUBLIC_ID_PREFIXES[kind].length + 1 + PUBLIC_ID_TOKEN_LENGTH;
-}
-
-/**
- * Fit a public ID into the width a current-format one occupies.
- *
- * Current IDs are already exactly that long and pass through untouched. The
- * preserved legacy shapes (32-char hex, 36-char UUID) are more than twice as
- * wide and would otherwise stretch a column that is uniform for every order
- * placed since. The ellipsis is counted INSIDE the budget, so truncated and
- * full IDs still align in a monospace column.
- *
- * Display only — the full value remains the identifier for links and lookups.
- */
-export function truncatePublicId(value: string, kind: PublicIdKind): string {
-  const width = publicIdDisplayLength(kind);
-  if (value.length <= width) return value;
-  return `${value.slice(0, width - 1)}\u2026`;
-}
-
 /** True when an insert failed on a public_id unique index (retry with a fresh ID). */
 export function isPublicIdConflict(err: unknown): boolean {
   return err instanceof Error && /UNIQUE/i.test(err.message) && /public_id|access_token/i.test(err.message);

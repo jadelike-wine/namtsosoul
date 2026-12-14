@@ -33,7 +33,6 @@ import {
 import { listRefunds, type Refund } from '../../src/features/refunds/db';
 import {
   parsePublicId,
-  parseOrderOrLegacyPublicId,
   publicIdToken,
 } from '../../src/features/ids/publicId';
 import type { D1Database } from '@cloudflare/workers-types';
@@ -87,6 +86,10 @@ function productDto(p: Product) {
     stock: p.stock,
     active: p.active === 1,
     variant_label: p.variant_label,
+    short_description: p.short_description,
+    tags: p.tags,
+    specs_json: p.specs_json,
+    design_story: p.design_story,
     weight_grams: p.weight_grams,
     requires_shipping: p.requires_shipping === 1,
     created_at: p.created_at,
@@ -98,11 +101,10 @@ function adminProductDto(p: AdminProduct) {
 }
 
 /**
- * The displayed order reference: the token portion of `ord_<token>`. Legacy
- * orders (pre-prefix hex32/UUID public IDs) show the public ID itself.
+ * The displayed order reference: the token portion of `ord_<token>`.
  */
 function orderReference(publicId: string): string {
-  return publicIdToken(publicId, 'order') ?? publicId;
+  return publicIdToken(publicId, 'order') ?? '';
 }
 
 function orderDto(o: Order) {
@@ -146,7 +148,7 @@ function orderItemDto(i: OrderItem) {
 
 function refundDto(r: Refund) {
   return {
-    id: r.public_id, // preserved legacy UUID or rfnd_… — never the row ID
+    id: r.public_id, // rfnd_… — never the row ID
     amount_cents: r.amount_cents,
     status: r.status,
     kind: r.kind,
@@ -173,7 +175,7 @@ async function resolveProduct(db: D1Database, id: string): Promise<Product | nul
 const NUMERIC_PRODUCT_ERROR =
   'Numeric row IDs are not accepted. Pass the prod_… public ID (or the slug).';
 const NUMERIC_ORDER_ERROR =
-  'Numeric row IDs are not accepted. Pass the ord_… public ID (or a legacy order public ID).';
+  'Numeric row IDs are not accepted. Pass the ord_… public ID.';
 
 /**
  * minshop MCP server — lets an assistant operate the store (read orders/products,
@@ -347,8 +349,8 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
       'list_orders',
       {
         description:
-          'List orders, newest first, one page at a time. Each order id is its ord_… public ID ' +
-          '(or a preserved legacy public ID); reference is the customer-facing order reference.',
+          'List orders, newest first, one page at a time. Each order id is its ord_… public ID; ' +
+          'reference is the customer-facing order reference.',
         inputSchema: {
           limit: z.number().int().min(1).max(200).default(50),
           offset: z.number().int().nonnegative().default(0),
@@ -367,17 +369,17 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
       'get_order',
       {
         description:
-          'Get an order plus its line items and refund history, by its ord_… public ID (legacy ' +
-          'public IDs are also accepted). Refunds are read-only: order.provider_refunded_cents ' +
+          'Get an order plus its line items and refund history, by its ord_… public ID. ' +
+          'Refunds are read-only: order.provider_refunded_cents ' +
           'is the total the payment provider confirmed and order.external_refunded_cents is ' +
           'what was recorded by hand; order.refunded_cents is their sum, capped at the order ' +
           'total. Each refund amount_cents is a delta, not a running total, and is negative ' +
           'for a correction.',
-        inputSchema: { id: z.string().min(1).describe('ord_… public ID (or legacy public ID)') },
+        inputSchema: { id: z.string().min(1).describe('ord_… public ID') },
       },
       async ({ id }) => {
         if (/^\d+$/.test(id.trim())) return result(NUMERIC_ORDER_ERROR);
-        const publicId = parseOrderOrLegacyPublicId(id, 'order');
+        const publicId = parsePublicId(id.trim(), 'order');
         if (!publicId) return result(`Invalid order id ${id} — expected an ord_… public ID.`);
         const order = await getOrderByPublicId(db, publicId);
         if (!order) return result(`No order with id ${id}.`);
@@ -410,22 +412,31 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
       {
         description:
           'Create a product. price_cents is integer cents; slug is auto-generated from the ' +
-          'name. Returns the new prod_… public ID and slug.',
+          'name. Optional content fields: short_description (plain intro), tags (label list), ' +
+          'specs ({name, value} rows), design_story (Markdown). Returns the new prod_… ID and slug.',
         inputSchema: {
           name: z.string().min(1),
           price_cents: z.number().int().nonnegative(),
           description: z.string().optional(),
+          short_description: z.string().max(300).optional(),
+          tags: z.array(z.string().max(60)).max(24).optional(),
+          specs: z.array(z.object({ name: z.string().max(60), value: z.string().max(300) })).max(20).optional(),
+          design_story: z.string().optional(),
           stock: z.number().int().nonnegative().default(0),
           currency: z.string().default('usd'),
           active: z.boolean().default(true),
         },
       },
-      async ({ name, price_cents, description, stock, currency, active }) => {
+      async ({ name, price_cents, description, short_description, tags, specs, design_story, stock, currency, active }) => {
         const slug = await uniqueSlug(db, slugify(name));
         const input: ProductInput = {
           name,
           slug,
           description: description ?? null,
+          short_description: short_description?.trim() || null,
+          tags: tags && tags.length > 0 ? tags.map((t) => t.trim()).filter(Boolean).join(', ') : null,
+          specs_json: specs && specs.length > 0 ? JSON.stringify(specs) : null,
+          design_story: design_story?.trim() || null,
           price_cents,
           currency,
           image_key: null,
@@ -454,12 +465,16 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
           name: z.string().min(1).optional(),
           price_cents: z.number().int().nonnegative().optional(),
           description: z.string().nullable().optional(),
+          short_description: z.string().max(300).nullable().optional(),
+          tags: z.array(z.string().max(60)).max(24).nullable().optional(),
+          specs: z.array(z.object({ name: z.string().max(60), value: z.string().max(300) })).max(20).nullable().optional(),
+          design_story: z.string().nullable().optional(),
           stock: z.number().int().nonnegative().optional(),
           currency: z.string().optional(),
           active: z.boolean().optional(),
         },
       },
-      async ({ id, name, price_cents, description, stock, currency, active }) => {
+      async ({ id, name, price_cents, description, short_description, tags, specs, design_story, stock, currency, active }) => {
         const cur = await resolveProduct(db, id);
         if (cur === 'numeric') return result(NUMERIC_PRODUCT_ERROR);
         if (!cur) return result(`No product with id ${id}.`);
@@ -467,6 +482,12 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
           name: name ?? cur.name,
           slug: cur.slug,
           description: description !== undefined ? description : cur.description,
+          short_description: short_description !== undefined ? (short_description?.trim() || null) : cur.short_description,
+          tags: tags !== undefined
+            ? (tags === null || tags.length === 0 ? null : tags.map((t) => t.trim()).filter(Boolean).join(", "))
+            : cur.tags,
+          specs_json: specs !== undefined ? (specs && specs.length > 0 ? JSON.stringify(specs) : null) : cur.specs_json,
+          design_story: design_story !== undefined ? (design_story?.trim() || null) : cur.design_story,
           price_cents: price_cents ?? cur.price_cents,
           currency: currency ?? cur.currency,
           image_key: cur.image_key,
@@ -486,17 +507,17 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
       'fulfill_order',
       {
         description:
-          'Mark an order fulfilled (shipped) by its ord_… public ID (legacy public IDs are ' +
-          'also accepted), with optional carrier + tracking number.',
+          'Mark an order fulfilled (shipped) by its ord_… public ID, with optional carrier + ' +
+          'tracking number.',
         inputSchema: {
-          id: z.string().min(1).describe('ord_… public ID (or legacy public ID)'),
+          id: z.string().min(1).describe('ord_… public ID'),
           carrier: z.string().optional(),
           tracking_number: z.string().optional(),
         },
       },
       async ({ id, carrier, tracking_number }) => {
         if (/^\d+$/.test(id.trim())) return result(NUMERIC_ORDER_ERROR);
-        const publicId = parseOrderOrLegacyPublicId(id, 'order');
+        const publicId = parsePublicId(id.trim(), 'order');
         if (!publicId) return result(`Invalid order id ${id} — expected an ord_… public ID.`);
         const order = await getOrderByPublicId(db, publicId);
         if (!order) return result(`No order with id ${id}.`);

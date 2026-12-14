@@ -10,7 +10,6 @@ import {
   listOrders,
   getOrder,
   getOrderByPublicId,
-  findOrderPublicIdByReference,
   listUnresolvedInventoryExceptions,
 } from '../../../features/orders/db';
 import { orderByClause } from '../../../features/orders/sort';
@@ -27,16 +26,10 @@ import {
   ORDER_METHOD_OPTIONS,
 } from '../../../features/orders/filter';
 import { listUnmatchedRefundEvents } from '../../../features/refunds/db';
-import {
-  parseOrderOrLegacyPublicId,
-  parsePublicId,
-  truncatePublicId,
-  PUBLIC_ID_TOKEN_LENGTH,
-} from '../../../features/ids/publicId';
+import { parsePublicId, PUBLIC_ID_TOKEN_LENGTH } from '../../../features/ids/publicId';
 
-// Order lookup: a bare 10-char token, a full ord_<token> (or preserved legacy
-// public ID), or a legacy calculated number via order_reference_aliases. The
-// forms are checked in that order, and a hit redirects straight to the order.
+// Order lookup: a bare 10-char token or the full ord_<token> public ID. A hit
+// redirects straight to the order.
 const rawQuery = Astro.url.searchParams.get('q');
 let lookupError: string | null = null;
 if (rawQuery !== null) {
@@ -47,9 +40,8 @@ if (rawQuery !== null) {
       'order',
     );
     const candidates = [
-      parseOrderOrLegacyPublicId(query, 'order'),
+      parsePublicId(query, 'order'),
       query.length === PUBLIC_ID_TOKEN_LENGTH ? bareToken : null,
-      await findOrderPublicIdByReference(env.DB, query),
     ].filter((c): c is string => c !== null);
     for (const candidate of candidates) {
       const found = await getOrderByPublicId(env.DB, candidate);
@@ -81,7 +73,6 @@ const orders = await listOrders(
 // filtered list doesn't silently drop back to everything.
 const hrefFor = (p: number) =>
   queryHref('/admin/orders', { ...filterQuery, sort, dir, page: p > 1 ? p : undefined });
-const onCfg = getConfig().orderNumber;
 const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
 
 // Column header → sort by it, toggling direction (default desc on a new column).
@@ -119,7 +110,7 @@ const listError = Astro.url.searchParams.get('error');
           {inventoryExceptions.map((entry) => (
             <li>
               <a class="font-medium underline" href={`/admin/orders/${entry.order_public_id}`}>
-                Order #{orderReference(entry.order_public_id, entry.order_id, onCfg)}
+                Order #{orderReference(entry.order_public_id)}
               </a>{' '}
               — {entry.shortfall_qty} unit{entry.shortfall_qty === 1 ? '' : 's'} oversold
             </li>
@@ -166,11 +157,7 @@ const listError = Astro.url.searchParams.get('error');
                       href={`/admin/orders/${conflictOrders.get(e.order_id)!.public_id}`}
                       class="underline"
                     >
-                      order #{orderReference(
-                        conflictOrders.get(e.order_id)!.public_id,
-                        e.order_id,
-                        onCfg,
-                      )}
+                      order #{orderReference(conflictOrders.get(e.order_id)!.public_id)}
                     </a>
                     {e.last_error ? ` — ${e.last_error.replace(/_/g, ' ')}` : ''}
                   </span>
@@ -209,9 +196,8 @@ const listError = Astro.url.searchParams.get('error');
   <div class="mb-8 flex flex-wrap items-center justify-between gap-4">
     <h1 class="font-serif text-3xl tracking-tight">{adminChinese ? '订单' : 'Orders'}</h1>
     <div class="flex flex-wrap items-center gap-3">
-      {/* Lookup accepts the customer reference in any form it was communicated:
-          the bare 10-char token, the full ord_ ID, or a legacy calculated
-          number preserved in order_reference_aliases. */}
+      {/* Lookup accepts the customer reference in either form it is
+          communicated: the bare 10-char token or the full ord_ ID. */}
       <form method="GET" action="/admin/orders" class="flex items-center gap-2">
         <input
           type="search"
@@ -322,16 +308,12 @@ const listError = Astro.url.searchParams.get('error');
               </a>
             </td>
             <td data-label={adminChinese ? '公开 ID' : 'Public ID'} class="py-3 pr-4 font-mono text-xs">
-              {/* Shortened to the width of a current-format ID. Legacy hex/UUID
-                  IDs are more than twice as long and would otherwise stretch
-                  the column for every row. The link and the title keep the full
-                  value, so it stays copyable. */}
               <a
                 href={`/admin/orders/${o.public_id}`}
                 title={o.public_id ?? undefined}
                 class="text-accent hover:underline"
               >
-                {o.public_id ? truncatePublicId(o.public_id, 'order') : ''}
+                {o.public_id ?? ''}
               </a>
             </td>
             <td data-label={adminChinese ? '邮箱' : 'Email'} class="py-3 pr-4">

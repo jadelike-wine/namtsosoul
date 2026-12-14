@@ -5,8 +5,6 @@ import {
   generatePublicId,
   parsePublicId,
   publicIdToken,
-  isLegacyPublicId,
-  parseOrderOrLegacyPublicId,
   type PublicIdKind,
 } from './publicId';
 
@@ -62,24 +60,5 @@ describe('publicIdToken', () => {
   it('strips the validated prefix for the customer reference', () => {
     expect(publicIdToken('ord_h5tm8qp3vn', 'order')).toBe('h5tm8qp3vn');
     expect(publicIdToken('prod_h5tm8qp3vn', 'order')).toBeNull();
-  });
-});
-
-describe('legacy shapes', () => {
-  const hex32 = 'a'.repeat(32);
-  const uuid = '123e4567-e89b-42d3-a456-426614174000';
-
-  it('recognizes hex32 and uuid, rejects everything else', () => {
-    expect(isLegacyPublicId(hex32)).toBe(true);
-    expect(isLegacyPublicId(uuid)).toBe(true);
-    expect(isLegacyPublicId('ord_h5tm8qp3vn')).toBe(false);
-    expect(isLegacyPublicId('42')).toBe(false);
-  });
-
-  it('parseOrderOrLegacyPublicId accepts both shapes for orders', () => {
-    expect(parseOrderOrLegacyPublicId('ord_h5tm8qp3vn', 'order')).toBe('ord_h5tm8qp3vn');
-    expect(parseOrderOrLegacyPublicId(hex32, 'order')).toBe(hex32);
-    expect(parseOrderOrLegacyPublicId(uuid, 'refund')).toBe(uuid);
-    expect(parseOrderOrLegacyPublicId('42', 'order')).toBeNull();
   });
 });

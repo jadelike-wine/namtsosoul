@@ -10,6 +10,10 @@ const product: Product = {
   name: 'Canvas Tote Bag',
   slug: 'canvas-tote-bag',
   description: null,
+  short_description: null,
+  tags: null,
+  specs_json: null,
+  design_story: null,
   price_cents: 2400,
   currency: 'usd',
   image_key: null,
@@ -54,13 +58,13 @@ describe('findLeaks', () => {
     expect(findLeaks({ id: 'prod_k7m2qx8vn6' })).toEqual([]);
   });
 
-  it('enforces the right prefix for typed id keys, allowing legacy order/refund shapes', () => {
+  it('enforces the right prefix for typed id keys', () => {
     expect(findLeaks({ product_id: 'var_n9fx2km7qc' })).toHaveLength(1);
     expect(findLeaks({ product_id: 'prod_k7m2qx8vn6' })).toEqual([]);
     expect(findLeaks({ item_public_id: 'prod_k7m2qx8vn6' })).toHaveLength(1);
     expect(findLeaks({ item_public_id: 'itm_k7m2qx8vn6' })).toEqual([]);
-    expect(findLeaks({ order_id: 'a'.repeat(32) })).toEqual([]);
-    expect(findLeaks({ refund_id: '123e4567-e89b-42d3-a456-426614174000' })).toEqual([]);
+    expect(findLeaks({ order_id: 'ord_k7m2qx8vn6' })).toEqual([]);
+    expect(findLeaks({ refund_id: 'rfnd_k7m2qx8vn' })).toEqual([]);
     expect(findLeaks({ order_id: 'prod_k7m2qx8vn6' })).toHaveLength(1);
   });
 

@@ -8,7 +8,6 @@ import Layout from '../../layouts/Layout.astro';
 import { getConfig } from '../../config';
 import { getPendingByPublicId } from '../../features/payments/lightning/pending';
 import { getOrderByPublicId } from '../../features/orders/db';
-import { isLegacyPublicId } from '../../features/ids/publicId.ts';
 import { isAccessToken } from '../../features/ids/token.ts';
 import { resolveAccessToken } from '../../features/orders/guestAccess.ts';
 import DemoCheckout from '../../features/payments/checkout/DemoCheckout.astro';
@@ -19,18 +18,15 @@ import {
 } from '../../features/payments/checkout/settle';
 
 // Single "complete your payment" entry point for the self-rendered rails. The
-// URL carries the guest access token for new checkouts (resolved through the
-// registry) or a legacy public id for pre-cutover ones — a bare ord_ public ID
-// never grants access. The method is read from the stored pending payment (its
-// `backend`), so there's one URL and one source of truth. Hosted providers
-// (Stripe/OpenNode) never reach here; they hand off to their own pages.
+// URL carries the guest access token (resolved through the registry); a bare
+// ord_ public ID never grants access. The method is read from the stored pending
+// payment (its `backend`), so there's one URL and one source of truth. Hosted
+// providers (Stripe/OpenNode) never reach here; they hand off to their own pages.
 const guestParam = Astro.params.publicId;
 let orderPublicId: string | null = null;
 if (guestParam && isAccessToken(guestParam)) {
   const access = await resolveAccessToken(env.DB, guestParam);
   orderPublicId = access?.order_public_id ?? null;
-} else if (guestParam && isLegacyPublicId(guestParam)) {
-  orderPublicId = guestParam;
 }
 if (!orderPublicId) return new Response(storeChinese ? '未找到' : 'Not found', { status: 404 });
 
@@ -76,7 +72,7 @@ if (isDemo && Astro.request.method === 'POST' && !payExpired) {
     Astro.locals.settings,
     waitUntil,
   );
-  // Settled → the order page, addressed by the SAME guest param (token or legacy).
+  // Settled → the order page, addressed by the SAME guest access token.
   if (result.settled) return Astro.redirect(`/order/${guestParam}`, 303);
   declined = result.declined ?? null;
 }

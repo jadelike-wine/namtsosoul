@@ -4,28 +4,24 @@ const storeChinese = storeLocaleFromCookie(Astro.cookies.get('locale')?.value) =
 
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
-import { formatPrice, getConfig } from '../../config';
+import { formatPrice } from '../../config';
 import { getOrderByPublicId, listOrderItems } from '../../features/orders/db';
 import { getCheckoutNote } from '../../features/orders/checkoutNote';
-import { orderNumber } from '../../features/orders/number';
+import { orderReference } from '../../features/orders/number';
 import { carrierName, trackingUrl } from '../../features/orders/tracking';
-import { isLegacyPublicId, publicIdToken } from '../../features/ids/publicId.ts';
 import { isAccessToken } from '../../features/ids/token.ts';
 import { resolveAccessToken } from '../../features/orders/guestAccess.ts';
 import { clearCart } from '../../features/cart/cart';
 import { catalogPath } from '../../features/settings/home';
 
-// Guest access: new orders are addressed ONLY by their otk_ access token
-// (resolved through the registry); legacy orders keep their pre-cutover
-// public-id links. A bare ord_ public ID never grants access — same not-found
-// as an unknown token.
+// Guest access: orders are addressed ONLY by their otk_ access token (resolved
+// through the registry). A bare ord_ public ID never grants access — same
+// not-found as an unknown token.
 const { token } = Astro.params;
 let order = null;
 if (token && isAccessToken(token)) {
   const access = await resolveAccessToken(env.DB, token);
   order = access ? await getOrderByPublicId(env.DB, access.order_public_id) : null;
-} else if (token && isLegacyPublicId(token)) {
-  order = await getOrderByPublicId(env.DB, token);
 } else if (token) {
   return new Response(storeChinese ? '未找到' : 'Not found', { status: 404 });
 }
@@ -42,13 +38,10 @@ if (order) clearCart(Astro.cookies);
 const items = order ? await listOrderItems(env.DB, order.id) : [];
 const orderNote = order ? await getCheckoutNote(env.DB, order.public_id) : null;
 
-// Customer reference: the ord_ token portion for new orders; legacy orders keep
-// showing their previously communicated calculated number.
-const orderRef = order
-  ? (publicIdToken(order.public_id ?? '', 'order') ?? String(orderNumber(order.id, getConfig().orderNumber)))
-  : null;
+// Customer reference: the token portion of the order's ord_ public ID.
+const orderRef = order ? orderReference(order.public_id) : null;
 
-// Human label for the rail the order was paid on (NULL = legacy, hidden).
+// Human label for the rail the order was paid on (NULL = unknown, hidden).
 const PAYMENT_LABELS: Record<string, string> = {
   stripe: storeChinese ? '银行卡' : 'Card',
   lightning: storeChinese ? '闪电网络' : 'Lightning',
@@ -100,7 +93,17 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
             <tbody>
               {items.map((it) => (
                 <tr class="border-t border-line">
-                  <td class="px-4 py-2">{it.name}</td>
+                  {/* A line's own note sits under that line; the order-level note
+                      (if any) has its own section below, so the two can never be
+                      read as one. */}
+                  <td class="px-4 py-2">
+                    {it.name}
+                    {it.note && (
+                      <span class="mt-1 block text-xs whitespace-pre-wrap break-words text-muted">
+                        {storeChinese ? '商品备注：' : 'Item note:'} {it.note}
+                      </span>
+                    )}
+                  </td>
                   <td class="px-4 py-2">{it.quantity}</td>
                   <td class="px-4 py-2">
                     {formatPrice(it.price_cents * it.quantity, order.currency)}

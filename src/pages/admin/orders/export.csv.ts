@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { listOrders } from '../../../features/orders/db';
 import { parseOrderFilters, orderFilterClause } from '../../../features/orders/filter';
-import { getConfig, toMajorUnits, currencyDecimals } from '../../../config';
+import { toMajorUnits, currencyDecimals } from '../../../config';
 import { orderReference } from '../../../features/orders/number';
 
 export const prerender = false;
@@ -22,7 +22,6 @@ export const GET: APIRoute = async ({ url }) => {
   // exactly the rows the merchant was looking at.
   const filter = orderFilterClause(parseOrderFilters(url.searchParams));
   const orders = await listOrders(env.DB, 100_000, 'created_at DESC', 0, filter);
-  const onCfg = getConfig().orderNumber;
 
   const header = [
     'Order', 'Date', 'Email', 'Status', 'Fulfillment',
@@ -35,7 +34,7 @@ export const GET: APIRoute = async ({ url }) => {
     'Carrier', 'Tracking',
   ];
   const rows = orders.map((o) => [
-    orderReference(o.public_id, o.id, onCfg),
+    orderReference(o.public_id),
     o.created_at,
     o.email ?? '',
     o.status,

@@ -48,8 +48,7 @@ export type RefundKind =
   | 'provider_sync'
   | 'manual_external'
   | 'manual_reversal'
-  | 'demo'
-  | 'legacy';
+  | 'demo';
 
 export type RefundStatus = 'pending' | 'succeeded' | 'failed' | 'canceled';
 
@@ -506,7 +505,7 @@ export function reversedRefundIds(history: Refund[]): Set<number> {
   );
 }
 
-/** Refund by its public ID — rfnd_ or a preserved legacy UUID (boundary resolution). */
+/** Refund by its public ID (rfnd_). */
 export async function getRefundByPublicId(
   db: D1Database,
   publicId: string,

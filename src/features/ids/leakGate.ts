@@ -1,4 +1,4 @@
-import { PUBLIC_ID_PREFIXES, isLegacyPublicId, type PublicIdKind } from './publicId';
+import { PUBLIC_ID_PREFIXES, type PublicIdKind } from './publicId';
 
 /**
  * Leak gate — recursive inspection of boundary payloads (public JSON, MCP
@@ -23,7 +23,7 @@ export interface Leak {
 
 const PREFIXES = new Set(Object.values(PUBLIC_ID_PREFIXES));
 
-/** Keys whose value must be a public ID of a specific kind (or legacy shape). */
+/** Keys whose value must be a public ID of a specific kind. */
 const KEY_KINDS: Record<string, PublicIdKind> = {
   item_public_id: 'orderItem',
   product_id: 'product',
@@ -63,10 +63,7 @@ export function findLeaks(value: unknown, path = '$'): Leak[] {
       }
       const wantKind = key ? KEY_KINDS[key] : undefined;
       if (wantKind && v !== '' && !v.startsWith(`${PUBLIC_ID_PREFIXES[wantKind]}_`)) {
-        const legacyOk = (wantKind === 'order' || wantKind === 'refund') && isLegacyPublicId(v);
-        if (!legacyOk) {
-          leaks.push({ path: p, value: v, reason: `expected a ${PUBLIC_ID_PREFIXES[wantKind]}_ public ID` });
-        }
+        leaks.push({ path: p, value: v, reason: `expected a ${PUBLIC_ID_PREFIXES[wantKind]}_ public ID` });
       }
       return;
     }

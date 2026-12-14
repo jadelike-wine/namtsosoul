@@ -49,18 +49,17 @@ import { getStoreSettings } from '../../../../features/settings/db';
 import { shouldSendCustomerOrderEmail } from '../../../../features/email/orderPolicy';
 import { getPaymentProvider, type PaymentMethod } from '../../../../features/payments';
 import { formatPrice } from '../../../../config';
-import { parseOrderOrLegacyPublicId, parsePublicId } from '../../../../features/ids/publicId';
+import { parsePublicId } from '../../../../features/ids/publicId';
 import { localeFromCookie, localized, shippingError } from '../../../../features/i18n/locale';
 
 export const prerender = false;
 
 // POST /api/admin/orders/:id — fulfill, unfulfill, refund, or reissue the guest
-// link. :id is the order public ID (ord_ or a preserved legacy shape); numeric
-// row ids are not accepted.
+// link. :id is the order public ID (ord_); numeric row ids are not accepted.
 export const POST: APIRoute = async ({ request, params, redirect, cookies }) => {
-  const publicId = parseOrderOrLegacyPublicId(params.id, 'order');
+  const publicId = parsePublicId(params.id, 'order');
   const existing = publicId ? await getOrderByPublicId(env.DB, publicId) : null;
-  if (!existing) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Not found', '未找到'), { status: 404 });
+  if (!publicId || !existing) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Not found', '未找到'), { status: 404 });
   const id = existing.id;
   // Every outcome below is flashed back to the merchant through the redirect, so
   // it is composed here rather than in a template — pick the language now.
@@ -124,16 +123,6 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
         ),
       );
     }
-    if (!existing.public_id?.startsWith('ord_')) {
-      // A legacy order's guest link IS its preserved public ID — there is no
-      // registry token to rotate.
-      return fail(
-        tr(
-          'This order predates revocable guest links and cannot be reissued.',
-          '该订单早于可撤销的访客链接机制，无法重新签发。',
-        ),
-      );
-    }
     // Rotation kills every old link the instant it lands, so refuse up front
     // when no email provider could deliver the replacement — otherwise the
     // customer would lose access with nothing on the way.
@@ -148,7 +137,7 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
     // Atomic: rotates the token AND queues the versioned
     // guest-link-reissue:<generation> notification in one D1 batch; refuses
     // unsettled checkouts (and unknown registry rows).
-    const reissued = await reissueGuestAccess(env.DB, existing.public_id);
+    const reissued = await reissueGuestAccess(env.DB, publicId);
     if (!reissued) {
       return fail(
         tr('Only settled orders with a guest link can be reissued.', '只有已有访客链接的已结算订单才能重新签发。'),
@@ -194,9 +183,8 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
     }
 
     try {
-      // NULL predates payment_method and was always Stripe. Falling through to
-      // the store's CURRENT default would send a legacy card refund at whatever
-      // rail happens to be configured now.
+      // NULL is unknown; treat it as Stripe rather than falling through to the
+      // store's CURRENT default and refunding on whatever rail is configured now.
       const provider = await getPaymentProvider(
         (order.payment_method ?? 'stripe') as PaymentMethod,
       );
@@ -324,10 +312,10 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
   }
 
   // Correct a mistaken manual entry. Moves no money. The form submits the
-  // refund's public ID (rfnd_ or a preserved legacy UUID); resolution happens
-  // here at the boundary and the ledger write stays integer.
+  // refund's public ID (rfnd_); resolution happens here at the boundary and the
+  // ledger write stays integer.
   if (action === 'void_refund') {
-    const refundPublicId = parseOrderOrLegacyPublicId(form.get('refund_id'), 'refund');
+    const refundPublicId = parsePublicId(form.get('refund_id'), 'refund');
     const target = refundPublicId ? await getRefundByPublicId(env.DB, refundPublicId) : null;
     if (!target || target.order_id !== id) return fail(tr('Invalid refund.', '无效的退款。'));
     const result = await voidRecordedRefund(env.DB, {

@@ -27,7 +27,6 @@ const { page, offset, totalPages } = paginate(
 const orders = await getCustomerOrders(env.DB, email, PAGE_SIZE, offset);
 const base = `/admin/customers/${encodeURIComponent(email)}`;
 const hrefFor = (p: number) => queryHref(base, { page: p > 1 ? p : undefined });
-const onCfg = getConfig().orderNumber;
 const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
 ---
 
@@ -61,7 +60,7 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
                 href={`/admin/orders/${o.public_id}`}
                 class="text-accent tabular-nums hover:underline"
               >
-                #{orderReference(o.public_id, o.id, onCfg)}
+                #{orderReference(o.public_id)}
               </a>
             </td>
             <td data-label={adminChinese ? '总计' : 'Total'} class="py-3 pr-4 tabular-nums">{formatPrice(o.amount_total_cents, o.currency)}</td>

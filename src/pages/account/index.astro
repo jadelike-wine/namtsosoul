@@ -34,7 +34,6 @@ const orderLinks = new Map(
   ),
 );
 const hrefFor = (p: number) => queryHref('/account', { page: p > 1 ? p : undefined });
-const orderCfg = getConfig().orderNumber;
 const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
 // The catalog is at / until the home page is pointed elsewhere.
 const shopHref = catalogPath(Astro.locals.settings?.homePage);
@@ -63,11 +62,11 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
               <div>
                 {orderLinks.get(o.id) ? (
                   <a href={orderLinks.get(o.id)} class="font-medium text-ink hover:text-accent">
-                    {storeChinese ? '订单号' : 'Order #'}{orderReference(o.public_id, o.id, orderCfg)}
+                    {storeChinese ? '订单号' : 'Order #'}{orderReference(o.public_id)}
                   </a>
                 ) : (
                   <span class="font-medium text-ink">
-                    {storeChinese ? '订单号' : 'Order #'}{orderReference(o.public_id, o.id, orderCfg)}
+                    {storeChinese ? '订单号' : 'Order #'}{orderReference(o.public_id)}
                   </span>
                 )}
                 <div class="text-xs text-faint">{formatDate(o.created_at, undefined, timeZone)}</div>
