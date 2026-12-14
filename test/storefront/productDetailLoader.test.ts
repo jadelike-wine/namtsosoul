@@ -18,6 +18,10 @@ const rows = {
     name: 'Sample Tee',
     slug: 'sample-tee',
     description: 'A shirt.',
+    short_description: null as string | null,
+    tags: null as string | null,
+    specs_json: null as string | null,
+    design_story: null as string | null,
     price_cents: 2400,
     currency: 'usd',
     image_key: 'media/tee.jpg',
@@ -55,18 +59,29 @@ vi.mock('../../src/features/payments', () => ({
 }));
 
 const { loadProductDetail } = await import('../../src/features/storefront/productDetail');
+const { parseProductAssurance } = await import('../../src/features/settings/productAssurance');
 
-const load = () =>
+type DetailSettings = Parameters<typeof loadProductDetail>[1]['settings'];
+
+const load = (settings?: DetailSettings) =>
   loadProductDetail({} as D1Database, {
     slug: 'sample-tee',
     searchParams: new URLSearchParams(),
-    settings: undefined,
+    settings,
     imageBaseUrl: '',
     delivery: undefined,
     currency: 'usd',
     origin: 'https://shop.example.com',
     pathname: '/products/sample-tee',
   });
+
+/** A minimal settings overlay: only the store-wide documents are read by this
+ *  loader beyond the purchase toggles, which are mocked at module level. */
+const settingsWith = (rawAssurance: string): DetailSettings =>
+  ({
+    productAssurance: parseProductAssurance(rawAssurance),
+    productStory: { status: 'absent' },
+  }) as unknown as DetailSettings;
 
 const variant = (overrides: Record<string, unknown> = {}) => ({
   id: 7,
@@ -105,6 +120,66 @@ beforeEach(() => {
   rows.variants = [];
   rows.extras = [];
   rows.images = [];
+});
+
+describe('loadProductDetail content fields (phase 3)', () => {
+  it('an old product keeps the description excerpt and renders nothing for the new blocks', async () => {
+    const loaded = await load();
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+    expect(loaded.model.summary).toBe('A shirt.');
+    expect(loaded.model.materialTags).toEqual([]);
+    expect(loaded.model.specs).toEqual([]);
+    expect(loaded.model.designStoryHtml).toBeNull();
+    // The long description still reaches the page exactly as before.
+    expect(loaded.model.descriptionHtml).toContain('A shirt.');
+  });
+
+  it('an authored short description wins over the excerpt', async () => {
+    rows.product = { ...rows.product, short_description: 'Hand-knotted lake-stone bracelet.' };
+    const loaded = await load();
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+    expect(loaded.model.summary).toBe('Hand-knotted lake-stone bracelet.');
+    // The description itself is untouched — it still renders in its own block.
+    expect(loaded.model.descriptionHtml).toContain('A shirt.');
+  });
+
+  it('parses tags and specs from their stored shapes', async () => {
+    rows.product = {
+      ...rows.product,
+      tags: 'Turquoise, Cotton Cord',
+      specs_json: JSON.stringify([
+        { name: 'Item Type', value: 'Bracelet' },
+        { name: 'Craft', value: 'Handwoven' },
+      ]),
+    };
+    const loaded = await load();
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+    expect(loaded.model.materialTags).toEqual(['Turquoise', 'Cotton Cord']);
+    expect(loaded.model.specs).toEqual([
+      { name: 'Item Type', value: 'Bracelet' },
+      { name: 'Craft', value: 'Handwoven' },
+    ]);
+  });
+
+  it('degrades malformed specs to none instead of failing the page', async () => {
+    rows.product = { ...rows.product, specs_json: '{oops' };
+    const loaded = await load();
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+    expect(loaded.model.specs).toEqual([]);
+  });
+
+  it('renders the design story through the sanitized markdown renderer', async () => {
+    rows.product = {
+      ...rows.product,
+      design_story: 'Inspired by a **still lake**.\n\n<script>alert(1)</script>',
+    };
+    const loaded = await load();
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+    // Bold parses; raw HTML is ESCAPED (html:false), so it can never execute.
+    expect(loaded.model.designStoryHtml).toContain('<strong>still lake</strong>');
+    expect(loaded.model.designStoryHtml).toContain('&lt;script&gt;');
+    expect(loaded.model.designStoryHtml).not.toContain('<script>');
+  });
 });
 
 describe('loadProductDetail public-ID policy', () => {
@@ -161,5 +236,48 @@ describe('loadProductDetail public-ID policy', () => {
     vi.mocked(db.getProductBySlug).mockResolvedValueOnce(null);
 
     await expect(load()).resolves.toEqual({ status: 'not_found' });
+  });
+});
+
+describe('loadProductDetail store-wide assurance', () => {
+  const raw = JSON.stringify({
+    schema: 1,
+    trustEnabled: true,
+    trustTitle: 'What to expect',
+    trustItems: [
+      { icon: 'shipping', title: 'Sent from the studio', body: 'Two to three working days.' },
+      { icon: 'care', title: '', body: '' },
+      { icon: 'packaging', title: '', body: '' },
+      { icon: 'service', title: '', body: '' },
+    ],
+    faqEnabled: true,
+    faqTitle: 'Questions',
+    faqItems: [{ question: 'Can I combine orders?', answer: 'Yes — **when placed together**.' }],
+  });
+
+  it('is absent for a store that never configured it', async () => {
+    const loaded = await load();
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+    expect(loaded.model.assurance).toBeNull();
+  });
+
+  it('builds both sections from the one store-wide document', async () => {
+    const loaded = await load(settingsWith(raw));
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+    expect(loaded.model.assurance?.trust?.title).toBe('What to expect');
+    expect(loaded.model.assurance?.trust?.items).toHaveLength(1);
+    expect(loaded.model.assurance?.faq?.items[0]?.question).toBe('Can I combine orders?');
+    // The same sanitized Markdown boundary as the description/design story.
+    expect(loaded.model.assurance?.faq?.items[0]?.answerHtml).toContain(
+      '<strong>when placed together</strong>',
+    );
+    // The product's own narrative is untouched by the store-wide document.
+    expect(loaded.model.descriptionHtml).toContain('A shirt.');
+  });
+
+  it('degrades a corrupt document to no sections instead of failing the page', async () => {
+    const loaded = await load(settingsWith('{not json'));
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+    expect(loaded.model.assurance).toBeNull();
   });
 });

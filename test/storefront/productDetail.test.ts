@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import ProductDetail from '#theme/ProductDetail.astro';
 import AltProductDetail from './fixtures/product-detail/AltProductDetail.astro';
+import MarketProductDetail from '../../src/themes/market/ProductDetail.astro';
+import StudioProductDetail from '../../src/themes/studio/ProductDetail.astro';
 import ProductPurchaseForm from '../../src/features/storefront/controls/ProductPurchaseForm.astro';
 import ProductGallery from '../../src/features/storefront/controls/ProductGallery.astro';
 import type {
@@ -41,6 +43,8 @@ const purchase = (overrides: Partial<ProductPurchaseModel> = {}): ProductPurchas
   variantLabel: null,
   variants: [],
   extras: [],
+  maxQty: 99,
+  noteMaxLength: 300,
   ...overrides,
 });
 
@@ -113,7 +117,13 @@ describe('the purchase form', () => {
     expect(html).toContain('name="product_id" value="prod_k7m2qx8vn6"');
     expect(html).toContain('value="var_aaaaaaaaaa"');
     expect(html).toContain('value="xtra_cccccccccc"');
-    expect(html).not.toMatch(/value="\d+"/);
+    // Scoped to the identifier fields: the quantity field legitimately holds a
+    // number (it defaults to 1) and is not an identifier.
+    for (const field of ['product_id', 'variant_id', 'extra']) {
+      const tags = html.match(new RegExp(`<input[^>]*name="${field}"[^>]*>`, 'g')) ?? [];
+      expect(tags.length, field).toBeGreaterThan(0);
+      for (const tag of tags) expect(tag, field).not.toMatch(/value="\d+"/);
+    }
   });
 
   it('keeps the field names the cart API parses', async () => {
@@ -133,7 +143,9 @@ describe('the purchase form', () => {
 
     expect(options).toContain('data-fullpage');
     expect(options).toContain('formaction="/express"');
-    expect(options).toContain('formmethod="GET"');
+    // A POST, not a GET: the item note must travel in a body, never in a URL.
+    expect(options).toContain('formmethod="POST"');
+    expect(options).not.toContain('formmethod="GET"');
   });
 
   it('makes a sold-out variant unselectable but still visible', async () => {
@@ -166,7 +178,14 @@ describe('the purchase form', () => {
 
     expect(plain).not.toContain('action="/express"');
     expect(plain).not.toContain('<button');
+    expect(plain).not.toContain('<form');
     expect(options).not.toContain('data-fullpage');
+    // The options form still shows which choices are gone, but nothing in it can
+    // start a purchase: no quantity, no note, no button to press.
+    expect(options).not.toContain('<button');
+    expect(options).not.toContain('name="qty"');
+    expect(options).not.toContain('name="item_note"');
+    expect(options).not.toContain('_action');
   });
 
   it('drops add-to-cart when the store is browse-only but keeps buy-now', async () => {
@@ -202,6 +221,144 @@ describe('the purchase form', () => {
 
     expect(html).not.toMatch(/data-stock=/);
     expect(html).not.toMatch(/\b\d+ (left|remaining|in stock)\b/i);
+  });
+
+  it('is ONE form for the whole purchase block, options or not', async () => {
+    // Add to cart and Buy now share the chosen variant, add-ons, quantity, and
+    // note, so the two buttons can never disagree about the order.
+    for (const model of [purchase(), withOptions()]) {
+      const html = await render(ProductPurchaseForm, { model });
+      expect(html.match(/<form/g)).toHaveLength(1);
+      expect(html).toMatch(/<form[^>]*method="POST"/);
+      expect(html.match(/name="qty"/g)).toHaveLength(1);
+      expect(html.match(/name="item_note"/g)).toHaveLength(1);
+      // Both buttons live inside that one form.
+      expect(html.indexOf('Add to cart')).toBeGreaterThan(html.indexOf('<form'));
+      expect(html.indexOf('Buy now')).toBeGreaterThan(html.indexOf('<form'));
+    }
+  });
+
+  describe('quantity', () => {
+    const qtyField = (html: string) => html.match(/<input[^>]*name="qty"[^>]*>/)?.[0] ?? '';
+
+    it('starts at 1 as a plain number field, usable with no script', async () => {
+      for (const model of [purchase(), withOptions()]) {
+        const html = await render(ProductPurchaseForm, { model });
+        const field = qtyField(html);
+        expect(field).toContain('type="number"');
+        expect(field).toContain('value="1"');
+        expect(field).toContain('step="1"');
+        expect(field).toContain('required');
+        // A real label, not a placeholder: the field must say what it is.
+        expect(html).toMatch(/<label[^>]*for="qty"[^>]*>/);
+      }
+    });
+
+    it('is bounded 1 … the model’s maximum, so the cart rule has one source', async () => {
+      expect(qtyField(await render(ProductPurchaseForm, { model: purchase() }))).toContain('max="99"');
+      expect(qtyField(await render(ProductPurchaseForm, { model: purchase({ maxQty: 7 }) }))).toContain('max="7"');
+      expect(qtyField(await render(ProductPurchaseForm, { model: purchase() }))).toContain('min="1"');
+    });
+
+    it('hides the − / + steppers until script runs, so there are no dead buttons', async () => {
+      const html = await render(ProductPurchaseForm, { model: purchase() });
+      const steppers = html.match(/<button[^>]*data-qty-step[^>]*>/g) ?? [];
+      expect(steppers.map((tag) => tag.match(/data-qty-step="([^"]+)"/)?.[1])).toEqual(['-1', '1']);
+      for (const button of steppers) {
+        // Never a submit button: a step must not add to the cart.
+        expect(button).toContain('type="button"');
+        expect(button).toContain('hidden');
+        // Glyph-only buttons need an accessible name.
+        expect(button).toMatch(/aria-label="[^"]+"/);
+      }
+    });
+
+    it('sits inside the form, before the buttons', async () => {
+      const html = await render(ProductPurchaseForm, { model: purchase() });
+      const qty = html.indexOf('name="qty"');
+      expect(qty).toBeGreaterThan(html.indexOf('<form'));
+      expect(qty).toBeLessThan(html.indexOf('Add to cart'));
+      expect(qty).toBeLessThan(html.indexOf('Buy now'));
+    });
+  });
+
+  describe('the item note', () => {
+    const noteTag = (html: string) => html.match(/<textarea[^>]*name="item_note"[^>]*>/)?.[0] ?? '';
+
+    it('is an optional plain-text field in a collapsible disclosure, closed by default', async () => {
+      const html = await render(ProductPurchaseForm, { model: purchase() });
+      expect(html).toMatch(/<details[^>]*data-item-note(?![^>]*\sopen=)[^>]*>/);
+      expect(html).toMatch(/<summary[\s>]/);
+      expect(noteTag(html)).toContain('maxlength="300"');
+      expect(noteTag(html)).not.toContain('required');
+      expect(html).toMatch(/<label[^>]*for="item-note"[^>]*>/);
+      expect(html).toMatch(/Add a note for this item/);
+    });
+
+    it('takes its length limit from the model, and says it is optional', async () => {
+      const html = await render(ProductPurchaseForm, { model: purchase({ noteMaxLength: 80 }) });
+      expect(noteTag(html)).toContain('maxlength="80"');
+      expect(html).toContain('Optional');
+    });
+
+    it('is plainly a note for THIS item, not the order note', async () => {
+      const html = await render(ProductPurchaseForm, { model: purchase() });
+      expect(html).not.toMatch(/name="order_note"/);
+      // Points delivery instructions at the order note so the two are not confused.
+      expect(html).toContain('order note');
+    });
+
+    it('stays closed when the pre-selected option is an ordinary size', async () => {
+      const html = await render(ProductPurchaseForm, { model: withOptions() });
+      expect(html).toMatch(/<details[^>]*data-item-note(?![^>]*\sopen=)[^>]*>/);
+    });
+  });
+
+  describe('the wrist size for a custom option', () => {
+    const customize = {
+      id: 'var_custom0000',
+      label: 'Customize',
+      formattedPrice: '$29.00',
+      priceCents: 2900,
+      soldOut: false,
+      defaultSelected: true,
+      imageAnchor: '',
+      customSize: true,
+    };
+    const customModel = () =>
+      withOptions({
+        variants: [{ ...withOptions().variants[0]!, defaultSelected: false }, customize],
+      });
+
+    it('gets its OWN measurement field, not the item note', async () => {
+      const html = await render(ProductPurchaseForm, { model: customModel() });
+      const sizeInput = html.match(/<input[^>]*name="custom_size"[^>]*>/)?.[0] ?? '';
+      expect(sizeInput).toContain('type="text"');
+      expect(sizeInput).toContain('inputmode="decimal"');
+      expect(html).toMatch(/<select[^>]*name="custom_size_unit"[^>]*>/);
+      expect(html).toContain('value="cm"');
+      expect(html).toContain('value="in"');
+      expect(html).toMatch(/<label[^>]*for="wrist-size"[^>]*>/);
+      expect(html).toContain('Wrist size');
+      // The option points AT that field; the note no longer stands in for a size.
+      expect(html).toContain('enter your size below');
+      expect(html).not.toContain('Note your size in the item note');
+      expect(html).not.toMatch(/data-label-size=/);
+    });
+
+    it('is not rendered for a product whose sizes are all ordinary', async () => {
+      const html = await render(ProductPurchaseForm, { model: withOptions() });
+      expect(html).not.toContain('name="custom_size"');
+      expect(html).not.toContain('[data-wrist-size]');
+    });
+
+    it('sits inside the form, before the quantity and the buttons', async () => {
+      const html = await render(ProductPurchaseForm, { model: customModel() });
+      const size = html.indexOf('name="custom_size"');
+      expect(size).toBeGreaterThan(html.indexOf('<form'));
+      expect(size).toBeLessThan(html.indexOf('name="qty"'));
+      expect(size).toBeLessThan(html.indexOf('Add to cart'));
+    });
   });
 });
 
@@ -267,6 +424,87 @@ describe('the product gallery', () => {
 
     expect(html).not.toMatch(/id="pi-\d+"/);
   });
+
+  it('keeps the plain grid when a theme does not opt into the carousel', async () => {
+    // The carousel is opt-in: a theme that never sets the prop must keep the
+    // exact markup it had before this feature (2-column grid, no dot controls).
+    const html = await render(ProductGallery, {
+      images: galleryFrames('pimg_one', 'pimg_two', 'pimg_three'),
+      hero: { ...image('/images/tee.jpg'), priority: true },
+      soldOut: false,
+    });
+
+    expect(html).not.toContain('data-gallery-carousel');
+    expect(html).not.toContain('data-gallery-dot');
+    expect(html).not.toContain('data-gallery-slide');
+    expect(html).toContain('grid-cols-2');
+  });
+
+  it('carousel: one scroll frame per image plus one labelled position dot each', async () => {
+    const html = await render(ProductGallery, {
+      images: galleryFrames('pimg_one', 'pimg_two', 'pimg_three'),
+      hero: { ...image('/images/tee.jpg'), priority: true },
+      soldOut: false,
+      carousel: true,
+      galleryLabel: 'Product images',
+      goToLabel: 'Show image',
+    });
+
+    expect(html).toContain('data-gallery-carousel');
+    expect(html).toContain('aria-roledescription="carousel"');
+    expect(html).toContain('aria-label="Product images"');
+    // One slide per frame, each labelled with its position.
+    expect(html.match(/data-gallery-slide/g)).toHaveLength(3);
+    expect(html).toContain('aria-label="1 / 3"');
+    expect(html).toContain('aria-label="3 / 3"');
+    // One dot per frame, each an anchor to its frame (works without script).
+    const dots = html.match(/<a[^>]*data-gallery-dot[^>]*>/g) ?? [];
+    expect(dots).toHaveLength(3);
+    expect(dots[0]).toContain('href="#pi-pimg_one"');
+    expect(dots[1]).toContain('href="#pi-pimg_two"');
+    expect(dots[2]).toContain('href="#pi-pimg_three"');
+    expect(dots[0]).toContain('aria-label="Show image 1 / 3"');
+    expect(dots[0]).toContain('aria-current="true"');
+    expect(dots[1]).not.toContain('aria-current');
+    // Focusable scroll track: keyboard users can scroll it without a pointer.
+    expect(html).toMatch(/data-hero-track[^>]*tabindex="0"/);
+    // The anchors the variant selector resolves are still on the images.
+    expect(html).toContain('id="pi-pimg_one"');
+    expect(html).toContain('id="pi-pimg_three"');
+  });
+
+  it('carousel: a single image gets no frame track, dots, or carousel role', async () => {
+    const html = await render(ProductGallery, {
+      images: [galleryImage('pimg_only')],
+      hero: { ...image('/images/tee.jpg'), priority: true },
+      soldOut: false,
+      carousel: true,
+    });
+
+    expect(html).not.toContain('data-gallery-carousel');
+    expect(html).not.toContain('data-gallery-dot');
+    expect(html).not.toContain('data-hero-track');
+    expect(html).toContain('/images/tee.jpg');
+  });
+
+  it('carousel: a sold-out product keeps the badge and the dimmed frames', async () => {
+    const html = await render(ProductGallery, {
+      images: galleryFrames('pimg_one', 'pimg_two'),
+      hero: { ...image('/images/tee.jpg'), priority: true },
+      soldOut: true,
+      soldOutLabel: '已售罄',
+      carousel: true,
+      galleryLabel: '商品图片',
+      goToLabel: '查看图片',
+    });
+
+    expect(html).toContain('已售罄');
+    expect(html).toContain('aria-label="商品图片"');
+    expect(html).toContain('aria-label="查看图片 2 / 2"');
+    expect(html.match(/opacity-60/g)).toHaveLength(2);
+    // The badge is product-level: rendered once, not duplicated per frame.
+    expect(html.match(/已售罄/g)).toHaveLength(1);
+  });
 });
 
 describe('the store-owned product detail', () => {
@@ -312,6 +550,128 @@ describe('the store-owned product detail', () => {
     });
 
     expect(html).toContain('Please choose a Size.');
+  });
+});
+
+describe('the per-product content blocks', () => {
+  const content = {
+    summary: 'Blue-green stones on a warm woven cord.',
+    materialTags: ['Turquoise', 'Cotton Cord', 'Handwoven'],
+    specs: [
+      { name: 'Item Type', value: 'Bracelet' },
+      { name: 'Material', value: 'Turquoise, Cotton Cord' },
+    ],
+    designStoryHtml: '<p>Inspired by a <strong>still lake</strong>.</p>',
+  };
+
+  it('an old product with only a description still shows its details block', async () => {
+    const html = await render(ProductDetail, { model: detail(), purchase: purchase() });
+
+    // The pre-phase-3 layout: description disclosure present, no new blocks.
+    expect(html).toContain('Product details');
+    expect(html).toContain('<p>A shirt.</p>');
+    expect(html).not.toContain('product-tags');
+    expect(html).not.toContain('spec-list');
+    expect(html).not.toContain('About the design');
+  });
+
+  it('renders tags, specs, and the design story for a fully authored product', async () => {
+    const html = await render(ProductDetail, {
+      model: detail({ ...content }),
+      purchase: purchase(),
+    });
+
+    // Chips, one per tag.
+    expect(html).toContain('product-tags');
+    for (const tag of content.materialTags) expect(html).toContain(`>${tag}<`);
+    // Spec rows render as name/value pairs.
+    expect(html).toContain('spec-list');
+    expect(html).toContain('Item Type');
+    expect(html).toContain('Turquoise, Cotton Cord');
+    // Design story rides the same sanitized-HTML contract as the description.
+    expect(html).toContain('About the design');
+    expect(html).toContain('<strong>still lake</strong>');
+    // Each block appears once — content must not repeat across disclosures.
+    expect(html.match(/About the design/g)).toHaveLength(1);
+    expect(html.match(/Inspired by a/g)).toHaveLength(1);
+  });
+
+  it('hides each block the merchant left empty, without dropping the others', async () => {
+    const html = await render(ProductDetail, {
+      model: detail({ materialTags: [], specs: [], designStoryHtml: null, summary: content.summary }),
+      purchase: purchase(),
+    });
+
+    expect(html).toContain(content.summary); // short intro still shows
+    expect(html).not.toContain('product-tags');
+    expect(html).not.toContain('spec-list');
+    expect(html).not.toContain('About the design');
+  });
+
+  it('escapes tag text as plain text, never markup', async () => {
+    const html = await render(ProductDetail, {
+      model: detail({ materialTags: ['<b>Not markup</b>'] }),
+      purchase: purchase(),
+    });
+
+    expect(html).toContain('&lt;b&gt;Not markup&lt;/b&gt;');
+    expect(html).not.toContain('<b>Not markup</b>');
+  });
+
+  it('keeps the short description before the purchase form and specs after it', async () => {
+    const html = await render(ProductDetail, {
+      model: detail({ ...content }),
+      purchase: withOptions(), // hasOptions, so the buy form renders its hook
+    });
+    const intro = html.indexOf('product-intro');
+    const tags = html.indexOf('product-tags');
+    const buy = html.indexOf('data-options-form');
+    const specs = html.indexOf('spec-list');
+    const story = html.indexOf('About the design');
+
+    // Order: intro → tags → buy form → specs → design story.
+    expect(intro).toBeGreaterThan(-1);
+    expect(tags).toBeGreaterThan(intro);
+    expect(buy).toBeGreaterThan(tags);
+    expect(specs).toBeGreaterThan(buy);
+    expect(story).toBeGreaterThan(specs);
+  });
+
+  it('the market and studio themes render the same content without breaking', async () => {
+    // The model gained optional fields; every shipped theme must tolerate both
+    // shapes — the authored one and the old one with everything absent.
+    for (const Theme of [MarketProductDetail, StudioProductDetail]) {
+      const authored = await render(Theme, { model: detail({ ...content }), purchase: purchase() });
+      expect(authored).toContain('Turquoise, Cotton Cord'); // a spec value
+      expect(authored).toContain('<strong>still lake</strong>');
+      expect(authored).toContain('>Turquoise<'); // a tag chip
+
+      const bare = await render(Theme, { model: detail(), purchase: purchase() });
+      expect(bare).toContain('<p>A shirt.</p>'); // the old description block
+      expect(bare).not.toContain('About the design');
+    }
+  });
+
+  it('only the default theme opts into the phone carousel', async () => {
+    // The gallery control is shared. The carousel is an opt-in prop, so the
+    // other shipped themes must render exactly the pre-existing grid — this is
+    // the isolation guard that keeps one theme's design from leaking into the
+    // others when they are composed from the same control.
+    const images = galleryFrames('pimg_one', 'pimg_two', 'pimg_three');
+
+    const fallback = await render(ProductDetail, { model: detail({ images }), purchase: purchase() });
+    expect(fallback).toContain('data-gallery-carousel');
+    // Count dots only: the container attribute is `data-gallery-dots`.
+    expect(fallback.match(/data-gallery-dot(?![a-z])/g)).toHaveLength(3);
+
+    for (const Theme of [MarketProductDetail, StudioProductDetail]) {
+      const html = await render(Theme, { model: detail({ images }), purchase: purchase() });
+      expect(html).not.toContain('data-gallery-carousel');
+      expect(html).not.toContain('data-gallery-dot');
+      expect(html).toContain('data-hero-track');
+      expect(html).toContain('id="pi-pimg_one"');
+      expect(html).toContain('id="pi-pimg_three"');
+    }
   });
 });
 

@@ -203,7 +203,15 @@ describe('the page container', () => {
     // If a template hardcoded its own width the tokens would be decorative.
     const layout = readFileSync('src/layouts/Layout.astro', 'utf8');
 
-    expect(layout).toContain('<main class="page-shell">');
+    // Every page gets the shell class; the full-bleed product page is a
+    // modifier on the same element, not a second container implementation.
+    expect(layout).toContain(`class:list={['page-shell', { 'page-shell--flush': fullBleed }]}`);
     expect(structural).toContain('.page-shell {');
+    // The full-bleed variant drops the shell's measure, and the content column
+    // re-creates it from the SAME tokens — background width and content width
+    // stay two independent decisions, both still owned by this one rule set.
+    expect(structural).toContain('.page-shell--flush {');
+    expect(structural).toContain('.page-shell-inner {');
+    expect(structural.match(/\.page-shell-inner \{[^}]*var\(--page-max/g)).not.toBeNull();
   });
 });
