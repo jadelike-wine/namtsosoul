@@ -138,56 +138,6 @@ try {
       size_bytes: 10,
     });
 
-  console.log('\nexisting-image backfill (migration 0026)');
-
-  await check('adopts gallery AND primary keys, collapsing duplicates', async () => {
-    // Pre-0026 shape: images referenced by products only, no media rows yet.
-    await db.prepare("INSERT INTO products (id, name, image_key) VALUES (800, 'Legacy A', 'products/a.jpg')").run();
-    await db.prepare("INSERT INTO products (id, name, image_key) VALUES (801, 'Legacy B', 'products/only-primary.jpg')").run();
-    await db.prepare("INSERT INTO product_images (product_id, image_key, position) VALUES (800, 'products/a.jpg', 0)").run();
-    await db.prepare("INSERT INTO product_images (product_id, image_key, position) VALUES (800, 'products/gallery-only.jpg', 1)").run();
-    // A duplicate gallery row for a key the primary also holds.
-    await db.prepare("INSERT INTO product_images (product_id, image_key, position) VALUES (800, 'products/a.jpg', 2)").run();
-
-    // The exact statements from migrations/0026_pages_media.sql.
-    await db
-      .prepare(
-        `INSERT OR IGNORE INTO media (image_key, original_name)
-         SELECT DISTINCT image_key, image_key FROM product_images
-          WHERE image_key IS NOT NULL AND image_key != ''`,
-      )
-      .run();
-    await db
-      .prepare(
-        `INSERT OR IGNORE INTO media (image_key, original_name)
-         SELECT DISTINCT image_key, image_key FROM products
-          WHERE image_key IS NOT NULL AND image_key != ''`,
-      )
-      .run();
-
-    const adopted = await findMediaByKeys(db, [
-      'products/a.jpg',
-      'products/gallery-only.jpg',
-      'products/only-primary.jpg',
-    ]);
-    assert.equal(adopted.length, 3, 'a referenced key was not adopted into the library');
-    // UNIQUE(image_key) + INSERT OR IGNORE: one row per key despite three refs.
-    const dupes = await db
-      .prepare("SELECT COUNT(*) c FROM media WHERE image_key = 'products/a.jpg'")
-      .first();
-    assert.equal(dupes.c, 1, 'duplicate references created duplicate media rows');
-    // Legacy rows carry no type/size — the grid must render them without it.
-    const legacy = adopted.find((m) => m.image_key === 'products/a.jpg');
-    assert.equal(legacy.mime_type, null);
-    assert.equal(legacy.size_bytes, null);
-    assert.equal(legacy.original_name, 'products/a.jpg', 'original_name should fall back to the key');
-  });
-
-  await check('a backfilled image is protected by the delete guard', async () => {
-    const m = (await findMediaByKeys(db, ['products/only-primary.jpg']))[0];
-    assert.equal(await deleteMediaRecord(db, m.id), null, 'backfilled primary was deletable');
-  });
-
   console.log('\nupload lifecycle');
 
   await check('upload records pixel dimensions from the image header', async () => {

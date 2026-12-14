@@ -492,71 +492,10 @@ try {
     const input = evt({ eventId: 'ev_retry', providerPaymentId: 'pi_late', cumulativeRefundedCents: 1500 });
     await persistRefundEvent(db, 'stripe', input);
     assert.equal((await applyRefundEvent(db, 'stripe', input)).status, 'unmatched');
-    const id = await withPi('pi_late'); // the legacy backfill
+    const id = await withPi('pi_late');
     const out = await applyRefundEvent(db, 'stripe', input);
     assert.equal(out.status, 'processed');
     assert.equal((await totals(id)).p, 1500);
-  });
-
-  await check('a legacy order is correlated via the provider session lookup', async () => {
-    // Settled before payment ids were stored: session id only.
-    const id = await newOrder({ method: 'stripe' });
-    await db
-      .prepare('UPDATE orders SET provider_session_id = ? WHERE id = ?')
-      .bind('cs_legacy', id)
-      .run();
-    const input = evt({
-      eventId: 'ev_corr',
-      providerPaymentId: 'pi_legacy',
-      cumulativeRefundedCents: 3000,
-    });
-    await persistRefundEvent(db, 'stripe', input);
-    const out = await applyRefundEvent(db, 'stripe', input, {
-      findSessionIdForPayment: async (pi) => (pi === 'pi_legacy' ? 'cs_legacy' : null),
-    });
-    assert.equal(out.status, 'processed', 'lookup should have correlated it');
-    assert.equal((await totals(id)).p, 3000);
-    const o = await db
-      .prepare('SELECT provider_payment_id p FROM orders WHERE id = ?')
-      .bind(id)
-      .first();
-    assert.equal(o.p, 'pi_legacy', 'payment id must be backfilled');
-  });
-
-  await check('a failing lookup keeps the event queued instead of throwing', async () => {
-    const input = evt({
-      eventId: 'ev_lookup_down',
-      providerPaymentId: 'pi_down',
-      cumulativeRefundedCents: 1000,
-    });
-    await persistRefundEvent(db, 'stripe', input);
-    const out = await applyRefundEvent(db, 'stripe', input, {
-      findSessionIdForPayment: async () => {
-        throw new Error('provider unavailable');
-      },
-    });
-    assert.equal(out.status, 'unmatched');
-    assert.equal((await eventStatus('ev_lookup_down')).status, 'unmatched');
-  });
-
-  await check('correlation never steals a session already claimed', async () => {
-    const owner = await newOrder({ method: 'stripe' });
-    await db
-      .prepare("UPDATE orders SET provider_session_id = 'cs_taken', provider_payment_id = 'pi_owner' WHERE id = ?")
-      .bind(owner)
-      .run();
-    const input = evt({
-      eventId: 'ev_steal',
-      providerPaymentId: 'pi_other',
-      cumulativeRefundedCents: 500,
-    });
-    await persistRefundEvent(db, 'stripe', input);
-    const out = await applyRefundEvent(db, 'stripe', input, {
-      findSessionIdForPayment: async () => 'cs_taken',
-    });
-    assert.equal(out.status, 'unmatched');
-    const o = await db.prepare('SELECT provider_payment_id p FROM orders WHERE id = ?').bind(owner).first();
-    assert.equal(o.p, 'pi_owner', 'existing payment id must not be overwritten');
   });
 
   await check('a currency mismatch opens a review and moves no money', async () => {

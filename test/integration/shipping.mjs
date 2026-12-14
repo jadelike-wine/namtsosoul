@@ -271,7 +271,7 @@ await check('quoting requires a paid, unfulfilled delivery order', async () => {
   assert.equal(await recordQuote(db, 4, 'shp_d'), false, 'pickup order must refuse');
 });
 
-await check('unknown and legacy-null delivery modes cannot quote', async () => {
+await check('unknown and null delivery modes cannot quote', async () => {
   const db = await freshDb();
   await addOrder(db, 1, { delivery: 'unknown' });
   await addOrder(db, 2, { delivery: null });

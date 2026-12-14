@@ -181,20 +181,7 @@ if [[ "$backfill" != *"0"* ]]; then
   exit 1
 fi
 
-# The public catalog routes are plural, and the retired singular URLs keep
-# permanently redirecting so previously indexed links and sitemaps survive.
-for pair in "product/sample-tee:/products/sample-tee" "category/apparel:/categories/apparel"; do
-  old_path="${pair%%:*}"
-  expected="${pair##*:}"
-  redirect="$(curl --max-time 30 --silent --output /dev/null \
-    --write-out '%{http_code} %{redirect_url}' \
-    "http://127.0.0.1:$test_port/$old_path?sort=price")"
-  if [[ "$redirect" != "301 http://127.0.0.1:$test_port$expected?sort=price" ]]; then
-    echo "D1 integration failed: /$old_path did not redirect to $expected (got $redirect)" >&2
-    exit 1
-  fi
-done
-
+# The public catalog routes are plural; the retired singular URLs are gone.
 for path in /products/sample-tee /categories/apparel; do
   status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
     "http://127.0.0.1:$test_port$path")"
@@ -417,8 +404,6 @@ if ! tr -d '\r' <"$deploy_purge_headers" | grep -qi '^cache-control: private, no
   exit 1
 fi
 
-assert_cache_control /product/sample-tee "$public_cache"
-assert_cache_control /category/apparel "$public_cache"
 assert_cache_control /images/media/cache-header-fixture.svg \
   'public, max-age=31536000, immutable'
 assert_cache_control /pages/no-such-page 'no-store'
@@ -611,7 +596,7 @@ fi
 # A demo order shipped to CA must therefore succeed — the pre-fix preflight 422'd
 # it against zone 1 before ship_to was even read — while a US order still fails
 # with the real missing_weight reason.
-two_zone_config='{"schema":2,"revision":1,"enabled":true,"packageWeightGrams":0,"zones":[{"name":"United States","countries":["US"],"rates":[{"label":"By weight","pricing":{"type":"weight","bands":[{"upToGrams":1000,"amountCents":500}]}}],"freeOverCents":null},{"name":"Rest of world","countries":["*"],"rates":[{"label":"International","pricing":{"type":"flat","amountCents":3000}}],"freeOverCents":null}]}'
+two_zone_config='{"schema":3,"revision":1,"enabled":true,"packageWeightGrams":0,"zones":[{"name":"United States","countries":["US"],"rates":[{"label":"By weight","pricing":{"type":"weight","bands":[{"upToGrams":1000,"amountCents":500}]}}],"freeOverCents":null},{"name":"Rest of world","countries":["*"],"rates":[{"label":"International","pricing":{"type":"flat","amountCents":3000}}],"freeOverCents":null}]}'
 npx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "INSERT INTO settings (key, value) VALUES ('shipping_config', '$two_zone_config')" >/dev/null
 

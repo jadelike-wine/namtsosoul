@@ -106,13 +106,11 @@ try {
   assert.ok(await getGuestAccess(db, fresh.publicId), 'fresh unsettled row survives the sweep');
   assert.ok(await getGuestAccess(db, orderPublicId), 'settled row survives the sweep');
 
-  // Customer-email guest URLs: tokenized for ord_ orders, legacy passthrough,
-  // and null (omit link) when a new order somehow has no registry row.
+  // Customer-email guest URLs: tokenized for ord_ orders, and null (omit link)
+  // when a new order somehow has no registry row.
   const url = await guestOrderUrl(db, orderPublicId, 'https://s.example');
   const current = await getGuestAccess(db, orderPublicId);
   assert.equal(url, `https://s.example/order/${current.access_token}`);
-  const legacy = 'ab'.repeat(16);
-  assert.equal(await guestOrderUrl(db, legacy, 'https://s.example'), `https://s.example/order/${legacy}`);
   assert.equal(await guestOrderUrl(db, 'ord_zzzzzzzzzz', 'https://s.example'), null);
 
   console.log('guest-access integration: all assertions passed');
