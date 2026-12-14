@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import ProductDetail from '#theme/ProductDetail.astro';
+import DefaultProductDetail from '../../src/themes/default/ProductDetail.astro';
 import AltProductDetail from './fixtures/product-detail/AltProductDetail.astro';
 import MarketProductDetail from '../../src/themes/market/ProductDetail.astro';
 import StudioProductDetail from '../../src/themes/studio/ProductDetail.astro';
@@ -553,6 +554,13 @@ describe('the store-owned product detail', () => {
   });
 });
 
+// The content blocks are a design decision, not part of the shared contract:
+// each theme places them where its layout wants, and renames the hooks to suit.
+// So the block-by-block assertions below pin the DEFAULT design explicitly
+// rather than `#theme` — otherwise a `THEME=market` run would ask market's
+// markup to contain default's class names. What every theme owes is covered by
+// "the market and studio themes render the same content without breaking"
+// further down, which reaches the models through each template's own hooks.
 describe('the per-product content blocks', () => {
   const content = {
     summary: 'Blue-green stones on a warm woven cord.',
@@ -565,7 +573,7 @@ describe('the per-product content blocks', () => {
   };
 
   it('an old product with only a description still shows its details block', async () => {
-    const html = await render(ProductDetail, { model: detail(), purchase: purchase() });
+    const html = await render(DefaultProductDetail, { model: detail(), purchase: purchase() });
 
     // The pre-phase-3 layout: description disclosure present, no new blocks.
     expect(html).toContain('Product details');
@@ -576,7 +584,7 @@ describe('the per-product content blocks', () => {
   });
 
   it('renders tags, specs, and the design story for a fully authored product', async () => {
-    const html = await render(ProductDetail, {
+    const html = await render(DefaultProductDetail, {
       model: detail({ ...content }),
       purchase: purchase(),
     });
@@ -597,7 +605,7 @@ describe('the per-product content blocks', () => {
   });
 
   it('hides each block the merchant left empty, without dropping the others', async () => {
-    const html = await render(ProductDetail, {
+    const html = await render(DefaultProductDetail, {
       model: detail({ materialTags: [], specs: [], designStoryHtml: null, summary: content.summary }),
       purchase: purchase(),
     });
@@ -609,7 +617,7 @@ describe('the per-product content blocks', () => {
   });
 
   it('escapes tag text as plain text, never markup', async () => {
-    const html = await render(ProductDetail, {
+    const html = await render(DefaultProductDetail, {
       model: detail({ materialTags: ['<b>Not markup</b>'] }),
       purchase: purchase(),
     });
@@ -619,7 +627,7 @@ describe('the per-product content blocks', () => {
   });
 
   it('keeps the short description before the purchase form and specs after it', async () => {
-    const html = await render(ProductDetail, {
+    const html = await render(DefaultProductDetail, {
       model: detail({ ...content }),
       purchase: withOptions(), // hasOptions, so the buy form renders its hook
     });
@@ -646,6 +654,14 @@ describe('the per-product content blocks', () => {
       expect(authored).toContain('<strong>still lake</strong>');
       expect(authored).toContain('>Turquoise<'); // a tag chip
 
+      // Merchant copy is escaped in every design: a tag is text, never markup.
+      const escaped = await render(Theme, {
+        model: detail({ materialTags: ['<b>Not markup</b>'] }),
+        purchase: purchase(),
+      });
+      expect(escaped).toContain('&lt;b&gt;Not markup&lt;/b&gt;');
+      expect(escaped).not.toContain('<b>Not markup</b>');
+
       const bare = await render(Theme, { model: detail(), purchase: purchase() });
       expect(bare).toContain('<p>A shirt.</p>'); // the old description block
       expect(bare).not.toContain('About the design');
@@ -659,7 +675,7 @@ describe('the per-product content blocks', () => {
     // others when they are composed from the same control.
     const images = galleryFrames('pimg_one', 'pimg_two', 'pimg_three');
 
-    const fallback = await render(ProductDetail, { model: detail({ images }), purchase: purchase() });
+    const fallback = await render(DefaultProductDetail, { model: detail({ images }), purchase: purchase() });
     expect(fallback).toContain('data-gallery-carousel');
     // Count dots only: the container attribute is `data-gallery-dots`.
     expect(fallback.match(/data-gallery-dot(?![a-z])/g)).toHaveLength(3);

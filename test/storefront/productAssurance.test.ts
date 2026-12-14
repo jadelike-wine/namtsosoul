@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
-import ProductDetail from '#theme/ProductDetail.astro';
+import ProductDetail from '../../src/themes/default/ProductDetail.astro';
 import MarketProductDetail from '../../src/themes/market/ProductDetail.astro';
 import StudioProductDetail from '../../src/themes/studio/ProductDetail.astro';
 import type {
@@ -17,6 +17,11 @@ import type {
  * contract: order relative to the story/recommendations, each section's
  * independent visibility, native FAQ disclosure semantics, and that merchant
  * text is escaped while sanitized answer HTML is embedded.
+ *
+ * Default is imported by path, not through `#theme`: the sections are a design
+ * this theme opts into (the last case asserts market and studio are untouched
+ * by the field), so a THEME=market run must still be exercised against the
+ * template these assertions describe.
  */
 
 const purchase = (): ProductPurchaseModel => ({
