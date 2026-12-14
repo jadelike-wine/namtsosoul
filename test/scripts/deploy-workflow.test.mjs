@@ -5,9 +5,9 @@ import { parse } from 'yaml';
 const workflow = parse(readFileSync('.github/workflows/verify.yml', 'utf8'));
 
 describe('production deployment gate', () => {
-  it('runs only for a main push after the verification and every theme job succeeds', () => {
+  it('runs only for a main push after the verification job succeeds', () => {
     const deploy = workflow.jobs.deploy;
-    expect(deploy.needs).toEqual(expect.arrayContaining(['verify', 'discover', 'themes']));
+    expect(deploy.needs).toEqual(['verify']);
     expect(deploy.if).toContain("github.event_name == 'push'");
     expect(deploy.if).toContain("github.ref == 'refs/heads/main'");
     expect(deploy.if).not.toContain('always()');

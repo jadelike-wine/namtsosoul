@@ -4,11 +4,10 @@ import {
   deployPlan,
   executeDeployPlan,
   validateCacheFlag,
-  validateStamp,
 } from '../../scripts/deploy-plan.mjs';
 
-// The deploy ordering is a safety property: a failed or mis-selected build
-// must leave remote state untouched. deploy.mjs executes exactly what
+// The deploy ordering is a safety property: a failed build or cache-config
+// mismatch must leave remote state untouched. deploy.mjs executes exactly what
 // deployPlan returns, so pinning the plan here pins the ordering — moving
 // migrations above validation fails this suite, not a production database.
 
@@ -20,9 +19,9 @@ describe('deployPlan ordering', () => {
     { skipBuild: true, preflightOnly: true },
   ];
 
-  it.each(variants)('validates the stamp before any remote mutation (%o)', (flags) => {
+  it.each(variants)('validates cache-config before any remote mutation (%o)', (flags) => {
     const plan = deployPlan(flags);
-    const validate = plan.indexOf('validate-stamp');
+    const validate = plan.indexOf('cache-config');
     expect(validate).toBeGreaterThan(-1);
     for (const remote of ['migrate', 'deploy']) {
       const index = plan.indexOf(remote);
@@ -40,7 +39,7 @@ describe('deployPlan ordering', () => {
 
   it('builds before validating, unless the build is skipped', () => {
     const withBuild = deployPlan({ skipBuild: false });
-    expect(withBuild.indexOf('build')).toBeLessThan(withBuild.indexOf('validate-stamp'));
+    expect(withBuild.indexOf('build')).toBeLessThan(withBuild.indexOf('cache-config'));
     expect(deployPlan({ skipBuild: true })).not.toContain('build');
   });
 
@@ -51,38 +50,6 @@ describe('deployPlan ordering', () => {
   });
 });
 
-describe('validateStamp', () => {
-  const expectedTheme = 'acme';
-
-  it('rejects a missing stamp, with skip-build-specific guidance', () => {
-    expect(() => validateStamp({ raw: null, expectedTheme, skipBuild: true })).toThrow(
-      /omit --skip-build/,
-    );
-    // Without --skip-build a build JUST ran, so a missing stamp means the
-    // stamping integration itself is broken — a different failure needing a
-    // different message.
-    expect(() => validateStamp({ raw: null, expectedTheme, skipBuild: false })).toThrow(
-      /integration is missing/,
-    );
-  });
-
-  it('rejects a malformed stamp', () => {
-    expect(() => validateStamp({ raw: 'not json{', expectedTheme })).toThrow(/not valid JSON/);
-    expect(() => validateStamp({ raw: '{}', expectedTheme })).toThrow(/no "theme" string/);
-    expect(() => validateStamp({ raw: '{"theme":""}', expectedTheme })).toThrow(/no "theme" string/);
-  });
-
-  it('rejects a mismatched stamp, naming both sets', () => {
-    expect(() => validateStamp({ raw: '{"theme":"studio"}', expectedTheme })).toThrow(
-      /built for theme "studio".*selection is "acme"/,
-    );
-  });
-
-  it('accepts a matching stamp', () => {
-    expect(validateStamp({ raw: '{"theme":"acme"}', expectedTheme })).toBe('acme');
-  });
-});
-
 // Ordering strings alone cannot prove safety: a refactor could run the
 // migration inside the validate handler and every string would still be in
 // order. These tests execute the REAL step→operation mapping
@@ -90,8 +57,6 @@ describe('validateStamp', () => {
 // assert on what was actually invoked.
 describe('executeDeployPlan side effects', () => {
   const spies = (overrides = {}) => ({
-    expectedTheme: 'acme',
-    readStamp: vi.fn(() => '{"theme":"acme"}'),
     build: vi.fn(),
     loadCacheConfig: vi.fn(() => ({ crossVersion: false })),
     migrate: vi.fn(),
@@ -100,14 +65,13 @@ describe('executeDeployPlan side effects', () => {
     ...overrides,
   });
 
-  it.each([
-    ['missing', null],
-    ['malformed', 'not json{'],
-    ['empty-set', '{}'],
-    ['mismatched', '{"theme":"studio"}'],
-  ])('a %s stamp prevents every remote mutation', async (_label, raw) => {
-    const ops = spies({ readStamp: vi.fn(() => raw) });
-    await expect(executeDeployPlan({ skipBuild: true }, ops)).rejects.toThrow();
+  it('a failed cache-config check prevents every remote mutation', async () => {
+    const ops = spies({
+      loadCacheConfig: vi.fn(() => {
+        throw new Error('cache mismatch');
+      }),
+    });
+    await expect(executeDeployPlan({ skipBuild: true }, ops)).rejects.toThrow('cache mismatch');
     expect(ops.migrate).not.toHaveBeenCalled();
     expect(ops.deploy).not.toHaveBeenCalled();
     expect(ops.purge).not.toHaveBeenCalled();
@@ -116,7 +80,7 @@ describe('executeDeployPlan side effects', () => {
   it('a failed build prevents everything after it', async () => {
     const ops = spies({ build: vi.fn(() => { throw new Error('compile error'); }) });
     await expect(executeDeployPlan({}, ops)).rejects.toThrow('compile error');
-    expect(ops.readStamp).not.toHaveBeenCalled();
+    expect(ops.loadCacheConfig).not.toHaveBeenCalled();
     expect(ops.migrate).not.toHaveBeenCalled();
     expect(ops.deploy).not.toHaveBeenCalled();
   });
@@ -125,7 +89,6 @@ describe('executeDeployPlan side effects', () => {
     const order = [];
     const named = (name, fn = () => {}) => vi.fn((...a) => { order.push(name); return fn(...a); });
     const ops = spies({
-      readStamp: named('validate', () => '{"theme":"acme"}'),
       build: named('build'),
       loadCacheConfig: named('cache-config', () => ({ crossVersion: false })),
       migrate: named('migrate'),
@@ -133,13 +96,12 @@ describe('executeDeployPlan side effects', () => {
       purge: named('purge'),
     });
     await executeDeployPlan({}, ops);
-    expect(order).toEqual(['build', 'validate', 'cache-config', 'migrate', 'deploy']);
+    expect(order).toEqual(['build', 'cache-config', 'migrate', 'deploy']);
   });
 
-  it('a preflight invokes no remote mutation even with a valid stamp', async () => {
+  it('a preflight invokes no remote mutation', async () => {
     const ops = spies();
     await executeDeployPlan({ skipBuild: true, preflightOnly: true }, ops);
-    expect(ops.readStamp).toHaveBeenCalled();
     expect(ops.loadCacheConfig).toHaveBeenCalled();
     expect(ops.migrate).not.toHaveBeenCalled();
     expect(ops.deploy).not.toHaveBeenCalled();
@@ -245,7 +207,7 @@ describe('private deliverable provisioning', () => {
   });
 
   // wrangler rejects an unsubstituted placeholder as a bucket name, and the
-  // theme jobs render the template themselves — so a placeholder added here but
+  // verify job renders the template itself — so a placeholder added here but
   // not to the workflow only fails in CI, after a push. Pin the two together.
   it('substitutes every template placeholder in CI', () => {
     const placeholders = [
@@ -254,9 +216,8 @@ describe('private deliverable provisioning', () => {
     const workflow = readFileSync('.github/workflows/verify.yml', 'utf8');
     expect(placeholders.length).toBeGreaterThan(0);
     for (const placeholder of placeholders) {
-      // Both render sites must cover it: the verify job and the theme matrix.
       const substitutions = workflow.split(`s/${placeholder}/`).length - 1;
-      expect(substitutions, `${placeholder} is not substituted at both render sites`).toBe(2);
+      expect(substitutions, `${placeholder} is not substituted in verify.yml`).toBe(1);
     }
   });
 

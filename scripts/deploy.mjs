@@ -4,7 +4,6 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { signDeployPurgeAuthorization } from '../src/features/cache/deployPurgeAuth.ts';
-import { resolveTheme } from './themes.mjs';
 import { executeDeployPlan, validateCacheFlag } from './deploy-plan.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -12,13 +11,6 @@ const args = process.argv.slice(2);
 const skipBuild = args.includes('--skip-build');
 const preflightOnly = args.includes('--preflight-only');
 const generatedConfigPath = resolve(root, 'dist/server/wrangler.json');
-const stampPath = resolve(root, 'dist/theme.json');
-
-// FIRST, before anything mutates remote state: fail on a broken or missing
-// theme selection. resolveTheme only reads — a bad config used
-// to surface after remote migrations had already been applied.
-const theme = resolveTheme(root);
-console.log(`Deploying theme: ${theme.id} (from ${theme.source})`);
 
 
 function run(command, args) {
@@ -159,8 +151,6 @@ async function purgeAfterDeploy(origin, secret) {
 // runs here. Defining an extra wrangler call in this file, outside `ops`,
 // is the regression that split exists to prevent.
 const ops = {
-  expectedTheme: theme.id,
-  readStamp: () => (existsSync(stampPath) ? readFileSync(stampPath, 'utf8') : null),
   build: () => run('npx', ['astro', 'build']),
   loadCacheConfig: () => deploymentCacheConfig(),
   migrate: () => run('npx', ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--remote']),
