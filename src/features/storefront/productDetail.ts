@@ -1,6 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { StoreSettings } from '../settings/db';
 import { getProductBySlug, listProductImages, type Product } from '../products/db';
+import { materialTagList, parseSpecsJson } from '../products/form';
 import { listVariants, listExtras } from '../products/variants';
 import { categoriesForProduct, relatedProducts } from '../categories/db';
 import { getRelatedStored, storeRelatedIds } from '../search';
@@ -9,10 +10,14 @@ import { markdownExcerpt, renderMarkdown } from '../pages/markdown.ts';
 import { productImageSources, productImageUrl, type ImageDelivery } from '../products/image';
 import { availableStock, stockState } from '../products/stock';
 import { isCustomSizeVariant, sizeLabels } from '../products/braceletSize';
+import { CART_QTY_MAX } from '../cart/cart';
+import { MAX_ITEM_NOTE_LENGTH } from '../orders/itemNote.ts';
 import { catalogPath } from '../settings/home';
 import { formatMoney, toMajorUnits, currencyDecimals } from '../../money';
 import { requirePublicId } from '../catalog/serialize';
 import { buildProductCard } from './productCard';
+import { buildProductAssurance } from './productAssurance';
+import { buildProductStory } from './productStory';
 import type {
   ProductDetailModel,
   ProductPurchaseModel,
@@ -199,11 +204,35 @@ export async function loadProductDetail(
     model: {
       id: requirePublicId(product.public_id, product.id, 'product'),
       name: product.name,
-      summary: product.description ? markdownExcerpt(product.description, 210) : null,
+      // The authored short intro wins; otherwise the description excerpt the
+      // page has always shown, so an old product keeps its intro.
+      summary:
+        product.short_description?.trim() ||
+        (product.description ? markdownExcerpt(product.description, 210) : null),
+      materialTags: materialTagList(product.tags),
+      // Tolerant read: a malformed specs_json degrades to "no specs", never a
+      // 500 on the product page.
+      specs: parseSpecsJson(product.specs_json),
       description: product.description,
       descriptionHtml: product.description
         ? renderMarkdown(product.description, { baseUrl: options.imageBaseUrl })
         : null,
+      // Same renderMarkdown trust boundary as the description: html:false, so
+      // an authored <script> is escaped text, never markup.
+      designStoryHtml: product.design_story
+        ? renderMarkdown(product.design_story, { baseUrl: options.imageBaseUrl })
+        : null,
+      // One store-wide document, so every product page shares the same
+      // brand/craft blocks; a per-product narrative stays in designStoryHtml.
+      story: buildProductStory(options.settings?.productStory, {
+        imageBaseUrl: options.imageBaseUrl,
+        delivery: options.delivery,
+      }),
+      // Store-wide trust cards and FAQ, shown after the story and before the
+      // recommendations. Independent switches; null when nothing is visible.
+      assurance: buildProductAssurance(options.settings?.productAssurance, {
+        imageBaseUrl: options.imageBaseUrl,
+      }),
       formattedPrice: formatMoney(displayPriceCents, options.currency),
       priceCents: product.price_cents,
       currency: options.currency,
@@ -258,6 +287,8 @@ export async function loadProductDetail(
         formattedPriceDelta: formatMoney(extra.price_delta_cents, options.currency),
         priceDeltaCents: extra.price_delta_cents,
       })),
+      maxQty: CART_QTY_MAX,
+      noteMaxLength: MAX_ITEM_NOTE_LENGTH,
     },
   };
 }

@@ -13,6 +13,15 @@ import StoreImage from './StoreImage.astro';
  * The priority frame is never faded, for the same reason StoreImage refuses the
  * combination: an opacity:0 element is not a valid LCP candidate, so fading it
  * holds the paint back until load and undoes the head start `priority` bought.
+ *
+ * `carousel` is an opt-in a theme passes when it wants phones to show ONE frame
+ * at a time within a native horizontal scroll-snap track, with a dot per frame.
+ * It defaults to false, so a theme that never asks for it keeps the exact
+ * 2-column markup it has always rendered. Nothing here requires JavaScript: the
+ * track is a real overflow scroller (swipe and the keyboard's arrow keys work
+ * natively) and each dot is an in-page anchor to its frame. The route's script
+ * only adds smooth scrolling and keeps `aria-current` in step with the visible
+ * frame — losing it costs polish, not access.
  */
 interface Props {
   images: StorefrontGalleryImage[];
@@ -20,6 +29,12 @@ interface Props {
   soldOut: boolean;
   soldOutLabel?: string;
   class?: string;
+  /** Opt-in phone carousel; desktop keeps the 2-column grid. */
+  carousel?: boolean;
+  /** Accessible name for the gallery region. */
+  galleryLabel?: string;
+  /** Accessible prefix for a position control, e.g. "Show image 2 / 5". */
+  goToLabel?: string;
 }
 
 const {
@@ -28,32 +43,54 @@ const {
   soldOut,
   soldOutLabel = 'Sold out',
   class: className = '',
+  carousel = false,
+  galleryLabel = 'Product images',
+  goToLabel = 'Show image',
 } = Astro.props;
 const hasGallery = images.length > 1;
+const isCarousel = carousel && hasGallery;
 ---
 
 {
   hasGallery ? (
-    <div class={className}>
+    <div
+      class:list={[className, isCarousel && 'gallery-carousel']}
+      data-gallery-carousel={isCarousel ? '' : undefined}
+      role={isCarousel ? 'region' : undefined}
+      aria-roledescription={isCarousel ? 'carousel' : undefined}
+      aria-label={isCarousel ? galleryLabel : undefined}
+    >
       <div
         data-hero-track
-        class="relative grid grid-cols-2 gap-0.5 overflow-hidden rounded-lg bg-surface"
+        class:list={[
+          'relative grid grid-cols-2 gap-0.5 overflow-hidden rounded-lg bg-surface',
+          isCarousel && 'gallery-track',
+        ]}
+        tabindex={isCarousel ? '0' : undefined}
       >
-        {images.map((image) => (
-          <img
-            id={`pi-${image.anchor}`}
-            src={image.hero.src}
-            srcset={image.hero.srcset}
-            sizes={image.hero.sizes}
-            alt={image.hero.alt}
-            width="800"
-            height="800"
-            loading={image.hero.priority ? 'eager' : 'lazy'}
-            fetchpriority={image.hero.priority ? 'high' : 'auto'}
-            decoding="async"
-            {...(image.hero.priority ? {} : { 'data-image-fade': '' })}
-            class={`aspect-square w-full bg-surface object-cover${soldOut ? ' opacity-60' : ''}`}
-          />
+        {images.map((image, index) => (
+          <div
+            class:list={['gallery-slide', isCarousel && 'min-w-0']}
+            data-gallery-slide={isCarousel ? '' : undefined}
+            role={isCarousel ? 'group' : undefined}
+            aria-roledescription={isCarousel ? 'slide' : undefined}
+            aria-label={isCarousel ? `${index + 1} / ${images.length}` : undefined}
+          >
+            <img
+              id={`pi-${image.anchor}`}
+              src={image.hero.src}
+              srcset={image.hero.srcset}
+              sizes={image.hero.sizes}
+              alt={image.hero.alt}
+              width="800"
+              height="800"
+              loading={image.hero.priority ? 'eager' : 'lazy'}
+              fetchpriority={image.hero.priority ? 'high' : 'auto'}
+              decoding="async"
+              {...(image.hero.priority ? {} : { 'data-image-fade': '' })}
+              class={`aspect-square w-full bg-surface object-cover${soldOut ? ' opacity-60' : ''}`}
+            />
+          </div>
         ))}
         {soldOut && (
           <span class="absolute left-4 top-4 rounded-full bg-surface/90 px-3 py-1 text-xs uppercase tracking-widest text-muted ring-1 ring-line">
@@ -61,6 +98,21 @@ const hasGallery = images.length > 1;
           </span>
         )}
       </div>
+      {isCarousel && (
+        <div class="gallery-dots" data-gallery-dots>
+          {images.map((image, index) => (
+            <a
+              class="gallery-dot"
+              href={`#pi-${image.anchor}`}
+              data-gallery-dot
+              aria-label={`${goToLabel} ${index + 1} / ${images.length}`}
+              aria-current={index === 0 ? 'true' : undefined}
+            >
+              <span aria-hidden="true" />
+            </a>
+          ))}
+        </div>
+      )}
     </div>
   ) : (
     <div class={`${className} relative overflow-hidden rounded-lg bg-surface`.trim()}>

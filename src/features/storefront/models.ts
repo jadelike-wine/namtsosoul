@@ -14,6 +14,10 @@
  *    a compatibility promise; an unused one is a promise bought for nothing.
  */
 
+/** Re-exported so a template/control can name an icon without importing the
+ *  settings layer (which owns the validation enum as its single source). */
+export type TrustIcon = import('../settings/productAssurance').TrustIcon;
+
 /**
  * A fully resolved image. Never an image key and never an unresolved delivery
  * choice: `src`/`srcset` already reflect the store's original-vs-Cloudflare
@@ -184,6 +188,73 @@ export interface ProductPurchaseModel {
   variantLabel: string | null;
   variants: StorefrontVariant[];
   extras: StorefrontExtra[];
+  /** Largest quantity one line may hold — the cart's per-line maximum. The
+   *  server enforces it; the control only reads it for the field's limit. */
+  maxQty: number;
+  /** Longest item note (in characters) the cart accepts; a longer one is
+   *  refused rather than cut. */
+  noteMaxLength: number;
+}
+
+/**
+ * One store-wide story block on the product page's lower half.
+ *
+ * `bodyHtml` is already rendered from Markdown and sanitized (the same
+ * `renderMarkdown` trust boundary as pages and product descriptions), so a
+ * template embeds it and never parses it again. Everything here comes from ONE
+ * merchant-managed document that every product page shares; per-product
+ * narrative stays in `designStoryHtml`.
+ */
+export interface ProductStoryBlockModel {
+  /** Small uppercase kicker above the title, or null. */
+  eyebrow: string | null;
+  title: string | null;
+  /** Sanitized rich text, or null when the block has no body. */
+  bodyHtml: string | null;
+  /** Resolved image, or null for a text-only block. */
+  image: StorefrontImage | null;
+  /** Optional validated call to action. */
+  link: StorefrontLink | null;
+}
+
+/** One "what to expect" card. `icon` is always one of the validated keys; the
+ *  template maps it to a local SVG, never to merchant-supplied markup. */
+export interface ProductTrustItemModel {
+  icon: TrustIcon;
+  title: string;
+  /** Short plain-text explanation, or null. */
+  body: string | null;
+}
+
+/** The store-wide trust section, or null when it is off / has no cards. */
+export interface ProductTrustModel {
+  /** Merchant-authored heading, or null to render the cards without one. */
+  title: string | null;
+  items: ProductTrustItemModel[];
+}
+
+/** One expandable question. `answerHtml` is already rendered + sanitized from
+ *  Markdown (the same trust boundary as pages and product descriptions). */
+export interface ProductFaqItemModel {
+  question: string;
+  answerHtml: string;
+}
+
+/** The store-wide FAQ section, or null when it is off / has no complete pairs. */
+export interface ProductFaqModel {
+  title: string | null;
+  items: ProductFaqItemModel[];
+}
+
+/**
+ * The store-wide reassurance content of the product page: trust cards and FAQ.
+ *
+ * Both sections are independent (either may be null), and the whole object is
+ * absent when neither has anything a shopper could see.
+ */
+export interface ProductAssuranceModel {
+  trust: ProductTrustModel | null;
+  faq: ProductFaqModel | null;
 }
 
 /** Metadata the ROUTE emits. Never handed to a template: escaping and canonical
@@ -200,15 +271,29 @@ export interface ProductSeoModel {
 export interface ProductDetailModel {
   id: string;
   name: string;
-  /** Short plain-text introduction and published policy links, when available. */
+  /** Short plain-text introduction, published policy links, material tags, and
+   *  spec rows — each empty/absent value means "render nothing for it". */
   summary?: string | null;
   policyLinks?: StorefrontLink[];
+  /** Material tag chips; empty list = the tag row stays hidden. */
+  materialTags?: string[];
+  /** Ordered name/value pairs for the "Specs" disclosure; empty = hidden. */
+  specs?: Array<{ name: string; value: string }>;
   /** Raw Markdown source (also what the catalog API returns). */
   description: string | null;
   /** Rendered, sanitized HTML (renderMarkdown: raw HTML escaped, schemes
    *  filtered). Themes show THIS, inside their .markdown-content prose styles —
    *  never the raw source. */
   descriptionHtml: string | null;
+  /** Rendered, sanitized "About the design" body (same renderMarkdown trust
+   *  boundary); null = the merchant has not authored one, so hide the block. */
+  designStoryHtml?: string | null;
+  /** Store-wide brand/craft blocks shown below the purchase area. Empty = the
+   *  merchant has not configured (or has switched off) the section. */
+  story?: ProductStoryBlockModel[];
+  /** Store-wide trust cards and FAQ shown after the story, before the
+   *  recommendations. Absent = nothing configured, switched off, or blank. */
+  assurance?: ProductAssuranceModel | null;
   /** Lowest variant price when they differ, else the product price. */
   formattedPrice: string;
   /** Raw minor units for the live price script; display-only. */
