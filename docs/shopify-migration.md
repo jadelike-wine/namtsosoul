@@ -16,7 +16,7 @@ seam rather than inventing a single bespoke format:
 | Kind | Files | How it lands |
 | --- | --- | --- |
 | **Official import formats** | `products.csv`, `customers.csv`, `inventory.csv`, `redirects.csv` | Uploaded through Shopify admin → Import. Column names and order match Shopify's own template byte-for-byte. |
-| **Intermediate formats** | `orders.jsonl`, `collections.json`, `pages.json`, `metafields.json`, `discounts.json`, `reviews.json`, `blogs.json`, `media-manifest.json` | Rewritten through the Admin GraphQL API by `tools/shopify-migrate`. Shopify has no CSV import for these, so a CSV here would be a lie. |
+| **Intermediate formats** | `orders.jsonl`, `collections.json`, `pages.json`, `metafields.json`, `discounts.json`, `reviews.json`, `blogs.json`, `media-manifest.json` | Rewritten through the Admin GraphQL API by `tools/shopify-migrate` — except orders, which the CLI cannot migrate yet (see "Historical orders"). Shopify has no CSV import for these, so a CSV here would be a lie. |
 | **Package metadata** | `manifest.json`, `README.md`, `migration-report.json` | Reference only. |
 
 Every intermediate file says in its own body which mutation rebuilds it and
@@ -76,42 +76,142 @@ archive is never on a public URL:
 ## Running the CLI
 
 The CLI is Node-only and needs **no dependencies**: it is TypeScript run
-through Node 22's type stripper, and it imports exactly one module from the app
+through Node's type stripper, and it imports exactly one module from the app
 (`features/shopify/csv.ts`, for the CSV parser).
 
 ```sh
 export SHOPIFY_STORE_DOMAIN=your-store.myshopify.com
-export SHOPIFY_ADMIN_TOKEN=shpat_…      # custom app, Admin API access
+# A custom app's Admin API token. Beyond the product and customer scopes, the
+# phases need write_customers (marketing consent) and read_publications +
+# write_publications (publishing collections to the Online Store).
+export SHOPIFY_ADMIN_TOKEN=shpat_…
 
-# 1. Prove the whole pipeline without touching a store.
+# 1. Exercise the CLI's own plumbing. No store, no token, no network — and no
+#    proof that Shopify accepts the requests (see "What is verified" below).
 node --experimental-strip-types tools/shopify-migrate/index.ts \
   --dir ./migration-package --mock
 
-# 2. See every mutation it would send.
+# 2. See every request it would send. Sends nothing and records nothing.
 node --experimental-strip-types tools/shopify-migrate/index.ts \
   --dir ./migration-package --dry-run
 
-# 3. Do it, one phase at a time.
+# 3. Do it, one phase at a time. The first request of a live run checks which
+#    API version the store serves; a different version stops the run. The exit
+#    status is 0 only if nothing failed and nothing is pending.
 node --experimental-strip-types tools/shopify-migrate/index.ts \
-  --dir ./migration-package --phase products,collections
+  --dir ./migration-package --phase metafields
 ```
 
 | Flag | Meaning |
 | --- | --- |
 | `--dir <path>` | Unzipped package. Also where the checkpoint file is written. |
 | `--phase <list>` | Any of `products, collections, customers, orders, pages, metafields, redirects`. |
-| `--since <iso>` | Only records newer than this (incremental re-migration). |
-| `--dry-run` | Log every mutation, send none. |
-| `--mock` | Answer from built-in mock responses; no store, no token, no network. |
-| `--batch <n>` | Items per API batch (default 50). |
+| `--dry-run` | Log every request it would send. Sends nothing, and **records no progress** — the real run after it migrates everything it listed. |
+| `--mock` | Answer from built-in responses; no store, no token, no network. Refuses any request that is not one of the reviewed documents. |
 | `--log <path>` | Append a machine-readable JSONL log. Credentials are never logged. |
+| `--publication <gid>` | The publication (sales channel) collections are published to. Found automatically when unambiguous; see "Collections" below. |
+| `--since <iso>` | Accepted, but has no effect: it only filtered the orders phase, which cannot run. |
+| `--batch <n>` | Accepted, but unused: no phase batches requests. |
+
+**The API version is pinned.** Every request the CLI sends was read against
+the Admin GraphQL reference for **2026-10** (`API_VERSION` in
+`tools/shopify-migrate/client.ts`). Shopify does not error on a retired
+version: it answers with the oldest one still supported and says so only in a
+response header. So the first request of a live run reads that header, and a
+run against any other version stops before writing. Moving versions means
+changing the constant and re-verifying every document in `operations.ts`.
+
+**The exit status says whether the migration is complete.** It is `0` only when
+every requested phase ended with nothing failed and nothing pending. A phase
+summary reads `N total (A applied, F failed, P pending, S skipped)`:
+
+- **applied** — written this run.
+- **failed** — Shopify refused the write. The reason is in the checkpoint as
+  `ERROR: <message>`.
+- **pending** — not sent, so not migrated: a product or customer is not on the
+  store yet, fewer products are on the store than `products.csv` has rows, or
+  the item sits on a resource the CLI cannot address.
+- **skipped** — already done, or nothing to do.
+
+A run with anything failed or pending exits `1` and names the phases. Fix the
+cause and re-run: only those items are sent again.
 
 **Resumability.** Progress is checkpointed to
 `<dir>/.shopify-migration-checkpoint.json`, mapping every source id/handle to
-its new Shopify GID. Re-running a phase skips what already landed, so a crash
-half-way through 4 000 products resumes instead of duplicating. Keep that file
-out of version control; it is not secret, but it is meaningless on another
-store.
+its new Shopify GID, and the file is written after **every request that
+landed**. Re-running a phase skips what actually landed, so a run that dies — a
+crash, a dropped connection, an exhausted rate limit — resumes from the last
+write instead of duplicating. The one case it cannot cover is a run dying
+between Shopify committing a write and the file being written: that single
+request is sent again on the re-run, and whatever Shopify answers is recorded
+as-is (what Shopify answers to a doubled create is not verified here). Keep
+that file out of version control; it is not secret, but it is meaningless on
+another store.
+
+**A checkpoint from an older CLI is refused.** The previous version of this
+CLI recorded `done` without reading `userErrors`, so `done` in a file it wrote
+can be a write that failed. Such a file cannot say what still needs migrating,
+and the CLI stops before its first request rather than trust it. Move the file
+out of the package directory and run again (keep it: it records what that run
+created). Before re-running the pages, redirects, and collections phases, look
+on the store for what the old run already created — sending a create twice can
+duplicate it. Metafields and customer consent are safe to send again.
+
+**Failures are retried, not skipped.** Every mutation's `userErrors` is
+checked. A failed item (for example a metafield whose definition does not exist
+on the target store yet) is recorded as `ERROR: <message>` — never as done —
+the run summary counts it as failed, and the next run sends it again once you
+fix the cause.
+
+**Customers' marketing consent goes through its own mutations.** The phase
+sends `customerEmailMarketingConsentUpdate` and `customerSmsMarketingConsentUpdate`.
+It used to send the consent through `customerUpdate`, whose own page says: "To
+set marketing consent, use the `customerEmailMarketingConsentUpdate` or
+`customerSmsMarketingConsentUpdate` mutations instead" — so a customer could
+read as imported while the subscription was never recorded. Only customers who
+opted in are touched. Shopify records the consent as given at send time (the
+migration date), because the export does not carry when it was given. A
+customer who is not on the store yet counts as pending.
+
+**Collections are created whole, then published.** "The created collection is
+unpublished by default": a collection that is only created exists in the admin
+and is invisible to customers. So for each collection the CLI:
+
+1. resolves every product handle first — if any is not on the store yet the
+   collection is **not created**, and it is recorded as `ERROR: product not
+   found: …` for the next run (there is no half-filled collection to come back
+   for);
+2. creates it together with all of its products in one write;
+3. publishes it to the Online Store with `publishablePublish`;
+4. reads it back and checks `publishedOnPublication`. Only then is it recorded
+   as done.
+
+If publishing fails, the checkpoint keeps the collection as
+`CREATED_UNPUBLISHED <gid>` and counts it as failed; the next run publishes
+**that** collection instead of creating a second one.
+
+No field of the Admin API identifies the Online Store, and `Publication.name`
+is deprecated. So the CLI chooses the publication only when there is nothing to
+choose between: the one given with `--publication`, the only publication on the
+store, or the only one named "Online Store". In any other case it creates
+nothing, lists the publications it can see, and exits `1` — pass
+`--publication <gid>` to choose. (It reads the store's first 50 publications; a
+store with more than that needs `--publication`.)
+
+Nesting (`parent_id`) is recorded in `collections.json` but not created.
+
+**What is verified, and what is not.** The request documents and their input
+shapes were checked against the official reference for 2026-10, and the tests
+pin them. That is documentation plus structure: `--mock` and the test suite
+show that the CLI sends those documents and handles their answers; they cannot
+show that a real store accepts them. In particular, none of this has been run
+against a real store: not whether a store accepts these requests, not whether
+a customer ends up subscribed, not whether a published collection is visible
+on the storefront. Run `--dry-run`, then a single phase such as `metafields`,
+against a development store before touching a real one, and check the three
+things a store can only tell you itself: a subscribed customer's email
+marketing state, a collection on the storefront, and the exit status of a run
+where something fails.
 
 ## Import order (shopify's documented sequence)
 
@@ -119,22 +219,65 @@ store.
 2. **Customers.**
 3. **Inventory** — after products exist, since it matches on SKU.
 4. **URL redirects.**
-5. **The API phases** — orders, collections, pages, metafields.
+5. **The API phases** — collections, customer consent, pages, metafields.
+   Historical orders are not migrated by the CLI yet (see below).
 
 Reversing 1 and 3 is the most common mistake: inventory rows for SKUs that do
 not exist yet are accepted by the importer and then quietly ignored.
 
 ## Historical orders
 
-Orders move through `orderCreate`, not a CSV. They are created **already paid,
-with no transaction and no fulfillment**, so the import cannot re-charge a
-card, re-allocate inventory, or email the customer an order confirmation.
-Disable Shopify's staff order notifications for the duration of the import.
+**The CLI does not migrate orders yet.** `orders.jsonl` holds every order with
+its line items, totals, discounts, tax, and refund history, and nothing is lost
+there — but the CLI's orders phase refuses to run.
 
-Consequence, stated plainly: the migrated order is a *record*, not a payable
-order. Its line items, totals, discounts, tax, and refund history are all
-carried; the original payment transaction is not (there is nothing to carry —
-the charge belongs to the old processor).
+Why: the order payload it used to build does not exist in the pinned API
+version. `OrderCreateOrderInput` has no `totalShipping`, `totalDiscount`, or
+`currencyCode` (it has `currency`, `shippingLines`, `taxLines`, and a line-item
+price is `priceSet`), and `OrderCreateOptionsInput` has no
+`updateInventoryStrategy` or `sendShippingConfirmation`. Rebuilding that payload
+is a redesign with money in it, and it should be written against the current
+reference and checked on a development store — not guessed.
+
+What you see: the phase prints the reason, creates nothing, and the run exits
+non-zero with "the migration is NOT complete". Every other phase still runs and
+is checkpointed, so a run is safe to repeat once orders are handled.
+
+The intended shape, for whoever does that work, is unchanged: orders are
+created **already paid, with no transaction and no fulfillment**, so the import
+cannot re-charge a card, re-allocate inventory, or email the customer an order
+confirmation. Disable Shopify's staff order notifications for the duration of
+that import. The migrated order is a *record*, not a payable one; the original
+payment transaction is not carried (there is nothing to carry — the charge
+belongs to the old processor).
+
+## Product page content (short description, specs, design story)
+
+The product page carries four authored content blocks, and they travel by two
+different routes:
+
+| Field | Where it lands | Notes |
+| --- | --- | --- |
+| Long description | `products.csv` → `Description` column | Unchanged: the original description, converted to escaped HTML exactly as before. Never merged with the other blocks, so no text is written twice. |
+| Material tags | `products.csv` → `Tags` column | Verbatim, comma-separated — this IS Shopify's tag format. |
+| Short description | `metafields.json` → `minshop.short_description` | Plain text (≤300 chars). |
+| Specs | `metafields.json` → `minshop.specs` | The stored JSON array of `{name, value}` rows. |
+| Design story | `metafields.json` → `minshop.design_story` | Markdown source. |
+
+The structured blocks cannot ride the official CSV without loss (one
+Description column, no spec-list column), so they ride the package's
+**metafields.json** instead — the same intermediate file the Migration Center
+already uses, applied with the CLI's `metafieldsSet` step. What still needs a
+human after import:
+
+1. Create the three metafield definitions on the target store
+   (single-line text / JSON / multi-line text).
+2. A default Shopify theme does not display these metafields — add a theme
+   section or metafield block, or paste the content into the description by
+   hand.
+
+An empty field exports NO entry (never an empty metafield), and a product with
+none of the three simply exports like an old product did.
 
 ## What cannot be fully migrated
 
@@ -148,6 +291,9 @@ the charge belongs to the old processor).
 | Customer passwords | magic-link / guest checkout | Customers get a Shopify password-reset email or a fresh magic link. |
 | Theme and storefront code | Replaced by a Shopify theme | Rebuild from the exported images and copy. |
 | Third- and higher-level variants | minshop's one variant group maps to Option1 only | The readiness check flags extras; multi-option products need manual definition. |
+| Historical orders | The CLI's orders phase cannot run against the pinned API version (see above) | `orders.jsonl` is complete. Recreate orders by hand, or rebuild the phase against the current reference and test it on a development store. |
+| Nested collections | `parent_id` is exported, but the CLI creates every collection flat | Nest them in the Shopify admin after the collections phase. |
+| Metafields on anything but a product | The export addresses only products, by handle; other resources carry a row id | The CLI prints a warning for each; set them by hand from `metafields.json`. |
 
 ## After the move, the old store still works
 
@@ -172,14 +318,27 @@ src/features/shopify/
   checks.ts     readiness check + score                       (pure, tested)
   db.ts         keyset-paged snapshots from D1                (Workers only)
   export.ts     D1 + R2 + crypto service, expiry sweep        (Workers only)
-migrations/0040_shopify_compat.sql
+migrations/0001_init.sql
 src/pages/admin/shopify.astro
 src/pages/api/admin/shopify/{readiness,export,download,jobs}.ts
-tools/shopify-migrate/index.ts
+
+tools/shopify-migrate/
+  index.ts       entry point: arguments, reading the package, the run loop
+  operations.ts  every GraphQL document sent, + structural checks   (pure, tested)
+  client.ts      pinned API version, fall-forward check, rate limiting
+  checkpoint.ts  what counts as done; a dry run records nothing; an older
+                 CLI's file is refused                              (pure, tested)
+  phases.ts      products, customers, pages, redirects; orders unavailable
+  collections.ts a collection and its members in one write, then published  (pure, tested)
+  metafields.ts  product content and stored metafields               (pure, tested)
+  mock.ts        the --mock transport: answers reviewed documents only
 ```
 
 The split is deliberate: everything that decides *what the bytes are* is pure
-and unit-tested; only `db.ts` and `export.ts` touch the runtime.
+and unit-tested; only `db.ts` and `export.ts` touch the runtime. The CLI is
+split the same way — `index.ts` only wires files and the client into phases
+that never touch either — so what a phase sends, and what it records on every
+outcome, is tested directly.
 
-Run the suite with `npx vitest run src/features/shopify` — or `npm run verify`
-for the full gate.
+Run the suite with `npx vitest run src/features/shopify test/scripts` — or
+`npm run verify` for the full gate.

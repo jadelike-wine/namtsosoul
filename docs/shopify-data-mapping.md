@@ -12,7 +12,7 @@ differ from the human-readable names in the help tables):
 - redirects — `…/production/csv/sample-redirect-template.csv`
 - inventory — `help.shopify.com/en/manual/inventory-and-locations/setup/inventory-csv`
 - orders — `shopify.dev/docs/api/admin-graphql` → `orderCreate`
-- customer consent — `shopify.dev` → `CustomerInput`
+- customer marketing consent — `shopify.dev` → the mutations `customerEmailMarketingConsentUpdate` and `customerSmsMarketingConsentUpdate` (the `customerUpdate` page sends consent to these two)
 
 ## Format rules that apply to every CSV
 
@@ -79,7 +79,7 @@ can group them. Extra images get their own handle-only rows.
 | --- | --- | --- |
 | First Name / Last Name | `customers.first_name` / `last_name` | |
 | Email | `customers.email` | Required, and unique. |
-| Accepts Email Marketing / SMS Marketing | `customers.accepts_email_marketing` / `accepts_sms_marketing` | `yes`/`no` pass through; anything else (including NULL) is blank, which Shopify reads as "no consent" — the privacy-safe default. |
+| Accepts Email Marketing / SMS Marketing | `customers.accepts_email_marketing` / `accepts_sms_marketing` | `yes`/`no` pass through; anything else (including NULL) is blank, which Shopify reads as "no consent" — the privacy-safe default. The CLI's `customers` phase then records the consent of those who opted in through the dedicated consent mutations, so the subscribed state does not depend on how the importer treats this column. |
 | Accepts WhatsApp Marketing | — | Empty; minshop does not collect it. |
 | Default Address Company / Address1 / Address2 / City / Province Code / Country Code / Zip / Phone | `customers.*` | Straight map. |
 | Phone | `customers.phone` | Same value as the address phone — Shopify has one customer phone, so both columns carry it and the importer keeps the non-empty one. |
@@ -109,10 +109,18 @@ platform and cannot be redirected.
 categories and pages, so a store exported years later still carries the URLs it
 retired in year one.
 
-## orders.jsonl — intermediate, `orderCreate`
+## orders.jsonl — intermediate, `orderCreate` (not run by the CLI yet)
 
 One JSON object per line, in **minor units**, with the source data and the API
-mapping notes side by side. The CLI rebuilds each one as a historical order:
+mapping notes side by side. This is the complete record of every order, but
+**the CLI does not create them**: its orders phase refuses to run, because the
+payload it used to build does not exist in the Admin API version it targets
+([shopify-migration.md](shopify-migration.md) → "Historical orders"). The table
+below is the mapping the export was designed around. It has **not** been
+checked against that version — `OrderCreateOrderInput` has `currency`,
+`shippingLines`, `taxLines`, and line items with `priceSet`, but no total-price
+fields — so it is a starting point for whoever rebuilds the phase, not a
+verified one:
 
 | JSON field | maps to |
 | --- | --- |
@@ -123,18 +131,19 @@ mapping notes side by side. The CLI rebuilds each one as a historical order:
 | `refunds[]` | refund history, recorded rather than re-issued — no money moves |
 | `ship_address` | `order.shippingAddress` (child JSON is parsed on export) |
 | `fulfillment_status`, tracking fields | `order.fulfillmentStatus` / fulfillment records |
-| `api_migration` | documentation only: target is `shopify-admin-graphql`, mutation `orderCreate`, and the note that the order is created paid with no transaction and no fulfillment |
+| `api_migration` | documentation only: target is `shopify-admin-graphql`, mutation `orderCreate`, and the note that the order is meant to be created paid with no transaction and no fulfillment |
 
-Orders are created rather than replayed: nothing re-charges a card, moves
-inventory, or emails the customer.
+Orders are meant to be created rather than replayed: nothing re-charges a card,
+moves inventory, or emails the customer. Until the phase is rebuilt and checked
+on a development store, recreate orders by hand from this file.
 
 ## collections.json, pages.json, metafields.json, discounts.json, media-manifest.json
 
 | File | Source | Target mutation |
 | --- | --- | --- |
-| `collections.json` | `categories` + product↔category links | `collectionCreate` / `collectionUpdate`, then `collectionProductsConnect`. Nested categories become nested collections (the CSV cannot express a parent). |
-| `pages.json` | `pages` (published only) | `pageCreate` / `pageUpdate`. `body_markdown` is rendered by the **same** `renderMarkdown()` the storefront serves — `html: false`, so no script can reach a migrated page — and image URLs become absolute through `IMAGE_BASE_URL`. |
-| `metafields.json` | `product_metafields` | `metafieldsCreateDefinition` (once per namespace+key) then `metafieldsSet`. A `value_json` that does not parse is carried as a raw string rather than dropped. |
+| `collections.json` | `categories` + product↔category links | One `collectionCreate` per collection, sent together with its products as explicit selections, so a collection and its membership land in one write. If one of its products is not on the store yet, nothing is created and the whole collection is retried by the next run. Then `publishablePublish` to the Online Store, read back through `publishedOnPublication`: a new collection is unpublished by default, and it counts as migrated only once it reads as published. Nesting is **not** created: `parent_id` is carried for reference and the hierarchy is set by hand (the CSV cannot express a parent either). |
+| `pages.json` | `pages` (published only) | One `pageCreate` per page. `body_markdown` is rendered by the **same** `renderMarkdown()` the storefront serves — `html: false`, so no script can reach a migrated page — and image URLs become absolute through `IMAGE_BASE_URL`. |
+| `metafields.json` | `product_metafields`, plus the product-page content (`minshop.short_description`, `minshop.specs`, `minshop.design_story`) | `metafieldsSet`, one metafield per call. Only **product** metafields are migrated: one on any other resource (variant, category, page, customer) cannot be addressed from the export, so the CLI prints a warning for each and it is set by hand. The definition for each namespace+key must exist on the target store first: the CLI does not create definitions, and a set against a missing one is recorded as `ERROR` and retried by the next run. A `value_json` that does not parse is carried as a raw string rather than dropped. |
 | `discounts.json` | orders with `discount_cents > 0` | Nothing to mutate: code definitions live outside minshop. The applied-amount history is the record. |
 | `media-manifest.json` | images referenced by products | Reference only: every R2 key with its public URL and dimensions, so an operator can confirm which objects must stay online until Shopify has copied them. |
 
