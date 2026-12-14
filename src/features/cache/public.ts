@@ -10,10 +10,8 @@ export function isPublicStorefrontPath(pathname: string): boolean {
   return (
     pathname === '/' ||
     pathname === '/products' ||
-    pathname.startsWith('/product/') ||
     pathname === '/search' ||
     pathname.startsWith('/products/') ||
-    pathname.startsWith('/category/') ||
     pathname.startsWith('/categories/') ||
     pathname.startsWith('/pages/') ||
     pathname === '/robots.txt' ||
@@ -54,10 +52,10 @@ export function isPrivatePath(pathname: string): boolean {
 }
 
 /**
- * Explicit allowlist for the shared page policy. Known public successes and
- * permanent legacy redirects get the storefront directive; private paths are
- * always no-store; other routes retain an explicit policy of their own and
- * otherwise fall back to no-store. Cloudflare's heuristic caching never decides.
+ * Explicit allowlist for the shared page policy. Known public successes get the
+ * storefront directive; private paths are always no-store; other routes retain an
+ * explicit policy of their own and otherwise fall back to no-store. Cloudflare's
+ * heuristic caching never decides.
  */
 export function responseCacheControl(
   pathname: string,
@@ -69,7 +67,7 @@ export function responseCacheControl(
   if (isPrivatePath(pathname) || productError || localizedHtml) return PRIVATE_CACHE_CONTROL;
 
   const publicResponse =
-    (status === 200 || status === 301) &&
+    status === 200 &&
     (isPublicCatalogApi(pathname) || isPublicStorefrontPath(pathname));
   if (publicResponse) return existing ?? PUBLIC_CACHE_CONTROL;
 

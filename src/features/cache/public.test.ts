@@ -19,10 +19,8 @@ describe('isPublicStorefrontPath', () => {
   it('allows catalog documents but excludes personalized fragments and payments', () => {
     expect(isPublicStorefrontPath('/')).toBe(true);
     expect(isPublicStorefrontPath('/products/mug')).toBe(true);
-    expect(isPublicStorefrontPath('/product/mug')).toBe(true);
     expect(isPublicStorefrontPath('/pages/about')).toBe(true);
     expect(isPublicStorefrontPath('/categories/home')).toBe(true);
-    expect(isPublicStorefrontPath('/category/home')).toBe(true);
     expect(isPublicStorefrontPath('/partials/cart')).toBe(false);
     expect(isPublicStorefrontPath('/pay/order-id')).toBe(false);
   });
@@ -69,9 +67,8 @@ describe('responseCacheControl', () => {
     expect(responseCacheControl(path, 404, null)).toBe(PRIVATE_CACHE_CONTROL);
   });
 
-  it('allows only the permanent legacy storefront redirects', () => {
-    expect(responseCacheControl('/product/mug', 301, null)).toBe(PUBLIC_CACHE_CONTROL);
-    expect(responseCacheControl('/category/home', 301, null)).toBe(PUBLIC_CACHE_CONTROL);
+  it('never caches a non-200 response on a public route', () => {
+    expect(responseCacheControl('/products/mug', 301, null)).toBe(PRIVATE_CACHE_CONTROL);
     expect(responseCacheControl('/', 302, null)).toBe(PRIVATE_CACHE_CONTROL);
   });
 
