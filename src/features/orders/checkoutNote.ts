@@ -1,11 +1,21 @@
 export const MAX_ORDER_NOTE_LENGTH = 500;
 
-/** Null means invalid; an empty string is a valid optional note. */
-export function parseOrderNote(raw: unknown, required: boolean): string | null {
+/**
+ * The ORDER-level note (checkout_notes, migration 0043): instructions for the
+ * whole order — delivery requests, a gift card message, etc.
+ *
+ * It is always OPTIONAL and it is NOT a place to supply a custom measurement.
+ * A custom-size line carries its own wrist size (its own field, validated),
+ * and a line without one is refused outright rather than sold as an ordinary
+ * item or patched up with free text. Keeping the two apart means a note can
+ * never be mistaken for the measurement a bracelet is made to.
+ *
+ * Null means invalid (not text, or too long); '' means no note.
+ */
+export function parseOrderNote(raw: unknown): string | null {
   if (raw != null && typeof raw !== 'string') return null;
   const note = (raw ?? '').trim();
-  if (note.length > MAX_ORDER_NOTE_LENGTH || (required && !note)) return null;
-  return note;
+  return note.length > MAX_ORDER_NOTE_LENGTH ? null : note;
 }
 
 export async function saveCheckoutNote(db: D1Database, publicId: string, note: string): Promise<void> {

@@ -1,16 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { parseOrderNote } from './checkoutNote';
 
+/**
+ * The order note is order-level instructions and nothing else. Custom
+ * measurements are validated separately on the line, so a note is never
+ * required by any line type and never accepted as a stand-in for a size.
+ */
 describe('order notes', () => {
-  it('requires a nonblank note for custom sizes and trims its edges', () => {
-    expect(parseOrderNote('  ', true)).toBeNull();
-    expect(parseOrderNote('  17.5 cm  ', true)).toBe('17.5 cm');
-    expect(parseOrderNote(undefined, false)).toBe('');
+  it('is optional: no value means no note', () => {
+    expect(parseOrderNote(undefined)).toBe('');
+    expect(parseOrderNote(null)).toBe('');
+    expect(parseOrderNote('')).toBe('');
+    expect(parseOrderNote('   ')).toBe('');
+  });
+
+  it('trims its edges and keeps plain text', () => {
+    expect(parseOrderNote('  Please leave with the concierge.  ')).toBe('Please leave with the concierge.');
+    expect(parseOrderNote('Line one\nLine two')).toBe('Line one\nLine two');
   });
 
   it('rejects values that are not text or exceed the length limit', () => {
-    expect(parseOrderNote({ size: 17 }, false)).toBeNull();
-    expect(parseOrderNote('x'.repeat(501), false)).toBeNull();
-    expect(parseOrderNote('x'.repeat(500), false)).toHaveLength(500);
+    expect(parseOrderNote({ size: 17 })).toBeNull();
+    expect(parseOrderNote(42)).toBeNull();
+    expect(parseOrderNote('x'.repeat(501))).toBeNull();
+    expect(parseOrderNote('x'.repeat(500))).toHaveLength(500);
+  });
+
+  it('does not treat a measurement-looking note as something it is not', () => {
+    // It is stored verbatim as an order note; nothing reads it as a size.
+    expect(parseOrderNote('17 cm wrist')).toBe('17 cm wrist');
   });
 });
