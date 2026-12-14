@@ -4,21 +4,20 @@ These files belong to your store. Upstream will not rewrite them, and you can
 change them without reading the payment, database, or caching code.
 
 Everything here is compiled with the app at deploy time. There is no runtime
-theme engine and no code editor in Admin — you edit source, build, and deploy.
+template engine and no code editor in Admin — you edit source, build, and deploy.
 
 ## What you own
 
 | File | What it controls |
 | --- | --- |
-| `src/themes/<your-theme>/` | Your theme — templates and tokens. Created for you at setup. |
-| `src/styles/overrides.css` | Optional overrides applied after your theme's tokens. |
-| `src/themes/<your-theme>/Header.astro` | Logo, announcement bar, navigation, search, cart and account placement. |
-| `src/themes/<your-theme>/Footer.astro` | Footer navigation and store attribution. |
-| `src/themes/<your-theme>/ProductCard.astro` | Every product card — catalog, category, search, and the "You may also like" row. |
-| `src/themes/<your-theme>/Catalog.astro` | The catalog page at both `/` and `/products`: headings, category links, grid, empty state. |
-| `src/themes/<your-theme>/ProductDetail.astro` | The product page: gallery, details, purchase panel, and recommendations. |
-| `src/themes/<your-theme>/ContentPage.astro` | The frame around a merchant's Markdown page. |
-| `src/themes/<your-theme>/tokens.css` | Your theme's design tokens: the `@theme` block (colors, fonts, radii) plus the prose and container scales. |
+| `src/design/` | Your storefront design — templates and tokens. |
+| `src/design/Header.astro` | Logo, announcement bar, navigation, search, cart and account placement. |
+| `src/design/Footer.astro` | Footer navigation and store attribution. |
+| `src/design/ProductCard.astro` | Every product card — catalog, category, search, and the "You may also like" row. |
+| `src/design/Catalog.astro` | The catalog page at both `/` and `/products`: headings, category links, grid, empty state. |
+| `src/design/ProductDetail.astro` | The product page: gallery, details, purchase panel, and recommendations. |
+| `src/design/ContentPage.astro` | The frame around a merchant's Markdown page. |
+| `src/design/tokens.css` | Your design tokens: the `@theme` block (colors, fonts, radii) plus the prose and container scales. |
 
 That is the whole store-owned surface.
 
@@ -179,7 +178,7 @@ Two things are contract rather than design:
 - **`style={model.layoutStyle}`** carries the width and title alignment the
   merchant picked in Admin. Drop it and every page reverts to the default.
 
-The prose scale itself is yours, in your theme's `tokens.css` (outside the `@theme` block):
+The prose scale itself is yours, in `src/design/tokens.css` (outside the `@theme` block):
 
 ```css
 :root {
@@ -200,7 +199,7 @@ design system's tokens and omitting one degrades to today's design rather than
 to an unstyled heading.
 
 A merchant's per-page layout preset still wins over `--prose-measure`. That is
-intentional: their explicit choice of a wide or centred page outranks a theme
+intentional: their explicit choice of a wide or centred page outranks the design
 default.
 
 ## Page container
@@ -215,9 +214,8 @@ The width and padding of the page are yours, via tokens the layout reads:
 }
 ```
 
-Declare them in your theme's `tokens.css`. Omit any and it falls back to the value
-above, so a theme that says nothing renders like the default. A dense design can
-widen and tighten; an editorial one can narrow.
+Declare them in `src/design/tokens.css`. Omit any and it falls back to the value
+above. A dense design can widen and tighten; an editorial one can narrow.
 
 To run an element full-bleed to the container edge, use a negative margin equal
 to your own `--page-pad-x`.
@@ -243,7 +241,7 @@ yours — "Primary", "Shop", "Main" all pass. An unlabelled `<nav>` does not.
 in the mobile disclosure, so navigation is reachable at every width with
 scripts blocked. That duplication is deliberate and asserted; if a design
 genuinely needs a single responsive navigation, that is a change to the control
-upstream, not a test to relax in your theme.
+upstream, not a test to relax in `src/design/`.
 
 ## Rules
 
@@ -258,38 +256,29 @@ upstream, not a test to relax in your theme.
 
 ## Styling
 
-Tokens live in your theme's `tokens.css` (`src/themes/<your-theme>/tokens.css`),
-in a Tailwind v4 `@theme` block, and become utilities automatically —
-`--color-brand` gives you `bg-brand`, `text-brand`, and so on. Structure is
-expressed with Tailwind utilities in your own markup.
-
-`src/styles/overrides.css` is a different, later layer: ordinary custom-property
-overrides applied AFTER your theme's tokens. Its normal state is empty. Use it
-for values you want to survive switching themes, or when adopting a design
-system's variables wholesale; everything that defines your theme's look belongs
-in the theme's own `tokens.css`.
+Tokens live in `src/design/tokens.css`, in a Tailwind v4 `@theme` block, and
+become utilities automatically — `--color-brand` gives you `bg-brand`,
+`text-brand`, and so on. Structure is expressed with Tailwind utilities in your
+own markup.
 
 Two token families behave differently when omitted, and the difference
 matters:
 
 - The **page and prose properties** (`--page-*`, `--prose-*`) are read by core
   CSS through `var()` with literal fallbacks. Omit one and that rule renders
-  exactly as the default does.
+  with the fallback value.
 - The **semantic `@theme` tokens** (`--color-*`, `--font-*`, `--radius-*`)
-  have NO fallback: they are what generates the utilities. A theme that omits
-  `--color-brand` doesn't get the default brand — `bg-brand` simply stops
-  being generated. Every theme must therefore declare the complete semantic
-  surface; the contract suite enforces the required names for every theme in
-  the tree.
+  have NO fallback: they are what generates the utilities. Omitting
+  `--color-brand` doesn't fall back — `bg-brand` simply stops being generated.
+  `src/design/tokens.css` must therefore declare the complete semantic surface;
+  the contract suite enforces the required names.
 
-Only your active theme's directory is scanned for utilities (inactive themes are
-excluded per build, and generated files under `src/styles/themes/` wire
-that up — never edit or commit them). Classes you add in your theme are
-generated without touching any config file.
+Classes you add in `src/design/` are generated without touching any config file.
 
 Admin is deliberately NOT part of any of this: it compiles its own stylesheet
-(`src/styles/admin.css`) with a frozen palette, so authenticated Admin pages
-look the same in every store, under any theme, including dark ones.
+(`src/styles/admin.css`) with a frozen palette and excludes `src/design/` from
+its Tailwind scan, so authenticated Admin pages stay readable no matter how the
+storefront is styled.
 
 Upstream controls keep the functional styling they need — state, accessibility,
 and layout classes stay inside them. Each accepts a root `class` you can merge.
@@ -301,7 +290,7 @@ supported in this release.
 ## After you change something
 
 ```bash
-npm run theme:check && npm run test:storefront-contract
+npm run boundary:check && npm run test:storefront-contract
 ```
 
 The first enforces the import and request-context boundary, following each file
@@ -329,68 +318,20 @@ mobile and desktop widths. Try a long product name, a sold-out item, and an
 empty search — those are where card layouts break.
 
 `npm run test:storefront-equivalence` is a different tool: it asserts your HTML
-matches the *default* design byte-for-byte. It exists for upstream extraction
+matches the baseline design byte-for-byte. It exists for upstream extraction
 work. If you have customized anything, it is supposed to fail, and it is not
 part of `npm run verify`.
-
-## Your theme, and upstream's
-
-`src/themes/default/` belongs to upstream and receives improvements. Your
-theme is a copy of it, created and selected when your store was scaffolded, and
-upstream never writes there.
-
-That separation is the point: edit your own theme and an upstream change to the
-default can never collide with your work. Editing `default/` directly gives that
-guarantee up.
-
-The same rule covers the other shipped designs, `studio/` and `market/`, and
-their ids are reserved along with `default` so upstream always has somewhere to
-put them.
-
-## Starting from Studio or Market
-
-The shipped designs are reference implementations, and they are also legitimate
-starting points. Copy one's CONTENTS into your own theme rather than selecting it
-directly — a store that selects `studio` is editing an upstream directory again,
-with all the collision it was scaffolded to avoid:
-
-```bash
-rm -rf src/themes/your-store
-cp -R src/themes/studio src/themes/your-store
-```
-
-Leave `theme.config.json` naming `your-store`. Then run the gates:
-
-```bash
-npm run theme:check
-npm run test:storefront-contract
-npm run verify
-```
-
-Provenance: `default`, `studio`, and `market` are original designs written for
-this repository. They embed no third-party assets — every font stack resolves
-to system faces, and Studio's grain texture is an inline SVG authored here — so
-copying one into your theme carries no license or attribution obligation.
-
-Which theme is active is one value:
-
-```json
-{ "theme": "your-store" }
-```
-
-in `theme.config.json`. Change it and rebuild to try another theme;
-`THEME=<id> npm run dev` does the same thing for one command.
 
 ## Resetting a file
 
 Your templates are ordinary tracked files, so git is the undo:
 
 ```bash
-git checkout HEAD -- src/themes/acme/ProductCard.astro
+git checkout HEAD -- src/design/ProductCard.astro
 ```
 
-(Replace `acme` with your theme id.) Work on a branch when making large changes,
-so the default is always one command away.
+Work on a branch when making large changes, so the default is always one command
+away.
 
 ## Caching
 

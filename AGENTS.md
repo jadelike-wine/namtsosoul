@@ -13,8 +13,9 @@ npm run verify     # complete storefront + D1 + MCP green/red gate
 ```
 
 `npm run verify` is the single signal that a change is sound: it runs unit tests,
-full Astro diagnostics, the production build, the clean-room D1 integration, and
-the MCP typecheck/deployment dry run. If it's green, the change holds together.
+full Astro diagnostics, the storefront boundary check, the production build, the
+compiled-CSS checks, the clean-room D1 integration, and the MCP
+typecheck/deployment dry run. If it's green, the change holds together.
 Run it after every meaningful edit, not just at the end.
 
 Other commands: `npm run dev` (astro dev), `npm run preview` (wrangler dev =
@@ -55,11 +56,10 @@ Use the narrowest customization surface that fits the change:
 2. **`src/store.config.ts`** for versioned, build-time settings: currency,
    shipping zones and rates, image dimensions, and template-only features.
    Override only changed keys; never customize `src/config.ts` defaults directly.
-3. **`src/themes/<theme>/tokens.css`** for brand colors, fonts, surfaces, and
-   corner radii — each theme owns its `@theme` block. `src/styles/overrides.css` is a
-   normally-empty override layer applied after the theme's tokens. Keep
-   structural styles in `src/styles/base.css` and avoid restyling individual
-   components when a shared token will do.
+3. **`src/design/tokens.css`** for brand colors, fonts, surfaces, and corner
+   radii — it owns the `@theme` block. Keep structural styles in
+   `src/styles/base.css` and avoid restyling individual components when a shared
+   token will do.
 4. **`public/favicon.svg`** for the browser icon. Products, categories, images,
    and other catalog content belong in the admin, not source files.
 5. **`wrangler.jsonc`** for optional infrastructure bindings such as image
@@ -85,7 +85,7 @@ components. Deleting a folder still builds.
 src/
   config.ts              SCHEMA + DEFAULTS (upstream-owned). getConfig() = source of truth.
   store.config.ts        build-time shop overrides, deep-merged on top
-  styles/overrides.css   post-theme override layer (normally empty; theme tokens live in themes/<theme>/tokens.css)
+  design/                storefront templates and tokens.css (single design)
   middleware.ts          admin auth gate (fail-closed)
   env.d.ts               Cloudflare.Env binding/secret types
   layouts/               Layout.astro (storefront), AdminLayout.astro

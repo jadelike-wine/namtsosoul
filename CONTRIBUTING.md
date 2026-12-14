@@ -44,7 +44,7 @@ didn't change rendered output).
   settings and webhook route, and leave checkout untouched. Same for storage:
   `StorageProvider`.
 - **Match the customization ladder.** Runtime knobs go in Admin settings (D1),
-  build-time knobs in `src/store.config.ts`, visual changes in theme tokens.
+  build-time knobs in `src/store.config.ts`, visual changes in design tokens.
   Don't hardcode what belongs on the ladder.
 - **Tests ride along.** A behavior change without a test that would have caught
   the old behavior is usually sent back.

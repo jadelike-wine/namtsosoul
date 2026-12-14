@@ -478,12 +478,11 @@ node --experimental-strip-types tools/shopify-migrate/index.ts \
 
 完整细节：[docs/shopify-migration.md](docs/shopify-migration.md)（工作原理与无法迁移的内容）、[docs/shopify-data-mapping.md](docs/shopify-data-mapping.md)（逐字段对照）、[docs/shopify-migration-checklist.md](docs/shopify-migration-checklist.md)（操作手册）。
 
-## 主题定制
+## 设计定制
 
-> **定制店面：** 完整的「店铺自有改动面」见 [CUSTOMIZING.md](CUSTOMIZING.md) —— 你的主题、它的模板与 token、应当保留的控件，以及需要执行的检查。
+> **定制店面：** 完整的「店铺自有改动面」见 [CUSTOMIZING.md](CUSTOMIZING.md) —— `src/design/` 的模板与 token、应当保留的控件，以及需要执行的检查。
 
-
-Minshop 提供可选的**主题** —— 和其它平台一样可选，区别在于这里的主题是构建期选定的编译源码，而不是运行时安装的包。品牌色、强调色、字体和圆角半径都是主题 `tokens.css` 里的**设计 token**（`src/themes/<your-theme>/tokens.css`，一个 Tailwind v4 的 `@theme` 块）—— 换品牌只需改几个值，不用碰组件：
+品牌色、强调色、字体和圆角半径都是 `src/design/tokens.css` 里的**设计 token**（一个 Tailwind v4 的 `@theme` 块）—— 换品牌只需改几个值，不用碰组件：
 
 ```css
 @theme {
@@ -494,7 +493,7 @@ Minshop 提供可选的**主题** —— 和其它平台一样可选，区别在
 }
 ```
 
-它们会生成全站使用的 `bg-brand`、`border-brand`、`text-accent` 工具类，所以改一个值就能一次性换掉所有按钮和链接的外观。（`src/styles/overrides.css` 是更靠后的覆盖层，通常在主题 token 之后应用，默认为空。）这里没有运行时模板或主题引擎：组件就是模板，token 就是旋钮。
+它们会生成全站使用的 `bg-brand`、`border-brand`、`text-accent` 工具类，所以改一个值就能一次性换掉所有按钮和链接的外观。这里没有运行时模板或设计引擎：`src/design/` 里的组件就是模板，token 就是旋钮。
 
 ## 踩坑记录
 
