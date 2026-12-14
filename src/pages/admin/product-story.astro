@@ -1,0 +1,452 @@
+---
+/**
+ * Store-wide product-page storytelling (Admin → Product story).
+ *
+ * One JSON document (features/settings/productStory.ts) edited as two fixed
+ * blocks. Keeping it a fixed pair rather than a drag-and-drop builder is
+ * deliberate: the reference page tells one craft story and one brand story, and
+ * a generic page builder would be a much larger surface for the same result.
+ */
+import { formError, localeFromCookie as adminLocaleFromCookie } from '../../features/i18n/locale';
+const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import MediaPicker from '../../features/media/MediaPicker.astro';
+import { getMediaByKey } from '../../features/media/db';
+import { mediaUrl } from '../../features/media/url';
+import { getConfig } from '../../config';
+import {
+  PRODUCT_STORY_LIMITS,
+  PRODUCT_STORY_SCHEMA_VERSION,
+  blankProductStory,
+  blankStoryBlock,
+  saveProductStory,
+  validateProductStory,
+  type ProductStoryBlock,
+  type ProductStoryDocument,
+  type ProductStoryValidationError,
+} from '../../features/settings/productStory';
+import { CACHE_TAG } from '../../features/cache/tags';
+import { invalidateCacheTags } from '../../features/cache/purge';
+import { cacheWarningCodes, withAdminWarnings } from '../../features/admin/notices';
+
+export const prerender = false;
+
+const settings = Astro.locals.settings;
+const parsed = settings?.productStory ?? { status: 'absent' as const };
+const baseUrl = getConfig().images.baseUrl;
+
+let errors: ProductStoryValidationError[] = [];
+let notice: string | null = null;
+let saved = Astro.url.searchParams.get('saved') === '1';
+
+function documentFromParsed(): ProductStoryDocument {
+  if (parsed.status === 'valid') return parsed.config;
+  // Absent is a blank canvas. An INVALID stored row is also a blank canvas —
+  // saving validates and replaces it wholesale, so the merchant is never stuck
+  // with a corrupt document they cannot edit.
+  return blankProductStory();
+}
+
+let model = documentFromParsed();
+
+if (Astro.request.method === 'POST') {
+  saved = false;
+  const form = await Astro.request.formData();
+  // Do NOT truncate here: a request that bypasses the browser's maxlength must
+  // receive a validation error, not a silently shortened save.
+  const str = (name: string) => String(form.get(name) ?? '').trim();
+
+  // The editor always submits both fixed blocks; block 0 is the craft story,
+  // block 1 the brand story. Field names carry the index so the parser does not
+  // depend on DOM order.
+  const blocks: ProductStoryBlock[] = [0, 1].map((index) => {
+    const blank = blankStoryBlock();
+    return {
+      eyebrow: str(`block${index}_eyebrow`),
+      title: str(`block${index}_title`),
+      body: String(form.get(`block${index}_body`) ?? '').trim(),
+      imageKey: str(`block${index}_image_key`) || blank.imageKey,
+      imageAlt: str(`block${index}_image_alt`),
+      linkText: str(`block${index}_link_text`),
+      linkHref: str(`block${index}_link_href`),
+    };
+  });
+
+  const document: ProductStoryDocument = {
+    schema: PRODUCT_STORY_SCHEMA_VERSION,
+    enabled: form.get('enabled') != null,
+    blocks,
+  };
+  model = document;
+
+  // No-JS removal path: the picker writes a key into a hidden field, so clearing
+  // that field needs JavaScript. A checkbox carries the same intent through a
+  // plain form post; it is applied before validation so a block emptied this way
+  // is judged exactly like one that never had an image.
+  for (const [index, block] of blocks.entries()) {
+    if (form.get(`block${index}_image_remove`) === '1') {
+      block.imageKey = null;
+    }
+  }
+
+  // Media references must resolve to a real library row. A hand-typed key is
+  // never trusted: the picker only writes keys, and the save re-checks one
+  // guarded query per block.
+  for (const [index, block] of blocks.entries()) {
+    if (!block.imageKey) continue;
+    if (!(await getMediaByKey(env.DB, block.imageKey))) {
+      errors.push({
+        blockIndex: index,
+        field: 'image',
+        message: 'That image is no longer in the media library.',
+      });
+    }
+  }
+
+  errors.push(...validateProductStory(document));
+
+  if (errors.length === 0) {
+    const result = await saveProductStory(env.DB, document);
+    if (result.ok) {
+      // The story is part of every cached product page. The write is committed,
+      // so a purge failure must be reported as "saved, cache not cleared" — the
+      // same ?warn= banner every other admin write uses — never hidden behind a
+      // plain success.
+      const cache = await invalidateCacheTags([CACHE_TAG.shell, CACHE_TAG.catalog]);
+      return Astro.redirect(
+        withAdminWarnings('/admin/product-story?saved=1', cacheWarningCodes(cache.status)),
+        303,
+      );
+    }
+    if (result.reason === 'too_large') {
+      notice = adminChinese
+        ? '内容过长，无法保存。请精简正文后再试。'
+        : 'That content is too large to store. Shorten the body text and try again.';
+    } else {
+      errors = result.errors ?? [];
+    }
+  }
+}
+
+const errorsFor = (index: number) => errors.filter((error) => error.blockIndex === index);
+const documentErrors = errors.filter((error) => error.blockIndex == null);
+
+// Preview URLs come from the library, never from the submitted string alone.
+const previewUrls = await Promise.all(
+  model.blocks.map(async (block) => {
+    if (!block.imageKey) return null;
+    const media = await getMediaByKey(env.DB, block.imageKey);
+    return media ? mediaUrl(media.image_key, baseUrl) : null;
+  }),
+);
+
+const fieldClass =
+  'mt-1 w-full rounded-md border border-line px-3 py-2 text-sm focus:border-brand focus:outline-none';
+const bodyMax = PRODUCT_STORY_LIMITS.body;
+const zh = adminChinese;
+
+/** The human labels for one block, so the two columns cannot drift apart. */
+const blockCopy = (index: number) =>
+  index === 0
+    ? {
+        legend: zh ? '区块一：工艺与日常' : 'Block one: craft & care',
+        hint: zh
+          ? '通常讲材质、佩戴与保养。留空则整块不显示。'
+          : 'Usually materials, wearing, and care. Leave it blank to hide this block.',
+      }
+    : {
+        legend: zh ? '区块二：品牌故事' : 'Block two: brand story',
+        hint: zh
+          ? '通常讲品牌理念、灵感来源或工作室。留空则整块不显示。'
+          : 'Usually the brand idea, inspiration, or the studio. Leave it blank to hide this block.',
+      };
+---
+
+<AdminLayout title={zh ? '商品故事' : 'Product story'} active="product-story">
+  <h1 class="mb-2 font-serif text-3xl tracking-tight">{zh ? '商品故事' : 'Product story'}</h1>
+  <p class="mb-6 max-w-2xl text-sm text-gray-500">
+    {
+      zh
+        ? '显示在每件商品详情页的下半部分（商品信息与推荐商品之间）。这是全店共用内容；每件商品自己的故事请写在商品编辑页的“设计故事”字段。保存后立即生效，无需重新部署。'
+        : 'Shown on every product page below the purchase area, above the recommendations. This content is shared by the whole store; write per-product narrative in the product editor’s “About the design” field. Saving applies immediately — no redeploy.'
+    }
+  </p>
+
+  {parsed.status === 'invalid' && (
+    <p class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+      {
+        zh
+          ? `已保存的故事内容无法读取（${parsed.error}），因此前台暂不显示。保存下面的表单会替换它。`
+          : `The saved story content could not be read (${parsed.error}), so the storefront is hiding it. Saving this form replaces it.`
+      }
+    </p>
+  )}
+
+  {saved && (
+    <p data-flash class="mb-6 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
+      {zh ? '商品故事已保存。' : 'Product story saved.'}
+    </p>
+  )}
+  {notice && (
+    <p class="mb-6 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{notice}</p>
+  )}
+  {documentErrors.length > 0 && (
+    <ul class="mb-6 list-disc rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+      {documentErrors.map((error) => (
+        <li>{formError(zh ? 'zh-CN' : 'en', error.message)}</li>
+      ))}
+    </ul>
+  )}
+
+  <form method="POST" class="space-y-6">
+    <input type="hidden" name="_action" value="save" />
+
+    <label class="flex items-start gap-3 rounded-lg border border-gray-200 bg-white p-4">
+      <input type="checkbox" name="enabled" checked={model.enabled} class="mt-1 h-4 w-4 accent-brand" />
+      <span>
+        <span class="block font-medium">{zh ? '在商品页显示这些区块' : 'Show these blocks on product pages'}</span>
+        <span class="block text-xs text-gray-500">
+          {
+            zh
+              ? '关闭后，已填写的内容会保留，但前台不显示。'
+              : 'Turning this off keeps the content but hides it on the storefront.'
+          }
+        </span>
+      </span>
+    </label>
+
+    {
+      model.blocks.map((block, index) => {
+        const copy = blockCopy(index);
+        const blockErrors = errorsFor(index);
+        return (
+          <fieldset class="rounded-lg border border-gray-200 bg-white p-4">
+            <legend class="px-1 text-sm font-bold">{copy.legend}</legend>
+            <p class="mt-1 mb-4 text-xs text-gray-500">{copy.hint}</p>
+
+            {blockErrors.length > 0 && (
+              <ul class="mb-4 list-disc rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {blockErrors.map((error) => (
+                  <li>{formError(zh ? 'zh-CN' : 'en', error.message)}</li>
+                ))}
+              </ul>
+            )}
+
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label class="block text-sm font-medium" for={`block${index}_eyebrow`}>
+                  {zh ? '小标题（可选）' : 'Eyebrow (optional)'}
+                </label>
+                <input
+                  id={`block${index}_eyebrow`}
+                  name={`block${index}_eyebrow`}
+                  type="text"
+                  maxlength={PRODUCT_STORY_LIMITS.eyebrow}
+                  value={block.eyebrow}
+                  placeholder={index === 0 ? (zh ? '例如：工艺' : 'e.g. Craft') : (zh ? '例如：品牌' : 'e.g. The house')}
+                  class={fieldClass}
+                />
+              </div>
+              <div>
+                <label class="block text-sm font-medium" for={`block${index}_title`}>
+                  {zh ? '标题' : 'Title'}
+                </label>
+                <input
+                  id={`block${index}_title`}
+                  name={`block${index}_title`}
+                  type="text"
+                  maxlength={PRODUCT_STORY_LIMITS.title}
+                  value={block.title}
+                  placeholder={zh ? '显示在正文上方的大标题' : 'The large line above the body'}
+                  class={fieldClass}
+                />
+              </div>
+            </div>
+
+            <div class="mt-4">
+              <label class="block text-sm font-medium" for={`block${index}_body`}>
+                {zh ? '正文' : 'Body'}{' '}
+                <span class="text-gray-400">{zh ? '（Markdown）' : '(Markdown)'}</span>
+              </label>
+              <textarea
+                id={`block${index}_body`}
+                name={`block${index}_body`}
+                rows="6"
+                maxlength={bodyMax}
+                placeholder={zh ? '段落、列表、链接与 /images/ 媒体都会安全渲染。' : 'Paragraphs, lists, links, and /images/ media render safely.'}
+                class={fieldClass}
+              >{block.body}</textarea>
+              <p class="mt-1 text-xs text-gray-500">
+                {
+                  zh
+                    ? `原始 HTML 会以文字显示，不会执行；最多 ${bodyMax} 字符。`
+                    : `Raw HTML is displayed as text, never executed; ${bodyMax} characters maximum.`
+                }
+              </p>
+            </div>
+
+            <div class="mt-4 rounded-md border border-gray-200 p-3">
+              <p class="text-xs font-medium uppercase tracking-widest text-gray-400">{zh ? '图片（可选）' : 'Image (optional)'}</p>
+              <div class="mt-3 flex flex-wrap items-center gap-4">
+                <div
+                  class="flex h-20 w-32 shrink-0 items-center justify-center rounded-md border border-gray-200 bg-gray-50 px-2"
+                  data-story-preview={index}
+                >
+                  {previewUrls[index] ? (
+                    <img
+                      src={previewUrls[index]}
+                      alt={zh ? '当前图片' : 'Current image'}
+                      class="max-h-16 max-w-full object-contain"
+                    />
+                  ) : (
+                    <span data-story-preview-empty class="text-xs text-gray-400">{zh ? '未选择' : 'None'}</span>
+                  )}
+                </div>
+                <input
+                  type="hidden"
+                  name={`block${index}_image_key`}
+                  value={block.imageKey ?? ''}
+                  data-story-image-key={index}
+                />
+                <MediaPicker
+                  id={`story-${index}`}
+                  label={block.imageKey ? (zh ? '更换图片' : 'Replace image') : zh ? '从媒体库选择' : 'Choose from Media'}
+                />
+                <button
+                  type="button"
+                  data-story-image-remove={index}
+                  class="rounded-md border border-gray-300 px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
+                >
+                  {zh ? '移除图片' : 'Remove image'}
+                </button>
+              </div>
+              <div class="mt-3">
+                <label class="block text-sm font-medium" for={`block${index}_image_alt`}>
+                  {zh ? '图片替代文本（alt）' : 'Image alt text'}
+                </label>
+                <input
+                  id={`block${index}_image_alt`}
+                  name={`block${index}_image_alt`}
+                  type="text"
+                  maxlength={PRODUCT_STORY_LIMITS.alt}
+                  value={block.imageAlt}
+                  placeholder={zh ? '描述图片内容，供屏幕阅读器使用；有图片时必填' : 'Describe the image for screen readers; required with an image'}
+                  class={fieldClass}
+                />
+                {block.imageKey && (
+                  <label class="mt-2 flex items-center gap-2 text-xs text-gray-600">
+                    <input type="checkbox" name={`block${index}_image_remove`} value="1" class="h-4 w-4" />
+                    {zh
+                      ? '保存时移除此图片（无需 JavaScript）'
+                      : 'Remove this image when saving (works without JavaScript)'}
+                  </label>
+                )}
+              </div>
+            </div>
+
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+              <div>
+                <label class="block text-sm font-medium" for={`block${index}_link_text`}>
+                  {zh ? '链接文字（可选）' : 'Link text (optional)'}
+                </label>
+                <input
+                  id={`block${index}_link_text`}
+                  name={`block${index}_link_text`}
+                  type="text"
+                  maxlength={PRODUCT_STORY_LIMITS.linkText}
+                  value={block.linkText}
+                  placeholder={zh ? '例如：了解保养' : 'e.g. Read our care notes'}
+                  class={fieldClass}
+                />
+              </div>
+              <div>
+                <label class="block text-sm font-medium" for={`block${index}_link_href`}>
+                  {zh ? '链接地址（可选）' : 'Link (optional)'}
+                </label>
+                <input
+                  id={`block${index}_link_href`}
+                  name={`block${index}_link_href`}
+                  type="text"
+                  maxlength={PRODUCT_STORY_LIMITS.href}
+                  value={block.linkHref}
+                  placeholder={zh ? '例如：/pages/care 或 https://…' : 'e.g. /pages/care or https://…'}
+                  class={fieldClass}
+                />
+              </div>
+            </div>
+            <p class="mt-2 text-xs text-gray-500">
+              {
+                zh
+                  ? '链接文字与地址要么都填写，要么都留空。只接受站内路径（/pages/care）或 http(s) 网址。'
+                  : 'Fill in both link text and link, or neither. Only same-site paths (/pages/care) or http(s) URLs are accepted.'
+              }
+            </p>
+          </fieldset>
+        );
+      })
+    }
+
+    <div class="flex flex-wrap items-center gap-3">
+      <button type="submit" class="rounded-md bg-brand px-5 py-2 font-medium text-on-brand hover:bg-brand-hover">
+        {zh ? '保存' : 'Save'}
+      </button>
+      <a href="/admin/settings" class="rounded-md border border-line px-5 py-2 hover:bg-surface">
+        {zh ? '返回设置' : 'Back to settings'}
+      </a>
+      <span class="text-xs text-gray-400">
+        {zh
+          ? `最多 ${PRODUCT_STORY_LIMITS.title} 字标题、${PRODUCT_STORY_LIMITS.eyebrow} 字小标题、${PRODUCT_STORY_LIMITS.body} 字正文。`
+          : `Up to ${PRODUCT_STORY_LIMITS.title} title characters, ${PRODUCT_STORY_LIMITS.eyebrow} eyebrow characters, ${PRODUCT_STORY_LIMITS.body} body characters.`}
+      </span>
+    </div>
+  </form>
+
+  <script>
+    // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
+    // Each picker writes into its own block's hidden key field and swaps the
+    // local preview. The form is never auto-submitted: both blocks and the
+    // enable toggle save together. Without JS the picker's own fallback link
+    // still reaches the media library, and the stored image is left untouched.
+    const previewFor = (index) => document.querySelector(`[data-story-preview="${index}"]`);
+    const showPreview = (index, url) => {
+      const frame = previewFor(index);
+      if (!(frame instanceof HTMLElement)) return;
+      frame.replaceChildren();
+      if (!url) {
+        const empty = document.createElement('span');
+        empty.className = 'text-xs text-gray-400';
+        empty.textContent = document.documentElement.lang === 'zh-CN' ? '未选择' : 'None';
+        frame.appendChild(empty);
+        return;
+      }
+      const image = document.createElement('img');
+      image.src = url;
+      image.alt = document.documentElement.lang === 'zh-CN' ? '当前图片' : 'Current image';
+      image.className = 'max-h-16 max-w-full object-contain';
+      frame.appendChild(image);
+    };
+
+    document.addEventListener('media:selected', (event) => {
+      const picker = (event.target instanceof Element ? event.target : null)?.closest('[data-media-picker]');
+      if (!picker) return;
+      const index = Number(picker.getAttribute('data-media-picker')?.replace('story-', ''));
+      if (!Number.isInteger(index)) return;
+      const field = document.querySelector(`[data-story-image-key="${index}"]`);
+      const detail = event.detail ?? {};
+      if (field instanceof HTMLInputElement) field.value = String(detail.imageKey ?? '');
+      if (detail.url) showPreview(index, String(detail.url));
+    });
+
+    document.addEventListener('click', (event) => {
+      const button = (event.target instanceof Element ? event.target : null)?.closest('[data-story-image-remove]');
+      if (!(button instanceof HTMLElement)) return;
+      const index = Number(button.getAttribute('data-story-image-remove'));
+      if (!Number.isInteger(index)) return;
+      const field = document.querySelector(`[data-story-image-key="${index}"]`);
+      if (field instanceof HTMLInputElement) field.value = '';
+      showPreview(index, '');
+    });
+  </script>
+</AdminLayout>
