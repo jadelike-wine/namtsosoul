@@ -15,12 +15,6 @@
    scripts/theme-css.mjs. */
 @import "#theme-css";
 
-/* Merchant overrides, applied AFTER the active theme's tokens so a store's
-   own values win. Rebrand in your theme's tokens.css; use overrides.css for
-   values that should survive switching themes. Everything below is structural
-   CSS owned by the template. */
-@import "./overrides.css";
-
 @import "./base.css";
 
 /* Entry marker read by scripts/check-built-css.mjs. It identifies which built

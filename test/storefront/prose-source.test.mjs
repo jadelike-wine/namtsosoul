@@ -16,12 +16,9 @@ const global = readFileSync('src/styles/global.css', 'utf8');
 // inheriting the theme import. Tests that assert on rules read the structural
 // file; tests about IMPORT ORDER still read the entry point.
 const structural = readFileSync('src/styles/base.css', 'utf8');
-const override = readFileSync('src/styles/overrides.css', 'utf8');
 
-// Every SHIPPED theme must declare the tokens the core prose rules read. The
-// override file is checked for the opposite property: that it is allowed to
-// declare nothing. Tokens moved into the themes so selecting one brings its
-// design with it; requiring them here too would forbid an empty override.
+// Every SHIPPED theme must declare the tokens the core prose rules read. Tokens
+// moved into the themes so selecting one brings its design with it.
 const themes = discoverThemeIds();
 const themeTokens = themes.map((id) => [id, readFileSync(`${THEMES_DIR}/${id}/tokens.css`, 'utf8')]);
 
@@ -55,22 +52,6 @@ describe('the content-page prose scale', () => {
     for (const [id, css] of themeTokens) {
       expect(css, `theme "${id}" is missing ${token}`).toContain(`${token}:`);
     }
-  });
-
-  it('lets the merchant override file declare nothing at all', () => {
-    // An empty override is the normal state: it means the store uses its theme's
-    // tokens unchanged. Requiring tokens here would make that state fail.
-    const declarations = override.match(/--[a-z-]+\s*:/g) ?? [];
-
-    expect(declarations).toEqual([]);
-  });
-
-  it('applies the merchant override after the active theme', () => {
-    // Order is the whole contract: the theme supplies the design, the store's own
-    // values win over it.
-    expect(global.indexOf('#theme-css')).toBeLessThan(
-      global.indexOf('./overrides.css'),
-    );
   });
 
   it('lets a page layout preset still win over the theme measure', () => {
