@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   adminWarnings,
+  cacheWarningCodes,
   parseAdminWarnings,
   withAdminWarnings,
   type AdminWarningCode,
@@ -47,6 +48,14 @@ describe('admin write warnings', () => {
 
   it('returns the target untouched when there is nothing to warn about', () => {
     expect(withAdminWarnings('/admin/products?page=2', [])).toBe('/admin/products?page=2');
+  });
+
+  it('only warns when caching is on AND the purge failed', () => {
+    // 'skipped' means this Worker stores no cached responses — nothing to clear,
+    // so a success banner is the honest outcome.
+    expect(cacheWarningCodes('skipped')).toEqual([]);
+    expect(cacheWarningCodes('purged')).toEqual([]);
+    expect(cacheWarningCodes('failed')).toEqual(['cache-not-refreshed']);
   });
 
   // The copy is the user-facing contract of this fix: it must say the write

@@ -25,6 +25,20 @@ export type AdminWarningCode =
   | 'saved-without-categories'
   | 'saved-without-image';
 
+/**
+ * Warnings implied by a content write's cache invalidation outcome.
+ *
+ * A content write COMMITS in D1 before it purges, so `failed` is not a failed
+ * save: it is the one case that must be surfaced, because shoppers can keep
+ * seeing the previous response. `skipped` (caching off) and `purged` are both
+ * honest successes. Kept here so every write path maps the outcome the same way.
+ */
+export function cacheWarningCodes(
+  status: 'purged' | 'skipped' | 'failed',
+): AdminWarningCode[] {
+  return status === 'failed' ? ['cache-not-refreshed'] : [];
+}
+
 export interface AdminWarning {
   /** Short, specific headline. */
   title: string;
