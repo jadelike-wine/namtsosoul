@@ -7,20 +7,28 @@ const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
  * The purchase controls — the one part of the storefront a template must never
  * reimplement.
  *
- * It owns the form actions and methods, the hidden public IDs, the variant and
- * extra field names (`variant_id`, `extra`), the required/disabled states that
- * keep a sold-out option unselectable, and `data-fullpage` on Buy now.
+ * It owns the form action and method, the hidden public IDs, the variant and
+ * extra field names (`variant_id`, `extra`), the quantity (`qty`) and item-note
+ * (`item_note`) fields, the required/disabled states that keep a sold-out option
+ * unselectable, and `data-fullpage` on Buy now.
  *
  * `data-fullpage` is the subtle one: the shell's cart script intercepts submits
  * to open the drawer, and this attribute is what tells it to stand back so
- * /express gets a real full-page navigation. Losing it silently routes buy-now
- * through the cart drawer instead.
+ * /express gets a real navigation. Losing it silently routes buy-now through
+ * the cart drawer instead.
  *
- * Two shapes, because they are genuinely different contracts. With options,
- * ONE form holds the selectors so both buttons share the chosen variant and
- * add-ons; Buy now overrides method and action so /express is a safe history
- * entry (Back never asks to resubmit). Without options there is nothing to
- * share, so each button is its own minimal form.
+ * ONE form for every product, options or not. Add to cart and Buy now share the
+ * chosen variant, add-ons, quantity, and note, so the shopper never has to enter
+ * the same thing twice and the two buttons can never disagree about the order.
+ * Add to cart posts the form itself; Buy now overrides the action and method on
+ * its own button. Buy now is a POST because a note must travel in a body — in a
+ * URL it would reach access logs, history, and Referer headers — and /express
+ * turns it into a GET page of its own, so it stays a safe history entry.
+ *
+ * Both new controls work with no script at all: the quantity is a plain number
+ * input and the note a plain textarea inside a native disclosure. The script
+ * only adds the − / + steppers and points the note at the wrist size when a
+ * custom-size option is chosen.
  */
 interface Props {
   model: ProductPurchaseModel;
@@ -31,164 +39,267 @@ const { model, sizeGuideHref } = Astro.props;
 const showAny = model.showAddToCart || model.showBuyNow;
 const pricesDiffer = new Set(model.variants.map((v) => v.priceCents)).size > 1;
 const sizePicker = model.variants.some((v) => v.sizeLabels || v.customSize);
-const customHint = zh ? '（请在结账时备注尺寸）' : ' (Note your size at checkout)';
+// A custom-size option gets its OWN measurement field (below the options). The
+// item note stays for other requests — a note is not evidence of a size, and a
+// merchant cannot make a bracelet from "please gift wrap this".
+const hasCustomSize = model.variants.some((v) => v.customSize);
+const customHint = zh ? '（见下方手围尺寸）' : ' (enter your size below)';
+const soldOutLabel = zh ? '已售罄' : 'Sold out';
+const soldOutClass =
+  'inline-block cursor-not-allowed rounded-md border border-line px-8 py-3 text-sm font-medium uppercase tracking-wider text-faint';
+const addToCartClass =
+  'rounded-md border border-line px-8 py-3 text-sm font-medium uppercase tracking-wider text-muted transition hover:border-brand hover:text-brand';
+const buyNowClass =
+  'rounded-md bg-brand px-8 py-3 text-sm font-medium uppercase tracking-wider text-on-brand transition hover:bg-brand-hover';
 ---
 
 {
   showAny &&
-    (model.hasOptions ? (
-      <form method="POST" action={model.cartAction} class="mt-8 max-w-sm" data-options-form>
-        <input type="hidden" name="_action" value="add" />
+    (model.soldOut && !model.hasOptions ? (
+      <span class:list={['mt-10', soldOutClass]}>{soldOutLabel}</span>
+    ) : (
+      <form
+        method="POST"
+        action={model.showAddToCart ? model.cartAction : model.expressAction}
+        class="mt-8 max-w-sm"
+        data-options-form={model.hasOptions ? '' : undefined}
+        data-purchase-form
+      >
+        {model.showAddToCart && !model.soldOut && <input type="hidden" name="_action" value="add" />}
         <input type="hidden" name="product_id" value={model.productId} />
 
-        {model.variants.length > 0 && (
-          <fieldset class:list={['mb-6', sizePicker && 'size-picker']} data-variant-options>
-            <legend class:list={[sizePicker ? 'sr-only' : 'mb-2 text-xs uppercase tracking-widest text-muted']}>
-              {model.variantLabel || (zh ? '选项' : 'Option')}
-            </legend>
-            {sizePicker && (
-              <div class="size-heading">
-                <div class="size-heading-label"><span class="size-heading-name">{model.variantLabel || (zh ? '尺寸' : 'Size')}</span>: <span data-current-size hidden aria-live="polite"></span></div>
-                <div class="size-heading-controls">
-                  {model.variants.some((v) => v.sizeLabels) && (
-                    <div class="size-units" aria-label={zh ? '显示单位' : 'Display unit'}>
-                      <label><input type="radio" name="display_unit" value="in" checked /><span>INCH</span></label>
-                      <label><input type="radio" name="display_unit" value="cm" /><span>CM</span></label>
+        {model.hasOptions && (
+          <>
+            {model.variants.length > 0 && (
+              <fieldset class:list={['mb-6', sizePicker && 'size-picker']} data-variant-options>
+                <legend class:list={[sizePicker ? 'sr-only' : 'mb-2 text-xs uppercase tracking-widest text-muted']}>
+                  {model.variantLabel || (zh ? '选项' : 'Option')}
+                </legend>
+                {sizePicker && (
+                  <div class="size-heading">
+                    <div class="size-heading-label"><span class="size-heading-name">{model.variantLabel || (zh ? '尺寸' : 'Size')}</span>: <span data-current-size hidden aria-live="polite"></span></div>
+                    <div class="size-heading-controls">
+                      {model.variants.some((v) => v.sizeLabels) && (
+                        <div class="size-units" aria-label={zh ? '显示单位' : 'Display unit'}>
+                          <label><input type="radio" name="display_unit" value="in" checked /><span>INCH</span></label>
+                          <label><input type="radio" name="display_unit" value="cm" /><span>CM</span></label>
+                        </div>
+                      )}
+                      {sizeGuideHref && <a class="size-guide-link" href={sizeGuideHref} aria-label={zh ? '尺寸指南' : 'Size guide'}>
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="m3 16 13-13 5 5L8 21 3 16Z" /><path d="m12 7 2 2m-5 1 2 2m-5 1 2 2" /></svg>
+                      </a>}
                     </div>
-                  )}
-                  {sizeGuideHref && <a class="size-guide-link" href={sizeGuideHref} aria-label={zh ? '尺寸指南' : 'Size guide'}>
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="m3 16 13-13 5 5L8 21 3 16Z" /><path d="m12 7 2 2m-5 1 2 2m-5 1 2 2" /></svg>
-                  </a>}
+                  </div>
+                )}
+                <div class:list={['flex flex-col gap-2', sizePicker && 'size-options']}>
+                  {model.variants.map((variant) => (
+                    <>
+                      {sizePicker && variant.customSize && <span class="size-row-break" aria-hidden="true"></span>}
+                      <label
+                        data-size-choice={sizePicker ? '' : undefined}
+                        class={`flex items-center justify-between gap-3 rounded-md border px-4 py-2.5 text-sm transition ${
+                          variant.soldOut
+                            ? 'cursor-not-allowed border-line text-faint'
+                            : 'cursor-pointer border-line hover:border-brand'
+                        }`}
+                      >
+                        <span class="flex items-center gap-3">
+                          <input
+                            type="radio"
+                            name="variant_id"
+                            value={variant.id}
+                            required
+                            disabled={variant.soldOut}
+                            checked={variant.defaultSelected}
+                            data-price={variant.priceCents}
+                            data-image-id={variant.imageAnchor}
+                            data-custom-size={variant.customSize ? '' : undefined}
+                            data-size-in={variant.sizeLabels?.inch ?? `${variant.label}${variant.customSize ? customHint : ''}`}
+                            data-size-cm={variant.sizeLabels?.cm ?? `${variant.label}${variant.customSize ? customHint : ''}`}
+                            class:list={[sizePicker ? 'size-radio' : 'accent-brand']}
+                          />
+                          <span>
+                            {variant.sizeLabels ? <><span class="size-in">{variant.sizeLabels.inch}</span><span class="size-cm">{variant.sizeLabels.cm}</span></> : variant.label}
+                            {sizePicker && variant.customSize && customHint}
+                            {variant.soldOut && (zh ? ' — 已售罄' : ' — sold out')}
+                          </span>
+                        </span>
+                        {pricesDiffer && <span class="tabular-nums text-muted">{variant.formattedPrice}</span>}
+                      </label>
+                    </>
+                  ))}
                 </div>
-              </div>
+              </fieldset>
             )}
-            <div class:list={['flex flex-col gap-2', sizePicker && 'size-options']}>
-              {model.variants.map((variant) => (
-                <>
-                {sizePicker && variant.customSize && <span class="size-row-break" aria-hidden="true"></span>}
-                <label
-                  data-size-choice={sizePicker ? '' : undefined}
-                  class={`flex items-center justify-between gap-3 rounded-md border px-4 py-2.5 text-sm transition ${
-                    variant.soldOut
-                      ? 'cursor-not-allowed border-line text-faint'
-                      : 'cursor-pointer border-line hover:border-brand'
-                  }`}
-                >
-                  <span class="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="variant_id"
-                      value={variant.id}
-                      required
-                      disabled={variant.soldOut}
-                      checked={variant.defaultSelected}
-                      data-price={variant.priceCents}
-                      data-image-id={variant.imageAnchor}
-                      data-custom-size={variant.customSize ? '' : undefined}
-                      data-size-in={variant.sizeLabels?.inch ?? `${variant.label}${variant.customSize ? customHint : ''}`}
-                      data-size-cm={variant.sizeLabels?.cm ?? `${variant.label}${variant.customSize ? customHint : ''}`}
-                      class:list={[sizePicker ? 'size-radio' : 'accent-brand']}
-                    />
-                    <span>
-                      {variant.sizeLabels ? <><span class="size-in">{variant.sizeLabels.inch}</span><span class="size-cm">{variant.sizeLabels.cm}</span></> : variant.label}
-                      {sizePicker && variant.customSize && customHint}
-                      {variant.soldOut && (zh ? ' — 已售罄' : ' — sold out')}
-                    </span>
-                  </span>
-                  {pricesDiffer && <span class="tabular-nums text-muted">{variant.formattedPrice}</span>}
-                </label>
-                </>
-              ))}
-            </div>
-          </fieldset>
+
+            {model.extras.length > 0 && (
+              <fieldset class="mb-6">
+                <legend class="mb-2 text-xs uppercase tracking-widest text-muted">{zh ? '附加选项' : 'Add-ons'}</legend>
+                <div class="flex flex-col gap-2">
+                  {model.extras.map((extra) => (
+                    <label class="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-line px-4 py-2.5 text-sm transition hover:border-brand">
+                      <span class="flex items-center gap-3">
+                        <input
+                          type="checkbox"
+                          name="extra"
+                          value={extra.id}
+                          data-price={extra.priceDeltaCents}
+                          class="accent-brand"
+                        />
+                        <span>{extra.label}</span>
+                      </span>
+                      <span class="tabular-nums text-muted">+{extra.formattedPriceDelta}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            )}
+          </>
         )}
 
-        {model.extras.length > 0 && (
-          <fieldset class="mb-6">
-            <legend class="mb-2 text-xs uppercase tracking-widest text-muted">{zh ? '附加选项' : 'Add-ons'}</legend>
-            <div class="flex flex-col gap-2">
-              {model.extras.map((extra) => (
-                <label class="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-line px-4 py-2.5 text-sm transition hover:border-brand">
-                  <span class="flex items-center gap-3">
-                    <input
-                      type="checkbox"
-                      name="extra"
-                      value={extra.id}
-                      data-price={extra.priceDeltaCents}
-                      class="accent-brand"
-                    />
-                    <span>{extra.label}</span>
-                  </span>
-                  <span class="tabular-nums text-muted">+{extra.formattedPriceDelta}</span>
-                </label>
-              ))}
+        {hasCustomSize && !model.soldOut && (
+          /* Its own explicit field, next to the options: a note is not a size.
+             Always visible without script (the server enforces it); script
+             reveals it only for the custom-size option and marks it required. */
+          <div class="wrist-size-field" data-wrist-size>
+            <label class="wrist-size-label" for="wrist-size">
+              {zh ? '手围尺寸' : 'Wrist size'}
+            </label>
+            <div class="wrist-size-controls">
+              <input
+                id="wrist-size"
+                name="custom_size"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder={zh ? '16.5' : '16.5'}
+                class="wrist-size-input"
+              />
+              <select name="custom_size_unit" class="wrist-size-unit" aria-label={zh ? '单位' : 'Unit'}>
+                <option value="cm">cm</option>
+                <option value="in">in</option>
+              </select>
             </div>
-          </fieldset>
+            <p class="wrist-size-hint" data-wrist-size-hint>
+              {zh
+                ? '仅在选择 Customize 时必填，范围 1–100 厘米。'
+                : 'Required only for Customize — 1–100 cm (or the same in inches).'}
+            </p>
+          </div>
         )}
 
         {model.soldOut ? (
-          <span class="inline-block cursor-not-allowed rounded-md border border-line px-8 py-3 text-sm font-medium uppercase tracking-wider text-faint">
-            {zh ? '已售罄' : 'Sold out'}
-          </span>
+          <span class={soldOutClass}>{soldOutLabel}</span>
         ) : (
-          <div class="flex flex-wrap gap-3">
-            {model.showAddToCart && (
-              <button
-                type="submit"
-                class="rounded-md border border-line px-8 py-3 text-sm font-medium uppercase tracking-wider text-muted transition hover:border-brand hover:text-brand"
-              >
-                {zh ? '加入购物车' : 'Add to cart'}
-              </button>
-            )}
-            {model.showBuyNow && (
-              <button
-                type="submit"
-                formaction={model.expressAction}
-                formmethod="GET"
-                data-fullpage
-                class="rounded-md bg-brand px-8 py-3 text-sm font-medium uppercase tracking-wider text-on-brand transition hover:bg-brand-hover"
-              >
-                {zh ? '立即购买' : 'Buy now'}
-              </button>
-            )}
-          </div>
+          <>
+            <details
+              class="item-note"
+              data-item-note
+            >
+              <summary>
+                <span>{zh ? '为这件商品添加备注' : 'Add a note for this item'}</span>
+                <span class="item-note-toggle" aria-hidden="true">+</span>
+              </summary>
+              <div class="item-note-body">
+                <label class="sr-only" for="item-note">{zh ? '商品备注' : 'Note for this item'}</label>
+                <textarea
+                  id="item-note"
+                  name="item_note"
+                  rows="3"
+                  maxlength={model.noteMaxLength}
+                  placeholder={zh ? '定制要求、礼物说明，或其他需要我们了解的内容。' : 'A custom request, a gift message, or anything else we should know about this item.'}
+                ></textarea>
+                <p class="item-note-hint">
+                  {zh ? '选填，仅针对这件商品。配送说明请在结账时的“订单备注”中填写。' : 'Optional, and only for this item. Delivery instructions go in the order note at checkout.'}
+                </p>
+              </div>
+            </details>
+
+            <div class="qty-field">
+              <label class="qty-label" for="qty">{zh ? '数量' : 'Quantity'}</label>
+              <div class="qty-stepper">
+                <button type="button" data-qty-step="-1" aria-label={zh ? '减少数量' : 'Decrease quantity'} hidden>−</button>
+                <input
+                  type="number"
+                  id="qty"
+                  name="qty"
+                  min="1"
+                  max={model.maxQty}
+                  step="1"
+                  value="1"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  required
+                  class="qty-input"
+                />
+                <button type="button" data-qty-step="1" aria-label={zh ? '增加数量' : 'Increase quantity'} hidden>+</button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-3">
+              {model.showAddToCart && (
+                <button type="submit" class={addToCartClass}>
+                  {zh ? '加入购物车' : 'Add to cart'}
+                </button>
+              )}
+              {model.showBuyNow && (
+                <button
+                  type="submit"
+                  formaction={model.expressAction}
+                  formmethod="POST"
+                  data-fullpage
+                  class={buyNowClass}
+                >
+                  {zh ? '立即购买' : 'Buy now'}
+                </button>
+              )}
+            </div>
+          </>
         )}
       </form>
-    ) : (
-      <div class="mt-10 flex gap-3">
-        {model.soldOut && (
-          <span class="cursor-not-allowed rounded-md border border-line px-8 py-3 text-sm font-medium uppercase tracking-wider text-faint">
-            {zh ? '已售罄' : 'Sold out'}
-          </span>
-        )}
-        {!model.soldOut && model.showAddToCart && (
-          <form method="POST" action={model.cartAction}>
-            <input type="hidden" name="_action" value="add" />
-            <input type="hidden" name="product_id" value={model.productId} />
-            <button
-              type="submit"
-              class="rounded-md border border-line px-8 py-3 text-sm font-medium uppercase tracking-wider text-muted transition hover:border-brand hover:text-brand"
-            >
-              {zh ? '加入购物车' : 'Add to cart'}
-            </button>
-          </form>
-        )}
-        {!model.soldOut && model.showBuyNow && (
-          <form method="GET" action={model.expressAction}>
-            <input type="hidden" name="product_id" value={model.productId} />
-            <button
-              type="submit"
-              class="rounded-md bg-brand px-8 py-3 text-sm font-medium uppercase tracking-wider text-on-brand transition hover:bg-brand-hover"
-            >
-              {zh ? '立即购买' : 'Buy now'}
-            </button>
-          </form>
-        )}
-      </div>
     ))
 }
+---
 
 <style>
+  /* The note: a bordered disclosure so it reads as part of the purchase block
+     rather than page copy. Everything here uses theme tokens, so each theme's
+     colors apply; a theme restyles it through :global() hooks, not by forking
+     the control. */
+  .item-note { margin-bottom: 1.25rem; border: 1px solid var(--color-line); border-radius: 0.375rem; }
+  .item-note summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .7rem 1rem; cursor: pointer; list-style: none; font-size: .75rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+  .item-note summary::-webkit-details-marker { display: none; }
+  .item-note-toggle { color: var(--color-brand); font-size: 1.15rem; font-weight: 400; line-height: 1; transition: transform .2s; }
+  .item-note[open] .item-note-toggle { transform: rotate(45deg); }
+  .item-note-body { padding: 0 1rem 1rem; }
+  .item-note textarea { width: 100%; resize: vertical; padding: .5rem .65rem; border: 1px solid var(--color-line); border-radius: .25rem; background: transparent; color: inherit; font-size: .875rem; line-height: 1.5; }
+  .item-note textarea:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+  .item-note textarea::placeholder { color: var(--color-faint); }
+  .item-note-hint { margin: .45rem 0 0; font-size: .72rem; line-height: 1.5; color: var(--color-muted); }
+  /* The wrist size: its own field beside the options. Script hides it for a
+     non-custom choice; without script it stays visible so the field is never
+     unreachable, and the server still refuses a custom line with no size. */
+  .wrist-size-field { margin-bottom: 1.25rem; }
+  [data-wrist-js] .wrist-size-field[hidden] { display: none; }
+  .wrist-size-label { display: block; margin-bottom: .4rem; font-size: .75rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+  .wrist-size-controls { display: flex; align-items: stretch; max-width: 15rem; border: 1px solid var(--color-line); border-radius: 0.375rem; overflow: hidden; }
+  .wrist-size-input { flex: 1; min-width: 0; min-height: 2.75rem; padding: 0 .7rem; border: 0; background: transparent; color: inherit; font-size: .95rem; font-variant-numeric: tabular-nums; }
+  .wrist-size-input:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
+  .wrist-size-unit { border: 0; border-inline-start: 1px solid var(--color-line); background: transparent; color: inherit; padding: 0 .5rem; font-size: .85rem; }
+  .wrist-size-hint { margin: .4rem 0 0; font-size: .72rem; line-height: 1.5; color: var(--color-muted); }
+  /* The quantity: a labeled stepper, each button a 44px touch target. */
+  .qty-field { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+  .qty-label { font-size: .75rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+  .qty-stepper { display: inline-flex; align-items: stretch; border: 1px solid var(--color-line); border-radius: 0.375rem; overflow: hidden; }
+  .qty-stepper button { width: 2.75rem; min-height: 2.75rem; background: transparent; color: inherit; font-size: 1.05rem; line-height: 1; cursor: pointer; }
+  .qty-stepper button:hover { background: var(--color-surface); color: var(--color-brand); }
+  .qty-input { width: 3.25rem; border: 0; border-inline: 1px solid var(--color-line); background: transparent; color: inherit; text-align: center; font-size: .95rem; font-variant-numeric: tabular-nums; }
+  .qty-input:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
+  /* With script the − / + buttons replace the browser's own spinners; without
+     it (no data-qty-js) the native ones stay, so the field is never bare. */
+  [data-qty-js] .qty-input::-webkit-outer-spin-button,
+  [data-qty-js] .qty-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  [data-qty-js] .qty-input { -moz-appearance: textfield; }
   .size-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .9rem; }
   .size-heading-label { color: inherit; font-size: .85rem; font-weight: 600; }
   .size-heading-name { text-transform: uppercase; }
@@ -208,6 +319,56 @@ const customHint = zh ? '（请在结账时备注尺寸）' : ' (Note your size 
 </style>
 
 <script>
+  import { clampQuantity, stepQuantity } from '../qtyStep.ts';
+
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-purchase-form]')) {
+    const qty = form.querySelector<HTMLInputElement>('input[name="qty"]');
+    if (!qty) continue;
+    const min = Number(qty.getAttribute('min')) || 1;
+    const max = Number(qty.getAttribute('max')) || 99;
+
+    // The − / + buttons exist for script only: revealed here so that without
+    // script there are no dead controls, and the browser's own spinners remain.
+    form.setAttribute('data-qty-js', '');
+    for (const button of form.querySelectorAll<HTMLButtonElement>('[data-qty-step]')) {
+      button.hidden = false;
+      button.addEventListener('click', () => {
+        // Step FIRST, clamp SECOND: clamping the current value first lets the
+        // ends escape by one (1 - 1 = 0, 99 + 1 = 100), which the browser then
+        // refuses to submit.
+        qty.value = String(stepQuantity(qty.value, Number(button.dataset.qtyStep), min, max));
+        qty.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+    // Whatever was typed or pasted becomes a whole number in range before it can
+    // be sent — corrected in the field itself, so it is never a silent change.
+    qty.addEventListener('change', () => {
+      qty.value = String(clampQuantity(qty.value, min, max));
+    });
+
+    // A custom-size option needs the measurement in its OWN field: reveal it (and
+    // mark it required) only while that option is selected. Without script the
+    // field stays visible; the server refuses a custom line with no size either
+    // way, so the outcome never depends on this enhancement.
+    const sizeField = form.querySelector<HTMLElement>('[data-wrist-size]');
+    const sizeInput = form.querySelector<HTMLInputElement>('input[name="custom_size"]');
+    if (sizeField && sizeInput) {
+      form.setAttribute('data-wrist-js', '');
+      const syncSize = () => {
+        const custom = !!form.querySelector<HTMLInputElement>(
+          'input[name="variant_id"][data-custom-size]:checked',
+        );
+        sizeField.hidden = !custom;
+        sizeInput.required = custom;
+        if (!custom) sizeInput.value = '';
+      };
+      form.addEventListener('change', (event) => {
+        if (event.target instanceof Element && event.target.closest('[data-variant-options]')) syncSize();
+      });
+      syncSize();
+    }
+  }
+
   for (const form of document.querySelectorAll<HTMLFormElement>('[data-options-form]')) {
     const current = form.querySelector<HTMLElement>('[data-current-size]');
     const updateSelection = () => {
