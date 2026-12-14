@@ -6,32 +6,50 @@ export const prerender = false;
 import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
 import { formatPrice } from '../config';
-import { getProductByPublicId } from '../features/products/db';
-import { listVariants, getExtrasByPublicIds } from '../features/products/variants';
+import { getProductByPublicId, type Product } from '../features/products/db';
+import { listVariants, getExtrasByPublicIds, type ProductExtra, type ProductVariant } from '../features/products/variants';
 import { parsePublicId } from '../features/ids/publicId.ts';
 import { lineUnitPriceCents } from '../features/cart/key';
+import { CART_QTY_MAX, firstMissingCustomSize, parseAddQuantity, readCart, resolveCart } from '../features/cart/cart';
+import { readExpressNote, stashExpressNote } from '../features/cart/expressNote.ts';
+import { MAX_ITEM_NOTE_LENGTH, parseItemNote } from '../features/orders/itemNote.ts';
+import { isCustomSizeVariant, parseCustomSizeField, parseEncodedSize } from '../features/products/braceletSize';
 import { shippingFor } from '../features/shipping/effective';
 import { shipmentWeightFor } from '../features/shipping/lines';
 import { stripeDestination } from '../features/shipping/destination';
-import { readCart, resolveCart } from '../features/cart/cart';
 import { enabledMethods } from '../features/payments';
 import ProductImage from '../features/products/ProductImage.astro';
-import { isCustomSizeVariant } from '../features/products/braceletSize';
 import { availableStock } from '../features/products/stock';
 
 // Express checkout — a single payment-method-picker step (first listed = the
-// store's default). Two sources: "Buy now" (a single product_id [+ variant/extras])
-// or the whole cart (no product_id → reads the cart cookie). Skips the full cart
-// page; the chosen method posts to /api/checkout, carrying the same source.
+// store's default). Two sources: "Buy now" (a single product_id [+ variant/extras]
+// [+ quantity + item note]) or the whole cart (no product_id → reads the cart
+// cookie). Skips the full cart page; the chosen method posts to /api/checkout or
+// /checkout, carrying the same source.
+//
+// Buy now arrives as a POST, because a note must travel in a request body — in a
+// URL it would reach access logs, browser history, and Referer headers. The POST
+// validates the line, keeps the note in a short-lived cookie bound to a nonce, and
+// answers 303 to this same page as a GET. So the address bar holds only IDs and a
+// quantity, and reload or Back never ask to resubmit. A GET with a product_id and
+// no nonce is the older, note-less form of the same link and still works.
 const isPost = Astro.request.method === 'POST';
 const form = isPost ? await Astro.request.formData() : null;
-const fld = (n: string) => (form?.get(n) ?? Astro.url.searchParams.get(n) ?? '').toString().trim();
+const param = (n: string) => form?.get(n) ?? Astro.url.searchParams.get(n);
+const fld = (n: string) => (param(n) ?? '').toString().trim();
+const secure = Astro.url.protocol === 'https:';
 
 interface DisplayLine {
   name: string;
   imageKey: string | null;
   unitPriceCents: number;
   qty: number;
+  /** A validated wrist measurement for a custom-size line. */
+  customSize?: string;
+  /** The buyer's note for this line; absent when they left none. */
+  note?: string;
+  /** Kept because the custom-size rule asks whether this line is a size option. */
+  variant: ProductVariant | null;
 }
 
 // Buy-now identifiers are prefixed public IDs (prod_/var_/xtra_); numeric row
@@ -41,17 +59,17 @@ const isBuyNow = productPublicId !== null;
 
 let lines: DisplayLine[] = [];
 // Parallel model for the shipping question only ("does anything here ship?") —
-// the display lines deliberately drop the product/variant rows.
+// the display lines deliberately drop the product rows.
 let weightLines: Parameters<typeof shipmentWeightFor>[0] = [];
-// Fields each method form re-sends to /api/checkout to reproduce this exact order.
+// Fields each method form re-sends to reproduce this exact order.
 let carry: { name: string; value: string }[] = [];
 let backHref = '/';
 
-if (isBuyNow && productPublicId) {
-  const product = await getProductByPublicId(env.DB, productPublicId);
-  if (!product || !product.active) return Astro.redirect('/', 303);
-  backHref = `/products/${product.slug}`;
-
+/** Resolve a Buy-now line against D1, or the (localized) reason it cannot be bought. */
+async function buyNowLine(
+  product: Product,
+  qty: number,
+): Promise<{ error: string } | { variant: ProductVariant | null; extras: ProductExtra[]; unitPriceCents: number }> {
   const variantPublicId = parsePublicId(fld('variant_id'), 'variant');
   const extraPublicIds = (isPost ? form!.getAll('extra') : Astro.url.searchParams.getAll('extra'))
     .map((e) => parsePublicId(e, 'extra'))
@@ -63,44 +81,133 @@ if (isBuyNow && productPublicId) {
       ? (variants.find((v) => v.public_id === variantPublicId) ?? null)
       : null;
   if (variants.length > 0 && !variant) {
-    return Astro.redirect(
-      `/products/${product.slug}?error=${encodeURIComponent(
-        storeChinese
-          ? `请选择${product.variant_label || '选项'}。`
-          : `Please choose a ${product.variant_label || 'option'}.`,
-      )}`,
-      303,
-    );
+    return { error: storeChinese ? `请选择${product.variant_label || '选项'}。` : `Please choose a ${product.variant_label || 'option'}.` };
   }
   const extras = extraPublicIds.length
     ? await getExtrasByPublicIds(env.DB, product.id, extraPublicIds)
     : [];
-  if (availableStock(product, variant) <= 0) {
-    return Astro.redirect(
-      `/products/${product.slug}?error=${encodeURIComponent(storeChinese ? '已售罄' : 'Sold out')}`,
-      303,
+  const stock = availableStock(product, variant);
+  if (stock <= 0) return { error: storeChinese ? '已售罄' : 'Sold out' };
+  if (stock < qty) {
+    return {
+      error: storeChinese
+        ? `${product.name} 仅剩 ${stock} 件，请减少数量。`
+        : `Only ${stock} of ${product.name} available — please lower the quantity.`,
+    };
+  }
+  return { variant, extras, unitPriceCents: lineUnitPriceCents(product.price_cents, variant, extras) };
+}
+
+if (isBuyNow && productPublicId) {
+  const product = await getProductByPublicId(env.DB, productPublicId);
+  if (!product || !product.active) return Astro.redirect('/', 303);
+  backHref = `/products/${product.slug}`;
+  const fail = (message: string) =>
+    Astro.redirect(`/products/${product.slug}?error=${encodeURIComponent(message)}`, 303);
+  const lineName = (variant: ProductVariant | null, extras: ProductExtra[]) =>
+    product.name + (variant ? ` — ${variant.label}` : '') + (extras.length ? ` (${extras.map((e) => e.label).join(', ')})` : '');
+
+  // Absent → 1 (the note-less GET link); anything else must be a whole number in
+  // range, refused here exactly as the cart refuses it.
+  const qty = parseAddQuantity(param('qty'));
+  if (qty === null) {
+    return fail(storeChinese ? `请输入 1 到 ${CART_QTY_MAX} 之间的数量。` : `Please enter a quantity from 1 to ${CART_QTY_MAX}.`);
+  }
+
+  if (isPost) {
+    const note = parseItemNote(form!.get('item_note'));
+    if (note === null) {
+      return fail(
+        storeChinese
+          ? `商品备注不能超过 ${MAX_ITEM_NOTE_LENGTH} 个字符。`
+          : `Please keep the note to ${MAX_ITEM_NOTE_LENGTH} characters or fewer.`,
+      );
+    }
+    const line = await buyNowLine(product, qty);
+    if ('error' in line) return fail(line.error);
+    // A custom-size line needs a real measurement. GET links from before this
+    // existed may still carry the size inside the note; the order note at
+    // checkout remains the fallback for those, but a fresh Buy now must supply it.
+    let customSize: string | null = null;
+    if (isCustomSizeVariant(line.variant)) {
+      customSize = parseCustomSizeField(form!.get('custom_size'), form!.get('custom_size_unit'));
+      if (!customSize) {
+        return fail(
+          storeChinese
+            ? '请填写手围尺寸（1–100 厘米，或等值英寸）。'
+            : 'Please enter your wrist size (1–100 cm, or the same in inches).',
+        );
+      }
+    }
+    // Post/Redirect/Get: the note crosses in the cookie, everything else in the
+    // query string, and the shopper lands on a page they can reload or share
+    // without exposing what they wrote.
+    const params = new URLSearchParams({ product_id: productPublicId, n: stashExpressNote(Astro.cookies, note, secure) });
+    if (line.variant?.public_id) params.set('variant_id', line.variant.public_id);
+    if (customSize) params.set('size', customSize);
+    for (const extra of line.extras) {
+      if (extra.public_id) params.append('extra', extra.public_id);
+    }
+    if (qty !== 1) params.set('qty', String(qty));
+    return Astro.redirect(`/express?${params}`, 303);
+  }
+
+  const line = await buyNowLine(product, qty);
+  if ('error' in line) return fail(line.error);
+  // Only the nonce this page was redirected with unlocks the stashed note: a
+  // cookie left by an abandoned Buy now never attaches to a later visit.
+  const note = readExpressNote(Astro.cookies, Astro.url.searchParams.get('n'));
+  // Encoding-only value: a measurement is not private, so it travels in the URL.
+  const customSize = isCustomSizeVariant(line.variant)
+    ? parseEncodedSize(fld('size')) ?? parseCustomSizeField(fld('custom_size'), fld('custom_size_unit'))
+    : null;
+  // A custom-size line cannot be checked out without its measurement — no note,
+  // here or anywhere else, stands in for it. Older links that lack one go back
+  // to the product page to be rebuilt properly.
+  if (isCustomSizeVariant(line.variant) && !customSize) {
+    return fail(
+      storeChinese
+        ? '请返回商品页填写手围尺寸（1–100 厘米），然后重新加入购物车或重新立即购买。'
+        : 'Please go back to the product page, enter your wrist size (1–100 cm), and start again.',
     );
   }
   lines = [
     {
-      name:
-        product.name +
-        (variant ? ` — ${variant.label}` : '') +
-        (extras.length ? ` (${extras.map((e) => e.label).join(', ')})` : ''),
+      name: lineName(line.variant, line.extras),
       imageKey: product.image_key,
-      unitPriceCents: lineUnitPriceCents(product.price_cents, variant, extras),
-      qty: 1,
+      unitPriceCents: line.unitPriceCents,
+      qty,
+      ...(customSize ? { customSize } : {}),
+      ...(note ? { note } : {}),
+      variant: line.variant,
     },
   ];
-  weightLines = [{ product, variant, qty: 1 }];
+  weightLines = [{ product, variant: line.variant, qty }];
   carry = [{ name: 'product_id', value: productPublicId }];
-  if (variant?.public_id) carry.push({ name: 'variant_id', value: variant.public_id });
-  for (const e of extras) {
-    if (e.public_id) carry.push({ name: 'extra', value: e.public_id });
+  if (line.variant?.public_id) carry.push({ name: 'variant_id', value: line.variant.public_id });
+  for (const extra of line.extras) {
+    if (extra.public_id) carry.push({ name: 'extra', value: extra.public_id });
   }
+  if (qty !== 1) carry.push({ name: 'qty', value: String(qty) });
+  if (customSize) carry.push({ name: 'custom_size', value: customSize });
+  if (note) carry.push({ name: 'item_note', value: note });
 } else {
   const { lines: cartLines } = await resolveCart(env.DB, readCart(Astro.cookies));
   if (cartLines.length === 0) return Astro.redirect('/cart', 303);
+  // A cart from before the size field existed can hold an unsized custom line.
+  // Redirect to the cart with a message pointing at that line: it must be
+  // removed and re-added with a measurement, never paid for as an ordinary item.
+  const unsized = firstMissingCustomSize(cartLines);
+  if (unsized) {
+    return Astro.redirect(
+      `/cart?error=${encodeURIComponent(
+        storeChinese
+          ? `${unsized.product.name} — ${unsized.variant?.label ?? '定制尺寸'} 缺少手围尺寸。请删除该商品行，返回商品页填写尺寸后重新添加。`
+          : `${unsized.product.name} — ${unsized.variant?.label ?? 'custom size'} has no wrist size. Remove that line, then add it again from the product page with your size.`,
+      )}`,
+      303,
+    );
+  }
   // Stock can drop between adding to the cart and checking out. Bounce to the cart
   // rather than rendering a total the shopper can't actually buy: this page has no
   // quantity or remove controls, and /cart already flags the offending line
@@ -128,12 +235,14 @@ if (isBuyNow && productPublicId) {
     imageKey: l.product.image_key,
     unitPriceCents: l.unitPriceCents,
     qty: l.qty,
+    ...(l.customSize ? { customSize: l.customSize } : {}),
+    ...(l.note ? { note: l.note } : {}),
+    variant: l.variant,
   }));
   weightLines = cartLines.map((l) => ({ product: l.product, variant: l.variant, qty: l.qty }));
   carry = [{ name: 'source', value: 'cart' }];
 }
 
-const needsOrderNote = weightLines.some((line) => isCustomSizeVariant(line.variant ?? null));
 const totalCents = lines.reduce((s, l) => s + l.unitPriceCents * l.qty, 0);
 
 // Only the actually-usable rails, default first. None → no checkout (cart-style).
@@ -189,7 +298,7 @@ const METHOD: Record<string, { label: string; hint: string }> = {
     <ul class="divide-y divide-line border-y border-line">
       {
         lines.map((l) => (
-          <li class="flex items-center gap-4 py-4">
+          <li class="flex items-start gap-4 py-4">
             <ProductImage
               imageKey={l.imageKey}
               alt=""
@@ -198,8 +307,16 @@ const METHOD: Record<string, { label: string; hint: string }> = {
               class="h-16 w-16 shrink-0 rounded object-cover"
             />
             <div class="min-w-0 flex-1">
-              <p class="truncate text-sm font-medium">{l.name}</p>
-              <p class="text-xs text-muted">{storeChinese ? '数量' : 'Qty'} {l.qty}</p>
+              <p class="text-sm font-medium">{l.name}</p>
+              {l.note && (
+                <p class="mt-1 text-xs whitespace-pre-wrap break-words text-muted">
+                  <span class="uppercase tracking-widest">{storeChinese ? '商品备注：' : 'Item note:'}</span> {l.note}
+                </p>
+              )}
+              <p class="text-xs text-muted">
+                {storeChinese ? '数量' : 'Qty'} {l.qty}
+                {l.customSize ? ` · ${storeChinese ? '手围' : 'Wrist'} ${l.customSize}` : ''}
+              </p>
             </div>
             <span class="tabular-nums">{formatPrice(l.unitPriceCents * l.qty)}</span>
           </li>
@@ -212,13 +329,16 @@ const METHOD: Record<string, { label: string; hint: string }> = {
       <span class="text-lg tabular-nums">{formatPrice(totalCents)}</span>
     </div>
 
+    {/* Every method posts, so the item note is re-sent in a body like everything
+        else. In-app rails that need an address go straight to /checkout, which
+        reads the same fields from the POST. */}
     <form method="POST" action="/api/checkout" class="mt-6 space-y-3">
       {carry.map((c) => <input type="hidden" name={c.name} value={c.value} />)}
       <input type="hidden" name="checkout_start" value="1" />
       <label class="block text-sm" for="order-note">
-        <span class="mb-2 block font-medium">{storeChinese ? '订单备注' : 'Order note'}{needsOrderNote ? (storeChinese ? '（定制尺寸必填）' : ' (required for custom size)') : (storeChinese ? '（选填）' : ' (optional)')}</span>
-        <textarea id="order-note" name="order_note" rows="3" maxlength="500" required={needsOrderNote}
-          placeholder={storeChinese ? '请填写定制尺寸及单位；多件商品请分别注明。' : 'Please include your custom size and unit. For multiple items, specify each one.'}
+        <span class="mb-2 block font-medium">{storeChinese ? '订单备注（选填）' : 'Order note (optional)'}</span>
+        <textarea id="order-note" name="order_note" rows="3" maxlength="500"
+          placeholder={storeChinese ? '针对整个订单的说明，例如配送要求。手围尺寸请在商品页填写。' : 'Instructions for the whole order, such as delivery requests. A wrist size goes on the product page.'}
           class="w-full rounded-md border border-line bg-transparent px-3 py-2"></textarea>
       </label>
       {methods.includes('stripe') && destination.showSelect && (

@@ -39,35 +39,114 @@ if (loaded.backfillRelated) {
 }
 ---
 
-<Layout title={seo.title} description={seo.description ?? undefined} image={seo.imagePath}>
+<Layout title={seo.title} description={seo.description ?? undefined} image={seo.imagePath} fullBleed>
   <ProductDetail model={model} purchase={purchase} />
 
   <script is:inline type="application/ld+json" set:html={seo.jsonLd} />
 
   {/* Live price + hero image: reflect the chosen variant + checked add-ons. No-JS
       still works — the server computes the real price in cart/checkout, and the
-      gallery's primary image shows by default. */}
+      gallery's primary image shows by default. The carousel itself is a native
+      overflow scroller, so swiping, keyboard scrolling, and the dot anchors all
+      work with this script removed; it only keeps the dots in step and scrolls
+      a chosen variant's image into view. */}
   <script>
     // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
+
+    const track = document.querySelector('[data-hero-track]');
+    const slides =
+      track instanceof HTMLElement
+        ? Array.from(track.querySelectorAll('[data-gallery-slide]'))
+        : [];
+    const dots = Array.from(document.querySelectorAll('[data-gallery-dot]'));
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+    // A carousel scrolls inside its own track; the desktop grid has nothing to
+    // scroll, so a user-triggered jump brings the frame into the page viewport.
+    // The initial sync passes userChanged=false so loading the page never
+    // scrolls the shopper anywhere.
+    const showFrame = (frame, userChanged) => {
+      if (!(frame instanceof HTMLElement) || !(track instanceof HTMLElement)) return;
+      const smooth = userChanged && !reduceMotion;
+      if (track.scrollWidth > track.clientWidth + 1) {
+        track.scrollTo({ left: frame.offsetLeft, behavior: smooth ? 'smooth' : 'auto' });
+      } else if (userChanged) {
+        frame.scrollIntoView({
+          behavior: smooth ? 'smooth' : 'auto',
+          block: 'nearest',
+          inline: 'nearest',
+        });
+      }
+    };
+
+    const setCurrentDot = (index) => {
+      dots.forEach((dot, i) => {
+        if (i === index) dot.setAttribute('aria-current', 'true');
+        else dot.removeAttribute('aria-current');
+      });
+    };
+
+    // The frame nearest the track's scroll offset — rounded rather than floored
+    // so a half-swiped frame already reads as the new position.
+    const currentFrame = () => {
+      if (!(track instanceof HTMLElement) || slides.length === 0) return 0;
+      if (track.scrollWidth <= track.clientWidth + 1) return 0;
+      let best = 0;
+      let bestDistance = Infinity;
+      slides.forEach((slide, index) => {
+        const distance = Math.abs(slide.offsetLeft - track.scrollLeft);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = index;
+        }
+      });
+      return best;
+    };
+
+    if (track instanceof HTMLElement) {
+      let queued = 0;
+      track.addEventListener(
+        'scroll',
+        () => {
+          if (queued) return;
+          queued = requestAnimationFrame(() => {
+            queued = 0;
+            setCurrentDot(currentFrame());
+          });
+        },
+        { passive: true },
+      );
+      dots.forEach((dot, index) => {
+        dot.addEventListener('click', (event) => {
+          const frame = slides[index];
+          if (!(frame instanceof HTMLElement)) return;
+          // The href stays the no-JS fallback; with script, scroll in place
+          // instead of pushing a hash onto the history stack.
+          event.preventDefault();
+          showFrame(frame, true);
+          setCurrentDot(index);
+        });
+      });
+      setCurrentDot(currentFrame());
+    }
+
     const form = document.querySelector('[data-options-form]');
     const out = document.querySelector('[data-price-display]');
-    const track = document.querySelector('[data-hero-track]');
     if (form instanceof HTMLFormElement && out instanceof HTMLElement) {
       const currency = (out.dataset.currency || 'usd').toUpperCase();
       const base = Number(out.dataset.base || '0');
       const fmt = new Intl.NumberFormat('en-US', { style: 'currency', currency });
       const divisor = 10 ** (fmt.resolvedOptions().maximumFractionDigits ?? 2);
 
-      // A carousel can move without scrolling the page. A grid shows all images,
-      // so only bring the selected image into view after an explicit change.
-      // data-image-id carries the gallery anchor (pimg_ public ID), never a row id.
+      // data-image-id carries the gallery anchor (pimg_ public ID), never a
+      // row id. A variant with no linked image simply leaves the gallery alone.
       const showImage = (imageId, userChanged) => {
         if (!(track instanceof HTMLElement) || !imageId) return;
         const img = document.getElementById(`pi-${imageId}`);
-        if (img instanceof HTMLElement && track.contains(img)) {
-          if (track.scrollWidth > track.clientWidth) track.scrollLeft = img.offsetLeft;
-          else if (userChanged) img.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-        }
+        if (!(img instanceof HTMLElement) || !track.contains(img)) return;
+        const frame = img.closest('[data-gallery-slide]') || img;
+        showFrame(frame, userChanged);
+        setCurrentDot(currentFrame());
       };
 
       const update = (scroll) => {
@@ -80,7 +159,12 @@ if (loaded.backfillRelated) {
         if (v) showImage(v.getAttribute('data-image-id') || '', scroll);
       };
       // Sync price and image with the default selection, then with each change.
-      form.addEventListener('change', () => update(true));
+      // The quantity and the item note live in the same form but change neither
+      // price nor picture: an edit to either must not scroll the page to the image.
+      form.addEventListener('change', (event) => {
+        if (event.target instanceof Element && event.target.closest('[data-item-note], .qty-field')) return;
+        update(true);
+      });
       update(false);
     }
   </script>
