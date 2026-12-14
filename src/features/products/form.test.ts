@@ -1,11 +1,31 @@
 import { describe, it, expect } from 'vitest';
-import { parseProductForm } from './form';
+import {
+  materialTagList,
+  parseMaterialTags,
+  parseProductForm,
+  parseSpecsForm,
+  parseSpecsJson,
+} from './form';
 import { toGrams } from '../shipping/weight';
 import { validateVariantWeights } from './variants';
 
 function form(data: Record<string, string>): FormData {
   const f = new FormData();
   for (const [k, v] of Object.entries(data)) f.set(k, v);
+  return f;
+}
+
+/** Multi-value field appender for the specs editor's aligned arrays. */
+function specForm(rows: Array<[string, string]>): FormData {
+  const f = new FormData();
+  f.set('name', 'X');
+  f.set('price', '5');
+  f.set('stock', '1');
+  f.set('specs_editor', '1'); // the editor's presence marker
+  for (const [name, value] of rows) {
+    f.append('spec_name', name);
+    f.append('spec_value', value);
+  }
   return f;
 }
 
@@ -92,6 +112,273 @@ describe('parseProductForm', () => {
     // A digital product is never blocked by weight pricing.
     const digital = { name: 'X', price: '5', stock: '1', active: 'on' };
     expect('data' in parseProductForm(form(digital), { requireWeight: true })).toBe(true);
+  });
+
+  // ── Per-product content fields (short description / tags / specs / story) ──
+
+  it('stores all four content fields on create', () => {
+    const r = parseProductForm(
+      form({
+        name: 'Lake Bracelet',
+        price: '5',
+        stock: '1',
+        short_description: 'Blue-green stones on a warm woven cord.',
+        tags: 'Turquoise\nCotton Cord',
+        design_story: '## Inspiration\n\nA still lake at dusk.',
+        spec_name: 'Item Type',
+        specs_editor: '1',
+        spec_value: 'Bracelet',
+      }),
+    );
+    if ('error' in r) throw new Error(r.error);
+    expect(r.data.short_description).toBe('Blue-green stones on a warm woven cord.');
+    expect(r.data.tags).toBe('Turquoise, Cotton Cord');
+    expect(r.data.specs_json).toBe('[{"name":"Item Type","value":"Bracelet"}]');
+    expect(r.data.design_story).toBe('## Inspiration\n\nA still lake at dusk.');
+    // The old description was not set here — the new fields must not have
+    // pulled it in or fabricated anything.
+    expect(r.data.description).toBeNull();
+  });
+
+  it('normalizes blank content fields to null so old products keep rendering', () => {
+    const r = parseProductForm(
+      form({
+        name: 'X',
+        price: '5',
+        stock: '1',
+        short_description: '   ',
+        tags: '\n \n',
+        spec_name: '',
+        specs_editor: '1',
+        spec_value: '',
+        design_story: '',
+      }),
+    );
+    if ('error' in r) throw new Error(r.error);
+    expect(r.data.short_description).toBeNull();
+    expect(r.data.tags).toBeNull();
+    expect(r.data.specs_json).toBeNull();
+    expect(r.data.design_story).toBeNull();
+  });
+
+  it('clears content fields when the form posts them empty', () => {
+    // Same shape as the edit form: every textarea submits, blank = cleared.
+    const r = parseProductForm(form({ name: 'X', price: '5', stock: '1', design_story: '' }));
+    if ('error' in r) throw new Error(r.error);
+    expect(r.data.design_story).toBeNull();
+  });
+
+  it('rejects an over-long short description', () => {
+    const r = parseProductForm(form({ name: 'X', price: '5', stock: '1', short_description: 'a'.repeat(301) }));
+    expect('error' in r).toBe(true);
+    if ('error' in r) expect(r.error).toMatch(/Short description/);
+  });
+
+  it('accepts a short description at the limit', () => {
+    const r = parseProductForm(form({ name: 'X', price: '5', stock: '1', short_description: 'a'.repeat(300) }));
+    if ('error' in r) throw new Error(r.error);
+    expect(r.data.short_description).toHaveLength(300);
+  });
+
+  it('reports the spec row that is only half filled', () => {
+    const noName = parseProductForm(specForm([['', 'Bracelet']]));
+    expect('error' in noName && noName.error).toMatch(/Spec name is required/);
+    const noValue = parseProductForm(specForm([['Material', '']]));
+    expect('error' in noValue && noValue.error).toMatch(/Spec value is required/);
+  });
+
+  it('rejects over-long spec text and too many specs', () => {
+    expect('error' in parseProductForm(specForm([['a'.repeat(61), 'v']]))).toBe(true);
+    expect('error' in parseProductForm(specForm([['n', 'v'.repeat(301)]]))).toBe(true);
+    const tooMany = parseProductForm(
+      specForm(Array.from({ length: 21 }, (_, i) => [`n${i}`, `v${i}`] as [string, string])),
+    );
+    expect('error' in tooMany && tooMany.error).toMatch(/20 specs or fewer/);
+  });
+
+  it('rejects over-long and over-many tags', () => {
+    const longTag = parseProductForm(form({ name: 'X', price: '5', stock: '1', tags: 'a'.repeat(61) }));
+    expect('error' in longTag && longTag.error).toMatch(/60 characters or fewer/);
+    const many = parseProductForm(
+      form({ name: 'X', price: '5', stock: '1', tags: Array.from({ length: 25 }, (_, i) => `tag${i}`).join('\n') }),
+    );
+    expect('error' in many && many.error).toMatch(/24 material tags or fewer/);
+  });
+});
+
+describe('parseProductForm — absent vs submitted content fields', () => {
+  // What an edit endpoint passes: the row it is about to overwrite.
+  const existingContent = {
+    short_description: 'Saved intro.',
+    tags: 'Turquoise, Cotton Cord',
+    specs_json: '[{"name":"Item Type","value":"Bracelet"}]',
+    design_story: 'Saved story.',
+  };
+
+  it('an update request without the content fields preserves them (stale page / old caller)', () => {
+    const r = parseProductForm(form({ name: 'X', price: '5', stock: '1' }), { existing: existingContent });
+    if ('error' in r) throw new Error(r.error);
+    expect(r.data.short_description).toBe('Saved intro.');
+    expect(r.data.tags).toBe('Turquoise, Cotton Cord');
+    expect(r.data.specs_json).toBe('[{"name":"Item Type","value":"Bracelet"}]');
+    expect(r.data.design_story).toBe('Saved story.');
+  });
+
+  it('absent content fields on a create fall back to null', () => {
+    const r = parseProductForm(form({ name: 'X', price: '5', stock: '1' }));
+    if ('error' in r) throw new Error(r.error);
+    expect(r.data.short_description).toBeNull();
+    expect(r.data.tags).toBeNull();
+    expect(r.data.specs_json).toBeNull();
+    expect(r.data.design_story).toBeNull();
+  });
+
+  it('submitting empty content fields clears them (the admin form always submits)', () => {
+    const r = parseProductForm(
+      form({
+        name: 'X',
+        price: '5',
+        stock: '1',
+        short_description: '',
+        tags: '',
+        design_story: '',
+        spec_name: '',
+        specs_editor: '1',
+        spec_value: '',
+      }),
+      { existing: existingContent },
+    );
+    if ('error' in r) throw new Error(r.error);
+    expect(r.data.short_description).toBeNull();
+    expect(r.data.tags).toBeNull();
+    expect(r.data.specs_json).toBeNull();
+    expect(r.data.design_story).toBeNull();
+  });
+
+  it('submitting a value replaces the stored one', () => {
+    const r = parseProductForm(
+      form({
+        name: 'X',
+        price: '5',
+        stock: '1',
+        short_description: 'New intro.',
+        tags: 'New Tag',
+        design_story: 'New story.',
+        specs_editor: '1',
+        spec_name: 'Size',
+        spec_value: 'Adjustable',
+      }),
+      { existing: existingContent },
+    );
+    if ('error' in r) throw new Error(r.error);
+    expect(r.data.short_description).toBe('New intro.');
+    expect(r.data.tags).toBe('New Tag');
+    expect(r.data.specs_json).toBe('[{"name":"Size","value":"Adjustable"}]');
+    expect(r.data.design_story).toBe('New story.');
+  });
+
+  it('the specs_editor marker without spec rows clears specs (JavaScript row removal)', () => {
+    // With JS, the merchant deletes every row: the form submits the marker but
+    // NO spec fields — that must clear, not preserve.
+    const r = parseProductForm(form({ name: 'X', price: '5', stock: '1', specs_editor: '1' }), {
+      existing: existingContent,
+    });
+    if ('error' in r) throw new Error(r.error);
+    expect(r.data.specs_json).toBeNull();
+    // The other content fields were not submitted, so they stay.
+    expect(r.data.short_description).toBe('Saved intro.');
+  });
+
+  it('without the marker, even submitted spec fields do not overwrite (old caller)', () => {
+    const r = parseProductForm(
+      form({ name: 'X', price: '5', stock: '1', spec_name: 'Hacked', spec_value: 'nope' }),
+      { existing: existingContent },
+    );
+    if ('error' in r) throw new Error(r.error);
+    expect(r.data.specs_json).toBe('[{"name":"Item Type","value":"Bracelet"}]');
+  });
+
+  it('skips content-field validation for fields the request does not submit', () => {
+    // An over-limit value in an absent field cannot fail a request that never
+    // sent it — only submitted fields are parsed and validated.
+    const stored = { ...existingContent, tags: 'a'.repeat(200) };
+    const r = parseProductForm(form({ name: 'X', price: '5', stock: '1' }), { existing: stored });
+    if ('error' in r) throw new Error(r.error);
+    expect(r.data.tags).toBe(stored.tags);
+    const badSpecs = { ...existingContent, specs_json: 'not json' };
+    const r2 = parseProductForm(form({ name: 'X', price: '5', stock: '1' }), { existing: badSpecs });
+    if ('error' in r2) throw new Error(r2.error);
+    expect(r2.data.specs_json).toBe('not json'); // carried as-is; the read side is tolerant
+  });
+});
+
+describe('parseMaterialTags', () => {
+  it('splits on newlines and commas and normalizes whitespace', () => {
+    expect(parseMaterialTags('Turquoise\nCotton Cord,\n  Handwoven  ')).toEqual({
+      tags: ['Turquoise', 'Cotton Cord', 'Handwoven'],
+    });
+    expect(parseMaterialTags('Blue   stone')).toEqual({ tags: ['Blue stone'] });
+  });
+
+  it('drops blank pieces and case-insensitive duplicates', () => {
+    expect(parseMaterialTags('Turquoise\n\nturquoise\nTURQUOISE')).toEqual({ tags: ['Turquoise'] });
+    expect(parseMaterialTags('\n  \n')).toEqual({ tags: [] });
+  });
+});
+
+describe('materialTagList', () => {
+  it('reads the stored comma-separated column back as chips', () => {
+    expect(materialTagList('Turquoise, Cotton Cord')).toEqual(['Turquoise', 'Cotton Cord']);
+    expect(materialTagList(null)).toEqual([]);
+    expect(materialTagList('')).toEqual([]);
+    expect(materialTagList(' , , ')).toEqual([]);
+  });
+});
+
+describe('parseSpecsJson', () => {
+  it('round-trips the stored JSON', () => {
+    const stored = JSON.stringify([
+      { name: 'Item Type', value: 'Bracelet' },
+      { name: 'Material', value: 'Turquoise, Cotton Cord' },
+    ]);
+    expect(parseSpecsJson(stored)).toEqual([
+      { name: 'Item Type', value: 'Bracelet' },
+      { name: 'Material', value: 'Turquoise, Cotton Cord' },
+    ]);
+  });
+
+  it('degrades malformed or unexpected values to no specs (never throws)', () => {
+    expect(parseSpecsJson(null)).toEqual([]);
+    expect(parseSpecsJson('')).toEqual([]);
+    expect(parseSpecsJson('not json at all')).toEqual([]);
+    expect(parseSpecsJson('{"name":"a"}')).toEqual([]); // object, not array
+    expect(parseSpecsJson('[1, "x", null]')).toEqual([]); // no usable rows
+    expect(parseSpecsJson('[{"name":"", "value":"v"}]')).toEqual([]); // no label → no row
+    expect(parseSpecsJson('[{"name":"Size","value":42}]')).toEqual([{ name: 'Size', value: '' }]);
+  });
+});
+
+describe('parseSpecsForm', () => {
+  it('skips fully blank rows (the no-JS delete) and keeps the rest in order', () => {
+    const r = parseSpecsForm(specForm([['Item Type', 'Bracelet'], ['', ''], ['Size', 'Adjustable']]));
+    if ('error' in r) throw new Error(r.error);
+    expect(r.specs).toEqual([
+      { name: 'Item Type', value: 'Bracelet' },
+      { name: 'Size', value: 'Adjustable' },
+    ]);
+    expect(r.specs_json).toBe('[{"name":"Item Type","value":"Bracelet"},{"name":"Size","value":"Adjustable"}]');
+  });
+
+  it('serializes an all-blank editor to null', () => {
+    const r = parseSpecsForm(specForm([['', ''], ['', '']]));
+    if ('error' in r) throw new Error(r.error);
+    expect(r.specs_json).toBeNull();
+  });
+
+  it('refuses a form whose name/value arrays do not align', () => {
+    const f = specForm([['n', 'v']]);
+    f.delete('spec_value');
+    expect('error' in parseSpecsForm(f)).toBe(true);
   });
 });
 

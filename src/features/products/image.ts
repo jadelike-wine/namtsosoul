@@ -56,18 +56,11 @@ export function productImageUrl(imageKey: string | null, baseUrl = ''): string {
 }
 
 /**
- * Object-key prefixes eligible for on-demand transformation.
- *
- * `media/` is where every upload has gone since the media library shipped, and
- * where the key rename moved the existing `products/` objects. Gating on
- * `products/` alone silently dropped the whole srcset ladder — the browser fell
- * back to the full-size original for every image, on every store with on-demand
- * delivery enabled. Measured on the demo: 77,830 bytes served where a 384px AVIF
- * is 10,124.
- *
- * `products/` stays for stores that have not been renamed.
+ * Object-key prefix eligible for on-demand transformation. Every upload lives
+ * under `media/` since the media library shipped; keys outside it are served as
+ * originals.
  */
-const TRANSFORMABLE_KEY = /^(?:products|media)\/[A-Za-z0-9][A-Za-z0-9._/-]*$/;
+const TRANSFORMABLE_KEY = /^media\/[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 
 /** Shared by the storefront srcset and the upload pre-warm — one string, so the
  *  pre-warmed cache entries are byte-identical to the URLs pages emit. */
@@ -85,10 +78,7 @@ function versionedTransformSource(imageKey: string, baseUrl: string): string | n
     const source = new URL(imageKey, base);
     if (source.origin !== base.origin || !source.pathname.startsWith(base.pathname)) return null;
     // No cache-busting parameter: every key is unique per upload, so a given
-    // source URL can never serve different bytes. A store that still holds
-    // legacy slug-named objects — which a re-upload could overwrite in place —
-    // should replace them rather than version the URL, since the object itself
-    // is what changed.
+    // source URL can never serve different bytes.
     return source.href;
   } catch {
     return null;

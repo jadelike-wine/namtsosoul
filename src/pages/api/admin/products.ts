@@ -31,7 +31,7 @@ export const prerender = false;
 
 const fail = (msg: string) => `/admin/products/new?error=${encodeURIComponent(msg)}`;
 
-// POST /api/admin/products — create a product (with optional image), then redirect.
+// POST /api/admin/products — create a product (with optional images), then redirect.
 export const POST: APIRoute = async ({ request, redirect, locals }) => {
   const form = await request.formData();
   // The store's display unit, plus whether a blank weight would make this product
@@ -54,15 +54,6 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
     const media = await uploadMedia(env.DB, getStorage(), await optimizeUpload(file), file.name);
     mediaIds.push(media.id);
   }
-  // Backward-compat: the edit form still sends a single `image` field.
-  const legacyFile = form.get('image');
-  if (legacyFile instanceof File && legacyFile.size > 0) {
-    const imgErr = validateImage(legacyFile);
-    if (imgErr) return redirect(fail(imgErr), 303);
-    const media = await uploadMedia(env.DB, getStorage(), await optimizeUpload(legacyFile), legacyFile.name);
-    mediaIds.push(media.id);
-  }
-
   const deliverable = form.get('deliverable');
   if (attachmentActive() && deliverable instanceof File && deliverable.size > 0) {
     const fileError = validateDigitalFile(deliverable);

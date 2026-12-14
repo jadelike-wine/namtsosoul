@@ -7,6 +7,7 @@ import type { CategoryOption } from '../categories/db';
 import { getConfig, toMajorUnits, currencyDecimals } from '../../config';
 import { formatWeightValue, type WeightUnit } from '../shipping/weight';
 import { attachmentActive } from '../digitalDelivery/rollout.ts';
+import { materialTagList, parseSpecsJson, SHORT_DESCRIPTION_MAX, SPEC_NAME_MAX, SPEC_VALUE_MAX } from './form';
 
 interface Props {
   action: string;
@@ -17,7 +18,7 @@ interface Props {
   categoryOptions?: CategoryOption[];
   /** Ids of categories this product currently belongs to. */
   selectedCategoryIds?: number[];
-  /** Show the single-image upload (true on create; edit uses the gallery). */
+  /** Show the image upload (true on create; edit manages photos in the gallery). */
   showImage?: boolean;
   /** Optional form id, so out-of-tree inputs (e.g. the variants editor) can submit
       with this form via the HTML `form="..."` attribute. */
@@ -52,6 +53,12 @@ const price = product
 const priceStep = priceDecimals > 0 ? (10 ** -priceDecimals).toFixed(priceDecimals) : '1';
 const inputClass =
   'mt-1 w-full rounded-md border border-line px-3 py-2 focus:border-brand focus:outline-none';
+// Specs rows for the editor: the stored ones plus one inline blank row (the
+// no-JS "add one per save" path; with JS the blank row becomes the clone
+// template for "+ Add spec" — the same pattern as the variants editor).
+const specRows = product ? parseSpecsJson(product.specs_json) : [];
+// Stored tags are comma-separated (the Shopify format); the textarea is one per line.
+const tagLines = product ? materialTagList(product.tags) : [];
 ---
 
 <form
@@ -99,6 +106,110 @@ const inputClass =
         <span>Plain text or Markdown — paragraphs, lists, links, and <code>/images/…</code> media render on the product page.</span>
       )}</p>
   </div>
+
+  <div>
+    <label class="block text-sm font-medium" for="short_description">
+      {storeChinese ? '短简介' : 'Short description'}{' '}
+      <span class="text-faint">{storeChinese ? '（可选）' : '(optional)'}</span>
+    </label>
+    <textarea id="short_description" name="short_description" rows="2" maxlength={SHORT_DESCRIPTION_MAX} class={inputClass}
+      placeholder={storeChinese ? '一句话介绍外观、材质或设计' : 'A sentence on the look, materials, or design'}
+      >{product?.short_description ?? ''}</textarea>
+    <p class="mt-1 text-xs text-gray-500">{storeChinese ? (
+      <span>显示在商品页顶部价格下方的简短介绍（纯文本，最多 300 字符）。留空则继续用上方描述自动生成的摘要。</span>
+    ) : (
+      <span>The short intro shown under the price at the top of the product page (plain text, up to 300 characters). Leave blank to keep the summary auto-derived from the description.</span>
+    )}</p>
+  </div>
+
+  <div>
+    <label class="block text-sm font-medium" for="tags">
+      {storeChinese ? '材质标签' : 'Material tags'}{' '}
+      <span class="text-faint">{storeChinese ? '（可选）' : '(optional)'}</span>
+    </label>
+    <textarea id="tags" name="tags" rows="3" class={inputClass}
+      placeholder={storeChinese ? '绿松石\n棉线\n手工编织' : 'Turquoise\nCotton Cord\nHandwoven'}
+      >{tagLines.join('\n')}</textarea>
+    <p class="mt-1 text-xs text-gray-500">{storeChinese ? (
+      <span>每行一个标签（也可用逗号分隔），显示为短简介下方的小标签，同时作为 Shopify 标签导出。留空则不显示。</span>
+    ) : (
+      <span>One tag per line (commas also split), shown as chips under the short description and exported as Shopify tags. Leave blank to hide.</span>
+    )}</p>
+  </div>
+
+  <div>
+    <label class="block text-sm font-medium" for="design_story">
+      {storeChinese ? '设计故事' : 'About the design'}{' '}
+      <span class="text-faint">{storeChinese ? '（可选）' : '(optional)'}</span>
+    </label>
+    <textarea id="design_story" name="design_story" rows="6" class={inputClass}
+      placeholder={storeChinese ? '设计灵感、材料含义、佩戴场景……' : 'Inspiration, material meaning, how it wears…'}
+      >{product?.design_story ?? ''}</textarea>
+    <p class="mt-1 text-xs text-gray-500">{storeChinese ? (
+      <span>纯文本或 Markdown — 显示在商品页“设计故事”折叠区。留空则隐藏该折叠区。</span>
+    ) : (
+      <span>Plain text or Markdown — shown in the product page's “About the design” disclosure. Leave blank to hide it.</span>
+    )}</p>
+  </div>
+
+  <fieldset class="rounded-md border border-line p-4">
+    <legend class="px-1 text-sm font-medium">{storeChinese ? '商品规格（Specs）' : 'Specs'}</legend>
+    <p class="mt-1 mb-3 text-xs text-gray-500">{storeChinese ? (
+      <span>“名称 + 内容”列表，显示在商品页的 Specs 折叠区，例如 Item Type：Bracelet。每件商品的条目可以不同；留空则隐藏该折叠区。</span>
+    ) : (
+      <span>Name + value pairs shown in the product page's Specs disclosure, e.g. Item Type: Bracelet. Entries differ per product; leave blank to hide it.</span>
+    )}</p>
+    {/* Marks that this form knows about the specs editor: rows removed with
+        JavaScript submit NO spec fields at all, and without this marker that
+        would be indistinguishable from an old caller that never had the
+        editor — which must keep its stored specs instead of clearing them. */}
+    <input type="hidden" name="specs_editor" value="1" />
+    <div data-spec-rows class="space-y-2">
+      {
+        [...specRows, null].map((s) => (
+          <div data-spec-row data-blank={s ? undefined : ''} class="flex items-center gap-2">
+            <span class="flex shrink-0 flex-col leading-none text-gray-400">
+              <button type="button" data-spec-up aria-label={storeChinese ? '上移' : 'Move up'} class="hidden px-1 hover:text-brand">↑</button>
+              <button type="button" data-spec-down aria-label={storeChinese ? '下移' : 'Move down'} class="hidden px-1 hover:text-brand">↓</button>
+            </span>
+            <input
+              name="spec_name"
+              type="text"
+              value={s?.name ?? ''}
+              maxlength={SPEC_NAME_MAX}
+              placeholder={storeChinese ? '名称（如 Item Type）' : 'Name (e.g. Item Type)'}
+              aria-label={storeChinese ? '规格名称' : 'Spec name'}
+              class="w-40 rounded-md border border-line px-2 py-1.5 text-sm focus:border-brand focus:outline-none"
+            />
+            <input
+              name="spec_value"
+              type="text"
+              value={s?.value ?? ''}
+              maxlength={SPEC_VALUE_MAX}
+              placeholder={storeChinese ? '内容（如 Bracelet）' : 'Value (e.g. Bracelet)'}
+              aria-label={storeChinese ? '规格内容' : 'Spec value'}
+              class="flex-1 min-w-0 rounded-md border border-line px-2 py-1.5 text-sm focus:border-brand focus:outline-none"
+            />
+            <button
+              type="button"
+              data-remove-spec
+              aria-label={storeChinese ? '删除该行' : 'Remove row'}
+              class="hidden shrink-0 px-1 text-xs text-red-600 hover:underline"
+            >
+              ✕
+            </button>
+          </div>
+        ))
+      }
+    </div>
+    <button
+      type="button"
+      data-add-spec
+      class="mt-3 hidden rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
+    >
+      {storeChinese ? '+ 添加规格' : '+ Add spec'}
+    </button>
+  </fieldset>
 
   <div class="grid grid-cols-2 gap-4">
     <div>
@@ -242,3 +353,49 @@ const inputClass =
     <a href="/admin/products" class="rounded-md border border-line px-5 py-2 hover:bg-surface">{storeChinese ? '取消' : 'Cancel'}</a>
   </div>
 </form>
+
+<script>
+  // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
+  // Specs editor: without JS the stored rows plus the one inline blank row can
+  // be edited, added (one per save), and deleted (clear both fields — blank
+  // rows are skipped server-side). With JS the blank row becomes the "+ Add
+  // spec" clone template, and ↑/↓/✕ reorder and drop whole rows.
+  const rows = document.querySelector('[data-spec-rows]');
+  const addBtn = document.querySelector('[data-add-spec]');
+  if (rows instanceof HTMLElement && addBtn instanceof HTMLElement) {
+    const blank = rows.querySelector('[data-blank]');
+    if (blank instanceof HTMLElement) {
+      blank.remove(); // with JS, rows are added by cloning; no-JS keeps it inline
+      addBtn.classList.remove('hidden');
+      addBtn.addEventListener('click', () => {
+        const clone = blank.cloneNode(true);
+        clone.removeAttribute('data-blank');
+        for (const el of clone.querySelectorAll('input')) el.value = '';
+        for (const b of clone.querySelectorAll('[data-spec-up], [data-spec-down], [data-remove-spec]')) {
+          b.classList.remove('hidden');
+        }
+        rows.appendChild(clone);
+        clone.querySelector('input[name="spec_name"]')?.focus();
+      });
+    }
+    // Reveal the JS-only ↑/↓/✕ controls on the stored rows.
+    for (const b of rows.querySelectorAll('[data-spec-up], [data-spec-down], [data-remove-spec]')) {
+      b.classList.remove('hidden');
+    }
+    rows.addEventListener('click', (e) => {
+      const el = e.target instanceof Element ? e.target : null;
+      if (!el) return;
+      const row = el.closest('[data-spec-row]');
+      if (!(row instanceof HTMLElement)) return;
+      if (el.closest('[data-remove-spec]')) {
+        // Rows carry no ids, so removal is just dropping the node; a no-JS
+        // merchant gets the same result by clearing both fields.
+        row.remove();
+      } else if (el.closest('[data-spec-up]') && row.previousElementSibling) {
+        rows.insertBefore(row, row.previousElementSibling);
+      } else if (el.closest('[data-spec-down]') && row.nextElementSibling) {
+        rows.insertBefore(row.nextElementSibling, row);
+      }
+    });
+  }
+</script>

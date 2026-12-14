@@ -4,7 +4,6 @@ import {
   getProduct,
   getProductByPublicId,
   listProductImages,
-  syncPrimaryImage,
   updateProduct,
   deleteProduct,
   setProductFile,
@@ -24,14 +23,7 @@ import {
   listExtras,
   seedBraceletSizes,
 } from '../../../../features/products/variants';
-import { validateImage } from '../../../../features/products/image';
-import { optimizeUpload } from '../../../../features/products/imageOptimize';
-import { uploadMedia } from '../../../../features/media/upload';
-import {
-  attachMediaToProduct,
-  replaceProductImageFromMedia,
-} from '../../../../features/media/db';
-import { getStorage, getFileStorage } from '../../../../features/storage';
+import { getFileStorage } from '../../../../features/storage';
 import { uploadDigitalFile, validateDigitalFile } from '../../../../features/products/digitalFile.ts';
 import { attachmentActive } from '../../../../features/digitalDelivery/rollout.ts';
 import { indexProduct, unindexProduct } from '../../../../features/search';
@@ -119,8 +111,9 @@ async function resolveVariantFormIds(
   return null;
 }
 
-// POST /api/admin/products/:id — update (with optional image replace), or delete
-// when `_action=delete`. :id is the prod_ public ID; numeric ids are not accepted.
+// POST /api/admin/products/:id — update the product fields (photos are managed
+// by the gallery API), or delete when `_action=delete`. :id is the prod_ public
+// ID; numeric ids are not accepted.
 export const POST: APIRoute = async ({ request, params, redirect, locals, cookies }) => {
   const publicId = parsePublicId(params.id, 'product');
   const existing = publicId ? await getProductByPublicId(env.DB, publicId) : null;
@@ -131,7 +124,6 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
   const tr: Tr = (en, zh) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
 
   const form = await request.formData();
-  const storage = getStorage();
 
   if (String(form.get('_action')) === 'delete') {
     // Removes the product and its image ASSOCIATIONS. The files stay in the
@@ -155,6 +147,7 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
   const fail = (msg: string) =>
     redirect(`/admin/products/${publicId}/edit?error=${encodeURIComponent(msg)}`, 303);
 
+
   // The store's display unit, plus whether a blank weight would make this product
   // unsellable (every enabled zone prices by weight). Both come from settings the
   // request already loaded.
@@ -162,12 +155,16 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
   const parsed = parseProductForm(form, {
     unit: weightUnit,
     requireWeight: zonesRequireWeight(shippingFor(locals.settings).config),
+    // Content fields the request does not submit keep their stored value: a
+    // stale page or an old caller must not wipe what it never saw. (The MCP
+    // update tool keeps the same contract for its own callers.)
+    existing,
   });
   if ('error' in parsed) return fail(parsed.error);
 
   // Weights are checked before ANY write. applyVariantForm runs last, after the
-  // image, product, and category mutations — reporting the error from there left
-  // a half-saved edit behind the failure page.
+  // product and category mutations — reporting the error from there left a
+  // half-saved edit behind the failure page.
   const badWeight = validateVariantWeights(form, weightUnit);
   if (badWeight) return fail(badWeight);
 
@@ -175,19 +172,10 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
   const badReference = await resolveVariantFormIds(form, env.DB, id, tr);
   if (badReference) return fail(badReference);
 
-  // The uploaded key is NOT written to products.image_key here: that reference
-  // would be unguarded, and the media row is deletable until something claims
-  // it. The gallery claim below is guarded, and syncPrimaryImage then derives
-  // products.image_key from it.
+  // products.image_key is owned by the gallery API, which re-derives it from the
+  // gallery after every mutation. The edit form never uploads or replaces photos,
+  // so the current primary is carried through untouched.
   const image_key = existing.image_key ?? null;
-  let uploadedMediaId: number | null = null;
-  const file = form.get('image');
-  if (file instanceof File && file.size > 0) {
-    const imgErr = validateImage(file);
-    if (imgErr) return fail(imgErr);
-    const media = await uploadMedia(env.DB, storage, await optimizeUpload(file), file.name);
-    uploadedMediaId = media.id;
-  }
   const deliverable = form.get('deliverable');
   if (attachmentActive() && deliverable instanceof File && deliverable.size > 0) {
     const fileError = validateDigitalFile(deliverable);
@@ -198,24 +186,6 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
   // the current slug), falling back to the existing slug, then the name.
   const slugBase = String(form.get('slug') ?? '').trim() || existing.slug || parsed.data.name;
   const slug = await uniqueSlug(env.DB, slugBase, id);
-
-  // Claim the image BEFORE committing anything else. A failed claim then aborts
-  // with nothing written; doing it afterwards reported an image error while the
-  // name, price, and stock edits had already been saved.
-  if (uploadedMediaId !== null) {
-    // Repoint the gallery row at the new media, guarded on that row still
-    // existing. The replaced object is NOT deleted: it stays in the library,
-    // where it may be reused or removed deliberately once nothing uses it.
-    const claimed = image_key
-      ? await replaceProductImageFromMedia(env.DB, id, image_key, uploadedMediaId)
-      : false;
-    if (!claimed) {
-      // Either the product had no gallery row to repoint, or it did and the
-      // media vanished. Attaching distinguishes the two and reports properly.
-      const attached = await attachMediaToProduct(env.DB, id, uploadedMediaId);
-      if (!attached.ok) return fail(attached.error);
-    }
-  }
 
   await updateProduct(env.DB, id, { ...parsed.data, image_key, slug });
   // If the slug moved, record the old URL so a future Shopify export can 301 it
@@ -263,15 +233,6 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
   const incomplete = await runWritebackSteps<AdminWarningCode>(
     [
       ...fileSteps,
-      ...(uploadedMediaId !== null
-        ? [
-            {
-              // products.image_key follows the gallery, so this runs after both.
-              code: 'saved-without-image' as const,
-              run: () => syncPrimaryImage(env.DB, id),
-            },
-          ]
-        : []),
       {
         code: 'saved-without-categories' as const,
         run: async () => {

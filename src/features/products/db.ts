@@ -7,6 +7,14 @@ export interface Product {
   name: string;
   slug: string;
   description: string | null;
+  /** Plain-text intro under the price; NULL = fall back to a description excerpt. */
+  short_description: string | null;
+  /** Comma-separated material tags (0040's Shopify-compatible column) shown as chips. */
+  tags: string | null;
+  /** Ordered name/value specs as JSON (`[{name, value}]`); NULL = none. */
+  specs_json: string | null;
+  /** Markdown for the "About the design" disclosure; NULL = not authored. */
+  design_story: string | null;
   price_cents: number;
   currency: string;
   image_key: string | null;
@@ -32,6 +40,10 @@ export interface Product {
 export interface ProductFields {
   name: string;
   description: string | null;
+  short_description: string | null;
+  tags: string | null;
+  specs_json: string | null;
+  design_story: string | null;
   price_cents: number;
   currency: string;
   stock: number;
@@ -274,21 +286,6 @@ export async function deleteProductImageRow(db: D1Database, imageId: number): Pr
   await db.prepare('DELETE FROM product_images WHERE id = ?').bind(imageId).run();
 }
 
-/** Keep gallery references valid when the legacy single-image update path replaces a key. */
-export async function replaceProductImageKey(
-  db: D1Database,
-  productId: number,
-  oldKey: string,
-  newKey: string,
-): Promise<void> {
-  await db
-    .prepare(
-      'UPDATE product_images SET image_key = ? WHERE product_id = ? AND image_key = ?',
-    )
-    .bind(newKey, productId, oldKey)
-    .run();
-}
-
 /** Set an image's alt text (empty string → null). */
 export async function setProductImageAlt(
   db: D1Database,
@@ -394,11 +391,11 @@ export async function createProduct(db: D1Database, p: ProductInput): Promise<nu
   return withPublicId('product', async (publicId) => {
     const row = await db
       .prepare(
-        `INSERT INTO products (name, slug, description, price_cents, currency, image_key, stock, active, weight_grams, requires_shipping, public_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO products (name, slug, description, short_description, tags, specs_json, design_story, price_cents, currency, image_key, stock, active, weight_grams, requires_shipping, public_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          RETURNING id`,
       )
-      .bind(p.name, p.slug, p.description, p.price_cents, p.currency, p.image_key, p.stock, p.active, p.weight_grams, p.requires_shipping, publicId)
+      .bind(p.name, p.slug, p.description, p.short_description, p.tags, p.specs_json, p.design_story, p.price_cents, p.currency, p.image_key, p.stock, p.active, p.weight_grams, p.requires_shipping, publicId)
       .first<{ id: number }>();
     return row!.id;
   });
@@ -408,11 +405,12 @@ export async function updateProduct(db: D1Database, id: number, p: ProductInput)
   await db
     .prepare(
       `UPDATE products
-         SET name = ?, slug = ?, description = ?, price_cents = ?, currency = ?, image_key = ?, stock = ?, active = ?,
+         SET name = ?, slug = ?, description = ?, short_description = ?, tags = ?, specs_json = ?, design_story = ?,
+             price_cents = ?, currency = ?, image_key = ?, stock = ?, active = ?,
              weight_grams = ?, requires_shipping = ?
        WHERE id = ?`,
     )
-    .bind(p.name, p.slug, p.description, p.price_cents, p.currency, p.image_key, p.stock, p.active, p.weight_grams, p.requires_shipping, id)
+    .bind(p.name, p.slug, p.description, p.short_description, p.tags, p.specs_json, p.design_story, p.price_cents, p.currency, p.image_key, p.stock, p.active, p.weight_grams, p.requires_shipping, id)
     .run();
 }
 

@@ -9,7 +9,7 @@ import {
 
 describe('productImageUrl', () => {
   it('points at the R2-served object when there is a key', () => {
-    expect(productImageUrl('products/abc.png')).toBe('/images/products/abc.png');
+    expect(productImageUrl('media/abc.png')).toBe('/images/media/abc.png');
   });
 
   it('falls back to the placeholder when there is no image', () => {
@@ -17,8 +17,8 @@ describe('productImageUrl', () => {
   });
 
   it('serves from an absolute base (R2 domain) when configured', () => {
-    expect(productImageUrl('products/abc.png', 'https://images.example.com')).toBe(
-      'https://images.example.com/products/abc.png',
+    expect(productImageUrl('media/abc.png', 'https://images.example.com')).toBe(
+      'https://images.example.com/media/abc.png',
     );
   });
 });
@@ -26,16 +26,16 @@ describe('productImageUrl', () => {
 describe('productImageSources', () => {
   it('keeps original delivery byte-for-byte compatible', () => {
     expect(
-      productImageSources('products/abc.png', {
+      productImageSources('media/abc.png', {
         baseUrl: 'https://images.example.com',
         delivery: 'original',
         usage: 'detail',
       }),
-    ).toEqual({ src: 'https://images.example.com/products/abc.png' });
+    ).toEqual({ src: 'https://images.example.com/media/abc.png' });
   });
 
-  it('builds the bounded responsive ladder with a legacy cache revision', () => {
-    const sources = productImageSources('products/brass-pen.jpg', {
+  it('builds the bounded responsive ladder', () => {
+    const sources = productImageSources('media/brass-pen.jpg', {
       baseUrl: 'https://images.example.com',
       delivery: 'cloudflare',
       usage: 'card',
@@ -43,7 +43,7 @@ describe('productImageSources', () => {
 
     expect(sources.src).toContain('/cdn-cgi/image/width=384,');
     expect(sources.src).toContain(
-      'https://images.example.com/products/brass-pen.jpg',
+      'https://images.example.com/media/brass-pen.jpg',
     );
     expect(sources.src).toContain('fit=scale-down,format=auto,quality=82,onerror=redirect');
     expect(sources.srcset?.split(', /cdn-cgi/image/')).toHaveLength(4);
@@ -98,12 +98,12 @@ describe('productImageSources', () => {
   });
 
   it('uses detail and thumbnail fallbacks appropriate to their usage', () => {
-    const detail = productImageSources('products/abc.png', {
+    const detail = productImageSources('media/abc.png', {
       baseUrl: 'https://images.example.com',
       delivery: 'cloudflare',
       usage: 'detail',
     });
-    const thumbnail = productImageSources('products/abc.png', {
+    const thumbnail = productImageSources('media/abc.png', {
       baseUrl: 'https://images.example.com',
       delivery: 'cloudflare',
       usage: 'thumbnail',
@@ -134,14 +134,14 @@ describe('productImageSources', () => {
 
   it('builds an absolute square JPEG thumbnail for email', () => {
     const url = productEmailImageUrl(
-      'products/abc.png',
+      'media/abc.png',
       'https://shop.example.com',
       'https://images.example.com',
       'cloudflare',
     );
     expect(url).toContain('https://shop.example.com/cdn-cgi/image/');
     expect(url).toContain('width=96,height=96,fit=cover,format=jpeg,quality=80');
-    expect(url).toContain('https://images.example.com/products/abc.png');
+    expect(url).toContain('https://images.example.com/media/abc.png');
   });
 });
 
