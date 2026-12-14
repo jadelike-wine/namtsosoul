@@ -1,7 +1,7 @@
 import { SHOPIFY_LIMITS, REDIRECT_CSV_HEADERS } from './types';
 import { isCountryCode } from '../shipping/countries.ts';
 import type { ProductSnapshot, CustomerRow, OrderSnapshot, UrlAliasRow, MetafieldRow } from './db';
-import { countTags } from './products';
+import { countTags, productContentMetafields } from './products';
 
 /**
  * Migration Readiness Check.
@@ -379,13 +379,20 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
   // metafieldsSet, but the definition (namespace + key + type) must exist on
   // the target store first. That is a human step, so it is reported as info,
   // not error: the data will not be lost, it needs a manual definition.
-  for (const m of input.metafields ?? []) {
+  // The synthesized product-content metafields (minshop.short_description /
+  // specs / design_story) travel the same pipeline, so they surface here too:
+  // the export keeps them, but the definitions remain a manual step.
+  const allMetafields = [
+    ...(input.metafields ?? []),
+    ...input.products.flatMap(productContentMetafields),
+  ];
+  for (const m of allMetafields) {
     findings.push({
       code: 'metafield.manual-definition',
       severity: 'info',
       message: tr(`Custom metafield ${m.namespace}.${m.key} (${m.resource_kind} #${m.resource_id}) needs a metafield definition created on the target store before metafieldsSet can apply it.`, `自定义元字段 ${m.namespace}.${m.key}（${m.resource_kind} #${m.resource_id}）需要先在目标商店创建定义，metafieldsSet 才能应用。`),
       record: `${m.namespace}.${m.key}`,
-      suggestion: tr('Run the CLI with --create-metafield-definitions (it lists every required definition first).', '请运行 CLI 并添加 --create-metafield-definitions（它会先列出所有需要的定义）。'),
+      suggestion: tr('Create the metafield definition on the target store (Admin → Settings → Metafields), then run the CLI metafields phase.', '请先在目标商店创建 metafield 定义（后台 → 设置 → Metafields），再运行 CLI 的 metafields 阶段。'),
     });
   }
 

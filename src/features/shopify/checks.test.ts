@@ -56,6 +56,9 @@ function makeProduct(over: Partial<ProductSnapshot> = {}): ProductSnapshot {
     name: 'Blue Shirt',
     slug: 'blue-shirt',
     description: 'A shirt',
+    short_description: null,
+    specs_json: null,
+    design_story: null,
     price_cents: 1900,
     currency: 'USD',
     image_key: 'blue-shirt.png',
@@ -138,6 +141,7 @@ function makeOrder(over: Partial<OrderSnapshot> = {}): OrderSnapshot {
     fulfilled_at: null,
     ship_address: JSON.stringify({ country: 'US', city: 'Springfield' }),
     created_at: '2025-02-01T00:00:00Z',
+    note: null,
     items: [
       {
         name: 'Blue Shirt',
@@ -146,6 +150,7 @@ function makeOrder(over: Partial<OrderSnapshot> = {}): OrderSnapshot {
         sku: 'SKU-1',
         variant_id: 1,
         product_id: 1,
+        note: null,
       },
     ],
     refunds: [],

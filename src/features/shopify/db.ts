@@ -275,6 +275,8 @@ export interface OrderSnapshot {
   fulfilled_at: string | null;
   ship_address: string | null;
   created_at: string;
+  /** The order-level note from checkout_notes (0043); null when none was given. */
+  note: string | null;
   items: Array<{
     name: string;
     price_cents: number;
@@ -282,6 +284,8 @@ export interface OrderSnapshot {
     sku: string | null;
     variant_id: number | null;
     product_id: number | null;
+    /** The buyer's note for THIS line (0046); null when none was given. */
+    note: string | null;
   }>;
   refunds: Array<{ amount_cents: number; status: string; reason: string | null; created_at: string }>;
 }
@@ -298,8 +302,9 @@ export async function listOrderSnapshots(
               o.discount_cents, o.tax_cents, o.currency, o.status, o.payment_method,
               o.provider_payment_id, o.refunded_cents, o.fulfillment_status,
               o.tracking_carrier, o.tracking_number, o.fulfilled_at,
-              o.ship_address, o.created_at
+              o.ship_address, o.created_at, cn.note
          FROM orders o
+         LEFT JOIN checkout_notes cn ON cn.order_public_id = o.public_id
         WHERE o.id > ?
         ORDER BY o.id ASC LIMIT ?`,
     )
@@ -309,13 +314,13 @@ export async function listOrderSnapshots(
 
   const ids = results.map((o) => o.id);
 
-  interface ItemRow { order_id: number; name: string; price_cents: number; quantity: number; variant_id: number | null; product_id: number | null; sku: string | null }
+  interface ItemRow { order_id: number; name: string; price_cents: number; quantity: number; variant_id: number | null; product_id: number | null; sku: string | null; note: string | null }
   interface RefundRow { order_id: number; amount_cents: number; status: string; reason: string | null; created_at: string }
 
   const [itemRows, refundRows] = await Promise.all([
     fetchInChunks(db, (ph) =>
       `SELECT oi.order_id, oi.name, oi.price_cents, oi.quantity, oi.variant_id, oi.product_id,
-              v.sku
+              oi.note, v.sku
          FROM order_items oi
          LEFT JOIN product_variants v ON v.id = oi.variant_id
         WHERE oi.order_id IN (${ph})`,
@@ -342,6 +347,7 @@ export async function listOrderSnapshots(
       sku: r.sku,
       variant_id: r.variant_id,
       product_id: r.product_id,
+      note: r.note,
     });
     itemsByOrder.set(r.order_id, list);
   }

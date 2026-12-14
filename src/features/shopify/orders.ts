@@ -4,10 +4,11 @@ import type { OrderSnapshot } from './db';
  * Historical orders → `orders.jsonl` (one JSON object per line).
  *
  * This is an INTERMEDIATE format, not a Shopify import file: Shopify has no
- * bulk CSV import for orders — historical orders move through the Order API
- * (see docs/shopify-migration.md → "API migration", and the CLI in
- * tools/shopify-migrate). Every line therefore carries BOTH the source data
- * and the API mapping notes needed to rebuild it on the target store.
+ * bulk CSV import for orders — historical orders are meant to move through the
+ * Order API (see docs/shopify-migration.md → "Historical orders"). The CLI in
+ * tools/shopify-migrate does NOT create them yet, so every line says so and
+ * carries BOTH the source data and the API mapping notes needed to rebuild it
+ * on the target store.
  *
  * Amounts stay in integer minor units (the store's convention) plus a
  * `currency` field, so no precision is lost in either direction.
@@ -15,7 +16,7 @@ import type { OrderSnapshot } from './db';
 
 export interface ExportedOrderLine {
   order_id: number;
-  /** Public, customer-facing order reference (ord_… or legacy hex/uuid). */
+  /** Public, customer-facing order reference (ord_…). */
   order_public_id: string | null;
   email: string | null;
   currency: string;
@@ -41,6 +42,8 @@ export interface ExportedOrderLine {
   fulfilled_at: string | null;
   ship_address: unknown | null;
   created_at: string;
+  /** ORDER-level note (checkout_notes, 0043); null when none was given. */
+  note: string | null;
   items: Array<{
     name: string;
     sku: string | null;
@@ -49,6 +52,8 @@ export interface ExportedOrderLine {
     price_cents: number;
     product_id: number | null;
     variant_id: number | null;
+    /** Buyer's note for THIS line (order_items.note, 0046); null when none. */
+    note: string | null;
   }>;
   refunds: Array<{
     amount_cents: number;
@@ -87,6 +92,7 @@ export function orderToJsonlLine(o: OrderSnapshot): string {
     fulfilled_at: o.fulfilled_at,
     ship_address: o.ship_address ? safeParse(o.ship_address) : null,
     created_at: o.created_at,
+    note: o.note,
     items: o.items.map((i) => ({
       name: i.name,
       sku: i.sku,
@@ -94,6 +100,7 @@ export function orderToJsonlLine(o: OrderSnapshot): string {
       price_cents: i.price_cents,
       product_id: i.product_id,
       variant_id: i.variant_id,
+      note: i.note,
     })),
     refunds: o.refunds.map((r) => ({
       amount_cents: r.amount_cents,
@@ -103,11 +110,16 @@ export function orderToJsonlLine(o: OrderSnapshot): string {
     })),
     api_migration: {
       target: 'shopify-admin-graphql',
-      mutation: 'orderCreate (historical orders — see docs/shopify-migration.md)',
+      mutation:
+        'orderCreate (NOT run by tools/shopify-migrate yet — see docs/shopify-migration.md → Historical orders)',
       line: {
-        note: 'Historical orders are created with the Order API as already-fulfilled, ' +
-          'payment captured, so no live payment, inventory, or notification side ' +
-          'effects occur. See docs/shopify-migration.md → Historical orders.',
+        note: 'This line is the complete record of the order. tools/shopify-migrate does not create ' +
+          'historical orders yet: recreate it by hand, or from an orderCreate payload checked on a ' +
+          'development store first. The top-level `note` is the ORDER note (checkout instructions); ' +
+          'each item`s `note` is that LINE`S buyer note (a custom request, gift message, or the custom ' +
+          'bracelet size). They are deliberately NOT merged: map the order note to the order and keep ' +
+          'each line note with its line. It is meant to be created already paid, with no transaction ' +
+          'and no fulfillment, so no payment, inventory, or notification side effect occurs.',
       },
     },
   };

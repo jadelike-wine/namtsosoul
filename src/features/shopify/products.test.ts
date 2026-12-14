@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { productToCsvRows, encodeProductsCsv, countTags, type ProductExportContext } from './products';
+import {
+  productToCsvRows,
+  encodeProductsCsv,
+  countTags,
+  productContentMetafields,
+  type ProductExportContext,
+} from './products';
 import { parseCsv } from './csv';
 import { PRODUCT_CSV_HEADERS } from './types';
 import type { ProductSnapshot } from './db';
@@ -45,6 +51,9 @@ function makeProduct(overrides: Partial<ProductSnapshot> = {}): ProductSnapshot 
     name: 'Test Tee',
     slug: 'test-tee',
     description: null,
+    short_description: null,
+    specs_json: null,
+    design_story: null,
     price_cents: 1999,
     currency: 'usd',
     image_key: null,
@@ -353,5 +362,48 @@ describe('countTags', () => {
     expect(countTags('')).toBe(0);
     expect(countTags('   ')).toBe(0);
     expect(countTags(' , , ')).toBe(0);
+  });
+});
+
+describe('productContentMetafields', () => {
+  it('exports each authored content field as one minshop metafield', () => {
+    const p = makeProduct({
+      id: 7,
+      slug: 'lake-bracelet',
+      short_description: 'Blue-green stones on a warm woven cord.',
+      specs_json: JSON.stringify([{ name: 'Item Type', value: 'Bracelet' }]),
+      design_story: '## Inspiration\n\nA still lake at dusk.',
+    });
+
+    const rows = productContentMetafields(p);
+
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      expect(row.resource_kind).toBe('product');
+      expect(row.resource_id).toBe(7);
+      expect(row.namespace).toBe('minshop');
+    }
+    expect(rows[0]!.key).toBe('short_description');
+    expect(JSON.parse(rows[0]!.value_json)).toBe('Blue-green stones on a warm woven cord.');
+    expect(rows[1]!.key).toBe('specs');
+    expect(JSON.parse(rows[1]!.value_json)).toEqual([{ name: 'Item Type', value: 'Bracelet' }]);
+    expect(rows[2]!.key).toBe('design_story');
+    expect(JSON.parse(rows[2]!.value_json)).toBe('## Inspiration\n\nA still lake at dusk.');
+  });
+
+  it('an old product with no new fields exports zero metafields', () => {
+    expect(productContentMetafields(makeProduct())).toEqual([]);
+  });
+
+  it('empty fields produce no entries — never empty metafields', () => {
+    const rows = productContentMetafields(
+      makeProduct({ short_description: '   ', design_story: '', specs_json: null }),
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it('drops malformed specs instead of migrating garbage', () => {
+    const rows = productContentMetafields(makeProduct({ specs_json: '{not json' }));
+    expect(rows).toEqual([]);
   });
 });

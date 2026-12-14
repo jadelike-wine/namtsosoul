@@ -86,6 +86,9 @@ function makeProduct(over: Partial<ProductSnapshot> = {}): ProductSnapshot {
     name: 'Blue Shirt',
     slug: 'blue-shirt',
     description: 'A shirt',
+    short_description: null,
+    specs_json: null,
+    design_story: null,
     price_cents: 1900,
     currency: 'USD',
     image_key: 'used.png',
@@ -166,7 +169,8 @@ function makeOrder(over: Partial<OrderSnapshot> = {}): OrderSnapshot {
     fulfilled_at: null,
     ship_address: JSON.stringify({ country: 'US' }),
     created_at: '2025-02-01T00:00:00Z',
-    items: [{ name: 'Blue Shirt', price_cents: 1900, quantity: 1, sku: 'SKU-1', variant_id: 1, product_id: 1 }],
+    note: null,
+    items: [{ name: 'Blue Shirt', price_cents: 1900, quantity: 1, sku: 'SKU-1', variant_id: 1, product_id: 1, note: null }],
     refunds: [],
     ...over,
   };
@@ -236,6 +240,7 @@ describe('buildExportPackage — file set', () => {
       [
         'products.csv',
         'customers.csv',
+        'customers-consent.json',
         'inventory.csv',
         'redirects.csv',
         'orders.jsonl',
@@ -348,6 +353,22 @@ describe('buildExportPackage — collections.json', () => {
     const hats = collections.find((c: { handle: string }) => c.handle === 'hats');
     expect(hats.product_handles).toEqual([]);
   });
+
+  it('describes what the CLI does with it: one create with its products, and no nesting', () => {
+    const { collections } = json(buildExportPackage(makeInput()), 'collections.json') as {
+      collections: Array<{ migration: { target_api: string; note: string } }>;
+    };
+    // The note used to send the operator to collectionProductsConnect — a
+    // mutation that does not exist in the Admin API version the CLI targets —
+    // and to promise nesting the CLI has never performed.
+    expect(collections[0].migration.target_api).toBe('collectionCreate + publishablePublish (Admin GraphQL)');
+    expect(collections[0].migration.note).toContain('together with the products in');
+    expect(collections[0].migration.note).toContain('It does not nest');
+    // A collection that is only created is invisible to customers: new
+    // collections are unpublished by default.
+    expect(collections[0].migration.note).toContain('then publishes it to the Online Store');
+    expect(collections[0].migration.note).not.toMatch(/collectionProductsConnect|collectionUpdate/);
+  });
 });
 
 // ── pages.json ──────────────────────────────────────────────────────────────
@@ -402,7 +423,49 @@ describe('buildExportPackage — metafields.json', () => {
   });
 });
 
+describe('buildExportPackage — product content metafields', () => {
+  it('carries the authored product content into metafields.json alongside stored metafields', () => {
+    const input = makeInput({
+      products: [
+        makeProduct({
+          short_description: 'Blue-green stones.',
+          specs_json: JSON.stringify([{ name: 'Item Type', value: 'Bracelet' }]),
+          design_story: 'A still lake.',
+        }),
+        makeProduct({ id: 2, name: 'Red Shirt', slug: 'red-shirt' }),
+      ],
+    });
+    const pkg = buildExportPackage(input);
+    const { metafields } = json(pkg, 'metafields.json') as {
+      metafields: Array<{ namespace: string; key: string; target: { handle: string } }>;
+    };
+    // 1 stored + 3 synthesized = 4.
+    expect(metafields).toHaveLength(4);
+    const content = metafields.filter((m) => m.namespace === 'minshop');
+    expect(content.map((m) => m.key).sort()).toEqual(['design_story', 'short_description', 'specs']);
+    expect(content.every((m) => m.target.handle === 'blue-shirt')).toBe(true);
+    expect(pkg.counts.metafields).toBe(4);
+  });
+
+  it('a catalog with no authored content adds no minshop entries and no count change', () => {
+    const pkg = buildExportPackage(makeInput());
+    const { metafields } = json(pkg, 'metafields.json') as {
+      metafields: Array<{ namespace: string; key: string }>;
+    };
+    expect(metafields.filter((m) => m.namespace === 'minshop')).toHaveLength(0);
+    expect(pkg.counts.metafields).toBe(1);
+  });
+
+  it('tells the operator in the package README what still needs a human step', () => {
+    const pkg = buildExportPackage(makeInput());
+    expect(pkg.files['README.md']).toContain('minshop.short_description');
+    expect(pkg.files['README.md']).toContain('minshop.specs');
+    expect(pkg.files['README.md']).toContain('minshop.design_story');
+  });
+});
+
 describe('buildExportPackage — discounts.json', () => {
+
   it('records only the orders that actually took a discount', () => {
     const { applied_history } = json(buildExportPackage(makeInput()), 'discounts.json');
     expect(applied_history).toEqual([
@@ -430,5 +493,43 @@ describe('buildExportPackage — README.md', () => {
     expect(readme).toContain(IMG_BASE);
     const relative = buildExportPackage(makeInput({ imageBaseUrl: '' })).files['README.md'];
     expect(relative).toContain('IMAGE_BASE_URL');
+  });
+
+  // The package leaves the repo with the operator, so its README is the one
+  // document that cannot be corrected later. It used to promise a paid,
+  // fulfilled order import and an `--since` re-export, neither of which the
+  // CLI performs.
+  it('says the CLI does not migrate historical orders, instead of promising an import', () => {
+    expect(readme).toContain('Historical orders are NOT migrated by the CLI');
+    expect(readme).toContain('| orders.jsonl | intermediate | NOT migrated by the CLI yet');
+    expect(readme).not.toMatch(/ALREADY PAID \+ FULFILLED|Order API/);
+  });
+
+  it('lists, at step 5, only the phases the CLI runs — and the check it has not had', () => {
+    // Compared without line breaks: the sentence wraps inside the README.
+    const flat = readme.replace(/\s+/g, ' ');
+    expect(flat).toContain('collections, customer marketing consent,');
+    expect(flat).not.toContain('Everything else via the CLI');
+    expect(flat).not.toMatch(/\(orders, collections/);
+    expect(flat).toContain('have NOT been verified against a real store yet');
+  });
+
+  it('says that collections are published, and what the exit status means', () => {
+    const flat = readme.replace(/\s+/g, ' ');
+
+    // Both were missing while the CLI created collections customers could not
+    // see, and exited 0 with failed fields.
+    expect(flat).toContain('Collections are published to the Online Store');
+    expect(flat).toContain('the exit status is 0 only when nothing failed and nothing is pending');
+    expect(readme).toContain('| collections.json | intermediate | tools/shopify-migrate CLI (collectionCreate with its products, then published to the Online Store) |');
+  });
+
+  it('lists historical orders and collection nesting under what is not migrated', () => {
+    const notMigrated = readme.slice(
+      readme.indexOf('## What is NOT migrated'),
+      readme.indexOf('## Counts at export time'),
+    );
+    expect(notMigrated).toContain('Historical orders');
+    expect(notMigrated).toContain('nesting of collections');
   });
 });

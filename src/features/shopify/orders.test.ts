@@ -36,6 +36,7 @@ function makeOrder(over: Partial<OrderSnapshot> = {}): OrderSnapshot {
       zip: '12345',
     }),
     created_at: '2025-02-01T00:00:00Z',
+    note: null,
     items: [
       {
         name: 'Blue Shirt',
@@ -44,6 +45,7 @@ function makeOrder(over: Partial<OrderSnapshot> = {}): OrderSnapshot {
         sku: 'SKU-1',
         variant_id: 7,
         product_id: 3,
+        note: null,
       },
     ],
     refunds: [],
@@ -105,6 +107,7 @@ describe('orderToJsonlLine', () => {
         price_cents: 1900,
         product_id: 3,
         variant_id: 7,
+        note: null,
       },
     ]);
     expect(parsed.refunds).toEqual([
@@ -167,6 +170,15 @@ describe('orderToJsonlLine — api_migration notes', () => {
       expect(api_migration.mutation).toContain('orderCreate');
       expect(api_migration.line.note.length).toBeGreaterThan(0);
     }
+  });
+
+  it('says on every line that the CLI does not create the order yet', () => {
+    // The note used to read as a promise — "orders are created with the Order
+    // API as already-fulfilled" — for an import the CLI does not perform.
+    const { api_migration } = parseLine(makeOrder());
+    expect(api_migration.mutation).toContain('NOT run by tools/shopify-migrate yet');
+    expect(api_migration.line.note).toContain('does not create historical orders yet');
+    expect(api_migration.line.note).not.toMatch(/already-fulfilled/);
   });
 });
 

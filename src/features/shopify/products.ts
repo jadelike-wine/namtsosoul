@@ -1,7 +1,8 @@
 import { PRODUCT_CSV_HEADERS, PRODUCT_CSV_UNGUARDED_INDICES } from './types';
 import { encodeCsvDocument } from './csv';
 import { toMajorUnits, currencyDecimals } from '../../money';
-import type { ProductSnapshot } from './db';
+import { parseSpecsJson } from '../products/form';
+import type { MetafieldRow, ProductSnapshot } from './db';
 
 /**
  * minshop product snapshot → Shopify official product CSV.
@@ -198,4 +199,44 @@ export function countTags(tags: string | null | undefined): number {
     .split(',')
     .map((t) => t.trim())
     .filter(Boolean).length;
+}
+
+/**
+ * Product-page content with no native CSV column → metafields.json entries.
+ *
+ * The Shopify product CSV has exactly one `Description` column and one `Tags`
+ * column, so the structured content authored for the product page (short
+ * intro, specs, design story) cannot ride it without loss. Instead each
+ * non-empty field becomes one `minshop`-namespaced metafield, applied via
+ * metafieldsSet after import (same pipeline as DB-stored metafields):
+ *
+ *   minshop.short_description — plain text, the storefront's page intro
+ *   minshop.specs             — the stored JSON array of {name, value} rows
+ *   minshop.design_story      — the Markdown source of the design story
+ *
+ * Material tags need NO entry (they ride the CSV's `Tags` column verbatim) and
+ * the long description rides `Description` — so every field exports exactly
+ * once, nothing is merged into the description, and an empty field produces no
+ * entry rather than an empty metafield.
+ */
+export function productContentMetafields(p: ProductSnapshot): MetafieldRow[] {
+  const rows: MetafieldRow[] = [];
+  const entry = (key: string, value_json: string): MetafieldRow => ({
+    resource_kind: 'product',
+    resource_id: p.id,
+    namespace: 'minshop',
+    key,
+    value_json,
+  });
+  const short_description = p.short_description?.trim();
+  if (short_description) rows.push(entry('short_description', JSON.stringify(short_description)));
+  // Re-parse rather than trusting the stored string: a malformed value must be
+  // DROPPED from the export, not migrated as garbage the target store then
+  // displays. (Same tolerant rule the storefront uses.)
+  if (parseSpecsJson(p.specs_json).length > 0) {
+    rows.push(entry('specs', p.specs_json as string));
+  }
+  const design_story = p.design_story?.trim();
+  if (design_story) rows.push(entry('design_story', JSON.stringify(design_story)));
+  return rows;
 }
