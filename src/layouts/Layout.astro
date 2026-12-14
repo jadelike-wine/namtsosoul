@@ -20,9 +20,14 @@ interface Props {
   /** Override the canonical URL. Used where two routes render the same content
    *  — the catalog is at both / and /products — so only one is indexable. */
   canonical?: string;
+  /** Full-bleed body: <main> drops the page-shell column so the page's own root
+   *  element (e.g. the product detail's dark canvas) can run edge-to-edge under
+   *  the header and down to the footer, and the theme renders its own content
+   *  column (.page-shell-inner). Other pages keep the standard shell. */
+  fullBleed?: boolean;
 }
 
-const { title, description, image, canonical: canonicalOverride } = Astro.props;
+const { title, description, image, canonical: canonicalOverride, fullBleed } = Astro.props;
 const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
 const config = getConfig();
 const { features } = config;
@@ -138,7 +143,7 @@ const shell = buildShellModel({
   <body class="flex min-h-screen flex-col bg-paper text-ink antialiased">
     <StoreHeader model={shell} />
 
-    <main class="page-shell">
+    <main class:list={['page-shell', { 'page-shell--flush': fullBleed }]}>
       <slot />
     </main>
 
@@ -284,12 +289,22 @@ const shell = buildShellModel({
             body: new URLSearchParams(new FormData(form)),
           });
           if (!response.ok) {
+            // A refused add is never silent. The server names the field at fault
+            // (`x-cart-field`: the quantity or the item note) so its message
+            // lands on the control the shopper has to fix; anything else falls
+            // back to the first field that can carry it.
             const message = await response.text();
-            const measurement = form.querySelector('[name="custom_size"]');
-            if (measurement instanceof HTMLInputElement) {
-              measurement.setCustomValidity(message || 'Please check the measurement.');
-              measurement.reportValidity();
-              measurement.addEventListener('input', () => measurement.setCustomValidity(''), { once: true });
+            const named = response.headers.get('x-cart-field');
+            const field =
+              form.querySelector(`[name="${named}"]`) ||
+              form.querySelector('[name="custom_size"], [name="item_note"], [name="qty"]');
+            if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+              // The note lives in a collapsed disclosure: open it, or the
+              // message would point at a field the shopper cannot see.
+              if (field.closest('details') instanceof HTMLDetailsElement) field.closest('details').open = true;
+              field.setCustomValidity(message || 'Please check this value.');
+              field.reportValidity();
+              field.addEventListener('input', () => field.setCustomValidity(''), { once: true });
             }
             return;
           }

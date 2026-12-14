@@ -14,6 +14,8 @@ const chinese = {
   Pages: '页面',
   Navigation: '导航',
   Shipping: '配送',
+  'Product story': '商品故事',
+  'Product assurance & FAQ': '商品信任与常见问题',
   Media: '媒体',
   Settings: '设置',
   'Shopify Migration': 'Shopify 迁移',
@@ -76,6 +78,35 @@ export function formError(locale: Locale, message: string): string {
     'Deliverable files must be 25 MB or smaller.': '交付文件不能超过 25 MB。',
     'Use a PDF, ZIP, EPUB, MP3, M4A, or plain-text file.': '请使用 PDF、ZIP、EPUB、MP3、M4A 或纯文本文件。',
     'This product needs a shipping weight: every shipping zone prices by weight, so without one it cannot be purchased.': '此商品需要填写配送重量：所有配送区域均按重量计费，未填写时无法购买。',
+    'Short description must be 300 characters or fewer.': '短简介不能超过 300 个字符。',
+    'Each tag must be 60 characters or fewer.': '单个标签不能超过 60 个字符。',
+    'Use 24 material tags or fewer.': '材质标签不能超过 24 个。',
+    'The spec rows are inconsistent — reload the page and try again.': '规格行数据不一致，请刷新页面后重试。',
+    'Spec name is required.': '请输入规格名称。',
+    'Spec value is required.': '请输入规格内容。',
+    'Spec names must be 60 characters or fewer.': '规格名称不能超过 60 个字符。',
+    'Spec values must be 300 characters or fewer.': '规格内容不能超过 300 个字符。',
+    'Use 20 specs or fewer.': '规格条数不能超过 20 条。',
+    // Store-wide product-story editor.
+    'Choose an image from the media library.': '请从媒体库中选择图片。',
+    'Image alt text is required with an image.': '有图片时必须填写图片替代文本。',
+    'Add a title or body so the image has something to sit beside.': '请为图片添加标题或正文。',
+    'Enter both link text and a link, or leave both blank.': '链接文字与链接地址要么都填写，要么都留空。',
+    'Link must be a path like /pages/care or an http(s) URL.': '链接必须是 /pages/care 这类站内路径或 http(s) 网址。',
+    'At most 2 story blocks are supported.': '最多支持 2 个故事区块。',
+    'Enabled must be true or false.': '启用状态必须为 true 或 false。',
+    'Blocks must be a list.': '区块必须是列表。',
+    'Malformed story block.': '故事区块格式错误。',
+    // Store-wide product-assurance editor (trust cards + FAQ).
+    'Trust items must be a list.': '信任信息条目必须是列表。',
+    'FAQ items must be a list.': '常见问题条目必须是列表。',
+    'Add a title to this trust item, or clear the whole row.': '请填写标题，或清空整行。',
+    'Add a question to this answer, or clear the whole row.': '请填写问题，或清空整行。',
+    'Add an answer to this question, or clear the whole row.': '请填写答案，或清空整行。',
+    'Choose an icon from the list.': '请从图标列表中选择图标。',
+    'Section titles must be text.': '区域标题必须是文本。',
+    'Malformed trust item.': '信任信息条目格式错误。',
+    'Malformed FAQ item.': '常见问题条目格式错误。',
   };
   if (locale !== 'zh-CN') return message;
   const variant = /^Variant (\d+): (weight cannot be negative\.|weight is too heavy for parcel shipping\.|weight must be a number\.|weight has too many decimal places for (g|kg|oz|lb)\.)$/.exec(message);
@@ -94,6 +125,35 @@ export function formError(locale: Locale, message: string): string {
   if (title) return `标题不能超过 ${title[1]} 个字符。`;
   const body = /^Page content must be ([\d,]+) characters or fewer\.$/.exec(message);
   if (body) return `页面内容不能超过 ${body[1]} 个字符。`;
+  const storyField = /^(Eyebrow|Body|Image alt text|Link text|Link) must be (\d+) characters or fewer\.$/.exec(message);
+  if (storyField) {
+    const labels: Record<string, string> = {
+      Eyebrow: '小标题',
+      Body: '正文',
+      'Image alt text': '图片替代文本',
+      'Link text': '链接文字',
+      Link: '链接地址',
+    };
+    return `${labels[storyField[1]!]!}不能超过 ${storyField[2]} 个字符。`;
+  }
+  const assuranceField = /^(Trust section title|FAQ section title|Trust item title|Trust item description|FAQ question|FAQ answer) must be (\d+) characters or fewer\.$/.exec(message);
+  if (assuranceField) {
+    const labels: Record<string, string> = {
+      'Trust section title': '信任信息区域标题',
+      'FAQ section title': '常见问题区域标题',
+      'Trust item title': '信任信息标题',
+      'Trust item description': '信任信息说明',
+      'FAQ question': '常见问题的问题',
+      'FAQ answer': '常见问题的答案',
+    };
+    return `${labels[assuranceField[1]!]!}不能超过 ${assuranceField[2]} 个字符。`;
+  }
+  const assuranceLimit = /^At most (\d+) (trust items|FAQ items) are supported\.$/.exec(message);
+  if (assuranceLimit) {
+    return assuranceLimit[2] === 'trust items'
+      ? `最多支持 ${assuranceLimit[1]} 条信任信息。`
+      : `最多支持 ${assuranceLimit[1]} 条常见问题。`;
+  }
   return Object.hasOwn(messages, message) ? messages[message]! : message;
 }
 

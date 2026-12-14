@@ -20,9 +20,11 @@ type Section =
   | 'categories'
   | 'media'
   | 'pages'
-  | 'navigation'
-  | 'shipping'
-  | 'settings'
+    | 'navigation'
+    | 'shipping'
+    | 'product-story'
+    | 'product-assurance'
+    | 'settings'
   | 'shopify';
 
 interface Props {
@@ -62,8 +64,10 @@ const nav: { key: Section; label: string; href: string }[] = [
   { key: 'categories', label: translate(locale, 'Categories'), href: '/admin/categories' },
   { key: 'pages', label: translate(locale, 'Pages'), href: '/admin/pages' },
   { key: 'navigation', label: translate(locale, 'Navigation'), href: '/admin/navigation' },
-  { key: 'shipping', label: translate(locale, 'Shipping'), href: '/admin/shipping' },
-  { key: 'media', label: translate(locale, 'Media'), href: '/admin/media' },
+    { key: 'shipping', label: translate(locale, 'Shipping'), href: '/admin/shipping' },
+    { key: 'product-story', label: translate(locale, 'Product story'), href: '/admin/product-story' },
+    { key: 'product-assurance', label: translate(locale, 'Product assurance & FAQ'), href: '/admin/product-assurance' },
+    { key: 'media', label: translate(locale, 'Media'), href: '/admin/media' },
   { key: 'settings', label: translate(locale, 'Settings'), href: '/admin/settings' },
   { key: 'shopify', label: translate(locale, 'Shopify Migration'), href: '/admin/shopify' },
 ];

@@ -102,6 +102,8 @@ export interface LineItem {
   name: string;
   quantity: number;
   amount: string;
+  /** The buyer's note for this one line (plain text); null/absent = none. */
+  note?: string | null;
 }
 
 export interface TotalRow {
@@ -119,6 +121,7 @@ export function emailItemsTable(items: LineItem[], totals: TotalRow[]): string {
       <td style="padding:10px 8px;font-size:14px;line-height:1.4;border-bottom:1px solid ${PALETTE.line};">
         ${escapeHtml(it.name)}
         <span style="color:${PALETTE.muted};">&times; ${it.quantity}</span>
+        ${it.note ? `<br><span style="color:${PALETTE.muted};font-size:12px;">Note: ${escapeHtml(it.note).replace(/\n/g, '<br>')}</span>` : ''}
       </td>
       <td style="padding:10px 0;font-size:14px;text-align:right;white-space:nowrap;border-bottom:1px solid ${PALETTE.line};">${it.amount}</td>
     </tr>`,
