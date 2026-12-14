@@ -4,6 +4,7 @@ import {
   type StockTransitionPurger,
 } from '../products/stock.ts';
 import type { OrderItemInput } from './db';
+import { settleItemNote } from './itemNote.ts';
 import { generatePublicId, isPublicIdConflict } from '../ids/publicId.ts';
 import {
   DIGITAL_DELIVERY_RELEASE,
@@ -90,7 +91,16 @@ function parseItems(value: string): ReservationItem[] | null {
     ) {
       return null;
     }
-    return items;
+    // A note is display-only text on a hold that money may already be against.
+    // An imperfect one is bounded or dropped here — never allowed to make the
+    // snapshot, and with it the settlement of a paid order, unreadable.
+    return items.map((item) => {
+      const note = settleItemNote(item.note);
+      if (note) return { ...item, note };
+      const rest: ReservationItem = { ...item };
+      delete rest.note;
+      return rest;
+    });
   } catch {
     return null;
   }

@@ -27,6 +27,18 @@ export function parseEncodedSize(value: string): string | null {
   return match ? parseCustomSize(match[1], match[2]) : null;
 }
 
+/**
+ * A custom measurement as a page submits it: either the encoded form
+ * ("16.5cm") where a step re-sends a value it already validated, or an amount
+ * plus an explicit unit from the size field. Null means "no usable size" —
+ * callers decide whether that is allowed (it is only for non-custom variants).
+ */
+export function parseCustomSizeField(value: unknown, unit: unknown): string | null {
+  const raw = typeof value === 'string' ? value.trim() : '';
+  if (!raw) return null;
+  return parseEncodedSize(raw) ?? parseCustomSize(raw, unit);
+}
+
 /** Converts editable labels like "S 7-8 in" for the unit toggle. */
 export function sizeLabels(label: string): { inch: string; cm: string } | null {
   const match = /^(.*?)\s*(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*(?:in|inch|inches)$/i.exec(label.trim());
