@@ -2,7 +2,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 
 /**
  * Store-wide product-page reassurance: the runtime document behind the
- * "what to expect" cards and the FAQ on the default theme's product page.
+ * "what to expect" cards and the FAQ on the design's product page.
  *
  * Same storage decision as the product story: ONE versioned JSON document in
  * `settings`, read whole every time. The content is small, bounded, shared by

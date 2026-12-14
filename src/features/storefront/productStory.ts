@@ -14,7 +14,7 @@ export interface BuildProductStoryOptions {
 }
 
 /**
- * Turn the stored document into what the default theme renders.
+ * Turn the stored document into what the design renders.
  *
  * Fails closed: absent, disabled, or invalid all produce no blocks, so a
  * corrupt row can never leave an empty heading, a broken image frame, or a

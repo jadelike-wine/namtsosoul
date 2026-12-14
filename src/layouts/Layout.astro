@@ -8,8 +8,8 @@ import { normalizeSearchQuery } from '../features/search/query';
 import { EMPTY_MENUS, visibleItems } from '../features/navigation/db';
 import { getEmailProvider } from '../features/email';
 import { buildShellModel } from '../features/storefront/shell';
-import StoreHeader from '#theme/Header.astro';
-import StoreFooter from '#theme/Footer.astro';
+import StoreHeader from '../design/Header.astro';
+import StoreFooter from '../design/Footer.astro';
 import '../styles/global.css';
 
 interface Props {
@@ -22,7 +22,7 @@ interface Props {
   canonical?: string;
   /** Full-bleed body: <main> drops the page-shell column so the page's own root
    *  element (e.g. the product detail's dark canvas) can run edge-to-edge under
-   *  the header and down to the footer, and the theme renders its own content
+   *  the header and down to the footer, and the design renders its own content
    *  column (.page-shell-inner). Other pages keep the standard shell. */
   fullBleed?: boolean;
 }

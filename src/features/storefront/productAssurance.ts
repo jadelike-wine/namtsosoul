@@ -17,7 +17,7 @@ export interface BuildProductAssuranceOptions {
 }
 
 /**
- * Turn the stored document into what the default theme renders.
+ * Turn the stored document into what the design renders.
  *
  * Fails closed: absent, disabled, or invalid all produce `null`, so a corrupt
  * row can never leave an empty heading, an empty card, or a half-rendered

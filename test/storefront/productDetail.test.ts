@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
-import ProductDetail from '#theme/ProductDetail.astro';
-import DefaultProductDetail from '../../src/themes/default/ProductDetail.astro';
+import ProductDetail from '../../src/design/ProductDetail.astro';
 import AltProductDetail from './fixtures/product-detail/AltProductDetail.astro';
 import ProductPurchaseForm from '../../src/features/storefront/controls/ProductPurchaseForm.astro';
 import ProductGallery from '../../src/features/storefront/controls/ProductGallery.astro';
@@ -424,8 +423,8 @@ describe('the product gallery', () => {
     expect(html).not.toMatch(/id="pi-\d+"/);
   });
 
-  it('keeps the plain grid when a theme does not opt into the carousel', async () => {
-    // The carousel is opt-in: a theme that never sets the prop must keep the
+  it('keeps the plain grid when the design does not opt into the carousel', async () => {
+    // The carousel is opt-in: a design that never sets the prop must keep the
     // exact markup it had before this feature (2-column grid, no dot controls).
     const html = await render(ProductGallery, {
       images: galleryFrames('pimg_one', 'pimg_two', 'pimg_three'),
@@ -553,9 +552,10 @@ describe('the store-owned product detail', () => {
 });
 
 // The content blocks are a design decision, not part of the shared contract:
-// each theme places them where its layout wants, and renames the hooks to suit.
-// So the block-by-block assertions below pin the default design explicitly
-// rather than `#theme`.
+// the design places them where its layout wants and names the hooks to suit.
+// So the block-by-block assertions below pin the shipped design's markup. What
+// every product page owes regardless of layout (the fields reaching the page at
+// all) is covered by the model and control tests.
 describe('the per-product content blocks', () => {
   const content = {
     summary: 'Blue-green stones on a warm woven cord.',
@@ -568,7 +568,7 @@ describe('the per-product content blocks', () => {
   };
 
   it('an old product with only a description still shows its details block', async () => {
-    const html = await render(DefaultProductDetail, { model: detail(), purchase: purchase() });
+    const html = await render(ProductDetail, { model: detail(), purchase: purchase() });
 
     // The pre-phase-3 layout: description disclosure present, no new blocks.
     expect(html).toContain('Product details');
@@ -579,7 +579,7 @@ describe('the per-product content blocks', () => {
   });
 
   it('renders tags, specs, and the design story for a fully authored product', async () => {
-    const html = await render(DefaultProductDetail, {
+    const html = await render(ProductDetail, {
       model: detail({ ...content }),
       purchase: purchase(),
     });
@@ -600,7 +600,7 @@ describe('the per-product content blocks', () => {
   });
 
   it('hides each block the merchant left empty, without dropping the others', async () => {
-    const html = await render(DefaultProductDetail, {
+    const html = await render(ProductDetail, {
       model: detail({ materialTags: [], specs: [], designStoryHtml: null, summary: content.summary }),
       purchase: purchase(),
     });
@@ -612,7 +612,7 @@ describe('the per-product content blocks', () => {
   });
 
   it('escapes tag text as plain text, never markup', async () => {
-    const html = await render(DefaultProductDetail, {
+    const html = await render(ProductDetail, {
       model: detail({ materialTags: ['<b>Not markup</b>'] }),
       purchase: purchase(),
     });
@@ -622,7 +622,7 @@ describe('the per-product content blocks', () => {
   });
 
   it('keeps the short description before the purchase form and specs after it', async () => {
-    const html = await render(DefaultProductDetail, {
+    const html = await render(ProductDetail, {
       model: detail({ ...content }),
       purchase: withOptions(), // hasOptions, so the buy form renders its hook
     });
@@ -640,13 +640,12 @@ describe('the per-product content blocks', () => {
     expect(story).toBeGreaterThan(specs);
   });
 
-  it('only the default theme opts into the phone carousel', async () => {
+  it('opts into the phone carousel', async () => {
     const images = galleryFrames('pimg_one', 'pimg_two', 'pimg_three');
-
-    const fallback = await render(DefaultProductDetail, { model: detail({ images }), purchase: purchase() });
-    expect(fallback).toContain('data-gallery-carousel');
+    const html = await render(ProductDetail, { model: detail({ images }), purchase: purchase() });
+    expect(html).toContain('data-gallery-carousel');
     // Count dots only: the container attribute is `data-gallery-dots`.
-    expect(fallback.match(/data-gallery-dot(?![a-z])/g)).toHaveLength(3);
+    expect(html.match(/data-gallery-dot(?![a-z])/g)).toHaveLength(3);
   });
 });
 

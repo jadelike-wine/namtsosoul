@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
-import ProductDetail from '../../src/themes/default/ProductDetail.astro';
+import ProductDetail from '../../src/design/ProductDetail.astro';
 import type {
   ProductDetailModel,
   ProductPurchaseModel,
@@ -8,16 +8,11 @@ import type {
 } from '../../src/features/storefront/models';
 
 /**
- * The lower "brand & craft" section of the default product page.
+ * The lower "brand & craft" section of the product page.
  *
  * It is fed by ONE store-wide document, so these tests cover the presentation
- * contract: present when configured, absent when not, image/text/link rendered
- * as authored, and the other two themes untouched by the additive field.
- *
- * Default is imported by path, not through `#theme`: the section is a design
- * this theme opts into (the last case asserts market and studio ignore the
- * field entirely), so a THEME=market run must still be exercised against the
- * template these assertions describe.
+ * contract: present when configured, absent when not, and image/text/link
+ * rendered as authored.
  */
 
 const purchase = (): ProductPurchaseModel => ({
@@ -135,5 +130,4 @@ describe('the product story section', () => {
     });
     expect(html.indexOf('class="product-story"')).toBeLessThan(html.indexOf('class="product-related"'));
   });
-
 });

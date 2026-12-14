@@ -7,8 +7,8 @@
  * consistently. Rounded corners and max-width degrade gracefully (Outlook shows
  * square corners at full width) rather than breaking.
  *
- * Colors mirror src/styles/theme.css. They're literals because a stylesheet
- * variable can't reach an inbox; rebrand by editing PALETTE here and theme.css.
+ * Colors mirror src/design/tokens.css. They're literals because a stylesheet
+ * variable can't reach an inbox; rebrand by editing PALETTE here and the tokens.
  */
 
 export const PALETTE = {

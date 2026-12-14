@@ -282,7 +282,7 @@ export interface ProductDetailModel {
   /** Raw Markdown source (also what the catalog API returns). */
   description: string | null;
   /** Rendered, sanitized HTML (renderMarkdown: raw HTML escaped, schemes
-   *  filtered). Themes show THIS, inside their .markdown-content prose styles —
+   *  filtered). The design shows THIS, inside its .markdown-content prose styles —
    *  never the raw source. */
   descriptionHtml: string | null;
   /** Rendered, sanitized "About the design" body (same renderMarkdown trust

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
-import ProductDetail from '../../src/themes/default/ProductDetail.astro';
+import ProductDetail from '../../src/design/ProductDetail.astro';
 import type {
   ProductAssuranceModel,
   ProductDetailModel,
@@ -9,17 +9,12 @@ import type {
 } from '../../src/features/storefront/models';
 
 /**
- * The reassurance sections of the default product page.
+ * The reassurance sections of the product page.
  *
  * Both are fed by ONE store-wide document, so these tests pin the presentation
  * contract: order relative to the story/recommendations, each section's
  * independent visibility, native FAQ disclosure semantics, and that merchant
  * text is escaped while sanitized answer HTML is embedded.
- *
- * Default is imported by path, not through `#theme`: the sections are a design
- * this theme opts into (the last case asserts market and studio are untouched
- * by the field), so a THEME=market run must still be exercised against the
- * template these assertions describe.
  */
 
 const purchase = (): ProductPurchaseModel => ({
@@ -237,5 +232,4 @@ describe('section visibility', () => {
     expect(faqAt).toBeGreaterThan(trustAt);
     expect(relatedAt).toBeGreaterThan(faqAt);
   });
-
 });

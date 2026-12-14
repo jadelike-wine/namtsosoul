@@ -14,9 +14,9 @@ import StoreImage from './StoreImage.astro';
  * combination: an opacity:0 element is not a valid LCP candidate, so fading it
  * holds the paint back until load and undoes the head start `priority` bought.
  *
- * `carousel` is an opt-in a theme passes when it wants phones to show ONE frame
- * at a time within a native horizontal scroll-snap track, with a dot per frame.
- * It defaults to false, so a theme that never asks for it keeps the exact
+ * `carousel` is an opt-in the design passes when it wants phones to show ONE
+ * frame at a time within a native horizontal scroll-snap track, with a dot per
+ * frame. It defaults to false, so a design that never asks for it keeps the exact
  * 2-column markup it has always rendered. Nothing here requires JavaScript: the
  * track is a real overflow scroller (swipe and the keyboard's arrow keys work
  * natively) and each dot is an in-page anchor to its frame. The route's script

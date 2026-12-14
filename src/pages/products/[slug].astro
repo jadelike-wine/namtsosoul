@@ -3,7 +3,7 @@ import { localeFromCookie as notFoundLocaleFromCookie } from '../../features/i18
 const notFoundChinese = notFoundLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
-import ProductDetail from '#theme/ProductDetail.astro';
+import ProductDetail from '../../design/ProductDetail.astro';
 import { loadProductDetail } from '../../features/storefront/productDetail';
 import { getConfig } from '../../config';
 import { publicOrigin } from '../../features/http/origin';

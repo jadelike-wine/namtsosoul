@@ -9,18 +9,12 @@ import { readFileSync } from 'node:fs';
 // equivalence gate passes whether the rules read a token, read the wrong token,
 // or lost their fallback.
 
-import { discoverThemeIds, THEMES_DIR } from '../../scripts/themes.mjs';
-
 const global = readFileSync('src/styles/global.css', 'utf8');
 // Structural rules moved to base.css so the Admin entry can share them without
-// inheriting the theme import. Tests that assert on rules read the structural
-// file; tests about IMPORT ORDER still read the entry point.
+// inheriting the storefront design tokens. Tests that assert on rules read the
+// structural file; tests about IMPORT ORDER still read the entry point.
 const structural = readFileSync('src/styles/base.css', 'utf8');
-
-// Every SHIPPED theme must declare the tokens the core prose rules read. Tokens
-// moved into the themes so selecting one brings its design with it.
-const themes = discoverThemeIds();
-const themeTokens = themes.map((id) => [id, readFileSync(`${THEMES_DIR}/${id}/tokens.css`, 'utf8')]);
+const designTokens = readFileSync('src/design/tokens.css', 'utf8');
 
 /** property → [token, today's literal] */
 const PROSE_RULES = [
@@ -38,37 +32,40 @@ describe('the content-page prose scale', () => {
   });
 
   it.each(PROSE_RULES)('keeps today\'s value as the fallback for %s (%s)', (_property, token, literal) => {
-    // A store may replace theme.css wholesale with a design system's tokens and
+    // A store may replace tokens.css wholesale with a design system's tokens and
     // omit one of these. That must degrade to the current design, not to an
     // unstyled heading.
     expect(structural).toContain(`var(${token}, ${literal})`);
   });
 
-  it('ships at least one theme to validate', () => {
-    expect(themes.length).toBeGreaterThan(0);
+  it.each(PROSE_RULES)('design tokens declare %s → %s', (_property, token) => {
+    expect(designTokens, `src/design/tokens.css is missing ${token}`).toContain(`${token}:`);
   });
 
-  it.each(PROSE_RULES)('every shipped theme declares %s → %s', (_property, token) => {
-    for (const [id, css] of themeTokens) {
-      expect(css, `theme "${id}" is missing ${token}`).toContain(`${token}:`);
-    }
+  it('imports design tokens before base.css', () => {
+    expect(global.indexOf('../design/tokens.css')).toBeGreaterThan(-1);
+    expect(global.indexOf('../design/tokens.css')).toBeLessThan(
+      global.indexOf('./base.css'),
+    );
   });
 
-  it('lets a page layout preset still win over the theme measure', () => {
+  it('lets a page layout preset still win over the design measure', () => {
     // --page-measure is set per page by pageLayoutStyle from the merchant's
-    // chosen preset. A theme token must not override an explicit choice of a
+    // chosen preset. A design token must not override an explicit choice of a
     // wide or centred layout, so it sits in the INNER fallback position.
     expect(structural).toContain('max-width: var(--page-measure, var(--prose-measure, 48rem));');
   });
 
-  it.each(themes)('keeps %s prose tokens outside @theme', (id) => {
+  it('keeps prose tokens outside @theme', () => {
     // They are consumed directly by core CSS and define no Tailwind utility
     // namespace; inside @theme they would imply a utility-token role.
-    const css = readFileSync(`${THEMES_DIR}/${id}/tokens.css`, 'utf8');
-    const block = css.slice(css.indexOf('@theme'), css.indexOf('}', css.indexOf('@theme')));
+    const block = designTokens.slice(
+      designTokens.indexOf('@theme'),
+      designTokens.indexOf('}', designTokens.indexOf('@theme')),
+    );
 
     expect(block).not.toContain('--prose-');
-    expect(css).toContain(':root {');
+    expect(designTokens).toContain(':root {');
   });
 
   it('leaves the rest of global.css alone', () => {
@@ -84,7 +81,7 @@ describe('the content-page prose scale', () => {
 // utilities, so omitting one doesn't degrade to the default design — it stops
 // `bg-brand` (etc.) from being emitted at all, silently. Unlike the prose and
 // container properties above, completeness is the contract.
-const REQUIRED_THEME_TOKENS = [
+const REQUIRED_DESIGN_TOKENS = [
   '--color-brand',
   '--color-brand-hover',
   '--color-ink',
@@ -128,14 +125,14 @@ function themeBlockDeclarations(css) {
 }
 
 describe('the semantic @theme token surface', () => {
-  it.each(themes)('%s declares every required token INSIDE @theme', (id) => {
+  it('src/design/tokens.css declares every required token INSIDE @theme', () => {
     // Only an @theme declaration generates utilities. The same token in :root
     // (or quoted in a comment) leaves bg-brand and friends unemitted, which is
     // exactly the silent failure this contract exists to prevent — so the
     // search is scoped to the parsed block, not the file.
-    const declarations = themeBlockDeclarations(readFileSync(`${THEMES_DIR}/${id}/tokens.css`, 'utf8'));
-    for (const token of REQUIRED_THEME_TOKENS) {
-      expect(declarations, `theme "${id}" does not declare ${token} inside @theme`).toContain(
+    const declarations = themeBlockDeclarations(designTokens);
+    for (const token of REQUIRED_DESIGN_TOKENS) {
+      expect(declarations, `src/design/tokens.css does not declare ${token} inside @theme`).toContain(
         `${token}:`,
       );
     }
@@ -164,19 +161,11 @@ const CONTAINER_RULES = [
 
 describe('the page container', () => {
   it.each(CONTAINER_RULES)('reads %s from %s with a literal fallback', (property, token, literal) => {
-    // Same contract as the prose scale: a theme that declares none of these
-    // renders exactly as the default did, and one that declares some inherits
-    // the rest. Without the fallbacks, dropping a token would collapse the
-    // page to zero width or lose its padding entirely.
     expect(structural).toContain(`${property}: var(${token}, ${literal})`);
   });
 
-  it.each(themes)('%s declares the container tokens it wants', (id) => {
-    // Not required to declare all three — the fallbacks cover omissions — but a
-    // theme that declares none is relying on defaults, which is worth seeing.
-    const css = readFileSync(`${THEMES_DIR}/${id}/tokens.css`, 'utf8');
-    const declared = CONTAINER_RULES.filter(([, token]) => css.includes(`${token}:`));
-
+  it('src/design/tokens.css declares the container tokens it wants', () => {
+    const declared = CONTAINER_RULES.filter(([, token]) => designTokens.includes(`${token}:`));
     expect(declared.length).toBeGreaterThan(0);
   });
 

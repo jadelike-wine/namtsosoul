@@ -25,12 +25,12 @@
  * reported error names the whole chain, because "this control is binding-aware"
  * is not actionable without knowing which hop introduced it.
  *
- * Usage: node scripts/check-themes.mjs [dir...]
+ * Usage: node scripts/check-boundary.mjs [dir...]
  */
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { dirname, join, normalize, relative } from 'node:path';
-import { THEMES_DIR, discoverThemeIds } from './themes.mjs';
 
+const DESIGN_DIR = 'src/design';
 const CONTROLS_DIR = 'src/features/storefront/controls';
 const MODELS_MODULE = 'src/features/storefront/models.ts';
 
@@ -47,21 +47,9 @@ const MODELS_MODULE = 'src/features/storefront/models.ts';
  */
 const toPosix = (path) => path.replace(/\\/g, '/');
 
-/**
- * Every theme is its own root, whether it is the selected one or not.
- *
- * This deliberately does NOT call resolveTheme(): if the checker
- * followed the active selection, an invalid theme could sit in the tree unexamined
- * until some later CI run happened to select it. It reuses the id and path
- * validation, never the answer.
- *
- * Per-theme roots also matter for the allowlist. With the parent as one root, a
- * store's `acme/Header.astro` could import `../default/ProductCard.astro` and
- * pass — coupling a store's design to an upstream one that is free to change.
- */
 function defaultPaths() {
   return [
-    ...discoverThemeIds().map((id) => `${THEMES_DIR}/${id}`),
+    DESIGN_DIR,
     'test/storefront/fixtures',
     CONTROLS_DIR,
   ];
@@ -296,12 +284,12 @@ async function checkEntry(entry, rootDir, policy) {
 
 const paths = process.argv.slice(2);
 for (const rawRoot of paths.length > 0 ? paths : defaultPaths()) {
-  // Normalized like everything else: a root passed as `src\themes\default`
-  // (a Windows shell's idea of a path) must be the same root as the default.
+  // Normalized like everything else: a root passed as `src\design` (a Windows
+  // shell's idea of a path) must be the same root as the default.
   const root = toPosix(rawRoot).replace(/\/+$/, '');
   // A root named `controls` takes the core-control policy. Matching the
-  // directory name rather than one hardcoded path lets the same checker be
-  // pointed at a candidate theme or a future preset.
+  // directory name rather than one hardcoded path keeps the policy a property
+  // of the directory, so pointing the checker at another root still works.
   const policy = /(^|\/)controls$/.test(root) ? 'control' : 'template';
   for await (const file of walk(root)) {
     await checkEntry(file, root, policy);

@@ -2,28 +2,27 @@
  * The Admin stylesheet entry. Deliberately NOT the storefront's.
  *
  * Admin is upstream chrome: it must stay readable no matter what design the
- * store ships. When it shared global.css it inherited the active theme's
- * tokens and base-layer body rules — under Studio that meant near-black
- * paper, bone ink, and a film-grain texture behind order tables, with core
- * Admin text hardcoded dark on top (about 1.1:1). So Admin gets its own
- * Tailwind compilation with its own stable tokens, and imports no theme tokens
- * and no merchant override. Rebranding a store changes the storefront;
- * Admin looks the same in every store.
+ * store ships. When it shared global.css it inherited the storefront design's
+ * tokens and base-layer body rules — a dark design meant near-black paper,
+ * bone ink, and a film-grain texture behind order tables, with core Admin
+ * text hardcoded dark on top (about 1.1:1). So Admin gets its own Tailwind
+ * compilation with its own stable tokens, and imports no design tokens.
+ * Rebranding the storefront changes nothing here; Admin looks the same in
+ * every store.
  */
 /* source(none) + explicit src: same reasoning as global.css — without it,
    Tailwind scans test baselines and docs for class names. */
 @import "tailwindcss" source(none);
 @source "../../src";
 
-/* Exclude every theme from THIS compilation's source scan (generated;
-   covers all themes, unlike the per-theme files which keep their own). Theme
+/* Keep the design directory out of THIS compilation's source scan. Design
    templates never render inside Admin, so their utilities would be dead
-   weight here — and no theme may restyle Admin by accident. */
-@import "./themes/_admin.css";
+   weight here — and the design must not restyle Admin by accident. */
+@source not "../design";
 
 /* Admin's own tokens: the upstream light palette, frozen. These match the
-   default theme's values today, but they are Admin's, not the default theme's —
-   the default theme can evolve without dragging Admin along. */
+   design's values today, but they are Admin's, not the design's — the design
+   can evolve without dragging Admin along. */
 @theme {
   --color-brand: #111827;
   --color-brand-hover: #374151;

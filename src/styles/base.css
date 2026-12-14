@@ -1,22 +1,22 @@
 /*
  * Structural CSS shared by BOTH stylesheet entries — the storefront
- * (global.css) and Admin (admin.css). Rules here must work under any set's
+ * (global.css) and Admin (admin.css). Rules here must work under the design's
  * tokens AND under Admin's stable tokens, which in practice means: read
  * custom properties only through var() with literal fallbacks, and never
  * assume a light or dark page.
  *
- * Set-specific styling belongs in a set's theme.css; Admin-specific tokens in
- * admin.css. This file is layout and mechanics.
+ * Design-specific styling belongs in src/design/tokens.css; Admin-specific
+ * tokens in admin.css. This file is layout and mechanics.
  */
 
 /* Tailwind v4 dropped the default pointer cursor on <button>. Restore it for
    interactive controls (buttons, ARIA buttons, clickable labels, disclosures)
    so anything clickable reads as clickable — links already get it natively.
    Disabled controls opt out. */
-/* Page container. Width and padding are store-owned tokens so a set can be
+/* Page container. Width and padding are store-owned tokens so the design can be
    wide-and-dense or narrow-and-editorial without the layout having an opinion.
-   The literals are today's values, so a set that declares none renders exactly
-   as before — and a set that declares only some inherits the rest. */
+   The literals are today's values, so a design that declares none renders
+   exactly as before — and a design that declares only some inherits the rest. */
 .page-shell {
   margin-inline: auto;
   width: 100%;
@@ -29,7 +29,7 @@
 /* Full-bleed variant (Layout `fullBleed`). The page's root element paints an
    edge-to-edge background (the product detail's dark canvas), so the shell
    drops its measure and padding and becomes a plain column that stretches that
-   element down to the footer even when the content is short. The theme then
+   element down to the footer even when the content is short. The design then
    owns the content column itself — see .page-shell-inner. */
 .page-shell--flush {
   display: flex;
@@ -40,8 +40,8 @@
 }
 
 /* The content column inside a full-bleed page: the same measure and padding
-   .page-shell provided, re-created inside the theme's own background element.
-   Theme tokens decide wide-and-dense vs narrow-and-editorial exactly as they
+   .page-shell provided, re-created inside the design's own background element.
+   Design tokens decide wide-and-dense vs narrow-and-editorial exactly as they
    do for the shell. */
 .page-shell-inner {
   width: 100%;
@@ -298,7 +298,7 @@
    [data-page-layout="<key>"], which is always present on the article. */
 .markdown-content {
   /* The page's layout preset still wins: --page-measure is set per page by
-     pageLayoutStyle, and a theme token must not override a merchant's
+     pageLayoutStyle, and a design token must not override a merchant's
      explicit choice of a wide or centred layout. */
   max-width: var(--page-measure, var(--prose-measure, 48rem));
   /* Centre the measure inside <main>, which is max-w-6xl (72rem). Without this

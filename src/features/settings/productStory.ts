@@ -2,7 +2,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 
 /**
  * Store-wide product-page storytelling: the runtime document behind the lower
- * "brand & craft" blocks on the default theme's product page.
+ * "brand & craft" blocks on the design's product page.
  *
  * ONE versioned JSON document in `settings` (the same shape of problem as
  * shipping): it is small, bounded, and always read whole, so a single row buys
