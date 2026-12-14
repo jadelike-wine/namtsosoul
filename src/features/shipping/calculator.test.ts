@@ -2,12 +2,11 @@ import { describe, it, expect } from 'vitest';
 import {
   bandFor,
   zonesRequireWeight,
-  computeShipping,
   quoteShipping,
   shippingZoneFor,
+  normalizeRate,
   allowedCountries,
   hasCatchAllZone,
-  normalizeRate,
   FREE_SHIPPING_LABEL,
   type ShippingConfig,
   type WeightBand,
@@ -69,46 +68,6 @@ describe('shippingZoneFor', () => {
       zones: [{ countries: ['US'], rates: [], freeOverCents: null }],
     };
     expect(shippingZoneFor('GB', noCatch.zones)).toBeNull();
-  });
-});
-
-describe('computeShipping (legacy wrapper)', () => {
-  it('returns the matching zone rates', () => {
-    expect(computeShipping(1000, 'US', cfg).map((o) => o.label)).toEqual(['Standard', 'Express']);
-  });
-  it('prepends a free option once the subtotal qualifies', () => {
-    const opts = computeShipping(5000, 'US', cfg);
-    expect(opts[0]).toEqual({ label: FREE_SHIPPING_LABEL, amountCents: 0 });
-    expect(opts).toHaveLength(3);
-  });
-  it('does not offer free below the threshold', () => {
-    expect(computeShipping(4999, 'US', cfg).some((o) => o.amountCents === 0)).toBe(false);
-  });
-  it('uses the catch-all for unlisted countries', () => {
-    expect(computeShipping(1000, 'JP', cfg)).toEqual([{ label: 'International', amountCents: 3000 }]);
-  });
-  it('returns [] when shipping is disabled', () => {
-    expect(computeShipping(1000, 'US', { ...cfg, enabled: false })).toEqual([]);
-  });
-  it('returns [] for an unshippable destination (no catch-all)', () => {
-    const dom: ShippingConfig = {
-      enabled: true,
-      zones: [{ countries: ['US'], rates: [{ label: 'Std', amountCents: 500 }], freeOverCents: null }],
-    };
-    expect(computeShipping(1000, 'GB', dom)).toEqual([]);
-  });
-});
-
-describe('legacy rate normalization', () => {
-  it('reads a flat-rate-era rate unchanged', () => {
-    expect(normalizeRate({ label: 'Standard', amountCents: 500 })).toEqual({
-      label: 'Standard',
-      pricing: { type: 'flat', amountCents: 500 },
-    });
-  });
-  it('leaves an already-normalized rate alone', () => {
-    const rate = { label: 'Standard', pricing: { type: 'flat' as const, amountCents: 500 } };
-    expect(normalizeRate(rate)).toBe(rate);
   });
 });
 
@@ -345,7 +304,7 @@ describe('free shipping eligibility', () => {
     const rate = { label: 'Standard', pricing: { type: 'weight' as const, bands: BANDS } };
     expect(labels(withFree([rate]), 9999, 'US', 100)).toEqual([FREE_SHIPPING_LABEL, 'Standard']);
   });
-  it('still synthesizes for a legacy threshold-only flat zone with no rates', () => {
+  it('still synthesizes for a threshold-only zone with no rates', () => {
     expect(labels(withFree([]), 9999, 'US', null)).toEqual([FREE_SHIPPING_LABEL]);
   });
 });

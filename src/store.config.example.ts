@@ -16,8 +16,6 @@ export const storeOverrides: DeepPartial<SiteConfig> = {
   //
   // images: { maxWidth: 1000 },      // optimization on/off lives in Admin
   //
-  // orderNumber: { offset: 1000, step: 1, randomStep: 0 },
-  //
   // Shipping (zones, rates, weight bands, free-over thresholds) is managed in
   // Admin → Shipping. The block that used to live here is only the default for a
   // brand-new store; editing it after the first Admin save has no effect.

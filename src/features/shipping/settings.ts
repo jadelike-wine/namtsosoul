@@ -342,74 +342,53 @@ export function parseRuntimeShippingConfig(
   }
 
   const doc = value as Partial<RuntimeShippingConfig>;
-  if (typeof doc.schema !== 'number' || doc.schema < 1 || doc.schema > SHIPPING_SCHEMA_VERSION) {
+  if (doc.schema !== SHIPPING_SCHEMA_VERSION) {
     return {
       status: 'invalid',
       raw,
-      error: `Unsupported shipping schema version ${String(doc.schema)}.`,
+      error: `This shipping configuration is from an older store version (schema ${String(doc.schema)}). Save it again from Admin → Shipping.`,
     };
   }
   if (!Number.isSafeInteger(doc.revision) || (doc.revision as number) < 0) {
     return { status: 'invalid', raw, error: 'The shipping configuration has no valid revision.' };
   }
 
-  // Coercion is a SCHEMA 1 MIGRATION, not a parser. Applying it to a schema 2
-  // document would turn corrupt values into plausible ones — `enabled: "yes"`
-  // becoming `false` reads as "the merchant switched shipping off" and bypasses
-  // checkout silently, which is the opposite of failing closed. So schema 2 is
-  // validated as written; only an explicit schema 1 upgrade fills in defaults.
-  const isLegacy = doc.schema < 2;
-  if (!isLegacy) {
-    if (typeof doc.enabled !== 'boolean') {
-      return { status: 'invalid', raw, error: 'The shipping configuration has no valid on/off value.' };
-    }
-    if (!Number.isSafeInteger(doc.packageWeightGrams)) {
-      return { status: 'invalid', raw, error: 'The shipping configuration has an invalid packaging weight.' };
-    }
-    if (!Array.isArray(doc.zones)) {
-      return { status: 'invalid', raw, error: 'The shipping configuration has no zone list.' };
-    }
-    for (const zone of doc.zones) {
-      if (
-        typeof zone?.name !== 'string' ||
-        !Array.isArray(zone?.countries) ||
-        !zone.countries.every((c) => typeof c === 'string') ||
-        !Array.isArray(zone?.rates) ||
-        (zone.freeOverCents !== null && typeof zone.freeOverCents !== 'number')
-      ) {
-        return { status: 'invalid', raw, error: 'The shipping configuration has a malformed zone.' };
-      }
-      for (const rate of zone.rates) {
-        if (typeof rate?.label !== 'string' || rate?.pricing == null) {
-          return { status: 'invalid', raw, error: 'The shipping configuration has a malformed rate.' };
-        }
-      }
-    }
-  } else if (typeof doc.enabled !== 'boolean') {
+  if (typeof doc.enabled !== 'boolean') {
     return { status: 'invalid', raw, error: 'The shipping configuration has no valid on/off value.' };
+  }
+  if (!Number.isSafeInteger(doc.packageWeightGrams)) {
+    return { status: 'invalid', raw, error: 'The shipping configuration has an invalid packaging weight.' };
+  }
+  if (!Array.isArray(doc.zones)) {
+    return { status: 'invalid', raw, error: 'The shipping configuration has no zone list.' };
+  }
+  for (const zone of doc.zones) {
+    if (
+      typeof zone?.name !== 'string' ||
+      !Array.isArray(zone?.countries) ||
+      !zone.countries.every((c) => typeof c === 'string') ||
+      !Array.isArray(zone?.rates) ||
+      (zone.freeOverCents !== null && typeof zone.freeOverCents !== 'number')
+    ) {
+      return { status: 'invalid', raw, error: 'The shipping configuration has a malformed zone.' };
+    }
+    for (const rate of zone.rates) {
+      if (typeof rate?.label !== 'string' || rate?.pricing == null) {
+        return { status: 'invalid', raw, error: 'The shipping configuration has a malformed rate.' };
+      }
+    }
   }
 
   const normalized: RuntimeShippingConfig = {
-    schema: doc.schema,
+    schema: SHIPPING_SCHEMA_VERSION,
     revision: doc.revision as number,
     enabled: doc.enabled as boolean,
-    // Schema 1 predates the package allowance and pricing modes; fill both in.
-    packageWeightGrams: Number.isSafeInteger(doc.packageWeightGrams)
-      ? (doc.packageWeightGrams as number)
-      : 0,
-    zones: (Array.isArray(doc.zones) ? doc.zones : []).map((zone) => ({
-      name: typeof zone?.name === 'string' ? zone.name : '',
-      countries: Array.isArray(zone?.countries) ? zone.countries.map(String) : [],
-      rates: (Array.isArray(zone?.rates) ? zone.rates : []).map((rate) => {
-        const legacy = rate as unknown as { label?: string; amountCents?: number };
-        return {
-          label: typeof rate?.label === 'string' ? rate.label : '',
-          pricing:
-            rate?.pricing ??
-            ({ type: 'flat', amountCents: legacy.amountCents ?? NaN } as RatePricing),
-        };
-      }),
-      freeOverCents: typeof zone?.freeOverCents === 'number' ? zone.freeOverCents : null,
+    packageWeightGrams: doc.packageWeightGrams as number,
+    zones: doc.zones.map((zone) => ({
+      name: zone.name,
+      countries: zone.countries,
+      rates: zone.rates,
+      freeOverCents: zone.freeOverCents,
     })),
   };
 
@@ -484,7 +463,7 @@ export function validateBuildTimeShipping(cfg: ShippingConfig): string | null {
 /**
  * The single resolution every checkout surface goes through.
  *
- * 1. No document: build-time zones, with the legacy `shipping_enabled` override.
+ * 1. No document: build-time zones.
  * 2. Valid document: it owns shipping completely, including `enabled`.
  * 3. Invalid document: fail closed — offer nothing rather than fall back to
  *    build-time rates that may be cheaper than what the merchant intended.
@@ -497,7 +476,6 @@ export function validateBuildTimeShipping(cfg: ShippingConfig): string | null {
 export function effectiveShippingConfig(
   buildTime: ShippingConfig,
   parsed: ParsedRuntimeShippingConfig,
-  legacyEnabled: boolean | null,
 ): EffectiveShipping {
   if (parsed.status === 'invalid') {
     return {
@@ -528,7 +506,7 @@ export function effectiveShippingConfig(
     };
   }
   return {
-    config: { ...buildTime, enabled: legacyEnabled ?? buildTime.enabled },
+    config: buildTime,
     source: 'build-time',
     issue: null,
   };
@@ -740,16 +718,15 @@ export function documentToForm(
  */
 export function migrationCandidate(
   buildTime: ShippingConfig,
-  legacyEnabled: boolean | null,
   currency: string,
 ): ShippingFormModel {
   return {
-    enabled: legacyEnabled ?? buildTime.enabled,
+    enabled: buildTime.enabled,
     revision: 0,
     packageWeightValue: '',
     zones: buildTime.zones.map((zone, index) => ({
       token: nextToken('z'),
-      name: zone.name ?? legacyZoneName(zone.countries, index),
+      name: zone.name ?? buildTimeZoneName(zone.countries, index),
       countries: [...zone.countries],
       freeOverValue: zone.freeOverCents == null ? '' : amountToValue(zone.freeOverCents, currency),
       rates: zone.rates.map((rate) => ({
@@ -776,9 +753,10 @@ export function migrationCandidate(
   };
 }
 
-/** Deterministic name for a legacy zone: the country for a single-country zone,
- *  "Rest of world" for a catch-all, and a positional fallback otherwise. */
-export function legacyZoneName(countries: string[], index: number): string {
+/** Deterministic name for a build-time zone (which carries none): the country for
+ *  a single-country zone, "Rest of world" for a catch-all, a positional fallback
+ *  otherwise. */
+export function buildTimeZoneName(countries: string[], index: number): string {
   if (countries.length === 1 && countries[0] === CATCH_ALL) return 'Rest of world';
   if (countries.length === 1 && isCountryCode(countries[0]!)) return countryName(countries[0]!);
   return `Zone ${index + 1}`;

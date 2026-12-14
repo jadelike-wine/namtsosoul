@@ -6,7 +6,7 @@ import {
   documentToForm,
   effectiveShippingConfig,
   fingerprintRawConfig,
-  legacyZoneName,
+  buildTimeZoneName,
   migrationCandidate,
   parseRuntimeShippingConfig,
   parseShippingForm,
@@ -68,64 +68,41 @@ describe('parseRuntimeShippingConfig', () => {
     const parsed = parseRuntimeShippingConfig(JSON.stringify({ ...doc(), revision: 'x' }));
     expect(parsed.status).toBe('invalid');
   });
-  it('rejects a schema 2 document with a non-boolean enabled', () => {
+  it('rejects a document with a non-boolean enabled', () => {
     // Coercing this to `false` would read as "the merchant switched shipping off"
     // and bypass checkout entirely — the opposite of failing closed.
     const parsed = parseRuntimeShippingConfig(JSON.stringify({ ...doc(), enabled: 'yes' }));
     expect(parsed.status).toBe('invalid');
   });
-  it('rejects a schema 2 document with malformed zones or rates', () => {
+  it('rejects a document with malformed zones or rates', () => {
     expect(parseRuntimeShippingConfig(JSON.stringify({ ...doc(), zones: 'US' })).status).toBe('invalid');
     const badZone = doc({ zones: [{ ...doc().zones[0]!, countries: [1, 2] } as never] });
     expect(parseRuntimeShippingConfig(JSON.stringify(badZone)).status).toBe('invalid');
     const badRate = doc({ zones: [{ ...doc().zones[0]!, rates: [{ label: 'X' }] as never }] });
     expect(parseRuntimeShippingConfig(JSON.stringify(badRate)).status).toBe('invalid');
   });
-  it('rejects a schema 2 document with an invalid packaging weight', () => {
+  it('rejects a document with an invalid packaging weight', () => {
     const parsed = parseRuntimeShippingConfig(
       JSON.stringify({ ...doc(), packageWeightGrams: '40' }),
     );
     expect(parsed.status).toBe('invalid');
   });
-  it('normalizes a schema 1 flat rate in memory', () => {
-    const legacy = {
-      schema: 1,
-      revision: 3,
-      enabled: true,
-      zones: [
-        {
-          name: 'United States',
-          countries: ['US'],
-          rates: [{ label: 'Standard', amountCents: 500 }],
-          freeOverCents: null,
-        },
-      ],
-    };
-    const parsed = parseRuntimeShippingConfig(JSON.stringify(legacy));
-    expect(parsed.status).toBe('valid');
-    if (parsed.status === 'valid') {
-      expect(parsed.config.zones[0]!.rates[0]!.pricing).toEqual({ type: 'flat', amountCents: 500 });
-      expect(parsed.config.packageWeightGrams).toBe(0);
-    }
-  });
 });
 
 describe('effectiveShippingConfig', () => {
-  it('inherits build-time zones and the legacy enabled override when absent', () => {
-    const off = effectiveShippingConfig(buildTime, { status: 'absent' }, false);
-    expect(off.source).toBe('build-time');
-    expect(off.config.enabled).toBe(false);
-    expect(off.config.zones).toHaveLength(1);
-    const on = effectiveShippingConfig(buildTime, { status: 'absent' }, null);
-    expect(on.config.enabled).toBe(true);
+  it('inherits build-time zones when no document exists', () => {
+    const effective = effectiveShippingConfig(buildTime, { status: 'absent' });
+    expect(effective.source).toBe('build-time');
+    expect(effective.config.enabled).toBe(true);
+    expect(effective.config.zones).toHaveLength(1);
   });
   it('lets a valid document replace build-time configuration entirely', () => {
     const parsed = parseRuntimeShippingConfig(
       serializeRuntimeShippingConfig(doc({ packageWeightGrams: 40 })),
     );
-    const effective = effectiveShippingConfig(buildTime, parsed, false);
+    const effective = effectiveShippingConfig(buildTime, parsed);
     expect(effective.source).toBe('admin');
-    // The document owns `enabled`; the legacy override must not leak back in.
+    // The document owns `enabled`.
     expect(effective.config.enabled).toBe(true);
     expect(effective.config.packageWeightGrams).toBe(40);
     expect(effective.config.zones[0]!.name).toBe('United States');
@@ -134,7 +111,6 @@ describe('effectiveShippingConfig', () => {
     const effective = effectiveShippingConfig(
       buildTime,
       { status: 'invalid', raw: 'x', error: 'broken' },
-      null,
     );
     expect(effective.config.zones).toEqual([]);
     // Enabled must stay true: checkout bypasses shipping when disabled, so
@@ -161,11 +137,11 @@ describe('effectiveShippingConfig', () => {
       ],
     };
     expect(validateBuildTimeShipping(overCap)).toMatch(/at most 5 options/i);
-    const effective = effectiveShippingConfig(overCap, { status: 'absent' }, null);
+    const effective = effectiveShippingConfig(overCap, { status: 'absent' });
     expect(effective.config.zones).toEqual([]);
     expect(effective.issue?.source).toBe('build-time');
   });
-  it('accepts a legacy threshold-only zone with no rates', () => {
+  it('accepts a build-time threshold-only zone with no rates', () => {
     // The calculator has always synthesized free shipping for these; the Admin
     // editor requires a rate, but that rule must not retire a working store.
     const thresholdOnly: ShippingConfig = {
@@ -173,7 +149,7 @@ describe('effectiveShippingConfig', () => {
       zones: [{ countries: ['US'], rates: [], freeOverCents: 5000 }],
     };
     expect(validateBuildTimeShipping(thresholdOnly)).toBeNull();
-    const effective = effectiveShippingConfig(thresholdOnly, { status: 'absent' }, null);
+    const effective = effectiveShippingConfig(thresholdOnly, { status: 'absent' });
     expect(effective.issue).toBeNull();
     expect(effective.config.zones).toHaveLength(1);
   });
@@ -352,27 +328,27 @@ describe('validateShippingDocument', () => {
   });
 });
 
-describe('legacy migration', () => {
+describe('build-time migration', () => {
   it('names zones deterministically', () => {
-    expect(legacyZoneName(['US'], 0)).toBe('United States');
-    expect(legacyZoneName(['*'], 1)).toBe('Rest of world');
-    expect(legacyZoneName(['US', 'CA'], 2)).toBe('Zone 3');
+    expect(buildTimeZoneName(['US'], 0)).toBe('United States');
+    expect(buildTimeZoneName(['*'], 1)).toBe('Rest of world');
+    expect(buildTimeZoneName(['US', 'CA'], 2)).toBe('Zone 3');
   });
   it('builds an editable candidate from raw build-time values', () => {
-    const model = migrationCandidate(buildTime, null, 'usd');
+    const model = migrationCandidate(buildTime, 'usd');
     expect(model.revision).toBe(0);
     expect(model.zones[0]!.name).toBe('United States');
     expect(model.zones[0]!.rates.map((r) => r.amountValue)).toEqual(['5', '15']);
     expect(model.zones[0]!.freeOverValue).toBe('50');
   });
-  it('shows offending legacy values even when the storefront fails closed', () => {
+  it('shows offending build-time values even when the storefront fails closed', () => {
     const broken: ShippingConfig = {
       enabled: true,
       zones: [{ countries: ['US', 'ZZ'], rates: [{ label: 'Std', amountCents: 500 }], freeOverCents: null }],
     };
-    expect(effectiveShippingConfig(broken, { status: 'absent' }, null).config.zones).toEqual([]);
+    expect(effectiveShippingConfig(broken, { status: 'absent' }).config.zones).toEqual([]);
     // Admin still renders the bad code so the merchant can fix it.
-    expect(migrationCandidate(broken, null, 'usd').zones[0]!.countries).toEqual(['US', 'ZZ']);
+    expect(migrationCandidate(broken, 'usd').zones[0]!.countries).toEqual(['US', 'ZZ']);
   });
 });
 

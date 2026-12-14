@@ -49,18 +49,6 @@ export interface SiteConfig {
     baseUrl: string;
   };
   /**
-   * Customer-facing order number, derived from the internal id (the id stays the
-   * key; this is just the friendly receipt number). `offset` sets the start;
-   * `step` spaces consecutive orders; `randomStep` adds a deterministic per-order
-   * jitter in [0, randomStep] so the number doesn't read as a raw count. Keep
-   * step > randomStep so numbers stay unique. Security is the random public_id.
-   */
-  orderNumber: {
-    offset: number;
-    step: number;
-    randomStep: number;
-  };
-  /**
    * Shipping. Provider-agnostic destination ZONES of flat rates (see
    * features/shipping/calculator) — the same engine feeds Stripe Checkout's
    * options AND the own-checkout total used by Lightning, so every rail charges
@@ -197,11 +185,6 @@ function defaultConfig(): SiteConfig {
       optimizeOnUpload: false, // set true after enabling Transformations (free ≤5k/mo)
       maxWidth: 1000,
       baseUrl: (env.IMAGE_BASE_URL ?? '').replace(/\/+$/, ''),
-    },
-    orderNumber: {
-      offset: 1000, // first order shows as #1000
-      step: 1, // 1 = sequential; raise to spread numbers out
-      randomStep: 0, // 0 = none; up to (step - 1) to jitter and obscure the count
     },
     shipping: {
       enabled: true,

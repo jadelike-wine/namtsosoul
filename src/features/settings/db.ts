@@ -5,6 +5,8 @@ import {
   type ParsedRuntimeShippingConfig,
 } from '../shipping/settings';
 import { defaultWeightUnit, isWeightUnit, type WeightUnit } from '../shipping/weight';
+import { parseProductAssurance, type ParsedProductAssurance } from './productAssurance';
+import { parseProductStory, type ParsedProductStory } from './productStory';
 
 /**
  * Runtime settings — the small set of values the setup wizard persists to D1 so
@@ -28,8 +30,9 @@ export type SettingKey =
   | 'accounts_enabled' // overrides config.features.accounts
   | 'image_optimize' // overrides config.images.optimizeOnUpload
   | 'image_delivery' // 'cloudflare' = responsive on-demand transforms; absent = originals
-  | 'shipping_enabled' // LEGACY: overrides config.shipping.enabled. Only consulted while no shipping_config document exists.
   | 'shipping_config' // the merchant-managed shipping document (JSON; see features/shipping/settings.ts)
+  | 'product_story' // store-wide product-page story blocks (JSON; see features/settings/productStory.ts)
+  | 'product_assurance' // store-wide trust cards + FAQ (JSON; see features/settings/productAssurance.ts)
   | 'weight_unit' // 'g' | 'kg' | 'oz' | 'lb' — Admin input/display unit; storage is always grams
   | 'ship_from' // JSON ShipFrom — the store's return address for label purchase (read at label time, not in locals)
   | 'parcel_default' // JSON {length,width,height} — remembered box dimensions for label purchase
@@ -107,13 +110,14 @@ export interface StoreSettings {
   imageOptimize: boolean | null;
   /** Product-image delivery. Original is the safe, zero-configuration default. */
   imageDelivery: 'original' | 'cloudflare';
-  /** LEGACY on/off switch. Consulted only when `shippingConfig` is absent — a
-   *  saved document owns `enabled` itself. */
-  shippingEnabled: boolean | null;
   /** The complete parse state, not a nullable config: absent (inherit build-time)
    *  and invalid (fail closed) must stay distinguishable, and the invalid case
    *  carries the raw value the Admin replacement flow needs. */
   shippingConfig: ParsedRuntimeShippingConfig;
+  /** Store-wide product-page story blocks. Absent/invalid = section hidden. */
+  productStory: ParsedProductStory;
+  /** Store-wide product-page trust cards + FAQ. Absent/invalid = hidden. */
+  productAssurance: ParsedProductAssurance;
   /** Unit the Admin forms read and write. Storage is always integer grams. */
   weightUnit: WeightUnit;
   /** Turnstile bot challenge on (admin login + customer sign-in). Default off. */
@@ -208,10 +212,11 @@ export function parseStoreSettings(
     accountsEnabled: map.get('accounts_enabled') == null ? null : map.get('accounts_enabled') === '1',
     imageOptimize: map.get('image_optimize') == null ? null : map.get('image_optimize') === '1',
     imageDelivery: map.get('image_delivery') === 'cloudflare' ? 'cloudflare' : 'original',
-    shippingEnabled: map.get('shipping_enabled') == null ? null : map.get('shipping_enabled') === '1',
     // Parsed from the rows we already have — no extra query, and the storefront
     // never has to decide what a malformed document means on its own.
     shippingConfig: parseRuntimeShippingConfig(map.get('shipping_config')),
+    productStory: parseProductStory(map.get('product_story')),
+    productAssurance: parseProductAssurance(map.get('product_assurance')),
     weightUnit: isWeightUnit(map.get('weight_unit'))
       ? (map.get('weight_unit') as WeightUnit)
       : defaultWeightUnit(normalizeTimeZone(map.get('time_zone'))),

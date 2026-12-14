@@ -66,7 +66,7 @@ function initialModel(): ShippingFormModel {
   if (parsed.status === 'valid') {
     return documentToForm(parsed.config, currency, unit, formatWeightValue);
   }
-  return migrationCandidate(config.shipping, settings?.shippingEnabled ?? null, currency);
+  return migrationCandidate(config.shipping, currency);
 }
 
 let model: ShippingFormModel = initialModel();

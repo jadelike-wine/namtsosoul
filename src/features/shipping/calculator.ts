@@ -198,28 +198,14 @@ export function quoteShipping(cfg: ShippingConfig, input: ShippingQuoteInput): S
   // "Free shipping" is a DELIVERY promise, so it is synthesized only when a real
   // delivery service resolved: a threshold must not bypass a carrier maximum or
   // an unknown weight, and a pickup-only zone must not conjure a delivery the
-  // merchant never configured. The one legacy exception stands: a threshold-only
-  // zone with NO configured rates has always synthesized it.
+  // merchant never configured. The one exception stands: a build-time
+  // threshold-only zone with NO configured rates still synthesizes it.
   const qualifies = zone.freeOverCents != null && input.subtotalCents >= zone.freeOverCents;
   if (qualifies && (rates.length === 0 || deliveryResolved)) {
     options.unshift({ label: FREE_SHIPPING_LABEL, amountCents: 0 });
   }
 
   return { shipmentWeightGrams, options, omitted, missingWeight };
-}
-
-/**
- * Shipping options for a destination. Empty array = we don't ship there (or
- * shipping is disabled) — callers treat that as "no shipping offered". Retained as
- * the flat-rate-era signature while callers migrate to `quoteShipping`.
- */
-export function computeShipping(
-  subtotalCents: number,
-  country: string,
-  cfg: ShippingConfig,
-): ShippingOption[] {
-  if (!cfg.enabled) return [];
-  return quoteShipping(cfg, { subtotalCents, country, itemWeightGrams: null }).options;
 }
 
 /** Explicit destination countries, for Stripe's `allowed_countries` (drops '*'). */
@@ -262,7 +248,8 @@ export interface ShippingCalculator {
 
 export function createConfigRatesCalculator(cfg: ShippingConfig): ShippingCalculator {
   return {
-    optionsFor: ({ subtotalCents, country }) => computeShipping(subtotalCents, country, cfg),
+    optionsFor: ({ subtotalCents, country }) =>
+      cfg.enabled ? quoteShipping(cfg, { subtotalCents, country, itemWeightGrams: null }).options : [],
     quoteFor: (input) => quoteShipping(cfg, input),
     allowedCountries: () => allowedCountries(cfg),
     hasCatchAll: () => hasCatchAllZone(cfg),

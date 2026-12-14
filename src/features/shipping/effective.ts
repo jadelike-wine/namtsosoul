@@ -41,9 +41,9 @@ function logIssue(source: string, reason: string) {
 /**
  * Resolve the shipping configuration for this request.
  *
- * Callers must consult `.config.enabled` (never `getConfig().shipping.enabled` or
- * the legacy `shipping_enabled` setting directly) — a saved Admin document owns
- * that value, and reading the build-time flag would silently ignore the merchant.
+ * Callers must consult `.config.enabled` (never `getConfig().shipping.enabled`
+ * directly) — a saved Admin document owns that value, and reading the build-time
+ * flag would silently ignore the merchant.
  */
 export function shippingFor(settings: StoreSettings | null | undefined): EffectiveShipping {
   const buildTime = getConfig().shipping;
@@ -62,7 +62,7 @@ export function shippingFor(settings: StoreSettings | null | undefined): Effecti
     }
   }
 
-  const effective = effectiveShippingConfig(buildTime, parsed, settings?.shippingEnabled ?? null);
+  const effective = effectiveShippingConfig(buildTime, parsed);
   if (effective.issue) logIssue(effective.issue.source, effective.issue.reason);
   return effective;
 }
