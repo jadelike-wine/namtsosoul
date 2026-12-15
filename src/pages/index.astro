@@ -1,19 +1,29 @@
 ---
 import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
-import ProductList from '../features/products/ProductList.astro';
+import Home from '../design/Home.astro';
 import { resolveHomePath } from '../features/settings/home';
+import { loadHomeModel } from '../features/storefront/home';
+import { getConfig } from '../config';
 
-// A store can point `/` at a page or a single product instead of the catalog.
-// Rewriting rather than duplicating those templates keeps one implementation of
-// each, and it makes the canonical URL resolve to the real page — so the same
-// content served at `/` and at `/pages/<slug>` is not two indexable copies.
-// Anything unresolvable (never set, unpublished, deleted, deactivated) falls
-// through to the catalog: a 404 homepage would be edge-cached for everyone.
+// A store can point `/` at a page or a single product instead of the brand
+// home. Rewriting rather than duplicating those templates keeps one
+// implementation of each, and it makes the canonical URL resolve to the real
+// page — so the same content served at `/` and at `/pages/<slug>` is not two
+// indexable copies. Anything unresolvable (never set, unpublished, deleted,
+// deactivated) falls through to the brand home: a 404 homepage would be
+// edge-cached for everyone.
 const homePath = await resolveHomePath(env.DB, Astro.locals.settings?.homePage);
 if (homePath) return Astro.rewrite(homePath);
+
+const config = getConfig();
+const model = await loadHomeModel(env.DB, {
+  imageBaseUrl: config.images.baseUrl,
+  currency: config.currency,
+  delivery: Astro.locals.settings?.imageDelivery,
+});
 ---
 
-<Layout>
-  <ProductList />
+<Layout fullBleed>
+  <Home model={model} />
 </Layout>

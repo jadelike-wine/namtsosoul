@@ -141,6 +141,19 @@ export interface CatalogPageModel {
 }
 
 /**
+ * The brand homepage model — see features/storefront/home.ts. Copy and layout
+ * live in the store-owned Home template; the model carries only what must be
+ * resolved from data: the hero image URL, top-level collections, and featured
+ * products.
+ */
+export interface HomeModel {
+  /** Absolute-root hero image URL, or null for the template's gradient. */
+  heroImage: string | null;
+  collections: StorefrontLink[];
+  products: ProductCardModel[];
+}
+
+/**
  * One gallery image. `anchor` is the in-page target the thumbnails link to and
  * the variant selector points at — a `pimg_` public ID (the object key only as
  * a pre-backfill fallback), never a row ID.

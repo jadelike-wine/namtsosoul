@@ -1,0 +1,132 @@
+---
+import type { HomeModel } from '../features/storefront/models';
+import ProductCard from './ProductCard.astro';
+import Localized from '../features/storefront/controls/Localized.astro';
+
+/**
+ * STORE-OWNED brand homepage. The home is a brand story, not a product dump:
+ * hero → brand statement → collection cards → featured products. The catalog
+ * itself stays at /products (and the `/` route falls through here only when
+ * the merchant has not pointed the home setting at a page or product).
+ *
+ * Copy lives here on purpose: this template IS the store's brand surface, and
+ * keeping the words beside the layout keeps both editable in one place. The
+ * model (see features/storefront/home.ts) carries everything resolved from
+ * data; this component renders from props alone.
+ */
+interface Props {
+  model: HomeModel;
+}
+
+const { model } = Astro.props;
+
+/* The colored strip under each collection card — a quiet echo of prayer-flag
+   bands, rotated per card. */
+const STRIP_COLORS = ['#3b4a6b', '#8a3033', '#4e6b4e', '#c9962e'];
+---
+
+<div class="flex flex-1 flex-col">
+  {/* ── Hero ─────────────────────────────────────────────────────────── */}
+  <section
+    class="relative flex min-h-[68vh] items-center justify-center overflow-hidden bg-gradient-to-b from-[#1d1a15] via-paper to-paper"
+  >
+    {
+      model.heroImage && (
+        <img
+          src={model.heroImage}
+          alt=""
+          class="absolute inset-0 h-full w-full object-cover opacity-60"
+          fetchpriority="high"
+        />
+      )
+    }
+    <div class="relative mx-auto max-w-2xl px-6 py-20 text-center">
+      <p class="text-xs uppercase tracking-[0.3em] text-muted">Enova Motion</p>
+      <h1 class="mt-4 font-serif text-4xl leading-tight tracking-tight text-ink sm:text-5xl">
+        <Localized
+          en="Everyday essentials, made with intention."
+          zh="为日常而作，以用心制成。"
+        />
+      </h1>
+      <p class="mt-5 text-base italic text-muted">
+        <Localized
+          en="Quiet design, honest materials, and pieces that stay with you."
+          zh="安静的设计，诚实的材料，值得长久陪伴的物件。"
+        />
+      </p>
+      <a
+        href="/products"
+        class="mt-8 inline-block rounded-md bg-brand px-8 py-3 text-sm font-medium uppercase tracking-widest text-on-brand transition-colors hover:bg-brand-hover"
+      >
+        <Localized en="Shop the collection" zh="浏览全系列" />
+      </a>
+    </div>
+  </section>
+
+  {/* ── Brand statement ──────────────────────────────────────────────── */}
+  <section class="mx-auto max-w-2xl px-6 py-16 text-center">
+    <h2 class="font-serif text-2xl tracking-tight text-brand sm:text-3xl">
+      <Localized en="Designed to disappear into your day" zh="融入日常的设计" />
+    </h2>
+    <p class="mt-4 text-sm leading-relaxed text-muted">
+      <Localized
+        en="We make a small number of things and take our time with each one — objects that bring ease and intention to everyday moments."
+        zh="我们只做少量的东西，并愿意为每一件慢下来——让日常的每个瞬间都多一分从容与用心。"
+      />
+    </p>
+  </section>
+
+  {
+    model.collections.length > 0 && (
+      /* ── Collections ──────────────────────────────────────────────── */
+      <section class="mx-auto w-full max-w-6xl px-6 py-12">
+        <h2 class="text-center font-serif text-2xl tracking-tight text-brand sm:text-3xl">
+          <Localized en="Collections" zh="系列" />
+        </h2>
+        <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {model.collections.map((collection, i) => (
+            <a
+              href={collection.href}
+              class="group overflow-hidden rounded-md bg-surface transition-colors hover:bg-[#3a3a3a]"
+            >
+              <div class="px-5 pb-6 pt-8 text-center">
+                <h3 class="font-serif text-lg tracking-tight text-ink">{collection.text}</h3>
+                <p class="mt-2 text-xs uppercase tracking-[0.25em] text-accent">
+                  <Localized en="Explore →" zh="探索 →" />
+                </p>
+              </div>
+              <div
+                class="h-1.5 w-full"
+                style={`background-color:${STRIP_COLORS[i % STRIP_COLORS.length]}`}
+              />
+            </a>
+          ))}
+        </div>
+      </section>
+    )
+  }
+
+  {
+    model.products.length > 0 && (
+      /* ── Featured ─────────────────────────────────────────────────── */
+      <section class="mx-auto w-full max-w-6xl px-6 pb-20 pt-4">
+        <h2 class="text-center font-serif text-2xl tracking-tight text-brand sm:text-3xl">
+          <Localized en="Featured" zh="精选" />
+        </h2>
+        <ul class="mt-8 grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-3">
+          {model.products.map((card, i) => (
+            <ProductCard card={card} index={i} headingLevel="h3" />
+          ))}
+        </ul>
+        <p class="mt-10 text-center">
+          <a
+            href="/products"
+            class="text-xs uppercase tracking-[0.25em] text-accent hover:text-brand"
+          >
+            <Localized en="View all products →" zh="查看全部商品 →" />
+          </a>
+        </p>
+      </section>
+    )
+  }
+</div>
