@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { localeFromCookie, translate } from './locale';
+import { LANGUAGES, languageFor, localeFromCookie, translate } from './locale';
 
 describe('interface language', () => {
   it('defaults to English and accepts only supported cookie values', () => {
     expect(localeFromCookie(undefined)).toBe('en');
     expect(localeFromCookie('zh-CN')).toBe('zh-CN');
     expect(localeFromCookie('invalid')).toBe('en');
+  });
+  it('keeps the options the selector renders and the cookie validation on one list', () => {
+    expect(LANGUAGES.map((language) => language.code)).toEqual(['en', 'zh-CN']);
+    expect(languageFor('en').nativeName).toBe('English');
+    expect(languageFor('zh-CN').nativeName).toBe('简体中文');
+    for (const language of LANGUAGES) {
+      expect(localeFromCookie(language.code)).toBe(language.code);
+    }
   });
   it('translates interface labels without changing merchant content', () => {
     expect(translate('zh-CN', 'Dashboard')).toBe('仪表盘');
@@ -16,9 +24,13 @@ describe('interface language', () => {
 it('only redirects to a safe local path after changing language', async () => {
   const { safeReturnPath } = await import('./locale');
   expect(safeReturnPath('/checkout?method=demo')).toBe('/checkout?method=demo');
+  expect(safeReturnPath('/products?sort=price&page=2#reviews')).toBe(
+    '/products?sort=price&page=2#reviews',
+  );
   expect(safeReturnPath('//evil.example')).toBe('/');
   expect(safeReturnPath('/\\evil.example')).toBe('/');
   expect(safeReturnPath('https://evil.example')).toBe('/');
+  expect(safeReturnPath('javascript:alert(1)')).toBe('/');
 });
 
 it('localizes known simulated-payment errors and preserves unknown messages', async () => {

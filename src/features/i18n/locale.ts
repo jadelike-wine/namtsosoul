@@ -1,8 +1,34 @@
-/** Supported interface languages. Content entered by merchants is not translated. */
-export type Locale = 'en' | 'zh-CN';
+/**
+ * Supported interface languages — the single list the selector renders and the
+ * locale cookie validates against. Content entered by merchants is not translated.
+ *
+ * `nativeName` is written in the language itself so a speaker can find their
+ * language without reading the current interface. Adding an entry here makes the
+ * option appear and the cookie accepted; it does NOT translate the interface,
+ * merchant content, or pages. The `translate` table below and the `zh-CN`
+ * ternaries across templates still need their own entries.
+ */
+export const LANGUAGES = [
+  { code: 'en', nativeName: 'English' },
+  { code: 'zh-CN', nativeName: '简体中文' },
+] as const satisfies readonly { code: string; nativeName: string }[];
+
+export type Locale = (typeof LANGUAGES)[number]['code'];
+export type Language = (typeof LANGUAGES)[number];
+
+export const DEFAULT_LOCALE: Locale = 'en';
+
+export function isLocale(value: unknown): value is Locale {
+  return typeof value === 'string' && LANGUAGES.some((language) => language.code === value);
+}
 
 export function localeFromCookie(value: string | undefined): Locale {
-  return value === 'zh-CN' ? 'zh-CN' : 'en';
+  return isLocale(value) ? value : DEFAULT_LOCALE;
+}
+
+/** The option for a supported locale — always present because the list is the source of truth. */
+export function languageFor(locale: Locale): Language {
+  return LANGUAGES.find((language) => language.code === locale) ?? LANGUAGES[0];
 }
 
 const chinese = {

@@ -350,6 +350,29 @@ if ! tr -d '\r' <"$locale_headers" | grep -qi '^location: /products$' ||
   exit 1
 fi
 
+# The return path keeps its query string; an off-site target falls back home.
+locale_query_headers="$state_dir/locale-query-headers.txt"
+curl --max-time 30 --silent --show-error --output /dev/null --dump-header "$locale_query_headers" \
+  -H "Origin: http://127.0.0.1:$test_port" \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  --data 'locale=en&returnTo=%2Fproducts%3Fsort%3Dprice%26page%3D2%23reviews' \
+  "http://127.0.0.1:$test_port/api/locale"
+if ! tr -d '\r' <"$locale_query_headers" | grep -qi '^location: /products?sort=price&page=2#reviews$'; then
+  echo 'D1 integration failed: language redirect did not preserve the path, query, and hash' >&2
+  exit 1
+fi
+
+locale_unsafe_headers="$state_dir/locale-unsafe-headers.txt"
+curl --max-time 30 --silent --show-error --output /dev/null --dump-header "$locale_unsafe_headers" \
+  -H "Origin: http://127.0.0.1:$test_port" \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  --data 'locale=zh-CN&returnTo=%2F%2Fevil.example%2Fphish' \
+  "http://127.0.0.1:$test_port/api/locale"
+if ! tr -d '\r' <"$locale_unsafe_headers" | grep -qi '^location: /$'; then
+  echo 'D1 integration failed: language redirect accepted an off-site return path' >&2
+  exit 1
+fi
+
 # A language cookie changes server-rendered HTML, so neither variant is shared.
 for language in en zh-CN; do
   lang_headers="$state_dir/locale-${language}-headers.txt"
