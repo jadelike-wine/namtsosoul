@@ -25,9 +25,30 @@ interface Props {
 }
 
 const { model } = Astro.props;
-/* Interface language only: a template may read the locale cookie, never request
-   state. Attribute values cannot use <Localized>, so they read the cookie here. */
-const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
+/* Interface language comes from the shell model — the same contract the footer
+   uses — so the header renders from props alone and never reads request state. */
+const zh = model.locale === 'zh-CN';
+
+/**
+ * Secondary header row: quiet gold links to a handful of published pages.
+ *
+ * The footer menu is this store's pages directory, so the row is drawn from it:
+ * an unpublished or removed page cannot leave a dead quick link in the header.
+ * Order and short labels are curated here to keep the italic row airy; anything
+ * the merchant has not linked stays out.
+ */
+const QUICK_LINKS = [
+  { slug: 'about', en: 'About', zh: '品牌故事' },
+  { slug: 'shipping-payment', en: 'Shipping', zh: '配送与支付' },
+  { slug: 'return-warranty', en: 'Returns', zh: '退换与保修' },
+  { slug: 'contact', en: 'Contact', zh: '联系我们' },
+] as const;
+const quickLinks = QUICK_LINKS.flatMap((item) => {
+  const href = `/pages/${item.slug}`;
+  return model.footerLinks.some((link) => link.href === href)
+    ? [{ href, label: zh ? item.zh : item.en }]
+    : [];
+});
 ---
 
 {/* Announcement bar. Deliberately NOT fixed: the header below is sticky, so a
@@ -102,4 +123,30 @@ const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
       </div>
     </nav>
   </div>
+
+  {/* Desktop-only second deck. The main row stays the only navigation on
+      mobile; this is a decorative shortcut strip, not a substitute for the
+      merchant-menu disclosure. */}
+  {
+    quickLinks.length > 0 && (
+      <nav
+        data-quick-links
+        aria-label={zh ? '快捷链接' : 'Quick links'}
+        class="hidden border-t border-line/60 lg:block"
+      >
+        <ul class="mx-auto flex max-w-6xl items-center justify-center gap-10 px-6 py-2 font-serif text-xs italic tracking-[0.22em] text-brand xl:gap-14">
+          {quickLinks.map((link) => (
+            <li>
+              <a
+                href={link.href}
+                class="inline-block rounded-sm transition-colors hover:text-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-paper"
+              >
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    )
+  }
 </header>

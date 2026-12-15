@@ -169,6 +169,68 @@ describe('the store-owned header', () => {
     expect(html.match(/href="\/pages\/about"/g)?.length).toBe(2);
   });
 
+  it('adds a desktop quick-link row from the published page directory', async () => {
+    const html = await render(
+      Header,
+      buildShellModel(
+        input({
+          footerItems: [
+            menuItem('Privacy Policy', '/pages/privacy-policy'),
+            menuItem('Contact Us', '/pages/contact'),
+            menuItem('About Us', '/pages/about'),
+            menuItem('Shipping & Payment', '/pages/shipping-payment'),
+          ],
+        }),
+      ),
+    );
+    const quickRow = html.slice(html.indexOf('data-quick-links'), html.indexOf('</header>'));
+
+    expect(quickRow).toContain('aria-label="Quick links"');
+    expect([...quickRow.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      '/pages/about',
+      '/pages/shipping-payment',
+      '/pages/contact',
+    ]);
+    // Desktop-only: the phone keeps the primary menu disclosure as its nav.
+    expect(html).toMatch(/data-quick-links[^>]*class="[^"]*hidden[^"]*lg:block/);
+  });
+
+  it('never invents a quick link for a page the merchant has not published', async () => {
+    const html = await render(
+      Header,
+      buildShellModel(
+        input({
+          headerItems: [menuItem('About', '/pages/about')],
+          footerItems: [menuItem('Terms of Service', '/pages/terms-of-service')],
+        }),
+      ),
+    );
+
+    expect(html).not.toContain('data-quick-links');
+  });
+
+  it('localizes the quick-link row from the shell locale', async () => {
+    const html = await render(
+      Header,
+      buildShellModel(
+        input({
+          locale: 'zh-CN',
+          footerItems: [
+            menuItem('About Us', '/pages/about'),
+            menuItem('Shipping & Payment', '/pages/shipping-payment'),
+            menuItem('Return & Warranty', '/pages/return-warranty'),
+            menuItem('Contact Us', '/pages/contact'),
+          ],
+        }),
+      ),
+    );
+
+    expect(html).toContain('aria-label="快捷链接"');
+    for (const label of ['品牌故事', '配送与支付', '退换与保修', '联系我们']) {
+      expect(html).toContain(`>${label}</a>`);
+    }
+  });
+
   it('keeps the search form a real GET form with the q field', async () => {
     const html = await render(Header, buildShellModel(input({ searchQuery: 'tee' })));
 
