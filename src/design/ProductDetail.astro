@@ -242,7 +242,7 @@ const isBracelet = !model.digitalDelivery && (/bracelet|手链|手串/i.test(mod
      i.e. the media column gets a quarter more room than the buy column. */
   .product-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(2rem, 4.2vw, 3.75rem); margin-top: 1.5rem; align-items: start; }
   .product-gallery { min-width: 0; align-self: start; }
-  .product-gallery :global([data-hero-track]), .product-gallery > :global(div) { border-radius: 0; background: #302d28; }
+  .product-gallery :global([data-hero-track]), .product-gallery > :global(div) { border-radius: 0; background: #282828; }
   .product-gallery :global([data-hero-track]) { gap: 3px; }
   .product-gallery :global(img) { border-radius: 0; }
   /* Kailash-style portrait frames: the shared control crops gallery cells to
@@ -253,7 +253,7 @@ const isBracelet = !model.digitalDelivery && (/bracelet|手链|手串/i.test(mod
      a square photo in a 3:4 frame would lose its sides to `cover`. Portrait
      shots (most of the catalog) fill the frame edge to edge, so the reference
      look is unchanged where it matters. */
-  .product-gallery :global(img.aspect-square) { aspect-ratio: 3 / 4; object-fit: contain; background: #302d28; }
+  .product-gallery :global(img.aspect-square) { aspect-ratio: 3 / 4; object-fit: contain; background: #282828; }
   /* The carousel's slides are plain wrappers: on desktop they are the grid
      cells, on phones they are the full-width scroll stops. */
   .product-gallery :global(.gallery-slide) { min-width: 0; }
