@@ -26,9 +26,20 @@ interface Props {
    *  the header and down to the footer, and the design renders its own content
    *  column (.page-shell-inner). Other pages keep the standard shell. */
   fullBleed?: boolean;
+  /** Keep a private page (account center and its sign-in flow) out of search
+   *  indexes. These routes are already `private, no-store` at the edge — this
+   *  is the crawler-facing half of the same privacy boundary. */
+  noindex?: boolean;
 }
 
-const { title, description, image, canonical: canonicalOverride, fullBleed } = Astro.props;
+const {
+  title,
+  description,
+  image,
+  canonical: canonicalOverride,
+  fullBleed,
+  noindex,
+} = Astro.props;
 const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
 const config = getConfig();
 const { features } = config;
@@ -118,6 +129,7 @@ const shell = buildShellModel({
     <title>{pageTitle}</title>
     <meta name="description" content={desc} />
     <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={storeName} />
