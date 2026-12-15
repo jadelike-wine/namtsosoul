@@ -20,9 +20,10 @@ interface Props {
 
 const { model } = Astro.props;
 
-/* The colored strip under each collection card — a quiet echo of prayer-flag
-   bands, rotated per card. */
-const STRIP_COLORS = ['#3b4a6b', '#8a3033', '#4e6b4e', '#c9962e'];
+/* The colored strip under each collection card — a quiet echo of the prayer-flag
+   ribbon on the footer, rotated per card. The colours are tokens in
+   tokens.css; the white band is omitted so every strip carries a colour. */
+const STRIP_CLASSES = ['bg-flag-blue', 'bg-flag-red', 'bg-flag-green', 'bg-flag-yellow'];
 ---
 
 <div class="flex flex-1 flex-col">
@@ -96,8 +97,10 @@ const STRIP_COLORS = ['#3b4a6b', '#8a3033', '#4e6b4e', '#c9962e'];
                 </p>
               </div>
               <div
-                class="h-1.5 w-full"
-                style={`background-color:${STRIP_COLORS[i % STRIP_COLORS.length]}`}
+                class:list={[
+                  'h-1.5 w-full',
+                  STRIP_CLASSES[i % STRIP_CLASSES.length],
+                ]}
               />
             </a>
           ))}

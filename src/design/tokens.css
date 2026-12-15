@@ -18,6 +18,15 @@
   /* Accent — amber gold for text links */
   --color-accent: #e39431;
 
+  /* Prayer-flag palette — the five equal bands of the footer ribbon, in
+     traditional order (blue, white, red, green, yellow). The collection cards
+     on the home page reuse the four non-white bands. */
+  --color-flag-blue: #3b4a6b;
+  --color-flag-white: #e8e4da;
+  --color-flag-red: #8a3033;
+  --color-flag-green: #4e6b4e;
+  --color-flag-yellow: #c9962e;
+
   /* Surfaces — #282828 dark charcoal canvas + warm hairline rules */
   --color-paper: #282828;
   --color-line: #453e34;
