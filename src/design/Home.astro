@@ -2,6 +2,7 @@
 import type { HomeModel } from '../features/storefront/models';
 import ProductCard from './ProductCard.astro';
 import Localized from '../features/storefront/controls/Localized.astro';
+import OrnamentBand from './OrnamentBand.astro';
 
 /**
  * STORE-OWNED brand homepage. The home is a brand story, not a product dump:
@@ -63,6 +64,9 @@ const STRIP_CLASSES = ['bg-flag-blue', 'bg-flag-red', 'bg-flag-green', 'bg-flag-
       </a>
     </div>
   </section>
+
+  {/* ── Ornament band ────────────────────────────────────────────────── */}
+  <OrnamentBand />
 
   {/* ── Brand statement ──────────────────────────────────────────────── */}
   <section class="mx-auto max-w-2xl px-6 py-16 text-center">

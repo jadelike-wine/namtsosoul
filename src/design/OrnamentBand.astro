@@ -1,0 +1,58 @@
+---
+/**
+ * STORE-OWNED decorative band. A quiet strip of Tibetan-inspired line art —
+ * lotus rosettes, dharma wheels, and diamond separators — tiled with one inline
+ * SVG <pattern>. It sits between the home hero and brand statement and carries
+ * no information: the wrapper and the SVG are both aria-hidden, and there is no
+ * client script. Stroke colour inherits the wrapper's `currentColor`.
+ *
+ * The tile is 156 × 32 user units: four motifs on a 39-unit rhythm, so the
+ * pattern repeats without a visible seam at any viewport width.
+ */
+---
+
+<div
+  aria-hidden="true"
+  class="overflow-hidden border-y border-line/70 bg-paper py-2.5 text-ink/15"
+>
+  <svg class="block h-8 w-full" aria-hidden="true" focusable="false">
+    <defs>
+      <pattern id="ornament-band-tile" width="156" height="32" patternUnits="userSpaceOnUse">
+        <g
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          {/* Lotus rosette */}
+          <g transform="translate(24 16)">
+            <path d="M0 -2.2C-3.4 -5.2 -3.7 -9.2 0 -12C3.7 -9.2 3.4 -5.2 0 -2.2Z" />
+            <path d="M0 -2.2C-3.4 -5.2 -3.7 -9.2 0 -12C3.7 -9.2 3.4 -5.2 0 -2.2Z" transform="rotate(45)" />
+            <path d="M0 -2.2C-3.4 -5.2 -3.7 -9.2 0 -12C3.7 -9.2 3.4 -5.2 0 -2.2Z" transform="rotate(90)" />
+            <path d="M0 -2.2C-3.4 -5.2 -3.7 -9.2 0 -12C3.7 -9.2 3.4 -5.2 0 -2.2Z" transform="rotate(135)" />
+            <path d="M0 -2.2C-3.4 -5.2 -3.7 -9.2 0 -12C3.7 -9.2 3.4 -5.2 0 -2.2Z" transform="rotate(180)" />
+            <path d="M0 -2.2C-3.4 -5.2 -3.7 -9.2 0 -12C3.7 -9.2 3.4 -5.2 0 -2.2Z" transform="rotate(225)" />
+            <path d="M0 -2.2C-3.4 -5.2 -3.7 -9.2 0 -12C3.7 -9.2 3.4 -5.2 0 -2.2Z" transform="rotate(270)" />
+            <path d="M0 -2.2C-3.4 -5.2 -3.7 -9.2 0 -12C3.7 -9.2 3.4 -5.2 0 -2.2Z" transform="rotate(315)" />
+            <circle r="1.5" />
+          </g>
+
+          {/* Diamond separator */}
+          <path d="M63 12.5 66.5 16 63 19.5 59.5 16Z" />
+
+          {/* Eight-spoked dharma wheel */}
+          <g transform="translate(102 16)">
+            <circle r="9.6" />
+            <circle r="2.2" />
+            <path d="M0 -9.6V9.6M-9.6 0H9.6M-6.8 -6.8 6.8 6.8M6.8 -6.8 -6.8 6.8" />
+          </g>
+
+          {/* Diamond separator */}
+          <path d="M141 12.5 144.5 16 141 19.5 137.5 16Z" />
+        </g>
+      </pattern>
+    </defs>
+    <rect width="100%" height="32" fill="url(#ornament-band-tile)" />
+  </svg>
+</div>
