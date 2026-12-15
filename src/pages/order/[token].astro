@@ -168,7 +168,7 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
           </p>
         )}
         {order.tracking_number && (
-          <section class="mt-8 rounded-lg border border-line bg-white p-4">
+          <section class="mt-8 rounded-lg border border-line bg-surface p-4">
             <h2 class="font-serif text-lg">{storeChinese ? '配送' : 'Shipping'}</h2>
             <p class="mt-1 text-sm text-muted">
               {carrierName(order.tracking_carrier)} ·{' '}

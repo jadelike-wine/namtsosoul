@@ -65,7 +65,7 @@ const count = cartCount(cart);
                   {formatPrice(l.unitPriceCents)}
                 </span>
                 {l.customSizeMissing && (
-                  <p class="mt-1 text-xs font-medium text-red-600">
+                  <p class="mt-1 text-xs font-medium text-red-300">
                     {storeChinese
                       ? '缺少手围尺寸：请删除此行，返回商品页填写尺寸后重新添加。'
                       : 'Missing wrist size: remove this line, then add it again from the product page with your size.'}
@@ -96,7 +96,7 @@ const count = cartCount(cart);
                     <input type="hidden" name="key" value={l.key} />
                     <button
                       type="submit"
-                      class="text-xs uppercase tracking-widest text-faint hover:text-red-600"
+                      class="text-xs uppercase tracking-widest text-faint hover:text-red-300"
                     >
                       {storeChinese ? '移除' : 'Remove'}
                     </button>

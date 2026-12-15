@@ -79,7 +79,7 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
 
   {
     error && (
-      <p class="mb-8 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+      <p class="mb-8 rounded-md border border-amber-400/40 bg-amber-950/50 px-3 py-2 text-sm text-amber-200">
         {error}
       </p>
     )
@@ -133,7 +133,7 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
                     {formatPrice(l.unitPriceCents)}{tr(' each', ' / 件')}
                   </span>
                   {l.customSizeMissing && (
-                    <span class="mt-1 block text-xs font-medium text-red-600">
+                    <span class="mt-1 block text-xs font-medium text-red-300">
                       {tr(
                         'This custom-size item has no wrist size. Remove it, then add it again from the product page with your size.',
                         '该定制商品缺少手围尺寸。请删除此行，返回商品页填写尺寸后重新添加。',
@@ -141,11 +141,11 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
                     </span>
                   )}
                   {l.availableStock <= 0 ? (
-                    <span class="mt-1 block text-xs uppercase tracking-widest text-red-600">
+                    <span class="mt-1 block text-xs uppercase tracking-widest text-red-300">
                       {tr('Out of stock', '缺货')}
                     </span>
                   ) : l.qty > l.availableStock ? (
-                    <span class="mt-1 block text-xs text-amber-700">
+                    <span class="mt-1 block text-xs text-amber-300">
                       {tr(`Only ${l.availableStock} available`, `仅剩 ${l.availableStock} 件`)}
                     </span>
                   ) : null}
@@ -179,7 +179,7 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
                   <button
                     type="submit"
                     aria-label={tr("Remove", "移除")}
-                    class="text-xs uppercase tracking-widest text-faint hover:text-red-600"
+                    class="text-xs uppercase tracking-widest text-faint hover:text-red-300"
                   >
                     {tr('Remove', '移除')}
                   </button>

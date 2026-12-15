@@ -8,40 +8,31 @@
  * and uses --font-sans / --radius-* as global defaults. See README → Theming.
  */
 @theme {
-  /* Primary brand — solid buttons, primary actions, focus ring */
-  --color-brand: #111827;        /* swap for your brand color */
-  --color-brand-hover: #374151;  /* hover shade of the above */
+  /* Primary brand — warm Kailash gold for solid buttons, primary actions, focus ring */
+  --color-brand: #d2a668;
+  --color-brand-hover: #e0b980;
 
-  /* Body text. Tokenized alongside --color-paper: a theme that changes the page
-     colour must be able to change the text colour with it, and a hardcoded
-     utility on <body> beats anything a theme declares in the base layer. */
-  --color-ink: #111827;
+  /* Body text — warm ivory on the #282828 dark canvas */
+  --color-ink: #f6f0e6;
 
-  /* Accent — text links */
-  --color-accent: #2563eb;
+  /* Accent — amber gold for text links */
+  --color-accent: #e39431;
 
-  /* Surfaces — warm paper background + hairline rules (editorial minimal) */
-  --color-paper: #faf8f4;
-  --color-line: #e7e2d9;
+  /* Surfaces — #282828 dark charcoal canvas + warm hairline rules */
+  --color-paper: #282828;
+  --color-line: #453e34;
 
-  /* Raised panels: cards, form wells, the checkout summary. Distinct from
-     `paper` so a panel can sit *on* the page rather than dissolving into it. */
-  --color-surface: #ffffff;
+  /* Raised panels: cards, form wells, footer, the checkout summary. One step
+     lighter than `paper` so panels sit cleanly on the #282828 canvas. */
+  --color-surface: #323232;
 
-  /* Secondary and tertiary text. Two levels, not one — the storefront leans on
-     the distinction between a supporting line and an incidental one, and
-     collapsing them flattens every summary and product meta block.
+  /* Secondary and tertiary text on dark surfaces.
+     Both clear 4.5:1 on `paper` (#282828) and `surface` (#323232). */
+  --color-muted: #c8b79f;
+  --color-faint: #a69884;
 
-     Both clear 4.5:1 on `surface`. `faint` was gray-400 in a dozen places
-     before these became tokens, which is 2.6:1 on white — legible to us,
-     invisible to anyone else. */
-  --color-muted: #4b5563;
-  --color-faint: #6b7280;
-
-  /* Label colour on a `brand` fill. A token rather than a hardcoded white,
-     because a theme is free to pick a light brand — and then white fails
-     contrast on every primary button at once. */
-  --color-on-brand: #ffffff;
+  /* Label colour on a `brand` (#d2a668) fill — deep charcoal for crisp contrast */
+  --color-on-brand: #1c1917;
 
   /* Typography — sans body + a characterful system serif for display (no webfont) */
   --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
