@@ -29,6 +29,11 @@ production build, the clean-room D1 integration suite, and the MCP typecheck.
 If it's green, your change holds together. Run it before you push, and ideally
 after every meaningful edit.
 
+CI checks whitespace only for changes confined to known collaboration documents
+(root guides, Markdown under `docs/`, and the PR template). Those changes skip
+the full verification and test-site deployment. Mixed or unrecognized changes
+run the full gate; a manual workflow run also runs the full gate.
+
 Useful narrower loops: `npm test` (unit), `npm run check` (diagnostics),
 `npm run preview` (wrangler dev, production mode, needed to test middleware
 and auth), `npm run test:storefront-equivalence` (proves a template refactor
