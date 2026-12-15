@@ -27,6 +27,11 @@
   --color-flag-green: #4e6b4e;
   --color-flag-yellow: #c9962e;
 
+  /* Announcement bar — Kailash's deep warm black, with the brand gold set in
+     italics above the header. */
+  --color-banner-from: #0d0c0a;
+  --color-banner-to: #251c12;
+
   /* Surfaces — #282828 dark charcoal canvas + warm hairline rules */
   --color-paper: #282828;
   --color-line: #453e34;

@@ -57,10 +57,16 @@ const quickLinks = QUICK_LINKS.flatMap((item) => {
     scrolls away, and costs no vertical space on mobile. */}
 {
   model.announcement && (
-    <div class="bg-brand text-on-brand">
-      <div class="mx-auto max-w-6xl px-6 py-2 text-center text-xs tracking-wide">
+    <div
+      data-announcement
+      class="border-b border-brand/15 bg-[linear-gradient(110deg,var(--color-banner-from),var(--color-banner-to))] text-brand"
+    >
+      <div class="mx-auto max-w-6xl px-6 py-2.5 text-center font-serif text-xs italic tracking-[0.14em] sm:text-[13px]">
         {model.announcement.href ? (
-          <a href={model.announcement.href} class="underline-offset-2 hover:underline">
+          <a
+            href={model.announcement.href}
+            class="underline-offset-4 transition-colors hover:text-brand-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          >
             {model.announcement.text}
           </a>
         ) : (
