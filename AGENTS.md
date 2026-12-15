@@ -272,6 +272,14 @@ These cost afternoons. Most are in the README "Gotchas" section too.
 
 ## Conventions
 
+- AI agents may edit and verify locally within the requested scope. Commit,
+  push, create a PR, deploy, publish, or run remote migrations only when the
+  user authorizes the relevant action. A push to `main` can trigger production
+  migration and deployment after CI passes; account for that before pushing.
+- Preserve unrelated work. Before committing, inspect the staged diff and run
+  `git diff --check` and `git status --short`. Report checks and failures
+  accurately; never bypass a required check or claim an unrun check passed.
+- Follow the commit size guidance in [CONTRIBUTING.md](CONTRIBUTING.md).
 - Comments explain *why*, match surrounding density. No attribution in commits.
 - Colocate tests: `foo.ts` + `foo.test.ts`. Test pure logic; integration (D1/R2)
   is verified against `wrangler dev`.

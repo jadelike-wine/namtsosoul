@@ -34,6 +34,20 @@ Useful narrower loops: `npm test` (unit), `npm run check` (diagnostics),
 and auth), `npm run test:storefront-equivalence` (proves a template refactor
 didn't change rendered output).
 
+Before committing, inspect the staged diff, run `git diff --check` and check
+`git status --short`. Report failed or unrun checks accurately. A push to `main`
+can trigger a production migration and deployment after CI passes.
+
+## Commit size
+
+Aim for at most 400 changed text lines per commit, counting additions and
+deletions together. Split by coherent, reviewable changes and keep each commit
+buildable and testable; do not split a change in a way that breaks it just to
+meet the target. This is guidance, not an automated blocker. Migrations,
+generated files, lockfiles, file moves, translations, and changes that cannot
+be safely split may exceed it; explain the reason in the PR. Keep the entire
+PR focused too: several small commits can still add up to a large review.
+
 ## What makes a PR easy to merge
 
 - **One concern per PR.** A fix and a refactor are two PRs.
