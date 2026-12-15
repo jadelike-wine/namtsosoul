@@ -305,14 +305,44 @@ describe('the store-owned header', () => {
 });
 
 describe('the store-owned footer', () => {
-  it('shows the store name and merchant links', async () => {
+  const footerOf = (html: string) =>
+    html.slice(html.indexOf('<footer'), html.indexOf('</footer>'));
+  const anchorsOf = (html: string) =>
+    [...html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>/g)].map((match) => ({
+      href: match[1],
+      tag: match[0],
+    }));
+  const hrefsIn = (html: string) => anchorsOf(html).map(({ href }) => href);
+  const navByLabel = (html: string, label: string) => {
+    const labelAt = html.indexOf(`aria-label="${label}"`);
+    if (labelAt === -1) return '';
+    const openAt = html.lastIndexOf('<nav', labelAt);
+    const closeAt = html.indexOf('</nav>', labelAt);
+    return openAt === -1 || closeAt === -1 ? '' : html.slice(openAt, closeAt);
+  };
+  const allFooterPages = [
+    menuItem('Return & Warranty', '/pages/return-warranty'),
+    menuItem('Shipping & Payment', '/pages/shipping-payment'),
+    menuItem('Terms of Service', '/pages/terms-of-service'),
+    menuItem('Privacy Policy', '/pages/privacy-policy'),
+    menuItem('About Us', '/pages/about'),
+    menuItem('Contact Us', '/pages/contact'),
+    menuItem('Track Your Package', '/pages/track-order'),
+  ];
+
+  it('shows the brand intro, contact details and merchant links', async () => {
     const html = await render(
       Footer,
       buildShellModel(input({ footerItems: [menuItem('Privacy', '/pages/privacy')] })),
     );
 
     expect(html).toContain('My Shop');
+    expect(html).toContain('everyday movement');
     expect(html).toContain('href="/pages/privacy"');
+    expect(html).toContain('href="mailto:support@enovamotion.com"');
+    expect(html).toContain('support@enovamotion.com');
+    expect(html).toContain('Mon - Fri 10:00 – 19:00 (Beijing Time, GMT+8)');
+    expect(html).toContain('We aim to reply within 24–48 hours on business days.');
     // Labelled, but the label itself belongs to the design.
     expect(navCount(html)).toBe(1);
     expect(labelledNavs(html).length).toBe(1);
@@ -322,6 +352,8 @@ describe('the store-owned footer', () => {
     const html = await render(Footer, buildShellModel(input()));
 
     expect(navCount(html)).toBe(0);
+    // The contact column is content, not a nav, and still renders without links.
+    expect(html).toContain('mailto:support@enovamotion.com');
   });
 
   it('renders the language picker inside the footer, never as a second row below it', async () => {
@@ -332,11 +364,11 @@ describe('the store-owned footer', () => {
     expect(html.indexOf('data-language-selector')).toBeLessThan(html.indexOf('</footer>'));
   });
 
-  it('shows the current year and store name without inventing policy links', async () => {
+  it('shows the current year, store name and copyright without inventing policy links', async () => {
     const year = new Date().getFullYear();
     const html = await render(Footer, buildShellModel(input()));
 
-    expect(html).toContain(`${year} My Shop`);
+    expect(html).toContain(`${year} My Shop. All rights reserved.`);
     expect(html).not.toContain('/pages/');
     expect(html).not.toContain('<nav');
   });
@@ -348,13 +380,26 @@ describe('the store-owned footer', () => {
         input({
           locale: 'zh-CN',
           returnTo: '/pages/about?from=footer',
-          footerItems: [menuItem('关于我们', '/pages/about')],
+          footerItems: [
+            menuItem('退换与质保', '/pages/return-warranty'),
+            menuItem('关于我们', '/pages/about'),
+          ],
         }),
       ),
     );
 
-    expect(html).toContain('帮助与信息');
-    expect(html).toContain('aria-label="页脚导航"');
+    expect(html).toContain('帮助与政策');
+    expect(html).toContain('品牌与信息');
+    expect(html).toContain('联系我们');
+    expect(html).toContain('日常律动');
+    expect(html).toContain('工作日 24–48 小时内回复');
+    expect(html).toContain('Mon - Fri 10:00 – 19:00 (Beijing Time, GMT+8)');
+    expect(html).toContain('保留所有权利');
+    expect(html).not.toContain('>HELP<');
+    expect(html).not.toContain('>INFORMATION<');
+    expect(html).not.toContain('>CONTACT US<');
+    expect(html).toContain('aria-label="帮助与政策导航"');
+    expect(html).toContain('aria-label="品牌与信息导航"');
     expect(html).toContain('语言');
     expect(html).toContain('value="zh-CN"');
     expect(html).toMatch(/value="zh-CN"[^>]*aria-current="true"/);
@@ -368,16 +413,162 @@ describe('the store-owned footer', () => {
       buildShellModel(
         input({
           returnTo: '/search?q=tea&page=2',
-          footerItems: [menuItem('Privacy', '/pages/privacy')],
+          footerItems: [
+            menuItem('Privacy Policy', '/pages/privacy-policy'),
+            menuItem('Track Your Package', '/pages/track-order'),
+          ],
         }),
       ),
     );
 
-    expect(html).toContain('Help &amp; information');
-    expect(html).toContain('aria-label="Footer navigation"');
+    expect(html).toContain('HELP');
+    expect(html).toContain('INFORMATION');
+    expect(html).toContain('CONTACT US');
+    expect(html).toContain('aria-label="Help and policies navigation"');
+    expect(html).toContain('aria-label="Information navigation"');
+    expect(html).toContain('We aim to reply within 24–48 hours on business days.');
     expect(html).toMatch(/value="en"[^>]*aria-current="true"/);
     expect(html).not.toMatch(/value="zh-CN"[^>]*aria-current="true"/);
     expect(html).toContain('name="returnTo" value="/search?q=tea&amp;page=2"');
+  });
+
+  it('lays out four columns with the required responsive grid', async () => {
+    const html = await render(
+      Footer,
+      buildShellModel(input({ footerItems: allFooterPages })),
+    );
+    const footer = footerOf(html);
+
+    expect(footer).toContain('border-t border-line bg-surface');
+    expect(footer).toContain(
+      'class="grid gap-10 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr] lg:gap-12"',
+    );
+    // Order is part of the four-column reading order.
+    const brandAt = footer.indexOf('href="/"');
+    const helpAt = footer.indexOf('>HELP</h2>');
+    const infoAt = footer.indexOf('>INFORMATION</h2>');
+    const contactAt = footer.indexOf('>CONTACT US</h2>');
+    expect(brandAt).toBeGreaterThanOrEqual(0);
+    expect(helpAt).toBeGreaterThan(brandAt);
+    expect(infoAt).toBeGreaterThan(helpAt);
+    expect(contactAt).toBeGreaterThan(infoAt);
+  });
+
+  it('splits only the four policy paths into HELP and preserves order in both groups', async () => {
+    const html = await render(
+      Footer,
+      buildShellModel(
+        input({
+          footerItems: [
+            menuItem('Track Your Package', '/pages/track-order'),
+            menuItem('Return & Warranty', '/pages/return-warranty'),
+            menuItem('Shipping & Payment', '/pages/shipping-payment'),
+            menuItem('Wholesale', '/pages/wholesale'),
+            menuItem('Terms of Service', '/pages/terms-of-service'),
+            menuItem('About Enova Motion', '/pages/about'),
+            menuItem('Privacy Policy', '/pages/privacy-policy'),
+            menuItem('Contact Us', '/pages/contact'),
+          ],
+        }),
+      ),
+    );
+
+    const helpNav = navByLabel(html, 'Help and policies navigation');
+    const infoNav = navByLabel(html, 'Information navigation');
+    expect(hrefsIn(helpNav)).toEqual([
+      '/pages/return-warranty',
+      '/pages/shipping-payment',
+      '/pages/terms-of-service',
+      '/pages/privacy-policy',
+    ]);
+    expect(hrefsIn(infoNav)).toEqual([
+      '/pages/track-order',
+      '/pages/wholesale',
+      '/pages/about',
+      '/pages/contact',
+    ]);
+  });
+
+  it('omits an empty HELP column without dropping INFORMATION', async () => {
+    const html = await render(
+      Footer,
+      buildShellModel(input({ footerItems: [menuItem('About Us', '/pages/about')] })),
+    );
+
+    expect(navCount(html)).toBe(1);
+    expect(html).not.toContain('aria-label="Help and policies navigation"');
+    expect(html).not.toContain('>HELP<');
+    expect(html).toContain('>INFORMATION<');
+    expect(html).toContain('href="/pages/about"');
+    expect(html).toContain('mailto:support@enovamotion.com');
+  });
+
+  it('omits an empty INFORMATION column without dropping HELP', async () => {
+    const html = await render(
+      Footer,
+      buildShellModel(
+        input({ footerItems: [menuItem('Return & Warranty', '/pages/return-warranty')] }),
+      ),
+    );
+
+    expect(navCount(html)).toBe(1);
+    expect(html).not.toContain('aria-label="Information navigation"');
+    expect(html).not.toContain('>INFORMATION<');
+    expect(html).toContain('>HELP<');
+    expect(html).toContain('href="/pages/return-warranty"');
+    expect(html).toContain('mailto:support@enovamotion.com');
+  });
+
+  it('keeps every footer link at least 44px tall on the required theme tokens', async () => {
+    const html = await render(
+      Footer,
+      buildShellModel(input({ footerItems: allFooterPages })),
+    );
+    const footer = footerOf(html);
+    const anchors = anchorsOf(footer);
+    const expectedHrefs = [
+      ...allFooterPages.map((link) => link.href),
+      'mailto:support@enovamotion.com',
+    ];
+
+    for (const href of expectedHrefs) {
+      const anchor = anchors.find((candidate) => candidate.href === href);
+      expect(anchor, `missing footer link ${href}`).toBeDefined();
+      expect(anchor!.tag).toContain('inline-flex min-h-11 items-center');
+      expect(anchor!.tag).toContain('hover:text-brand');
+    }
+    expect(footer).toContain('bg-surface');
+    expect(footer).toContain('border-line');
+    expect(footer).toContain('text-ink');
+    expect(footer).toContain('text-muted');
+    expect(footer).toContain('text-faint');
+  });
+
+  it('renders the configured logo in the brand link and falls back to the store name', async () => {
+    const withLogo = footerOf(
+      await render(
+        Footer,
+        buildShellModel(input({ logoImageKey: 'media/logo.png', footerItems: allFooterPages })),
+      ),
+    );
+    expect(withLogo).toContain('href="/"');
+    expect(withLogo).toContain('src="/images/media/logo.png"');
+    expect(withLogo).toContain('alt="My Shop"');
+    expect(withLogo).not.toContain('<span class="block">My Shop</span>');
+
+    const withoutLogo = footerOf(await render(Footer, buildShellModel(input())));
+    expect(withoutLogo).not.toContain('<img');
+    expect(withoutLogo).toContain('<span class="block">My Shop</span>');
+  });
+
+  it('omits social links until brand profiles are configured', async () => {
+    const footer = footerOf(await render(Footer, buildShellModel(input())));
+
+    // No invented profiles and no empty/dead anchor placeholders.
+    expect(footer).not.toContain('aria-label="Social media"');
+    expect(footer).not.toContain('href=""');
+    expect(footer).not.toContain('href="#"');
+    expect(footer).not.toContain('target="_blank"');
   });
 });
 

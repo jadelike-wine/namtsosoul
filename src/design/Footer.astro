@@ -1,21 +1,19 @@
 ---
 import StoreLanguageSelector from '../features/storefront/controls/StoreLanguageSelector.astro';
-import type { StorefrontShellModel } from '../features/storefront/models';
+import type { StorefrontLink, StorefrontShellModel } from '../features/storefront/models';
 
 /**
  * STORE-OWNED. Edit freely — this file belongs to your store.
  *
- * Footer links come from the merchant's footer menu, already filtered to
- * targets that are actually publishable, so nothing here can render a dead
- * link. Like the header, this renders on every page.
+ * Four-column footer: brand/social, HELP, INFORMATION, and CONTACT US. The
+ * merchant still owns the links through the single `footer` menu location;
+ * this template only splits that flat list into the two groups by target path.
+ * Unconfigured links never render, so the footer cannot publish dead links.
  *
- * The menu schema has one footer location and no subsection field, so links are
- * not guessed into "shopping help" vs "about us" buckets. They appear in one
- * generic "Help & information" group; with no links that group (and its
- * heading) is omitted and the brand, copyright, and language picker still hold
- * the footer together. The interface language comes from the shell model; the
- * language picker is a documented storefront control so it stays inside the
- * footer instead of becoming a second row below it.
+ * Like the header, this renders on every page from the shell model alone — no
+ * D1 read. The interface language comes from the shell model, and the language
+ * picker is a documented storefront control so it stays inside the footer
+ * instead of becoming a second row below it.
  */
 interface Props {
   model: StorefrontShellModel;
@@ -24,36 +22,156 @@ interface Props {
 const { model } = Astro.props;
 const zh = model.locale === 'zh-CN';
 const year = new Date().getFullYear();
-const links = model.footerLinks;
-const helpHeading = zh ? '帮助与信息' : 'Help & information';
-const footerNavLabel = zh ? '页脚导航' : 'Footer navigation';
+
+/** The HELP group is path-based because the footer menu schema has no sections. */
+const HELP_PATHS = new Set([
+  '/pages/return-warranty',
+  '/pages/shipping-payment',
+  '/pages/terms-of-service',
+  '/pages/privacy-policy',
+]);
+
+/** Pure: preserve the merchant's menu order within each group, never drop a link. */
+function splitFooterLinks(links: StorefrontLink[]): {
+  helpLinks: StorefrontLink[];
+  infoLinks: StorefrontLink[];
+} {
+  const helpLinks: StorefrontLink[] = [];
+  const infoLinks: StorefrontLink[] = [];
+  for (const link of links) {
+    if (HELP_PATHS.has(link.href)) helpLinks.push(link);
+    else infoLinks.push(link);
+  }
+  return { helpLinks, infoLinks };
+}
+
+const { helpLinks, infoLinks } = splitFooterLinks(model.footerLinks);
+
+const helpHeading = zh ? '帮助与政策' : 'HELP';
+const infoHeading = zh ? '品牌与信息' : 'INFORMATION';
+const contactHeading = zh ? '联系我们' : 'CONTACT US';
+const helpNavLabel = zh ? '帮助与政策导航' : 'Help and policies navigation';
+const infoNavLabel = zh ? '品牌与信息导航' : 'Information navigation';
+const socialNavLabel = zh ? '社交媒体' : 'Social media';
+const brandIntro = zh
+  ? 'Enova Motion 以用心设计的好物，为日常律动带来从容与默契。我们相信，好的产品应当自然融入生活——使用可靠、设计克制，随时陪你奔赴下一程。'
+  : 'Enova Motion creates considered essentials that bring ease and intention to everyday movement. We believe the best products feel effortless—reliable in use, calm in design, and ready for wherever life takes you.';
+const serviceHours = 'Mon - Fri 10:00 – 19:00 (Beijing Time, GMT+8)';
+const contactReply = zh
+  ? '工作日 24–48 小时内回复'
+  : 'We aim to reply within 24–48 hours on business days.';
+
+/**
+ * Social profiles live here until the shell model carries them. Leave a URL
+ * empty and that platform is omitted entirely: the footer never invents an
+ * account or ships an empty/dead social link. The icons are hand-authored
+ * inline SVG so no third-party icon package enters the storefront bundle.
+ */
+const configuredSocialLinks = [
+  { label: 'Instagram', href: '', icon: 'instagram' },
+  { label: 'Facebook', href: '', icon: 'facebook' },
+  { label: 'YouTube', href: '', icon: 'youtube' },
+  { label: 'Pinterest', href: '', icon: 'pinterest' },
+].filter((social) => social.href.trim() !== '');
 ---
 
 <footer class="border-t border-line bg-surface">
   <div class="mx-auto max-w-6xl px-6 pb-8 pt-12 sm:pt-16">
     <div
-      class="grid gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] md:gap-12 lg:gap-16"
+      class="grid gap-10 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr] lg:gap-12"
     >
       <div class="min-w-0">
         <a
           href="/"
+          aria-label={model.storeName}
           class="inline-flex min-h-11 items-center font-serif text-2xl tracking-tight text-ink transition-colors hover:text-brand"
         >
-          {model.storeName}
+          {
+            model.logo ? (
+              <img
+                src={model.logo.src}
+                alt={model.logo.alt}
+                class="h-10 w-auto max-w-48 object-contain"
+              />
+            ) : (
+              <span class="block">{model.storeName}</span>
+            )
+          }
         </a>
+        <p class="mt-2 max-w-sm text-sm leading-6 text-muted">{brandIntro}</p>
+        {
+          configuredSocialLinks.length > 0 && (
+            <nav aria-label={socialNavLabel} class="-ml-2 mt-4">
+              <ul class="flex flex-wrap items-center gap-1">
+                {configuredSocialLinks.map((social) => (
+                  <li>
+                    <a
+                      href={social.href}
+                      aria-label={`${social.label} ${zh ? '（在新窗口打开）' : '(opens in a new tab)'}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex h-11 w-11 items-center justify-center rounded-md text-muted transition-colors hover:bg-paper hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+                    >
+                      {social.icon === 'instagram' && (
+                        <svg
+                          width="19"
+                          height="19"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          aria-hidden="true"
+                        >
+                          <rect x="3" y="3" width="18" height="18" rx="5" />
+                          <circle cx="12" cy="12" r="4.2" />
+                          <circle cx="17.4" cy="6.6" r="1" fill="currentColor" stroke="none" />
+                        </svg>
+                      )}
+                      {social.icon === 'facebook' && (
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                          <path d="M14 8h3V4h-3a5 5 0 0 0-5 5v3H6v4h3v8h4v-8h3.2l.8-4h-4V9a1 1 0 0 1 1-1Z" />
+                        </svg>
+                      )}
+                      {social.icon === 'youtube' && (
+                        <svg
+                          width="20"
+                          height="20"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.6"
+                          aria-hidden="true"
+                        >
+                          <rect x="2.5" y="6" width="19" height="12" rx="4" />
+                          <path d="m10 9 5 3-5 3Z" fill="currentColor" stroke="none" />
+                        </svg>
+                      )}
+                      {social.icon === 'pinterest' && (
+                        <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                          <path d="M12 2C6.48 2 2 6.48 2 12c0 4.24 2.64 7.86 6.36 9.31-.09-.79-.17-2.01.04-2.88.18-.78 1.18-4.97 1.18-4.97s-.3-.6-.3-1.49c0-1.4.81-2.44 1.82-2.44.86 0 1.27.64 1.27 1.42 0 .86-.55 2.15-.83 3.35-.24 1 .5 1.81 1.48 1.81 1.78 0 3.14-1.87 3.14-4.58 0-2.39-1.72-4.07-4.18-4.07-2.84 0-4.51 2.13-4.51 4.33 0 .86.33 1.78.74 2.28.08.1.09.19.07.29-.07.3-.24.98-.27 1.12-.04.18-.14.22-.33.13-1.24-.58-2.02-2.4-2.02-3.86 0-3.14 2.28-6.02 6.58-6.02 3.45 0 6.14 2.46 6.14 5.75 0 3.43-2.16 6.19-5.16 6.19-1.01 0-1.96-.53-2.28-1.15l-.62 2.37c-.23.87-.84 1.96-1.25 2.62.95.29 1.95.45 3 .45 5.52 0 10-4.48 10-10S17.52 2 12 2Z" />
+                        </svg>
+                      )}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )
+        }
       </div>
+
       {
-        links.length > 0 && (
-          <nav aria-label={footerNavLabel} class="min-w-0">
+        helpLinks.length > 0 && (
+          <nav aria-label={helpNavLabel} class="min-w-0">
             <h2 class="text-xs font-medium uppercase tracking-[0.18em] text-faint">
               {helpHeading}
             </h2>
-            <ul class="mt-2 grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-              {links.map((link) => (
+            <ul class="mt-2">
+              {helpLinks.map((link) => (
                 <li>
                   <a
                     href={link.href}
-                    class="inline-flex min-h-11 items-center text-sm text-muted transition-colors hover:text-ink"
+                    class="inline-flex min-h-11 items-center text-sm text-muted transition-colors hover:text-brand"
                   >
                     {link.text}
                   </a>
@@ -63,12 +181,56 @@ const footerNavLabel = zh ? '页脚导航' : 'Footer navigation';
           </nav>
         )
       }
+
+      {
+        infoLinks.length > 0 && (
+          <nav aria-label={infoNavLabel} class="min-w-0">
+            <h2 class="text-xs font-medium uppercase tracking-[0.18em] text-faint">
+              {infoHeading}
+            </h2>
+            <ul class="mt-2">
+              {infoLinks.map((link) => (
+                <li>
+                  <a
+                    href={link.href}
+                    class="inline-flex min-h-11 items-center text-sm text-muted transition-colors hover:text-brand"
+                  >
+                    {link.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )
+      }
+
+      <div class="min-w-0">
+        <h2 class="text-xs font-medium uppercase tracking-[0.18em] text-faint">
+          {contactHeading}
+        </h2>
+        <ul class="mt-2">
+          <li>
+            <a
+              href="mailto:support@enovamotion.com"
+              class="inline-flex min-h-11 items-center break-words text-sm text-muted transition-colors hover:text-brand"
+            >
+              support@enovamotion.com
+            </a>
+          </li>
+          <li class="flex min-h-11 items-center text-sm leading-6 text-muted">
+            <span>{serviceHours}</span>
+          </li>
+        </ul>
+        <p class="mt-2 max-w-xs text-sm leading-6 text-faint">{contactReply}</p>
+      </div>
     </div>
 
     <div
       class="mt-10 flex flex-col gap-4 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between sm:gap-8"
     >
-      <p class="text-xs tracking-wide text-faint">&copy; {year} {model.storeName}</p>
+      <p class="text-xs tracking-wide text-faint">
+        &copy; {year} {model.storeName}{zh ? '。保留所有权利。' : '. All rights reserved.'}
+      </p>
       <StoreLanguageSelector locale={model.locale} returnTo={model.returnTo} />
     </div>
   </div>
