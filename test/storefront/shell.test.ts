@@ -76,6 +76,18 @@ describe('buildShellModel', () => {
     expect(buildShellModel(input({ cartCount: -4 })).cart.count).toBe(0);
     expect(buildShellModel(input({ cartCount: Number.NaN })).cart.count).toBe(0);
   });
+
+  it('carries the interface language and local return path for the footer picker', () => {
+    const model = buildShellModel(
+      input({ locale: 'zh-CN', returnTo: '/search?q=tea&page=2' }),
+    );
+
+    expect(model.locale).toBe('zh-CN');
+    expect(model.returnTo).toBe('/search?q=tea&page=2');
+    // Callers without request state (and older templates) still get safe defaults.
+    expect(buildShellModel(input()).locale).toBe('en');
+    expect(buildShellModel(input()).returnTo).toBe('/');
+  });
 });
 
 describe('the store-owned header', () => {
@@ -310,6 +322,62 @@ describe('the store-owned footer', () => {
     const html = await render(Footer, buildShellModel(input()));
 
     expect(navCount(html)).toBe(0);
+  });
+
+  it('renders the language picker inside the footer, never as a second row below it', async () => {
+    const html = await render(Footer, buildShellModel(input()));
+    const footer = html.slice(html.indexOf('<footer'), html.indexOf('</footer>'));
+
+    expect(footer).toContain('data-language-selector');
+    expect(html.indexOf('data-language-selector')).toBeLessThan(html.indexOf('</footer>'));
+  });
+
+  it('shows the current year and store name without inventing policy links', async () => {
+    const year = new Date().getFullYear();
+    const html = await render(Footer, buildShellModel(input()));
+
+    expect(html).toContain(`${year} My Shop`);
+    expect(html).not.toContain('/pages/');
+    expect(html).not.toContain('<nav');
+  });
+
+  it('localizes the footer headings and labels for Chinese', async () => {
+    const html = await render(
+      Footer,
+      buildShellModel(
+        input({
+          locale: 'zh-CN',
+          returnTo: '/pages/about?from=footer',
+          footerItems: [menuItem('关于我们', '/pages/about')],
+        }),
+      ),
+    );
+
+    expect(html).toContain('帮助与信息');
+    expect(html).toContain('aria-label="页脚导航"');
+    expect(html).toContain('语言');
+    expect(html).toContain('value="zh-CN"');
+    expect(html).toMatch(/value="zh-CN"[^>]*aria-current="true"/);
+    expect(html).not.toMatch(/value="en"[^>]*aria-current="true"/);
+    expect(html).toContain('name="returnTo" value="/pages/about?from=footer"');
+  });
+
+  it('marks the current English option and keeps the query in the return path', async () => {
+    const html = await render(
+      Footer,
+      buildShellModel(
+        input({
+          returnTo: '/search?q=tea&page=2',
+          footerItems: [menuItem('Privacy', '/pages/privacy')],
+        }),
+      ),
+    );
+
+    expect(html).toContain('Help &amp; information');
+    expect(html).toContain('aria-label="Footer navigation"');
+    expect(html).toMatch(/value="en"[^>]*aria-current="true"/);
+    expect(html).not.toMatch(/value="zh-CN"[^>]*aria-current="true"/);
+    expect(html).toContain('name="returnTo" value="/search?q=tea&amp;page=2"');
   });
 });
 

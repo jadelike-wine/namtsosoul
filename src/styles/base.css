@@ -234,21 +234,32 @@
   opacity: 0.4;
 }
 
-/* Storefront mobile nav disclosure. <details> rather than a checkbox+label so the
-   control carries the disclosure role and expanded state natively — no JS needed
-   for navigation to work, and no aria-expanded to fake. Only the default marker
-   needs removing; Safari still needs the -webkit pseudo-element. */
+/* Native <details> disclosures — the storefront mobile nav and the language
+   picker shared by the storefront footer and the admin sidebar. <details> rather
+   than a checkbox+label so the control carries the disclosure role and expanded
+   state natively — no JS needed for either to work, and no aria-expanded to
+   fake. Only the default marker needs removing; Safari still needs the -webkit
+   pseudo-element. */
 [data-nav-disclosure] > summary,
+[data-language-details] > summary,
 .admin-rename > summary {
   list-style: none;
 }
 [data-nav-disclosure] > summary::-webkit-details-marker,
+[data-language-details] > summary::-webkit-details-marker,
 .admin-rename > summary::-webkit-details-marker {
   display: none;
 }
 [data-nav-disclosure] > summary::marker,
+[data-language-details] > summary::marker,
 .admin-rename > summary::marker {
   content: '';
+}
+
+/* The language trigger's chevron is a decorative cue to the native open state;
+   the component's motion-reduce class turns the rotation into an instant flip. */
+[data-language-details][open] [data-language-chevron] {
+  transform: rotate(180deg);
 }
 
 /* Hide the scrollbar on scroll-snap carousels (navigated via thumbnails/swipe). */

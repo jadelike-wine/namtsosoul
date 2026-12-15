@@ -1,3 +1,4 @@
+import type { Locale } from '../i18n/locale';
 import type { MenuItem } from '../navigation/db';
 import { mediaUrl } from '../media/url';
 import type { StorefrontLink, StorefrontShellModel } from './models';
@@ -13,6 +14,10 @@ import type { StorefrontLink, StorefrontShellModel } from './models';
  */
 export interface ShellInput {
   storeName: string;
+  /** Interface language for the request; defaults to English without request state. */
+  locale?: Locale;
+  /** Current path + query for the language picker. Defaults to the home page. */
+  returnTo?: string;
   /** Header logo object key, or null for the text fallback. */
   logoImageKey: string | null;
   /** config.images.baseUrl — empty string keeps `/images/...` delivery. */
@@ -39,6 +44,8 @@ const toLink = (item: MenuItem): StorefrontLink => ({ text: item.text, href: ite
 export function buildShellModel(input: ShellInput): StorefrontShellModel {
   return {
     storeName: input.storeName,
+    locale: input.locale ?? 'en',
+    returnTo: input.returnTo ?? '/',
     logo: input.logoImageKey
       ? {
           src: mediaUrl(input.logoImageKey, input.imageBaseUrl),

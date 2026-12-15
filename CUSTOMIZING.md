@@ -12,7 +12,7 @@ template engine and no code editor in Admin — you edit source, build, and depl
 | --- | --- |
 | `src/design/` | Your storefront design — templates and tokens. |
 | `src/design/Header.astro` | Logo, announcement bar, navigation, search, cart and account placement. |
-| `src/design/Footer.astro` | Footer navigation and store attribution. |
+| `src/design/Footer.astro` | Footer navigation, store attribution, and the language picker. |
 | `src/design/ProductCard.astro` | Every product card — catalog, category, search, and the "You may also like" row. |
 | `src/design/Catalog.astro` | The catalog page at both `/` and `/products`: headings, category links, grid, empty state. |
 | `src/design/ProductDetail.astro` | The product page: gallery, details, purchase panel, and recommendations. |
@@ -95,11 +95,12 @@ pass `class` instead.
 ## The shell contract
 
 `Header.astro` and `Footer.astro` receive a `StorefrontShellModel`: store name,
-resolved logo, announcement, header and footer links, and `enabled`/`href` pairs
-for search, cart, account, and blog. Merchant links are pre-filtered to targets
-that are actually publishable, so you cannot render a dead link.
+resolved logo, announcement, header and footer links, the interface `locale`,
+the current `returnTo` path, and `enabled`/`href` pairs for search, cart, and
+account. Merchant links are pre-filtered to targets that are actually
+publishable, so you cannot render a dead link.
 
-Four controls carry behavior your template must not reimplement:
+Five controls carry behavior your template must not reimplement:
 
 | Control | What it owns |
 | --- | --- |
@@ -107,8 +108,11 @@ Four controls carry behavior your template must not reimplement:
 | `<StoreSearch>` | GET method, the `q` field, the search landmark, the accessible label. |
 | `<StoreCartControl>` | The `data-cart-open` and `data-cart-count-label` hooks the drawer script depends on. |
 | `<StoreAccountControl>` | The account destination, which middleware guards. |
+| `<StoreLanguageSelector>` | The native `<details>` language disclosure and its `POST /api/locale` buttons. It needs `locale` and `returnTo`; the footer reads both from the shell model. |
 
-Each takes a `class` for placement and styling. Reimplementing one is the one
+The first four take a `class` for placement and styling. `<StoreLanguageSelector>`
+takes `locale` and `returnTo` instead (the footer reads both from the shell
+model), and owns its own footer/sidebar placement. Reimplementing one is the one
 change most likely to break something silently: the cart drawer script fails
 soft, so a header missing its hooks looks fine and simply stops opening.
 

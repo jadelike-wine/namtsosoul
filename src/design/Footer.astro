@@ -1,38 +1,75 @@
 ---
+import StoreLanguageSelector from '../features/storefront/controls/StoreLanguageSelector.astro';
 import type { StorefrontShellModel } from '../features/storefront/models';
 
 /**
  * STORE-OWNED. Edit freely — this file belongs to your store.
  *
- * Footer links come from the merchant's navigation menu, already filtered to
+ * Footer links come from the merchant's footer menu, already filtered to
  * targets that are actually publishable, so nothing here can render a dead
  * link. Like the header, this renders on every page.
+ *
+ * The menu schema has one footer location and no subsection field, so links are
+ * not guessed into "shopping help" vs "about us" buckets. They appear in one
+ * generic "Help & information" group; with no links that group (and its
+ * heading) is omitted and the brand, copyright, and language picker still hold
+ * the footer together. The interface language comes from the shell model; the
+ * language picker is a documented storefront control so it stays inside the
+ * footer instead of becoming a second row below it.
  */
 interface Props {
   model: StorefrontShellModel;
 }
 
 const { model } = Astro.props;
-/* Interface language only: a template may read the locale cookie, never request
-   state. Attribute values cannot use <Localized>, so they read the cookie here. */
-const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
+const zh = model.locale === 'zh-CN';
+const year = new Date().getFullYear();
+const links = model.footerLinks;
+const helpHeading = zh ? '帮助与信息' : 'Help & information';
+const footerNavLabel = zh ? '页脚导航' : 'Footer navigation';
 ---
 
-<footer class="border-t border-line">
-  <div
-    class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-3 px-6 py-10 text-xs uppercase tracking-widest text-muted"
-  >
-    <span>&copy; {model.storeName}</span>
-    {
-      model.footerLinks.length > 0 && (
-        <nav aria-label={zh ? '页脚' : 'Footer'} class="flex flex-wrap items-center gap-x-6 gap-y-3">
-          {model.footerLinks.map((link) => (
-            <a href={link.href} class="hover:text-brand">
-              {link.text}
-            </a>
-          ))}
-        </nav>
-      )
-    }
+<footer class="border-t border-line bg-surface">
+  <div class="mx-auto max-w-6xl px-6 pb-8 pt-12 sm:pt-16">
+    <div
+      class="grid gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] md:gap-12 lg:gap-16"
+    >
+      <div class="min-w-0">
+        <a
+          href="/"
+          class="inline-flex min-h-11 items-center font-serif text-2xl tracking-tight text-ink transition-colors hover:text-brand"
+        >
+          {model.storeName}
+        </a>
+      </div>
+      {
+        links.length > 0 && (
+          <nav aria-label={footerNavLabel} class="min-w-0">
+            <h2 class="text-xs font-medium uppercase tracking-[0.18em] text-faint">
+              {helpHeading}
+            </h2>
+            <ul class="mt-2 grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+              {links.map((link) => (
+                <li>
+                  <a
+                    href={link.href}
+                    class="inline-flex min-h-11 items-center text-sm text-muted transition-colors hover:text-ink"
+                  >
+                    {link.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )
+      }
+    </div>
+
+    <div
+      class="mt-10 flex flex-col gap-4 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between sm:gap-8"
+    >
+      <p class="text-xs tracking-wide text-faint">&copy; {year} {model.storeName}</p>
+      <StoreLanguageSelector locale={model.locale} returnTo={model.returnTo} />
+    </div>
   </div>
 </footer>

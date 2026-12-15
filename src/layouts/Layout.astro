@@ -1,7 +1,6 @@
 ---
 import { env } from 'cloudflare:workers';
 import { localeFromCookie } from '../features/i18n/locale';
-import LanguageSelector from '../features/i18n/LanguageSelector.astro';
 import { getConfig } from '../config';
 import { publicOrigin } from '../features/http/origin';
 import { normalizeSearchQuery } from '../features/search/query';
@@ -41,6 +40,7 @@ const {
   noindex,
 } = Astro.props;
 const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
+const returnTo = `${Astro.url.pathname}${Astro.url.search}`;
 const config = getConfig();
 const { features } = config;
 // Runtime override (set by the setup wizard) wins over the build-time default.
@@ -100,6 +100,8 @@ const ogImage = image ? new URL(image, origin).href : undefined;
 // read, on routes (checkout, pay) least able to afford one.
 const shell = buildShellModel({
   storeName,
+  locale,
+  returnTo,
   logoImageKey,
   imageBaseUrl: config.images.baseUrl,
   announcement,
@@ -168,7 +170,6 @@ const shell = buildShellModel({
     </main>
 
     <StoreFooter model={shell} />
-    <div class="mx-auto w-full max-w-6xl px-6 pb-6"><LanguageSelector /></div>
 
     {/* Slide-out cart drawer. Progressive enhancement: hidden + inert until JS
         opens it; the /cart page and plain form posts are the no-JS baseline. */}

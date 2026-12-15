@@ -14,6 +14,8 @@
  *    a compatibility promise; an unused one is a promise bought for nothing.
  */
 
+import type { Locale } from '../i18n/locale';
+
 /** Re-exported so a template/control can name an icon without importing the
  *  settings layer (which owns the validation enum as its single source). */
 export type TrustIcon = import('../settings/productAssurance').TrustIcon;
@@ -73,6 +75,10 @@ export interface StorefrontLink {
  */
 export interface StorefrontShellModel {
   storeName: string;
+  /** Interface language for this request — templates branch on this, not a cookie. */
+  locale: Locale;
+  /** Current path + query. A language change returns here; /api/locale validates it again. */
+  returnTo: string;
   /** Resolved header logo, or null to fall back to the store name as text. */
   logo: StorefrontImage | null;
   /** Escaped message plus an already-validated link, or null when unset. */

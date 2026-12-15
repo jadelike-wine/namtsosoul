@@ -34,6 +34,7 @@ interface Props {
 
 const { title, active } = Astro.props;
 const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
+const returnTo = `${Astro.url.pathname}${Astro.url.search}`;
 const config = getConfig();
 const storeName = Astro.locals.settings?.storeName ?? config.storeName;
 // Nudge to finish first-run setup — except while on the wizard itself.
@@ -149,7 +150,7 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? translate(local
           }
         </nav>
 
-        <LanguageSelector />
+        <LanguageSelector locale={locale} returnTo={returnTo} placement="admin" />
         <div class="mt-4 flex gap-4 text-xs uppercase tracking-widest text-gray-400 sm:mt-8 sm:flex-col sm:gap-2">
           <a href="/" class="hover:text-brand">&larr; {locale === 'zh-CN' ? '查看商店' : 'View store'}</a>
           {showLogout && <a href="/admin/logout" class="hover:text-brand">{locale === 'zh-CN' ? '退出登录' : 'Log out'}</a>}
