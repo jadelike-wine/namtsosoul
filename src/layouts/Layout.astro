@@ -7,6 +7,7 @@ import { publicOrigin } from '../features/http/origin';
 import { normalizeSearchQuery } from '../features/search/query';
 import { EMPTY_MENUS, visibleItems } from '../features/navigation/db';
 import { getEmailProvider } from '../features/email';
+import { COUNT_COOKIE } from '../features/cart/cart';
 import { buildShellModel } from '../features/storefront/shell';
 import StoreHeader from '../design/Header.astro';
 import StoreFooter from '../design/Footer.astro';
@@ -46,6 +47,12 @@ const headerItems = visibleItems(menus.header);
 const footerItems = visibleItems(menus.footer);
 // Cart can be switched off at runtime → browse-only catalog (hide the cart link).
 const cartEnabled = Astro.locals.settings?.cartEnabled ?? true;
+// Initial badge count from the script-readable mirror cookie written beside the
+// httpOnly cart. It is the same source the enhancement script reads, so the
+// first paint (and the no-JS baseline) agrees with the later live updates from
+// the cart partial; nothing here resolves the cart against D1.
+const parsedCartCount = Number.parseInt(Astro.cookies.get(COUNT_COOKIE)?.value ?? '', 10);
+const cartCount = Number.isFinite(parsedCartCount) ? parsedCartCount : 0;
 // Accounts nav link: the runtime toggle wins over the build-time default.
 // The header must use the SAME predicate as /account, or it advertises a link
 // that immediately redirects. The route requires the flag, AUTH_SECRET, and a
@@ -90,6 +97,7 @@ const shell = buildShellModel({
   footerItems,
   searchQuery: query,
   cartEnabled,
+  cartCount,
   accountsEnabled: accountsOn,
 });
 ---
@@ -198,7 +206,13 @@ const shell = buildShellModel({
 
         const renderBadge = (n) => {
           const count = Math.max(0, Number(n) || 0);
-          if (label) label.textContent = count > 0 ? ` (${count > 99 ? '99+' : count})` : '';
+          if (label) {
+            // The badge is its own element beside the icon; 0 hides it instead
+            // of leaving an empty pill. The same element is the live region, so
+            // assistive technology hears the new count after every cart change.
+            label.textContent = count > 0 ? (count > 99 ? '99+' : String(count)) : '';
+            label.hidden = count === 0;
+          }
           return count;
         };
         // The count lives in a script-readable cookie written beside the (httpOnly)

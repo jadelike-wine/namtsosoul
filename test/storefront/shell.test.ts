@@ -69,6 +69,13 @@ describe('buildShellModel', () => {
 
     expect(model.announcement?.href).toBeNull();
   });
+
+  it('carries the initial cart count from the mirror cookie, clamped to zero', () => {
+    expect(buildShellModel(input()).cart.count).toBe(0);
+    expect(buildShellModel(input({ cartCount: 3 })).cart.count).toBe(3);
+    expect(buildShellModel(input({ cartCount: -4 })).cart.count).toBe(0);
+    expect(buildShellModel(input({ cartCount: Number.NaN })).cart.count).toBe(0);
+  });
 });
 
 describe('the store-owned header', () => {
@@ -204,6 +211,74 @@ describe('the store-owned header', () => {
     expect(html).toMatch(/(href|action)="\/search"/);
     {
     }
+  });
+
+  it('orders the three store controls account → search → cart', async () => {
+    // The reference header puts account first, then search, then the bag. All
+    // three are icon-only in the default design, so their hooks are what pins
+    // the order rather than their visible labels.
+    const html = await render(
+      Header,
+      buildShellModel(input({ accountsEnabled: true, cartEnabled: true })),
+    );
+
+    const account = html.indexOf('href="/account"');
+    const search = html.indexOf('data-search-toggle');
+    const cart = html.indexOf('data-cart-open');
+
+    expect(account).toBeGreaterThan(-1);
+    expect(search).toBeGreaterThan(account);
+    expect(cart).toBeGreaterThan(search);
+  });
+
+  it('gives every icon-only control an accessible name and one shared icon geometry', async () => {
+    const html = await render(
+      Header,
+      buildShellModel(input({ accountsEnabled: true, cartEnabled: true })),
+    );
+
+    expect(html).toContain('sr-only">Account<');
+    expect(html).toContain('sr-only">Search<');
+    expect(html).toContain('sr-only">Cart<');
+    // One 24-unit grid, 20px rendered, 1.5 stroke across all three icons.
+    expect(html.match(/viewBox="0 0 24 24"/g)?.length).toBe(3);
+    expect(html.match(/stroke-width="1.5"/g)?.length).toBe(3);
+    expect(html.match(/class="h-5 w-5"/g)?.length).toBe(3);
+  });
+
+  it('shows the initial cart count and hides a zero badge', async () => {
+    const withItems = await render(Header, buildShellModel(input({ cartCount: 3 })));
+    const empty = await render(Header, buildShellModel(input({ cartCount: 0 })));
+
+    expect(withItems).toMatch(/data-cart-count-label[^>]*>3</);
+    expect(withItems).toMatch(/data-cart-count-label[^>]*aria-live="polite"/);
+    expect(withItems).not.toMatch(/data-cart-count-label[^>]*hidden/);
+    expect(empty).toMatch(/data-cart-count-label[^>]*hidden/);
+    expect(empty).not.toMatch(/data-cart-count-label[^>]*>\d/);
+  });
+
+  it('caps the rendered badge at 99+', async () => {
+    const html = await render(Header, buildShellModel(input({ cartCount: 140 })));
+
+    expect(html).toMatch(/data-cart-count-label[^>]*>99\+</);
+  });
+
+  it('makes the search icon a link to /search that opens a panel when JS is available', async () => {
+    const html = await render(Header, buildShellModel(input({ searchQuery: 'tee' })));
+
+    // Progressive enhancement: with JS off this anchor IS the fallback and
+    // lands on the search page; the panel starts hidden so it never affects
+    // the no-JS baseline. `aria-expanded` is added by the enhancement script
+    // (a plain link is not a disclosure), so the SSR markup stays free of it.
+    expect(html).toMatch(
+      /<a[^>]*href="\/search"[^>]*data-search-toggle[^>]*aria-controls="site-search-panel"/,
+    );
+    expect(html).not.toContain('aria-expanded');
+    expect(html).toMatch(/<div[^>]*data-search-panel[^>]*hidden/);
+    expect(html).toContain('aria-label="Close search"');
+    // The panel's form is the same GET search the page uses.
+    expect(html).toContain('name="q"');
+    expect(html).toContain('value="tee"');
   });
 
   it('gives every navigation landmark a non-empty accessible name', async () => {

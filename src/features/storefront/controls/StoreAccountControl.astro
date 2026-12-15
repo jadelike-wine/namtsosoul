@@ -2,16 +2,46 @@
 import { localeFromCookie } from '../../i18n/locale';
 const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 /**
- * The account link. Thin, but it keeps the destination upstream: account URLs
- * are guarded by middleware, and a template inventing its own path would send
- * shoppers somewhere that redirects.
+ * The account link.
+ *
+ * Rendered as an icon-only control in the header's right-hand group. The
+ * destination still comes from the shell model: account URLs are guarded by
+ * middleware, and a template inventing its own path would send shoppers
+ * somewhere that redirects (or dead-ends when accounts are off). The visible
+ * name moves to an sr-only span so the link keeps an accessible name.
+ *
+ * Icon geometry matches the search and cart controls: a 24px grid drawn at
+ * 20px with a 1.5px stroke inside a 44px hit box.
  */
 interface Props {
   href: string;
   class?: string;
 }
 
-const { href, class: className = 'hover:text-brand' } = Astro.props;
+const { href, class: className = '' } = Astro.props;
 ---
 
-<a href={href} class={className}>{zh ? '账户' : 'Account'}</a>
+<a
+  href={href}
+  class:list={[
+    'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper',
+    className,
+  ]}
+>
+  <svg
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+    class="h-5 w-5"
+  >
+    <circle cx="12" cy="8" r="3.5" />
+    <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+  </svg>
+  <span class="sr-only">{zh ? '账户' : 'Account'}</span>
+</a>

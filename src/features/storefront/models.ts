@@ -81,7 +81,9 @@ export interface StorefrontShellModel {
   footerLinks: StorefrontLink[];
   /** Form action plus the current query, so the field repopulates on /search. */
   search: { action: string; query: string };
-  cart: { enabled: boolean; href: string };
+  /** `count` is the initial item count from the shared `cart_n` mirror cookie;
+   *  the shell script owns every later update. */
+  cart: { enabled: boolean; href: string; count: number };
   account: { enabled: boolean; href: string };
 }
 

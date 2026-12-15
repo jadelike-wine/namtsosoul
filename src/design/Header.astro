@@ -1,5 +1,4 @@
 ---
-import Localized from '../features/storefront/controls/Localized.astro';
 import type { StorefrontShellModel } from '../features/storefront/models';
 import StoreNav from '../features/storefront/controls/StoreNav.astro';
 import StoreSearch from '../features/storefront/controls/StoreSearch.astro';
@@ -12,6 +11,12 @@ import StoreAccountControl from '../features/storefront/controls/StoreAccountCon
  * It renders on EVERY page, including cart, checkout, payment, account, and
  * Admin login. A broken header is a broken checkout, so keep the core controls
  * below and change their placement and styling rather than their markup.
+ *
+ * Layout: logo left; the right-hand side is one navigation group holding the
+ * merchant links and, at its edge, the three store controls in the reference
+ * order (account → search → cart). Below xl the merchant links collapse into
+ * the native <details> disclosure, which sits just before the icon group so
+ * the three icons stay pinned to the right edge at every width.
  *
  * See CUSTOMIZING.md for the full contract.
  */
@@ -46,24 +51,31 @@ const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
 }
 
 <header class="sticky top-0 z-20 border-b border-line bg-paper/85 backdrop-blur">
-  <div class="mx-auto flex max-w-6xl items-center gap-6 px-6 py-5">
-    <a href="/" aria-label={model.storeName} class="font-serif text-2xl tracking-tight">
+  {/* `relative` is deliberately absent here: <header> is the containing block
+      for StoreSearch's absolutely positioned panel because it is sticky, and
+      giving it a height/positioning wrapper would make the panel hang off the
+      row instead of spanning the header. */}
+  <div class="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-5 sm:px-6 sm:py-4">
+    <a
+      href="/"
+      aria-label={model.storeName}
+      class="min-w-0 font-serif text-xl tracking-tight sm:text-2xl"
+    >
       {
         model.logo ? (
           /* Not lazy: the header logo is above the fold on every page. The
              store name stays the alt text, so the header still reads the
              same to a screen reader or when the image fails. */
-          <img src={model.logo.src} alt={model.logo.alt} class="h-8 max-w-48 object-contain sm:h-10" />
+          <img
+            src={model.logo.src}
+            alt={model.logo.alt}
+            class="h-8 w-auto max-w-full object-contain sm:h-10 sm:max-w-48"
+          />
         ) : (
-          <span>{model.storeName}</span>
+          <span class="block truncate">{model.storeName}</span>
         )
       }
     </a>
-    <StoreSearch
-      action={model.search.action}
-      query={model.search.query}
-      class="ml-auto hidden flex-1 justify-end sm:flex"
-    />
     {/* ml-auto pins the whole nav to the right edge of the header row, so it
         stays flush right no matter how few items a merchant has.
         min-w-0 is what lets long labels ellipsize instead of overflowing the
@@ -72,13 +84,22 @@ const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
         putting min-w-0 only on the links themselves is not enough. */}
     <nav
       aria-label={zh ? '主导航' : 'Primary'}
-      class="ml-auto flex min-w-0 items-center gap-4 text-xs uppercase tracking-widest text-muted sm:gap-6"
+      class="ml-auto flex min-w-0 items-center gap-1 text-xs uppercase tracking-widest text-muted sm:gap-4 xl:gap-6"
     >
-      <StoreNav links={model.headerLinks} />
-      {/* Search input is desktop-only; give mobile a link to the search page. */}
-      <a href={model.search.action} class="hover:text-brand sm:hidden"><Localized zh='搜索' en='Search' /></a>
-      {model.cart.enabled && <StoreCartControl href={model.cart.href} />}
-      {model.account.enabled && <StoreAccountControl href={model.account.href} />}
+      {/* `disclosureClass` drops the control's default `order-last`, so the
+          menu trigger sits before the icon group rather than after it. */}
+      <StoreNav
+        links={model.headerLinks}
+        class="hidden min-w-0 items-center gap-4 xl:flex xl:gap-6"
+        disclosureClass="relative xl:hidden"
+      />
+      <div class="flex shrink-0 items-center gap-0.5 sm:gap-1">
+        {model.account.enabled && <StoreAccountControl href={model.account.href} />}
+        <StoreSearch action={model.search.action} query={model.search.query} />
+        {model.cart.enabled && (
+          <StoreCartControl href={model.cart.href} count={model.cart.count} />
+        )}
+      </div>
     </nav>
   </div>
 </header>

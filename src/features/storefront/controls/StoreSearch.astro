@@ -2,42 +2,106 @@
 import { localeFromCookie } from '../../i18n/locale';
 const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 /**
- * The storefront search form. Owns the GET method, the `q` field name, the
- * search landmark role, and the accessible label — the parts that make search
- * work and stay reachable. Where it sits and how wide it is belong to the
- * header, so the root takes a `class`.
+ * The header search control: a magnifier that opens a search panel in place.
  *
- * The field's own appearance is a set decision too, hence `inputClass`. It was
- * hardcoded here, which meant any header drawing its own rule around search got
- * two stacked hairlines — the control's and its own. The default below is the
- * editorial underline the default set has always rendered, so sets that don't
- * pass anything are unaffected.
+ * Progressive enhancement is explicit here:
+ *  - no JavaScript: the trigger is a real link to the search page (`action`),
+ *    where the same GET form works;
+ *  - with JavaScript: the click is intercepted and a full-width panel opens
+ *    under the header with the same form, so searching never leaves the page.
+ *
+ * The panel is positioned against the document header (sticky, hence the
+ * containing block), NOT against this component: it has to span the header on
+ * a phone instead of hanging off the icon's edge and running off-screen. It is
+ * `hidden` by default, so it never affects layout or the no-JS baseline.
+ *
+ * The component owns the GET method, the `q` field, the search landmark role,
+ * and the accessible labels; where the trigger sits belongs to the header, so
+ * the wrapper takes a `class`. The input look is a set decision too, hence
+ * `inputClass` (the default matches the editorial field used across the store).
  */
 interface Props {
   action: string;
   query: string;
+  /** Placement classes for the wrapper (e.g. shrink-0). */
   class?: string;
+  /** Input classes, for a design that wants a different field treatment. */
   inputClass?: string;
 }
 
 const DEFAULT_INPUT_CLASS =
-  'w-40 border-0 border-b border-line bg-transparent px-1 py-1 text-sm transition-all focus:w-56 focus:border-brand focus:outline-none';
+  'min-w-0 w-full rounded-md border border-line bg-surface px-3 py-2 text-base text-ink transition-colors focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand';
 
-const {
-  action,
-  query,
-  class: className = '',
-  inputClass = DEFAULT_INPUT_CLASS,
-} = Astro.props;
+const { action, query, class: className = '', inputClass = DEFAULT_INPUT_CLASS } = Astro.props;
+// One header per document, so a fixed id is safe and lets aria-controls name the panel.
+const panelId = 'site-search-panel';
 ---
 
-<form method="GET" action={action} class={className} role="search">
-  <input
-    type="search"
-    name="q"
-    value={query}
-    placeholder={zh ? '搜索' : 'Search'}
-    aria-label={zh ? '搜索商品' : 'Search products'}
-    class={inputClass}
-  />
-</form>
+<div data-search-disclosure class={className || undefined}>
+  <a
+    href={action}
+    data-search-toggle
+    aria-controls={panelId}
+    class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+  >
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      class="h-5 w-5"
+    >
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4.5 4.5" />
+    </svg>
+    <span class="sr-only">{zh ? '搜索' : 'Search'}</span>
+  </a>
+
+  <div
+    id={panelId}
+    data-search-panel
+    hidden
+    class="absolute inset-x-0 top-full z-30 border-b border-line bg-paper shadow-[0_18px_30px_-24px_rgba(0,0,0,0.45)]"
+  >
+    <div class="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 normal-case tracking-normal sm:px-6">
+      <form
+        method="GET"
+        action={action}
+        role="search"
+        aria-label={zh ? '搜索商品' : 'Search products'}
+        class="flex min-w-0 flex-1 items-center gap-2"
+      >
+        <input
+          type="search"
+          name="q"
+          value={query}
+          placeholder={zh ? '搜索商品…' : 'Search products…'}
+          aria-label={zh ? '搜索商品' : 'Search products'}
+          autocomplete="off"
+          class={inputClass}
+          data-search-input
+        />
+        <button
+          type="submit"
+          class="inline-flex h-11 shrink-0 items-center justify-center rounded-md bg-brand px-4 text-sm font-medium text-on-brand transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+        >
+          {zh ? '搜索' : 'Search'}
+        </button>
+      </form>
+      {/* Same 44px box as the icon buttons — the primary way out on a phone. */}
+      <button
+        type="button"
+        data-search-close
+        aria-label={zh ? '关闭搜索' : 'Close search'}
+        class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-2xl leading-none text-faint transition-colors hover:bg-surface hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+      >
+        &times;
+      </button>
+    </div>
+  </div>
+</div>

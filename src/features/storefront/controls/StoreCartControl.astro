@@ -2,7 +2,7 @@
 import { localeFromCookie } from '../../i18n/locale';
 const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 /**
- * The header cart link and its live count badge.
+ * The header cart icon and its live count badge.
  *
  * Owns two hooks the document shell's enhancement script depends on:
  * `data-cart-open` (intercepted to open the drawer instead of navigating) and
@@ -10,22 +10,57 @@ const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
  * soft when they are missing, so losing them breaks the drawer silently —
  * which is why they live here and not in an editable file.
  *
+ * `count` is the initial server-side value read from the SAME `cart_n` mirror
+ * cookie the client script reads (written and cleared beside the httpOnly cart
+ * by `writeCart`/`clearCart`), so the badge is correct before — and without —
+ * JavaScript, and later updates still come from the one existing sync path
+ * (the cart partial's `data-cart-count` on every add/update/remove). Nothing
+ * here keeps a second copy of the count.
+ *
  * The drawer markup itself stays in the document shell, beside that script.
  */
 interface Props {
   href: string;
+  /** Initial item count from the shared `cart_n` cookie; 0 hides the badge. */
+  count?: number;
   class?: string;
 }
 
-const { href, class: className = 'inline-flex items-center hover:text-brand' } = Astro.props;
+const { href, count = 0, class: className = '' } = Astro.props;
+const initial = Math.max(0, Math.floor(Number(count) || 0));
+const badgeText = initial > 99 ? '99+' : initial > 0 ? String(initial) : '';
 ---
 
-<a href={href} data-cart-open class={className}>
-  {zh ? '购物车' : 'Cart'}
+<a
+  href={href}
+  data-cart-open
+  class:list={[
+    'relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper',
+    className,
+  ]}
+>
+  <svg
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.5"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+    class="h-5 w-5"
+  >
+    <path d="M5.5 8h13l1 12.5h-15L5.5 8Z" />
+    <path d="M9 8V6.25a3 3 0 0 1 6 0V8" />
+  </svg>
+  {/* Reads as "Cart" (or "Cart 3" with the badge) — keeps the icon-only link named. */}
+  <span class="sr-only">{zh ? '购物车' : 'Cart'}</span>
   <span
     data-cart-count-label
-    class="inline-block min-w-[4ch] tabular-nums"
+    class="pointer-events-none absolute right-0.5 top-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[0.6875rem] font-medium normal-case leading-none tracking-normal tabular-nums text-on-brand"
     aria-live="polite"
     aria-atomic="true"
-  />
+    hidden={initial === 0}>{badgeText}</span
+  >
 </a>

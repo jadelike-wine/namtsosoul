@@ -27,6 +27,10 @@ export interface ShellInput {
   /** Current search term, normalized, or '' when not on the search route. */
   searchQuery: string;
   cartEnabled: boolean;
+  /** Initial cart item count from the script-readable `cart_n` mirror cookie.
+   *  Optional so model builders written before the badge exist keep working;
+   *  absent means 0 (badge hidden). */
+  cartCount?: number;
   accountsEnabled: boolean;
 }
 
@@ -51,7 +55,11 @@ export function buildShellModel(input: ShellInput): StorefrontShellModel {
     headerLinks: input.headerItems.map(toLink),
     footerLinks: input.footerItems.map(toLink),
     search: { action: '/search', query: input.searchQuery },
-    cart: { enabled: input.cartEnabled, href: '/cart' },
+    cart: {
+      enabled: input.cartEnabled,
+      href: '/cart',
+      count: Math.max(0, Math.floor(Number(input.cartCount) || 0)),
+    },
     account: { enabled: input.accountsEnabled, href: '/account' },
   };
 }
