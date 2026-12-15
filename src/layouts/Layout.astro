@@ -245,6 +245,9 @@ const shell = buildShellModel({
           // The nav disclosure is pure CSS and knows nothing about the cart, so
           // without this both panels sit open at once on a narrow viewport.
           document.querySelector('[data-nav-disclosure]')?.removeAttribute('open');
+          // Let the other header panel (search) close through one shared event,
+          // so the three controls never stack open on a phone.
+          document.dispatchEvent(new CustomEvent('storefront:panel-open', { detail: 'cart' }));
           drawer.classList.remove('invisible', 'pointer-events-none');
           requestAnimationFrame(() =>
             requestAnimationFrame(() => {
@@ -281,6 +284,10 @@ const shell = buildShellModel({
         backdrop?.addEventListener('click', close);
         document.addEventListener('keydown', (e) => {
           if (e.key === 'Escape' && !drawer.classList.contains('invisible')) close();
+        });
+        // The search panel opened; close the drawer if it was still up.
+        document.addEventListener('storefront:panel-open', (e) => {
+          if (e.detail !== 'cart' && !drawer.classList.contains('invisible')) close();
         });
 
         // Intercept add/update/remove posts everywhere EXCEPT the full /cart page,

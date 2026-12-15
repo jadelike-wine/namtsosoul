@@ -536,9 +536,16 @@ try {
     );
     // Markdown renders inside the sanitized boundary.
     assert.ok(storefront.text.includes('<strong>answer</strong>'), 'the FAQ markdown answer did not render');
-    // Native disclosure, first item open, no scripted accordion.
+    // Native disclosure, first item open, no scripted accordion. Scope the
+    // "no aria-expanded" check to the FAQ itself: the shared header now carries
+    // an enhanced search disclosure (and its inline script mentions the
+    // attribute), which says nothing about how the FAQ toggles.
     assert.ok(/<details class="faq-item" open/.test(storefront.text), 'the first FAQ item is not open by default');
-    assert.ok(!storefront.text.includes('aria-expanded'), 'the FAQ relies on a scripted accordion state');
+    const faqStart = storefront.text.indexOf('class="product-faq"');
+    const faqEnd = faqStart === -1 ? -1 : storefront.text.indexOf('</section>', faqStart);
+    const faqHtml = faqStart === -1 || faqEnd === -1 ? '' : storefront.text.slice(faqStart, faqEnd);
+    assert.ok(faqHtml.length > 0, 'the FAQ section did not render');
+    assert.ok(!faqHtml.includes('aria-expanded'), 'the FAQ relies on a scripted accordion state');
     // Order: trust cards before the FAQ, both after the purchase area.
     assert.ok(
       storefront.text.indexOf('class="product-trust"') < storefront.text.indexOf('class="product-faq"'),

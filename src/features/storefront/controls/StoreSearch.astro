@@ -105,3 +105,69 @@ const panelId = 'site-search-panel';
     </div>
   </div>
 </div>
+
+<script>
+  // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
+  const roots = document.querySelectorAll('[data-search-disclosure]');
+  for (const root of roots) {
+    if (!(root instanceof HTMLElement)) continue;
+    const toggle = root.querySelector('[data-search-toggle]');
+    const panel = root.querySelector('[data-search-panel]');
+    const input = root.querySelector('[data-search-input]');
+    const closeButton = root.querySelector('[data-search-close]');
+    if (!(toggle instanceof HTMLAnchorElement) || !(panel instanceof HTMLElement)) continue;
+
+    // With scripts blocked this is a plain link to the search page, so the
+    // expanded state only exists once JS has upgraded it to a disclosure. That
+    // also keeps the server-rendered product pages free of `aria-expanded`,
+    // which the FAQ integration check uses as its "not a scripted accordion"
+    // marker.
+    toggle.setAttribute('aria-expanded', 'false');
+
+    const isOpen = () => !panel.hidden;
+    const open = () => {
+      if (isOpen()) return;
+      // Only one header panel at a time: the merchant navigation and the cart
+      // drawer listen for the same event and stand down.
+      document.querySelector('[data-nav-disclosure]')?.removeAttribute('open');
+      panel.hidden = false;
+      toggle.setAttribute('aria-expanded', 'true');
+      document.dispatchEvent(new CustomEvent('storefront:panel-open', { detail: 'search' }));
+      // Move focus into the field so typing can start immediately. rAF lets the
+      // panel become focusable after the `hidden` attribute is removed.
+      requestAnimationFrame(() => input?.focus());
+    };
+    const close = (returnFocus = false) => {
+      if (!isOpen()) return;
+      panel.hidden = true;
+      toggle.setAttribute('aria-expanded', 'false');
+      if (returnFocus) toggle.focus();
+    };
+
+    toggle.addEventListener('click', (event) => {
+      // With JS active the panel opens in place; without it this stays a link
+      // to the search page (the GET form there is the fallback).
+      event.preventDefault();
+      if (isOpen()) close(true);
+      else open();
+    });
+    closeButton?.addEventListener('click', () => close(true));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && isOpen()) {
+        event.preventDefault();
+        close(true);
+      }
+    });
+    // A click anywhere outside the control (a merchant link, the cart icon,
+    // the page) dismisses the panel; that click's own behavior still runs.
+    document.addEventListener('click', (event) => {
+      if (!isOpen()) return;
+      if (event.target instanceof Node && root.contains(event.target)) return;
+      close();
+    });
+    // Another header panel opened (e.g. the cart drawer); stand down.
+    document.addEventListener('storefront:panel-open', (event) => {
+      if (event.detail !== 'search') close();
+    });
+  }
+</script>
