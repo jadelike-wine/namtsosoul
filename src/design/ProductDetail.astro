@@ -220,10 +220,20 @@ const isBracelet = !model.digitalDelivery && (/bracelet|手链|手串/i.test(mod
      flex grow covers short content). All horizontal measure lives in
      .product-container below, so background and content width stay independent. */
   .product-detail { --gold: #d2a668; --amber: #e39431; --rule: #5a5042; background: #282828; color: #f6f0e6; flex: 1 0 auto; }
-  /* Measure: Kailash runs the product body near full width (a 1340px column at
-     1440 with ~50px margins), wider than the shell's editorial 72rem. This
-     stays scoped to the product page; every other route keeps the shell. */
-  .product-container { width: 100%; max-width: 84rem; margin-inline: auto; padding-inline: clamp(1.5rem, 3.5vw, 3.125rem); padding-block: clamp(1.25rem, 2.5vw, 2rem); }
+  /* Measure: match Kailash's product canvas. Its section is a full-bleed
+     `.row` with a 35px gutter, and the inner `.columns` adds 15px, so the
+     image layer actually starts 50px from the viewport edge at every desktop
+     width (a 1325px grid at 1440, 1805px at 1920) rather than sitting in a
+     centered max-width column. Reproduce that two-step gutter here and drop
+     the 84rem cap: the image layer lands on the same 50px offset and the
+     gallery gets the same share of the page. Below 1025px the fluid padding
+     stays as it was. Scoped to the product page; every other route keeps the
+     shell. */
+  .product-container { width: 100%; max-width: none; margin-inline: auto; padding-inline: clamp(1.5rem, 3.5vw, 3.125rem); padding-block: clamp(1.25rem, 2.5vw, 2rem); }
+  @media (min-width: 1025px) {
+    .product-container { padding-inline: 2.1875rem; }
+    .product-container > * { padding-inline: .9375rem; }
+  }
   .product-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; color: #c8b79f; font-size: clamp(.7rem, .9vw, .8rem); letter-spacing: .12em; text-transform: uppercase; line-height: 1.6; }
   .product-breadcrumb a:hover { color: #fff; }
   .product-breadcrumb [aria-current] { color: #f6f0e6; font-weight: 600; }
