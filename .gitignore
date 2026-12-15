@@ -29,6 +29,7 @@ wrangler.jsonc.bak
 .claude/settings.local.json
 
 # Tooling artifacts
+.zcode/
 .playwright-mcp/
 coverage/
 .overmind.sock
