@@ -276,6 +276,42 @@ const tools = [
       </div>
     </div>
 
+    {/* Chinese content is edited as its own simple fields: the split/Markdown
+        preview above is wired to the English editor (one [data-editor]), and
+        the storefront falls back to the English text when either field is
+        blank. */}
+    <fieldset class="mt-6 rounded-md border border-line p-4">
+      <legend class="px-1 text-xs uppercase tracking-widest text-gray-400">
+        {adminChinese ? '简体中文内容' : 'Simplified Chinese content'}
+      </legend>
+      <label class="block text-xs uppercase tracking-widest text-gray-400">
+        {adminChinese ? '中文标题' : 'Chinese title'}
+        <input
+          type="text"
+          name="title_zh"
+          value={page.title_zh ?? ''}
+          maxlength="120"
+          class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
+        />
+      </label>
+      <label class="mt-4 block text-xs uppercase tracking-widest text-gray-400">
+        {adminChinese ? '中文正文（Markdown）' : 'Chinese body (Markdown)'}
+        <textarea
+          name="body_markdown_zh"
+          rows="14"
+          spellcheck="true"
+          placeholder={adminChinese ? '留空则回退到英文正文。' : 'Leave blank to fall back to the English body.'}
+          class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 font-mono text-sm normal-case tracking-normal leading-relaxed text-gray-900 focus:border-brand focus:outline-none"
+          >{page.body_markdown_zh ?? ''}</textarea
+        >
+      </label>
+      <p class="mt-2 text-xs text-gray-400">
+        {adminChinese
+          ? '访客切换到简体中文时显示这些内容；留空则显示英文内容。'
+          : 'Shown when a visitor switches to 简体中文; leave blank to show the English content.'}
+      </p>
+    </fieldset>
+
     {/* Options are generated from features/pages/layouts.ts — adding a preset
         there adds it here with no change to this file. */}
     <label class="mt-6 block max-w-sm text-xs uppercase tracking-widest text-gray-400">

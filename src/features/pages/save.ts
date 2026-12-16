@@ -33,14 +33,23 @@ export async function savePageBody(
   existing: Page,
   fields: {
     title: string;
+    title_zh: string | null;
     slug: string;
     body_markdown: string;
+    body_markdown_zh: string | null;
     published: number;
     layout: string;
   },
   options: { baseUrl?: string } = {},
 ): Promise<SaveResult> {
-  const referenced = extractMediaKeys(fields.body_markdown, { baseUrl: options.baseUrl });
+  // A Chinese body is rendered too, so its images must be associated as well;
+  // otherwise deleting the English body would drop media still used in zh.
+  const referenced = [
+    ...new Set([
+      ...extractMediaKeys(fields.body_markdown, { baseUrl: options.baseUrl }),
+      ...extractMediaKeys(fields.body_markdown_zh ?? '', { baseUrl: options.baseUrl }),
+    ]),
+  ];
   const resolved = await findMediaByKeys(db, referenced);
   const resolvedKeys = new Set(resolved.map((m) => m.image_key));
   const unresolved = referenced.filter((key) => !resolvedKeys.has(key));
@@ -61,20 +70,24 @@ export async function savePageBody(
       .prepare(
         `UPDATE pages
             SET title = ?2,
-                slug = ?3,
-                body_markdown = ?4,
-                layout = ?5,
+                title_zh = ?3,
+                slug = ?4,
+                body_markdown = ?5,
+                body_markdown_zh = ?6,
+                layout = ?7,
                 published = CASE
-                  WHEN (SELECT COUNT(*) FROM page_media WHERE page_id = ?1) = ?6
-                  THEN ?7 ELSE ?8 END,
+                  WHEN (SELECT COUNT(*) FROM page_media WHERE page_id = ?1) = ?8
+                  THEN ?9 ELSE ?10 END,
                 updated_at = datetime('now')
           WHERE id = ?1`,
       )
       .bind(
         existing.id,
         fields.title,
+        fields.title_zh ?? null,
         fields.slug,
         fields.body_markdown,
+        fields.body_markdown_zh ?? null,
         fields.layout,
         resolved.length,
         okValue,

@@ -5,9 +5,13 @@ const MAX_BODY = 100_000;
 
 export interface PageFields {
   title: string;
+  /** Simplified Chinese title, or null when no translation was entered. */
+  title_zh: string | null;
   /** Raw slug as typed; '' means "derive it from the title". */
   slug: string;
   body_markdown: string;
+  /** Simplified Chinese Markdown, or null when no translation was entered. */
+  body_markdown_zh: string | null;
   published: number;
   /** Always a known preset — unknown submissions fall back to the default. */
   layout: PageLayout;
@@ -24,16 +28,29 @@ export function parsePageForm(form: FormData): { data: PageFields } | { error: s
     return { error: `Title must be ${MAX_TITLE} characters or fewer.` };
   }
 
+  const titleZh = String(form.get('title_zh') ?? '').trim();
+  if (titleZh.length > MAX_TITLE) {
+    return { error: `Chinese title must be ${MAX_TITLE} characters or fewer.` };
+  }
+
   const body = String(form.get('body_markdown') ?? '');
   if (body.length > MAX_BODY) {
     return { error: `Page content must be ${MAX_BODY.toLocaleString()} characters or fewer.` };
+  }
+  const bodyZh = String(form.get('body_markdown_zh') ?? '');
+  if (bodyZh.length > MAX_BODY) {
+    return {
+      error: `Chinese page content must be ${MAX_BODY.toLocaleString()} characters or fewer.`,
+    };
   }
 
   return {
     data: {
       title,
+      title_zh: titleZh || null,
       slug: String(form.get('slug') ?? '').trim(),
       body_markdown: body,
+      body_markdown_zh: bodyZh.trim() ? bodyZh : null,
       // Checkbox: present = on. Any other truthy encoding ('1', 'true') also works.
       published: form.get('published') ? 1 : 0,
       layout: normalizePageLayout(form.get('layout')),

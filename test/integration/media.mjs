@@ -112,8 +112,10 @@ try {
        id INTEGER PRIMARY KEY AUTOINCREMENT,
        public_id TEXT UNIQUE,
        title TEXT NOT NULL,
+       title_zh TEXT,
        slug TEXT NOT NULL UNIQUE,
        body_markdown TEXT NOT NULL DEFAULT '',
+       body_markdown_zh TEXT,
        published INTEGER NOT NULL DEFAULT 0,
        layout TEXT NOT NULL DEFAULT 'standard',
        created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -361,6 +363,26 @@ try {
     assert.equal(result.publishRefused, false);
     const claims = await db.prepare('SELECT COUNT(*) c FROM page_media WHERE page_id = 21').first();
     assert.equal(claims.c, 1, 'association was not recorded');
+  });
+
+  await check('images in the Chinese body are associated too', async () => {
+    const m = await newMedia('media/zh-only.png');
+    const page = await seedPage(24, 'zh-only');
+    const fields = {
+      ...fieldsFor(page, 'English body without images', 0),
+      title_zh: '中文页面',
+      body_markdown_zh: `![x](/images/${m.image_key})`,
+    };
+    await savePageBody(db, page, fields);
+    const claims = await db
+      .prepare('SELECT media_id FROM page_media WHERE page_id = 24')
+      .all();
+    assert.deepEqual(claims.results.map((r) => r.media_id), [m.id]);
+    const stored = await db
+      .prepare('SELECT title_zh, body_markdown_zh FROM pages WHERE id = 24')
+      .first();
+    assert.equal(stored.title_zh, '中文页面');
+    assert.equal(stored.body_markdown_zh, `![x](/images/${m.image_key})`);
   });
 
   await check('page save refuses to publish when a claim loses to a delete', async () => {

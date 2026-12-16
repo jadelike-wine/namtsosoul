@@ -48,6 +48,8 @@ it('localizes fixed product and category validation errors', async () => {
   expect(formError('en', 'Name is required.')).toBe('Name is required.');
   expect(formError('zh-CN', 'Weight has too many decimal places for kg.')).toBe('重量的小数位数超过 kg 的允许精度。');
   expect(formError('zh-CN', 'Title must be 120 characters or fewer.')).toBe('标题不能超过 120 个字符。');
+  expect(formError('zh-CN', 'Chinese title must be 120 characters or fewer.')).toBe('中文标题不能超过 120 个字符。');
+  expect(formError('zh-CN', 'Chinese page content must be 100,000 characters or fewer.')).toBe('中文页面内容不能超过 100,000 个字符。');
 });
 
 it('localizes known order states while preserving unfamiliar states', async () => {

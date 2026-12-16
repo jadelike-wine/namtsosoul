@@ -4,8 +4,12 @@ import { withPublicId } from '../ids/publicId.ts';
 export interface Page {
   id: number;
   title: string;
+  /** Simplified Chinese title, or null when the English title is used. */
+  title_zh: string | null;
   slug: string;
   body_markdown: string;
+  /** Simplified Chinese Markdown, or null when the English body is used. */
+  body_markdown_zh: string | null;
   published: number;
   /** Layout preset key; see features/pages/layouts.ts. */
   layout: string;

@@ -149,8 +149,12 @@ export function formError(locale: Locale, message: string): string {
   if (precision) return `重量的小数位数超过 ${precision[1]} 的允许精度。`;
   const title = /^Title must be (\d+) characters or fewer\.$/.exec(message);
   if (title) return `标题不能超过 ${title[1]} 个字符。`;
+  const titleZh = /^Chinese title must be (\d+) characters or fewer\.$/.exec(message);
+  if (titleZh) return `中文标题不能超过 ${titleZh[1]} 个字符。`;
   const body = /^Page content must be ([\d,]+) characters or fewer\.$/.exec(message);
   if (body) return `页面内容不能超过 ${body[1]} 个字符。`;
+  const bodyZh = /^Chinese page content must be ([\d,]+) characters or fewer\.$/.exec(message);
+  if (bodyZh) return `中文页面内容不能超过 ${bodyZh[1]} 个字符。`;
   const storyField = /^(Eyebrow|Body|Image alt text|Link text|Link) must be (\d+) characters or fewer\.$/.exec(message);
   if (storyField) {
     const labels: Record<string, string> = {

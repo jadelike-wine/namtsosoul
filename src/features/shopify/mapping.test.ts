@@ -36,8 +36,10 @@ function makePage(over: Partial<Page> = {}): Page {
   return {
     id: 1,
     title: 'About us',
+    title_zh: null,
     slug: 'about',
     body_markdown: 'We sell shirts.',
+    body_markdown_zh: null,
     published: 1,
     layout: 'standard',
     public_id: 'pg_1',

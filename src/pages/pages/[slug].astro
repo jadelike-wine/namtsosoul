@@ -1,16 +1,17 @@
 ---
-import { localeFromCookie as notFoundLocaleFromCookie } from '../../features/i18n/locale';
-const notFoundChinese = notFoundLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+import { localeFromCookie } from '../../features/i18n/locale';
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import ContentPage from '../../design/ContentPage.astro';
 import { getConfig } from '../../config';
 import { getPublishedPageBySlug } from '../../features/pages/db';
+import { localizedPage } from '../../features/pages/localize';
 import { pageImageDimensions } from '../../features/media/db';
 import { renderMarkdown, markdownExcerpt } from '../../features/pages/markdown';
 import { normalizePageLayout, pageLayoutStyle } from '../../features/pages/layouts';
 
 const { slug } = Astro.params;
+const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
 const page = slug ? await getPublishedPageBySlug(env.DB, slug) : null;
 
 // Drafts are indistinguishable from missing pages here — the query filters on
@@ -19,7 +20,7 @@ if (!page) {
   // Middleware only stores 200s in the shared cache, so no-store is about caches
   // we do NOT control: 404 is heuristically cacheable, and a browser or proxy
   // holding one would keep serving it after the page goes live.
-  return new Response(notFoundChinese ? '未找到' : 'Not found', {
+  return new Response(locale === 'zh-CN' ? '未找到' : 'Not found', {
     status: 404,
     headers: { 'cache-control': 'no-store' },
   });
@@ -28,16 +29,17 @@ if (!page) {
 // One indexed read, on an edge-cached route, so body images can carry their
 // intrinsic size and stop shifting the layout when they load.
 const dimensions = await pageImageDimensions(env.DB, page.id);
-const html = renderMarkdown(page.body_markdown, {
+const content = localizedPage(page, locale);
+const html = renderMarkdown(content.bodyMarkdown, {
   baseUrl: getConfig().images.baseUrl,
   dimensions,
 });
-const description = markdownExcerpt(page.body_markdown);
+const description = markdownExcerpt(content.bodyMarkdown);
 const layout = normalizePageLayout(page.layout);
 ---
 
-<Layout title={page.title} description={description}>
+<Layout title={content.title} description={description}>
   <ContentPage
-    model={{ title: page.title, html, layout, layoutStyle: pageLayoutStyle(layout) }}
+    model={{ title: content.title, html, layout, layoutStyle: pageLayoutStyle(layout) }}
   />
 </Layout>

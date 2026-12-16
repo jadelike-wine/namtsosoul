@@ -194,7 +194,7 @@ done
 # Merchant-authored pages: published ones are public and discoverable, drafts are
 # neither. Seeded directly because the integration harness has no admin session.
 npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "INSERT INTO pages (title, slug, body_markdown, published) VALUES ('Shipping Info', 'shipping', '## Shipping\n\nWe ship worldwide.', 1), ('Secret Draft', 'secret-draft', 'Not ready.', 0);" >/dev/null
+  --command "INSERT INTO pages (title, title_zh, slug, body_markdown, body_markdown_zh, published) VALUES ('Shipping Info', '配送说明', 'shipping', '## Shipping\n\nWe ship worldwide.', '## 配送\n\n我们配送至全球。', 1), ('Secret Draft', NULL, 'secret-draft', 'Not ready.', NULL, 0);" >/dev/null
 
 # Navigation is explicit now: publishing a page no longer puts it in the footer
 # by itself. The migration's seed only backfills pages that existed when it ran,
@@ -212,6 +212,12 @@ fi
 page_body="$(curl --max-time 30 --fail --silent --show-error "http://127.0.0.1:$test_port/pages/shipping")"
 if [[ "$page_body" != *"We ship worldwide."* ]]; then
   echo "D1 integration failed: published page did not render its Markdown" >&2
+  exit 1
+fi
+
+page_body_zh="$(curl --max-time 30 --fail --silent --show-error -H 'Cookie: locale=zh-CN' "http://127.0.0.1:$test_port/pages/shipping")"
+if [[ "$page_body_zh" != *"配送说明"* || "$page_body_zh" != *"我们配送至全球。"* || "$page_body_zh" == *"We ship worldwide."* ]]; then
+  echo "D1 integration failed: Chinese page did not render its zh translation" >&2
   exit 1
 fi
 

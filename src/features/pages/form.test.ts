@@ -14,8 +14,10 @@ describe('parsePageForm', () => {
     expect(parsed).toEqual({
       data: {
         title: 'About us',
+        title_zh: null,
         slug: '',
         body_markdown: '',
+        body_markdown_zh: null,
         published: 0,
         layout: 'standard',
       },
@@ -66,6 +68,30 @@ describe('parsePageForm', () => {
   it('preserves body whitespace, which is meaningful in Markdown', () => {
     const parsed = parsePageForm(form({ title: 'A', body_markdown: '  indented\n\n- list' }));
     expect(parsed).toHaveProperty('data.body_markdown', '  indented\n\n- list');
+  });
+
+  it('parses the optional Chinese translation fields', () => {
+    const zh = parsePageForm(
+      form({ title: 'Returns', title_zh: ' 退换与保修 ', body_markdown_zh: '## 政策\n\n内容' }),
+    );
+    expect(zh).toHaveProperty('data.title_zh', '退换与保修');
+    expect(zh).toHaveProperty('data.body_markdown_zh', '## 政策\n\n内容');
+  });
+
+  it('treats blank Chinese fields as absent so the storefront falls back to English', () => {
+    const blank = parsePageForm(form({ title: 'Returns', title_zh: '   ', body_markdown_zh: ' \n ' }));
+    expect(blank).toHaveProperty('data.title_zh', null);
+    expect(blank).toHaveProperty('data.body_markdown_zh', null);
+  });
+
+  it('rejects an over-long Chinese title or body', () => {
+    expect(parsePageForm(form({ title: 'A', title_zh: 'x'.repeat(121) }))).toHaveProperty(
+      'error',
+      'Chinese title must be 120 characters or fewer.',
+    );
+    expect(
+      parsePageForm(form({ title: 'A', body_markdown_zh: 'x'.repeat(100_001) })),
+    ).toHaveProperty('error');
   });
 });
 
