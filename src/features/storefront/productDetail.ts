@@ -90,6 +90,27 @@ function heroImage(
   };
 }
 
+/**
+ * Original-resolution rendition for the zoom viewer.
+ *
+ * The inline hero is sized for its tile and, under on-demand delivery, capped
+ * by the shared width ladder (max 1024w). A full-screen viewer needs the
+ * stored object, not that thumbnail ladder — and the browser only requests
+ * this URL after the shopper opens the viewer, so the page's initial payload
+ * is unchanged.
+ */
+function fullImage(
+  imageKey: string,
+  alt: string,
+  options: ProductDetailOptions,
+): StorefrontImage {
+  return {
+    src: productImageUrl(imageKey, options.imageBaseUrl),
+    alt,
+    priority: false,
+  };
+}
+
 export async function loadProductDetail(
   db: D1Database,
   options: ProductDetailOptions,
@@ -155,6 +176,7 @@ export async function loadProductDetail(
       // page's LCP candidate. Saying so on the model keeps the rendered
       // attributes and the fade decision from drifting apart.
       hero: { ...hero, alt: image.alt || product.name, priority: index === 0 },
+      full: fullImage(image.image_key, image.alt || product.name, options),
       thumbnail: { ...thumbnail, alt: '', priority: false },
     };
   });
@@ -248,6 +270,9 @@ export async function loadProductDetail(
       })),
       images,
       heroImage: heroImage(product, options),
+      ...(product.image_key
+        ? { heroFullImage: fullImage(product.image_key, product.name, options) }
+        : {}),
       related: related.map((candidate) =>
         buildProductCard(candidate, {
           baseUrl: options.imageBaseUrl,

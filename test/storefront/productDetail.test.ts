@@ -20,6 +20,7 @@ const image = (src: string, alt = 'Sample'): StorefrontImage => ({
 const galleryImage = (anchor: string): StorefrontGalleryImage => ({
   anchor,
   hero: { ...image(`/images/${anchor}.jpg`), priority: false },
+  full: { ...image(`/images/${anchor}-full.jpg`), priority: false },
   thumbnail: { ...image(`/images/${anchor}-thumb.jpg`, ''), priority: false },
 });
 
@@ -368,9 +369,14 @@ describe('the product gallery', () => {
       soldOut: false,
     });
 
-    expect(html.match(/loading="eager"/g)?.length).toBe(1);
-    expect(html).toContain('fetchpriority="high"');
-    expect(html.match(/loading="lazy"/g)?.length).toBe(2);
+    const frames = html.match(/<img[^>]*id="pi-[^"]*"[^>]*>/g) ?? [];
+    expect(frames).toHaveLength(3);
+    expect(frames[0]).toContain('loading="eager"');
+    expect(frames[0]).toContain('fetchpriority="high"');
+    expect(frames[1]).toContain('loading="lazy"');
+    expect(frames[2]).toContain('loading="lazy"');
+    // The lightbox slides are lazy too, and are NOT the LCP frame.
+    expect(html.match(/data-gallery-lightbox-slide/g)).toHaveLength(3);
   });
 
   it('never fades the LCP frame', async () => {
@@ -502,6 +508,182 @@ describe('the product gallery', () => {
     expect(html.match(/opacity-60/g)).toHaveLength(2);
     // The badge is product-level: rendered once, not duplicated per frame.
     expect(html.match(/已售罄/g)).toHaveLength(1);
+  });
+});
+
+describe('the product image lightbox', () => {
+  const zoomTriggers = (html: string) =>
+    html.match(/<button[^>]*data-gallery-zoom[^>]*>/g) ?? [];
+  const dialogSlides = (html: string) =>
+    html.match(/<img[^>]*data-gallery-lightbox-slide[^>]*>/g) ?? [];
+
+  it('offers a hidden zoom trigger for every real photo, named by position', async () => {
+    const html = await render(ProductGallery, {
+      images: galleryFrames('pimg_one', 'pimg_two', 'pimg_three'),
+      hero: { ...image('/images/tee.jpg'), priority: true },
+      soldOut: false,
+      carousel: true,
+    });
+    const triggers = zoomTriggers(html);
+
+    expect(triggers).toHaveLength(3);
+    // Server markup keeps the trigger hidden; only script reveals it, so a
+    // no-JS page has no dead control.
+    for (const trigger of triggers) expect(trigger).toMatch(/\shidden(?:\s|>|=)/);
+    expect(triggers[0]).toContain('data-gallery-index="0"');
+    expect(triggers[0]).toContain('aria-haspopup="dialog"');
+    expect(triggers[0]).toContain('aria-label="Enlarge image 1 / 3"');
+    expect(triggers[2]).toContain('aria-label="Enlarge image 3 / 3"');
+  });
+
+  it('renders one closed dialog with one slide per photo and only the first visible', async () => {
+    const html = await render(ProductGallery, {
+      images: galleryFrames('pimg_one', 'pimg_two', 'pimg_three'),
+      hero: { ...image('/images/tee.jpg'), priority: true },
+      soldOut: false,
+      carousel: true,
+    });
+    const dialog = html.match(/<dialog[^>]*data-gallery-lightbox[^>]*>/g) ?? [];
+    const slides = dialogSlides(html);
+
+    expect(dialog).toHaveLength(1);
+    expect(dialog[0]).not.toMatch(/\sopen(?:\s|>|=)/);
+    expect(dialog[0]).toContain('aria-modal="true"');
+    expect(dialog[0]).toContain('aria-label="Product images"');
+    expect(html).toContain('data-gallery-root');
+    expect(slides).toHaveLength(3);
+    // Viewer slides use the full rendition, while inline frames keep the
+    // responsive hero.
+    expect(slides[0]).toContain('src="/images/pimg_one-full.jpg"');
+    expect(slides[1]).toContain('src="/images/pimg_two-full.jpg"');
+    expect(slides[2]).toContain('src="/images/pimg_three-full.jpg"');
+    expect(slides[0]).toContain('alt="Sample"');
+    expect(slides[0]).toContain('loading="lazy"');
+    expect(slides[0]).not.toContain('fetchpriority');
+    expect(html).toContain('src="/images/pimg_one.jpg"');
+    expect(slides[0]).not.toMatch(/\shidden(?:\s|>|=)/);
+    expect(slides[1]).toMatch(/\shidden(?:\s|>|=)/);
+    expect(slides[2]).toMatch(/\shidden(?:\s|>|=)/);
+
+    // Position counter and previous/next controls for a multi-photo gallery.
+    expect(html).toContain('data-gallery-lightbox-count');
+    expect(html).toMatch(/data-gallery-lightbox-count[^>]*aria-hidden="true"/);
+    expect(html).toContain('1 / 3');
+    // The live region announces a localized sentence, not the bare fraction.
+    expect(html).toContain('data-gallery-lightbox-announcer');
+    expect(html).toContain('aria-live="polite"');
+    expect(html).toContain('Image 1 of 3');
+    expect(html).toContain('data-gallery-lightbox-close');
+    expect(html).toContain('data-gallery-lightbox-prev');
+    expect(html).toContain('data-gallery-lightbox-next');
+    expect(html).toContain('aria-label="Close"');
+    expect(html).toContain('aria-label="Previous image"');
+    expect(html).toContain('aria-label="Next image"');
+  });
+
+  it('a single photo gets a one-slide viewer with no position chrome', async () => {
+    const html = await render(ProductGallery, {
+      images: [galleryImage('pimg_only')],
+      hero: { ...image('/images/tee.jpg'), priority: true },
+      soldOut: false,
+    });
+    const triggers = zoomTriggers(html);
+    const slides = dialogSlides(html);
+
+    expect(triggers).toHaveLength(1);
+    expect(triggers[0]).toContain('aria-label="Enlarge image"');
+    expect(html).toContain('data-gallery-root');
+    expect(slides).toHaveLength(1);
+    // The single viewer follows the resolved hero the page paints, not a
+    // separately-derived image.
+    expect(slides[0]).toContain('src="/images/tee.jpg"');
+    expect(slides[0]).not.toMatch(/\shidden(?:\s|>|=)/);
+    expect(html).toContain('data-gallery-lightbox-close');
+    expect(html).not.toContain('data-gallery-lightbox-count');
+    expect(html).not.toContain('data-gallery-lightbox-prev');
+    expect(html).not.toContain('data-gallery-lightbox-next');
+  });
+
+  it('prefers the single-photo full rendition when the loader supplies one', async () => {
+    const html = await render(ProductGallery, {
+      images: [galleryImage('pimg_only')],
+      hero: { ...image('/images/tee.jpg'), priority: true },
+      heroFull: image('/images/tee-full.jpg', 'Sample'),
+      soldOut: false,
+    });
+    const slides = dialogSlides(html);
+
+    expect(slides).toHaveLength(1);
+    expect(slides[0]).toContain('src="/images/tee-full.jpg"');
+    expect(slides[0]).not.toContain('srcset');
+  });
+
+  it('offers zoom when a legacy hero photo exists with no gallery rows', async () => {
+    // products.image_key can carry a real photo while product_images is empty.
+    // The single branch paints that hero, so the zoom offer follows it.
+    const html = await render(ProductGallery, {
+      images: [],
+      hero: { ...image('/images/legacy.jpg'), priority: true },
+      soldOut: false,
+    });
+    const triggers = zoomTriggers(html);
+    const slides = dialogSlides(html);
+
+    expect(triggers).toHaveLength(1);
+    expect(triggers[0]).toContain('aria-label="Enlarge image"');
+    expect(html).toContain('data-gallery-root');
+    expect(slides).toHaveLength(1);
+    expect(slides[0]).toContain('src="/images/legacy.jpg"');
+  });
+
+  it('never puts a zoom control on a painted placeholder when the hero key is missing', async () => {
+    // A gallery row can exist while the stale primary leaves hero as the
+    // placeholder; the single branch paints the placeholder, so no zoom.
+    const html = await render(ProductGallery, {
+      images: [galleryImage('pimg_one')],
+      hero: { ...image('/placeholder.png'), priority: true },
+      soldOut: false,
+    });
+
+    expect(zoomTriggers(html)).toHaveLength(0);
+    expect(html).not.toContain('data-gallery-lightbox');
+    expect(html).not.toContain('data-gallery-root');
+  });
+
+  it('does not offer zoom for a product with no photos (placeholder only)', async () => {
+    const html = await render(ProductGallery, {
+      images: [],
+      hero: { ...image('/placeholder.png'), priority: true },
+      soldOut: false,
+    });
+
+    expect(zoomTriggers(html)).toHaveLength(0);
+    expect(html).not.toContain('data-gallery-lightbox');
+    expect(html).not.toContain('data-gallery-root');
+    expect(html).toContain('/placeholder.png');
+  });
+
+  it('uses the design-provided labels for triggers and viewer controls', async () => {
+    const html = await render(ProductGallery, {
+      images: galleryFrames('pimg_one', 'pimg_two'),
+      hero: { ...image('/images/tee.jpg'), priority: true },
+      soldOut: false,
+      carousel: true,
+      galleryLabel: '商品图片',
+      zoomLabel: '放大图片',
+      closeLabel: '关闭',
+      previousLabel: '上一张',
+      nextLabel: '下一张',
+      positionLabel: '第 {current} / {total} 张',
+    });
+
+    expect(html).toContain('aria-label="放大图片 1 / 2"');
+    expect(html).toContain('aria-label="放大图片 2 / 2"');
+    expect(html).toContain('aria-label="关闭"');
+    expect(html).toContain('aria-label="上一张"');
+    expect(html).toContain('aria-label="下一张"');
+    expect(html).toContain('aria-label="商品图片"');
+    expect(html).toContain('第 1 / 2 张');
   });
 });
 

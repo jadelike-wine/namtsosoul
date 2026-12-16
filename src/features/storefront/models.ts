@@ -161,6 +161,9 @@ export interface HomeModel {
 export interface StorefrontGalleryImage {
   anchor: string;
   hero: StorefrontImage;
+  /** Full-resolution rendition for the zoom viewer, never cropped or
+   *  downscaled. The inline hero stays on the responsive delivery ladder. */
+  full: StorefrontImage;
   thumbnail: StorefrontImage;
 }
 
@@ -332,6 +335,9 @@ export interface ProductDetailModel {
   images: StorefrontGalleryImage[];
   /** Hero for the single-image case, already resolved. */
   heroImage: StorefrontImage;
+  /** Full-resolution companion to `heroImage` for the zoom viewer. Absent when
+   *  the product has no stored photo; the viewer then stays closed. */
+  heroFullImage?: StorefrontImage;
   related: ProductCardModel[];
   /** Where "back to shop" goes — the catalog, wherever the merchant put it. */
   backHref: string;

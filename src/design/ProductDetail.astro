@@ -36,11 +36,17 @@ const isBracelet = !model.digitalDelivery && (/bracelet|手链|手串/i.test(mod
         <ProductGallery
           images={model.images}
           hero={model.heroImage}
+          heroFull={model.heroFullImage}
           soldOut={model.soldOut}
           soldOutLabel={zh ? '已售罄' : 'Sold out'}
           carousel
           galleryLabel={zh ? '商品图片' : 'Product images'}
           goToLabel={zh ? '查看图片' : 'Show image'}
+          zoomLabel={zh ? '放大图片' : 'Enlarge image'}
+          closeLabel={zh ? '关闭' : 'Close'}
+          previousLabel={zh ? '上一张' : 'Previous image'}
+          nextLabel={zh ? '下一张' : 'Next image'}
+          positionLabel={zh ? '第 {current} / {total} 张' : 'Image {current} of {total}'}
         />
       </div>
 

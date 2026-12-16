@@ -1,0 +1,331 @@
+---
+import type { StorefrontImage } from '../models';
+
+/**
+ * Full-screen product-photo viewer.
+ *
+ * Progressive enhancement: the dialog exists in the markup, but the gallery's
+ * zoom buttons stay hidden until the client script confirms `showModal()` is
+ * available — so the no-JS page has no dead control and no hidden overlay.
+ *
+ * Every photo is server-rendered as one hidden slide and switching flips the
+ * `hidden` attribute. The viewer never builds URLs or fetches data, which keeps
+ * image delivery decisions (original vs. transformed, width ladder) in the
+ * loader where the store's settings are known.
+ */
+interface Props {
+  images: StorefrontImage[];
+  /** Accessible name for the dialog, e.g. "Product images". */
+  label: string;
+  closeLabel?: string;
+  previousLabel?: string;
+  nextLabel?: string;
+  /** Live-region position template; `{current}` and `{total}` are replaced. */
+  positionLabel?: string;
+}
+
+const {
+  images,
+  label,
+  closeLabel = 'Close',
+  previousLabel = 'Previous image',
+  nextLabel = 'Next image',
+  positionLabel = 'Image {current} of {total}',
+} = Astro.props;
+const multiple = images.length > 1;
+const lightboxSizes = '(min-width: 1200px) 1024px, (min-width: 768px) 80vw, 92vw';
+const initialPosition = positionLabel
+  .replace('{current}', '1')
+  .replace('{total}', String(images.length));
+---
+
+<dialog
+  class="gallery-lightbox"
+  data-gallery-lightbox
+  data-gallery-position-template={positionLabel}
+  aria-label={label}
+  aria-modal="true"
+>
+  <div class="gallery-lightbox-stage" data-gallery-lightbox-stage>
+    {images.map((image, index) => (
+      <img
+        class="gallery-lightbox-image"
+        data-gallery-lightbox-slide
+        src={image.src}
+        srcset={image.srcset}
+        sizes={image.srcset ? lightboxSizes : undefined}
+        alt={image.alt}
+        loading="lazy"
+        decoding="async"
+        hidden={index !== 0}
+      />
+    ))}
+  </div>
+
+  {multiple && (
+    <>
+      <div class="gallery-lightbox-count" data-gallery-lightbox-count aria-hidden="true">
+        1 / {images.length}
+      </div>
+      <span class="sr-only" data-gallery-lightbox-announcer aria-live="polite" aria-atomic="true">
+        {initialPosition}
+      </span>
+    </>
+  )}
+
+  <button
+    type="button"
+    class="gallery-lightbox-control gallery-lightbox-close"
+    data-gallery-lightbox-close
+    aria-label={closeLabel}
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
+  </button>
+
+  {multiple && (
+    <>
+      <button
+        type="button"
+        class="gallery-lightbox-control gallery-lightbox-prev"
+        data-gallery-lightbox-prev
+        aria-label={previousLabel}
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 5-7 7 7 7" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="gallery-lightbox-control gallery-lightbox-next"
+        data-gallery-lightbox-next
+        aria-label={nextLabel}
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m9 5 7 7-7 7" />
+        </svg>
+      </button>
+    </>
+  )}
+</dialog>
+
+<style>
+  /* Same dark canvas family as the product page, but opaque enough that the
+     page behind cannot compete with the photo. The dialog sits in the top
+     layer, so an ancestor's overflow clipping cannot cut it off.
+     Palette is design-owned: a retinting theme can override the custom
+     properties from `.product-gallery` and these fallbacks keep the default. */
+  .gallery-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--gallery-lightbox-bg, rgba(31, 30, 28, 0.98));
+    color: var(--gallery-lightbox-fg, #f6f0e6);
+    overflow: hidden;
+    color-scheme: dark;
+  }
+  .gallery-lightbox[open] { display: flex; }
+  .gallery-lightbox::backdrop {
+    background: rgba(0, 0, 0, 0.72);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+  }
+
+  /* Empty stage area is the click-to-dismiss target; the image itself stops
+     the click from bubbling as the stage target. */
+  .gallery-lightbox-stage {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 0;
+    padding: clamp(4.5rem, 8vh, 5.5rem) clamp(3.5rem, 8vw, 6.5rem);
+    box-sizing: border-box;
+  }
+  .gallery-lightbox-image {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: min(1100px, calc(100vw - 2 * clamp(3.5rem, 8vw, 6.5rem)));
+    max-height: calc(100vh - 2 * clamp(4.5rem, 8vh, 5.5rem));
+    max-height: calc(100dvh - 2 * clamp(4.5rem, 8vh, 5.5rem));
+    object-fit: contain;
+    border-radius: 0;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  .gallery-lightbox-image[hidden] { display: none; }
+
+  .gallery-lightbox-count {
+    position: absolute;
+    top: clamp(1.05rem, 2.2vw, 1.6rem);
+    left: clamp(1.05rem, 2.2vw, 1.6rem);
+    z-index: 2;
+    color: var(--gallery-lightbox-fg, #f6f0e6);
+    font-size: 0.8rem;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+    pointer-events: none;
+  }
+
+  .gallery-lightbox-control {
+    position: absolute;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--gallery-lightbox-border, rgba(255, 255, 255, 0.16));
+    border-radius: 999px;
+    background: var(--gallery-lightbox-control-bg, rgba(255, 255, 255, 0.08));
+    color: var(--gallery-lightbox-fg, #f6f0e6);
+    font: inherit;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+  }
+  .gallery-lightbox-control:hover {
+    background: var(--gallery-lightbox-control-hover, rgba(255, 255, 255, 0.18));
+    border-color: var(--gallery-lightbox-border-hover, rgba(255, 255, 255, 0.34));
+  }
+  .gallery-lightbox-control:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+  .gallery-lightbox-control svg { display: block; width: 1.25rem; height: 1.25rem; }
+
+  .gallery-lightbox-close {
+    top: clamp(0.75rem, 2vw, 1.35rem);
+    right: clamp(0.75rem, 2vw, 1.35rem);
+  }
+  .gallery-lightbox-prev,
+  .gallery-lightbox-next { top: 50%; transform: translateY(-50%); }
+  .gallery-lightbox-prev { left: clamp(0.75rem, 2vw, 1.75rem); }
+  .gallery-lightbox-next { right: clamp(0.75rem, 2vw, 1.75rem); }
+
+  @media (max-width: 639px) {
+    .gallery-lightbox-stage { padding: 4.25rem 1rem 5.75rem; }
+    .gallery-lightbox-image {
+      max-width: calc(100vw - 2rem);
+      max-height: calc(100vh - 10rem);
+      max-height: calc(100dvh - 10rem);
+    }
+    /* Phones put the pair under the photo, leaving the image nearly full width. */
+    .gallery-lightbox-prev,
+    .gallery-lightbox-next { top: auto; bottom: 1.5rem; transform: none; }
+    .gallery-lightbox-prev { left: calc(50% - 3rem); }
+    .gallery-lightbox-next { right: calc(50% - 3rem); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gallery-lightbox-control { transition: none; }
+  }
+</style>
+
+<script>
+  // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
+  import { wrapImageIndex } from '../galleryLightbox.ts';
+
+  for (const dialog of document.querySelectorAll('[data-gallery-lightbox]')) {
+    if (!(dialog instanceof HTMLDialogElement) || typeof dialog.showModal !== 'function') continue;
+    const root = dialog.closest('[data-gallery-root]');
+    if (!(root instanceof HTMLElement)) continue;
+
+    const triggers = Array.from(root.querySelectorAll('[data-gallery-zoom]'));
+    const slides = Array.from(dialog.querySelectorAll('[data-gallery-lightbox-slide]'));
+    if (triggers.length === 0 || slides.length === 0) continue;
+
+    const count = dialog.querySelector('[data-gallery-lightbox-count]');
+    const announcer = dialog.querySelector('[data-gallery-lightbox-announcer]');
+    const positionTemplate =
+      dialog.dataset.galleryPositionTemplate || 'Image {current} of {total}';
+    const closeButton = dialog.querySelector('[data-gallery-lightbox-close]');
+    const previousButton = dialog.querySelector('[data-gallery-lightbox-prev]');
+    const nextButton = dialog.querySelector('[data-gallery-lightbox-next]');
+    const stage = dialog.querySelector('[data-gallery-lightbox-stage]');
+    let current = 0;
+    let activeTrigger = null;
+    let previousRootOverflow = '';
+    let previousBodyOverflow = '';
+
+    // Slides are all in the markup; only one is ever unhidden, so moving
+    // between photos never fetches or rewrites a URL.
+    const show = (index) => {
+      current = wrapImageIndex(index, 0, slides.length);
+      for (const [i, slide] of slides.entries()) slide.hidden = i !== current;
+      if (count) count.textContent = `${current + 1} / ${slides.length}`;
+      // The visible counter is aria-hidden; this localized sentence is what
+      // screen readers announce when the position changes.
+      if (announcer) {
+        announcer.textContent = positionTemplate
+          .replace('{current}', String(current + 1))
+          .replace('{total}', String(slides.length));
+      }
+    };
+    const open = (index, trigger) => {
+      if (dialog.open) return;
+      activeTrigger = trigger;
+      show(index);
+      // Lock both roots: the cart drawer already locks <body>, while iOS
+      // Safari also honours the document element for a modal overlay.
+      previousRootOverflow = document.documentElement.style.overflow;
+      previousBodyOverflow = document.body.style.overflow;
+      document.documentElement.style.overflow = 'hidden';
+      document.body.style.overflow = 'hidden';
+      dialog.showModal();
+    };
+    const close = () => {
+      if (dialog.open) dialog.close();
+    };
+
+    // The zoom buttons exist for script only: revealing them here keeps the
+    // no-JS product page exactly as it was, with no dead control.
+    for (const trigger of triggers) {
+      if (!(trigger instanceof HTMLButtonElement)) continue;
+      trigger.hidden = false;
+      trigger.addEventListener('click', () =>
+        open(Number(trigger.dataset.galleryIndex) || 0, trigger),
+      );
+    }
+    closeButton?.addEventListener('click', close);
+    previousButton?.addEventListener('click', () => show(current - 1));
+    nextButton?.addEventListener('click', () => show(current + 1));
+    // Clicking the dark area around the photo closes, matching the backdrop
+    // convention; a click on the image itself does not.
+    stage?.addEventListener('click', (event) => {
+      if (event.target === stage) close();
+    });
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        show(current - 1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        show(current + 1);
+      }
+    });
+    dialog.addEventListener('close', () => {
+      document.documentElement.style.overflow = previousRootOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+      if (activeTrigger instanceof HTMLElement) activeTrigger.focus();
+      activeTrigger = null;
+    });
+  }
+</script>

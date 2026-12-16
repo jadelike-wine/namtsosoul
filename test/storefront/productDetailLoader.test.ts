@@ -63,7 +63,10 @@ const { parseProductAssurance } = await import('../../src/features/settings/prod
 
 type DetailSettings = Parameters<typeof loadProductDetail>[1]['settings'];
 
-const load = (settings?: DetailSettings) =>
+const load = (
+  settings?: DetailSettings,
+  options: Partial<Parameters<typeof loadProductDetail>[1]> = {},
+) =>
   loadProductDetail({} as D1Database, {
     slug: 'sample-tee',
     searchParams: new URLSearchParams(),
@@ -73,6 +76,7 @@ const load = (settings?: DetailSettings) =>
     currency: 'usd',
     origin: 'https://shop.example.com',
     pathname: '/products/sample-tee',
+    ...options,
   });
 
 /** A minimal settings overlay: only the store-wide documents are read by this
@@ -236,6 +240,39 @@ describe('loadProductDetail public-ID policy', () => {
     vi.mocked(db.getProductBySlug).mockResolvedValueOnce(null);
 
     await expect(load()).resolves.toEqual({ status: 'not_found' });
+  });
+});
+
+describe('loadProductDetail image renditions', () => {
+  it('serves the original object as the viewer rendition while the inline frame stays on the delivery ladder', async () => {
+    rows.images = [galleryRow()];
+    const loaded = await load(undefined, {
+      imageBaseUrl: 'https://images.example.com',
+      delivery: 'cloudflare',
+    });
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+
+    const frame = loaded.model.images[0];
+    expect(frame.hero.src).toContain('/cdn-cgi/image/width=768,');
+    expect(frame.hero.srcset).toContain('width=1024,');
+    // Zoom opens the stored object, not the largest ladder step: 1024w is
+    // below what a full-screen viewer needs at 2x.
+    expect(frame.full.src).toBe('https://images.example.com/media/tee-front.jpg');
+    expect(frame.full.srcset).toBeUndefined();
+    expect(frame.full.alt).toBe('Sample Tee');
+
+    expect(loaded.model.heroImage.src).toContain('/cdn-cgi/image/width=768,');
+    expect(loaded.model.heroFullImage?.src).toBe('https://images.example.com/media/tee.jpg');
+    expect(loaded.model.heroFullImage?.srcset).toBeUndefined();
+  });
+
+  it('omits the viewer rendition when the product has no stored photo', async () => {
+    rows.product = { ...rows.product, image_key: null };
+    const loaded = await load();
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+
+    expect(loaded.model.heroImage.src).toBe('/placeholder.png');
+    expect(loaded.model.heroFullImage).toBeUndefined();
   });
 });
 

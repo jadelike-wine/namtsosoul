@@ -1,5 +1,6 @@
 ---
 import type { StorefrontGalleryImage, StorefrontImage } from '../models';
+import ProductGalleryLightbox from './ProductGalleryLightbox.astro';
 import StoreImage from './StoreImage.astro';
 
 /**
@@ -22,10 +23,19 @@ import StoreImage from './StoreImage.astro';
  * natively) and each dot is an in-page anchor to its frame. The route's script
  * only adds smooth scrolling and keeps `aria-current` in step with the visible
  * frame — losing it costs polish, not access.
+ *
+ * Each real photo also carries a zoom trigger in its top-right corner, shown on
+ * hover/focus (and always on touch devices), which opens the full-screen viewer
+ * in ProductGalleryLightbox. The trigger is hidden in the server markup and the
+ * dialog is inert until script confirms `showModal()` support, so a no-JS page
+ * keeps exactly the gallery it had before — no dead button, no hidden overlay.
+ * The placeholder shown for a product without photos is not zoomable.
  */
 interface Props {
   images: StorefrontGalleryImage[];
   hero: StorefrontImage;
+  /** Larger single-photo rendition for the viewer; falls back to `hero`. */
+  heroFull?: StorefrontImage;
   soldOut: boolean;
   soldOutLabel?: string;
   class?: string;
@@ -35,26 +45,58 @@ interface Props {
   galleryLabel?: string;
   /** Accessible prefix for a position control, e.g. "Show image 2 / 5". */
   goToLabel?: string;
+  /** Accessible name for a zoom trigger, before the position is appended. */
+  zoomLabel?: string;
+  /** Accessible name for the full-screen viewer's close control. */
+  closeLabel?: string;
+  /** Accessible name for the full-screen viewer's previous control. */
+  previousLabel?: string;
+  /** Accessible name for the full-screen viewer's next control. */
+  nextLabel?: string;
+  /** Live-region position template; `{current}` and `{total}` are replaced. */
+  positionLabel?: string;
 }
 
 const {
   images,
   hero,
+  heroFull,
   soldOut,
   soldOutLabel = 'Sold out',
   class: className = '',
   carousel = false,
   galleryLabel = 'Product images',
   goToLabel = 'Show image',
+  zoomLabel = 'Enlarge image',
+  closeLabel = 'Close',
+  previousLabel = 'Previous image',
+  nextLabel = 'Next image',
+  positionLabel = 'Image {current} of {total}',
 } = Astro.props;
 const hasGallery = images.length > 1;
 const isCarousel = carousel && hasGallery;
+// The single branch always paints `hero`, so its zoom offer follows the image
+// actually shown rather than the gallery-row count: a legacy product can carry
+// a real hero with no gallery rows, and a stale primary can leave a gallery row
+// beside the shared placeholder. `productImageUrl()` resolves a missing key to
+// exactly this path, and the placeholder is not a product photo.
+const PLACEHOLDER_IMAGE_SRC = '/placeholder.png';
+const hasHeroPhoto = hero.src !== PLACEHOLDER_IMAGE_SRC;
+const lightboxImages: StorefrontImage[] = hasGallery
+  ? images.map((image) => image.full)
+  : images.length <= 1 && hasHeroPhoto
+    ? [heroFull ?? hero]
+    : [];
+const hasLightbox = lightboxImages.length > 0;
+const zoomLabelFor = (index: number) =>
+  lightboxImages.length > 1 ? `${zoomLabel} ${index + 1} / ${lightboxImages.length}` : zoomLabel;
 ---
 
 {
   hasGallery ? (
     <div
-      class:list={[className, isCarousel && 'gallery-carousel']}
+      class:list={[className, isCarousel && 'gallery-carousel', 'gallery-root']}
+      data-gallery-root
       data-gallery-carousel={isCarousel ? '' : undefined}
       role={isCarousel ? 'region' : undefined}
       aria-roledescription={isCarousel ? 'carousel' : undefined}
@@ -70,7 +112,7 @@ const isCarousel = carousel && hasGallery;
       >
         {images.map((image, index) => (
           <div
-            class:list={['gallery-slide', isCarousel && 'min-w-0']}
+            class:list={['gallery-slide relative', isCarousel && 'min-w-0']}
             data-gallery-slide={isCarousel ? '' : undefined}
             role={isCarousel ? 'group' : undefined}
             aria-roledescription={isCarousel ? 'slide' : undefined}
@@ -90,6 +132,22 @@ const isCarousel = carousel && hasGallery;
               {...(image.hero.priority ? {} : { 'data-image-fade': '' })}
               class={`aspect-square w-full bg-surface object-cover${soldOut ? ' opacity-60' : ''}`}
             />
+            <button
+              type="button"
+              class="gallery-zoom"
+              data-gallery-zoom
+              data-gallery-index={index}
+              aria-label={zoomLabelFor(index)}
+              aria-haspopup="dialog"
+              hidden
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 4h6v6" />
+                <path d="m20 4-6 6" />
+                <path d="M10 20H4v-6" />
+                <path d="m4 20 6-6" />
+              </svg>
+            </button>
           </div>
         ))}
         {soldOut && (
@@ -113,19 +171,119 @@ const isCarousel = carousel && hasGallery;
           ))}
         </div>
       )}
+      {hasLightbox && (
+        <ProductGalleryLightbox
+          images={lightboxImages}
+          label={galleryLabel}
+          closeLabel={closeLabel}
+          previousLabel={previousLabel}
+          nextLabel={nextLabel}
+          positionLabel={positionLabel}
+        />
+      )}
     </div>
   ) : (
-    <div class={`${className} relative overflow-hidden rounded-lg bg-surface`.trim()}>
+    <div
+      class={`${className}${hasLightbox ? ' gallery-root gallery-single' : ''} relative overflow-hidden rounded-lg bg-surface`.trim()}
+      data-gallery-root={hasLightbox ? '' : undefined}
+    >
       <StoreImage
         image={hero}
         fade
         class={`aspect-square w-full bg-surface object-cover${soldOut ? ' opacity-60' : ''}`}
       />
+      {hasLightbox && (
+        <button
+          type="button"
+          class="gallery-zoom"
+          data-gallery-zoom
+          data-gallery-index="0"
+          aria-label={zoomLabelFor(0)}
+          aria-haspopup="dialog"
+          hidden
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 4h6v6" />
+            <path d="m20 4-6 6" />
+            <path d="M10 20H4v-6" />
+            <path d="m4 20 6-6" />
+          </svg>
+        </button>
+      )}
       {soldOut && (
         <span class="absolute left-4 top-4 rounded-full bg-surface/90 px-3 py-1 text-xs uppercase tracking-widest text-muted ring-1 ring-line">
           {soldOutLabel}
         </span>
       )}
+      {hasLightbox && (
+        <ProductGalleryLightbox
+          images={lightboxImages}
+          label={galleryLabel}
+          closeLabel={closeLabel}
+          previousLabel={previousLabel}
+          nextLabel={nextLabel}
+          positionLabel={positionLabel}
+        />
+      )}
     </div>
   )
 }
+
+<style>
+  /* Root-absolute inside the slide (multi) or single-photo wrapper. The
+     server renders the button with `hidden`; only the lightbox script removes
+     that attribute, so without JavaScript there is no visible dead control.
+     Palette is design-owned via the custom properties; the fallbacks are the
+     dark overlay the default product page uses. */
+  .gallery-zoom {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--gallery-zoom-border, rgba(255, 255, 255, 0.28));
+    border-radius: 999px;
+    background: var(--gallery-zoom-bg, rgba(20, 20, 20, 0.58));
+    color: var(--gallery-zoom-fg, #fff);
+    font: inherit;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    transition: opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+  }
+  /* The author `display` above would otherwise beat the UA's [hidden] rule. */
+  .gallery-zoom[hidden] { display: none; }
+  .gallery-slide:hover .gallery-zoom,
+  .gallery-slide:focus-within .gallery-zoom,
+  .gallery-single:hover .gallery-zoom,
+  .gallery-single:focus-within .gallery-zoom { opacity: 1; }
+  .gallery-zoom:hover {
+    background: var(--gallery-zoom-bg-hover, rgba(20, 20, 20, 0.82));
+    border-color: var(--gallery-zoom-border-hover, rgba(255, 255, 255, 0.55));
+  }
+  .gallery-zoom:focus-visible {
+    outline: 2px solid var(--gallery-zoom-focus, #fff);
+    outline-offset: 2px;
+    border-color: var(--gallery-zoom-focus, #fff);
+  }
+  .gallery-zoom svg { display: block; width: 1.1rem; height: 1.1rem; }
+
+  /* Touch devices (and the phone carousel) have no hover: keep the affordance
+     visible instead of hiding it behind an interaction that cannot happen. The
+     width clause also covers touch laptops and emulators that still report
+     `hover: hover`. */
+  @media (hover: none), (max-width: 767px) {
+    .gallery-zoom { opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gallery-zoom { transition: none; }
+  }
+</style>
