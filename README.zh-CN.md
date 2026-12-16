@@ -1,6 +1,10 @@
 > 中文版 · [English](./README.md)
 
-# minshop
+# Namtsosoul
+
+Namtsosoul 店面 —— 一家以藏地灵感为主题的商店，基于 [minshop](https://github.com/ddyy/minshop) 构建。
+
+## minshop 平台指南
 
 [![Verify](https://github.com/ddyy/minshop/actions/workflows/verify.yml/badge.svg)](https://github.com/ddyy/minshop/actions/workflows/verify.yml)
 [![npm](https://img.shields.io/npm/v/create-minshop?label=create-minshop)](https://www.npmjs.com/package/create-minshop)

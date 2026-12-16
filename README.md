@@ -1,6 +1,10 @@
 > English · [中文](./README.zh-CN.md)
 
-# minshop
+# Namtsosoul
+
+The Namtsosoul storefront — a Tibetan-inspired shop built on [minshop](https://github.com/ddyy/minshop).
+
+## minshop platform guide
 
 [![Verify](https://github.com/ddyy/minshop/actions/workflows/verify.yml/badge.svg)](https://github.com/ddyy/minshop/actions/workflows/verify.yml)
 [![npm](https://img.shields.io/npm/v/create-minshop?label=create-minshop)](https://www.npmjs.com/package/create-minshop)

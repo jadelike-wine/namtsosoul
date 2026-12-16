@@ -400,7 +400,7 @@ describe('the store-owned footer', () => {
     );
 
     expect(html).toContain('My Shop');
-    expect(html).toContain('everyday movement');
+    expect(html).toContain('everyday blessings');
     expect(html).toContain('href="/pages/privacy"');
     expect(html).toContain('href="mailto:support@enovamotion.com"');
     expect(html).toContain('support@enovamotion.com');
@@ -454,7 +454,7 @@ describe('the store-owned footer', () => {
     expect(html).toContain('帮助与政策');
     expect(html).toContain('品牌与信息');
     expect(html).toContain('联系我们');
-    expect(html).toContain('日常律动');
+    expect(html).toContain('藏地灵感');
     expect(html).toContain('工作日 24–48 小时内回复');
     expect(html).toContain('Mon - Fri 10:00 – 19:00 (Beijing Time, GMT+8)');
     expect(html).toContain('保留所有权利');
@@ -528,7 +528,7 @@ describe('the store-owned footer', () => {
             menuItem('Shipping & Payment', '/pages/shipping-payment'),
             menuItem('Wholesale', '/pages/wholesale'),
             menuItem('Terms of Service', '/pages/terms-of-service'),
-            menuItem('About Enova Motion', '/pages/about'),
+            menuItem('About Namtsosoul', '/pages/about'),
             menuItem('Privacy Policy', '/pages/privacy-policy'),
             menuItem('Contact Us', '/pages/contact'),
           ],
