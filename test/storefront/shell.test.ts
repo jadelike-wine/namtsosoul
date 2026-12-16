@@ -91,20 +91,21 @@ describe('buildShellModel', () => {
 });
 
 describe('the store-owned header', () => {
-  it('renders the store name when no logo is set', async () => {
+  it('renders the bundled brand logo when no admin logo is set', async () => {
     const html = await render(Header, buildShellModel(input()));
 
-    expect(html).toContain('My Shop');
-    expect(html).not.toContain('<img');
+    expect(html).toContain('src="/namtsosoul-logo.png"');
+    expect(html).toContain('alt="My Shop"');
   });
 
-  it('renders a logo image when one is set', async () => {
+  it('prefers the configured logo over the bundled brand mark', async () => {
     const html = await render(
       Header,
       buildShellModel(input({ logoImageKey: 'media/logo.png' })),
     );
 
     expect(html).toContain('src="/images/media/logo.png"');
+    expect(html).not.toContain('src="/namtsosoul-logo.png"');
     expect(html).toContain('alt="My Shop"');
   });
 
