@@ -203,4 +203,33 @@ if (loaded.backfillRelated) {
       }
     }
   </script>
+
+  <script>
+    // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
+    // The info tabs are plain anchors; this only opens the target disclosure so
+    // the shopper lands on content instead of a closed header. Without script
+    // the jump still happens, which is why the tabs stay real links.
+    const openDisclosure = (id) => {
+      const target = document.getElementById(id);
+      if (target instanceof HTMLDetailsElement) target.open = true;
+    };
+    for (const tab of document.querySelectorAll('[data-disclosure-tab]')) {
+      tab.addEventListener('click', () => openDisclosure((tab.getAttribute('href') || '').slice(1)));
+    }
+    // A hash shared from the address bar (or restored on reload) should land
+    // on the opened answer too, not just a click made on this page. The browser
+    // resolves the fragment before this script opens the details; re-scroll
+    // afterwards so the CSS scroll-margin still clears the sticky header.
+    const openFromHash = () => {
+      const id = (location.hash || '').slice(1);
+      openDisclosure(id);
+      const target = document.getElementById(id);
+      if (target instanceof HTMLDetailsElement) {
+        requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }));
+      }
+    };
+    window.addEventListener('hashchange', openFromHash);
+    window.addEventListener('pageshow', openFromHash);
+    openFromHash();
+  </script>
 </Layout>

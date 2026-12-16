@@ -894,3 +894,108 @@ describe('description markdown', () => {
     expect(html).not.toContain('markdown-content');
   });
 });
+
+// The info tabs (reference: SIZE GUIDE / Guarantee / Shipping & Return) are
+// anchors into the disclosures below the buy form. Their visibility follows the
+// disclosure they point at — a tab to a section that does not render would be
+// a dead link on a no-JS page, where the anchor is the only behavior.
+describe('the product info tabs', () => {
+  const braceletDetail = (overrides: Partial<ProductDetailModel> = {}) =>
+    detail({ name: 'Turquoise bracelet', ...overrides });
+  const policyLinks = [
+    { text: 'Return & Warranty', href: '/pages/return-warranty' },
+    { text: 'Shipping & Payment', href: '/pages/shipping-payment' },
+  ];
+
+  it('renders the three tabs for a bracelet, each anchored to its disclosure', async () => {
+    const html = await render(ProductDetail, {
+      model: braceletDetail({ policyLinks }),
+      purchase: purchase(),
+    });
+
+    for (const anchor of ['href="#size-guide"', 'href="#guarantee"', 'href="#shipping-returns"']) {
+      expect(html).toContain(anchor);
+    }
+    for (const id of ['id="size-guide"', 'id="guarantee"', 'id="shipping-returns"']) {
+      expect(html).toContain(id);
+    }
+    // The tabs row sits in the buy column, below the form and above the disclosures.
+    const form = html.indexOf('product-commerce');
+    const tabs = html.indexOf('product-info-tabs');
+    const disclosures = html.indexOf('product-disclosures');
+    expect(tabs).toBeGreaterThan(form);
+    expect(tabs).toBeLessThan(disclosures);
+  });
+
+  it('splits policy links by topic: return pages under Guarantee, shipping pages under Shipping', async () => {
+    const html = await render(ProductDetail, {
+      model: braceletDetail({ policyLinks }),
+      purchase: purchase(),
+    });
+    const guaranteeAt = html.indexOf('id="guarantee"');
+    const shippingAt = html.indexOf('id="shipping-returns"');
+
+    const returnLinkAt = html.indexOf('href="/pages/return-warranty"');
+    expect(returnLinkAt).toBeGreaterThan(guaranteeAt);
+    expect(returnLinkAt).toBeLessThan(shippingAt);
+
+    const shippingLinkAt = html.indexOf('href="/pages/shipping-payment"');
+    expect(shippingLinkAt).toBeGreaterThan(shippingAt);
+  });
+
+  it('hides the size tab for products without a size guide', async () => {
+    const html = await render(ProductDetail, { model: detail(), purchase: purchase() });
+
+    expect(html).not.toContain('href="#size-guide"');
+    expect(html).toContain('href="#guarantee"');
+    expect(html).toContain('href="#shipping-returns"');
+  });
+
+  it('hides the shipping tab for digital downloads', async () => {
+    const html = await render(ProductDetail, {
+      model: detail({ digitalDelivery: true, policyLinks }),
+      purchase: purchase(),
+    });
+
+    expect(html).not.toContain('href="#shipping-returns"');
+    expect(html).not.toContain('id="shipping-returns"');
+    // The guarantee stands on its own for digital products.
+    expect(html).toContain('href="#guarantee"');
+    expect(html).toContain('id="guarantee"');
+  });
+
+  it('starts with every disclosure closed and lets each tab open its own', async () => {
+    const html = await render(ProductDetail, {
+      model: braceletDetail({ policyLinks }),
+      purchase: purchase(),
+    });
+
+    // No `open` attribute on the three reference disclosures (nor any other):
+    // the tabs are the progressive enhancement that opens them on arrival.
+    for (const id of ['size-guide', 'guarantee', 'shipping-returns']) {
+      expect(html).toMatch(new RegExp(`<details[^>]*id="${id}"[^>]*>`));
+      expect(html).not.toMatch(new RegExp(`<details[^>]*id="${id}"[^>]*open`));
+    }
+    for (const anchor of ['#size-guide', '#guarantee', '#shipping-returns']) {
+      expect(html).toContain(`href="${anchor}"`);
+    }
+  });
+
+  it('describes our own policy terms in the disclosures instead of copying reference claims', async () => {
+    const html = await render(ProductDetail, {
+      model: braceletDetail({ policyLinks }),
+      purchase: purchase(),
+    });
+
+    // These match this store's published Return & Warranty and Shipping &
+    // Payment pages. Keeping assertions on facts that belong to our policies
+    // stops a future restyle from importing another store's numbers by mistake.
+    expect(html).toContain('30 days of delivery');
+    expect(html).toContain('limited warranty against manufacturing defects');
+    expect(html).toContain('1–3 business days');
+    expect(html).toContain('7–15 business days after dispatch');
+    expect(html).not.toContain('kailashenergy');
+    expect(html).not.toContain('track123');
+    expect(html).not.toContain('$18');
+  });
+});

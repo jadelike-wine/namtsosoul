@@ -15,6 +15,13 @@ interface Props {
 const { model, purchase } = Astro.props;
 const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
 const isBracelet = !model.digitalDelivery && (/bracelet|手链|手串/i.test(model.name) || purchase.variants.some((v) => v.sizeLabels || v.customSize));
+// The route's policy links cover both topics; split them so each disclosure
+// points at the pages that answer it: return/warranty pages under Guarantee,
+// the rest (shipping, payment) under Shipping & returns.
+const isReturnPolicy = (link: { text: string; href: string }) =>
+  /return|refund|warranty|退换|退货|退款|保修/i.test(`${link.text} ${link.href}`);
+const returnLinks = (model.policyLinks ?? []).filter(isReturnPolicy);
+const shippingLinks = (model.policyLinks ?? []).filter((link) => !isReturnPolicy(link));
 ---
 
 <article class="product-detail">
@@ -67,22 +74,66 @@ const isBracelet = !model.digitalDelivery && (/bracelet|手链|手串/i.test(mod
 
         <div class="product-commerce"><ProductPurchaseForm model={purchase} sizeGuideHref={isBracelet ? '#size-guide' : undefined} /></div>
 
+        {/* Reference-style info tabs (SIZE GUIDE / Guarantee / Shipping &
+            Return): an icon row in the buy column, each item an anchor into the
+            disclosures below. Size guide is bracelet-only — the same gate as
+            the disclosure it points at — and shipping is hidden for digital
+            downloads, whose disclosure is absent too. Without script the
+            anchor still jumps to the section; the page script only opens the
+            disclosure on arrival. */}
+        <nav class="product-info-tabs" aria-label={zh ? '商品信息' : 'Product information'}>
+          {isBracelet && (
+            <a href="#size-guide" data-disclosure-tab>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m3 16 13-13 5 5L8 21 3 16Z" />
+                <path d="m12 7 2 2m-5 1 2 2m-5 1 2 2" />
+              </svg>
+              <Localized en="Size guide" zh="尺寸指南" />
+            </a>
+          )}
+          <a href="#guarantee" data-disclosure-tab>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5.5" y="4.5" width="13" height="17" rx="1" />
+              <path d="M9 4.5V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1.5" />
+              <path d="M8.5 11h7M8.5 14.5h4.5" />
+            </svg>
+            <Localized en="Guarantee" zh="保证" />
+          </a>
+          {!model.digitalDelivery && (
+            <a href="#shipping-returns" data-disclosure-tab>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
+                <path d="M4 7.5L12 12l8-4.5" />
+                <path d="M12 12v9" />
+              </svg>
+              <Localized en="Shipping & returns" zh="运输与退货" />
+            </a>
+          )}
+        </nav>
+
         <div class="product-disclosures">
           {isBracelet && (
             <details id="size-guide">
-              <summary><Localized en="Size & fit" zh="尺寸与佩戴" /><span aria-hidden="true">+</span></summary>
+              <summary><Localized en="Size guide" zh="尺寸指南" /><span aria-hidden="true">+</span></summary>
               <div class="disclosure-body">
-                <p><Localized en="Wrap a flexible measuring tape around your wrist where you would wear the bracelet. Compare your measurement with the size or adjustable range in the product details before ordering." zh="用软尺测量手链佩戴位置的手腕周长，购买前请与商品详情中的尺寸或可调节范围比较。" /></p>
-                <p><Localized en="If the size is not listed, please contact us before ordering." zh="如未列出尺寸，请在购买前联系我们。" /></p>
+                <p><Localized en="Wrap a soft measuring tape around the wrist where you will wear the bracelet. Keep the tape snug but not tight, then choose the size that covers your measurement." zh="用软尺绕在计划佩戴手链的位置测量手腕周长。尺带贴合但不要勒紧，再选择能覆盖该尺寸的规格。" /></p>
+                <p><Localized en="Between sizes? Choose the next size up. The custom-size option includes a wrist-size field that unlocks when you select it." zh="正好在两个尺寸之间？建议选大一码。选择“自定义”时，下方会显示手围尺寸输入框。" /></p>
               </div>
             </details>
           )}
+          <details id="guarantee">
+            <summary><Localized en="Guarantee" zh="保证" /><span aria-hidden="true">+</span></summary>
+            <div class="disclosure-body">
+              <p><Localized en="You may request a return or exchange within 30 days of delivery. Every piece is also covered by a limited warranty against manufacturing defects. Full terms are in the return & warranty policy." zh="签收后 30 天内可申请退换；每件商品另享针对制造缺陷的有限保修。完整条款见退换与保修政策。" /></p>
+              {returnLinks.length > 0 && <ul>{returnLinks.map((link) => <li><a href={link.href}>{link.text} ↗</a></li>)}</ul>}
+            </div>
+          </details>
           {!model.digitalDelivery && (
-            <details>
-              <summary><Localized en="Shipping & returns" zh="配送与退换" /><span aria-hidden="true">+</span></summary>
+            <details id="shipping-returns">
+              <summary><Localized en="Shipping & returns" zh="运输与退货" /><span aria-hidden="true">+</span></summary>
               <div class="disclosure-body">
-                <p><Localized en="Available delivery options and shipping costs are shown at checkout. Please review the store's policies for delivery and returns before ordering." zh="可用配送方式及运费会在结账时显示。下单前请查看店铺的配送与退换政策。" /></p>
-                {(model.policyLinks ?? []).length > 0 && <ul>{model.policyLinks!.map((link) => <li><a href={link.href}>{link.text} ↗</a></li>)}</ul>}
+                <p><Localized en="Most orders are prepared for dispatch in 1–3 business days, with delivery estimated at 7–15 business days after dispatch for most destinations. Delivery options and shipping costs are shown at checkout based on your address. Customs checks, weather, and local holidays can add time." zh="大多数订单会在 1–3 个工作日内备货发出，多数目的地预计在发货后 7–15 个工作日送达。配送方式及运费会根据收货地址在结账时显示；海关查验、天气及当地节假日可能延长运输时间。" /></p>
+                {shippingLinks.length > 0 && <ul>{shippingLinks.map((link) => <li><a href={link.href}>{link.text} ↗</a></li>)}</ul>}
               </div>
             </details>
           )}
@@ -328,7 +379,18 @@ const isBracelet = !model.digitalDelivery && (/bracelet|手链|手串/i.test(mod
   .product-commerce :global(.item-note textarea::placeholder) { color: #9a8f80; }
   .product-commerce :global(.item-note-hint) { color: #c8b79f; }
   .product-commerce :global(span.cursor-not-allowed) { color: #d8c5aa; border-color: #766958; border-radius: 0; }
+  /* Reference info tabs: the icon+label row under the buy form. Plain anchors
+     into the disclosures; the row wraps on narrow screens. */
+  .product-info-tabs { display: flex; flex-wrap: wrap; gap: .55rem 1.75rem; margin-top: 1.5rem; }
+  .product-info-tabs a { display: inline-flex; align-items: center; gap: .55rem; color: #f6f0e6; font-size: .8rem; font-weight: 600; }
+  .product-info-tabs a:hover { color: var(--gold); }
+  .product-info-tabs a:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  .product-info-tabs svg { width: 1.05rem; height: 1.05rem; flex: none; }
+  /* Anchors land below the sticky storefront header (main bar + the desktop
+     quick-link strip) so the summary and opening lines of a tab's answer are
+     visible, not hidden under the chrome. */
   .product-disclosures { margin-top: 2rem; border-top: 1px solid var(--rule); }
+  .product-disclosures details { scroll-margin-top: 6.75rem; }
   .product-disclosures details { border-bottom: 1px solid var(--rule); }
   .product-disclosures summary { display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: 1rem 0; list-style: none; font-size: .75rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
   .product-disclosures summary::-webkit-details-marker { display: none; }
@@ -440,6 +502,9 @@ const isBracelet = !model.digitalDelivery && (/bracelet|手链|手串/i.test(mod
     /* 100% minus the gutter and the gap leaves ~30px of the next frame visible. */
     .product-gallery :global(.gallery-slide) { flex: 0 0 calc(100% - 2.5rem); scroll-snap-align: start; scroll-snap-stop: always; }
     .product-gallery :global([data-hero-track]:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
+    /* The quick-link strip is desktop-only; the shorter sticky header leaves
+       the mobile anchor offset at the main bar plus breathing room. */
+    .product-disclosures details { scroll-margin-top: 4.5rem; }
     .product-gallery :global(.gallery-dots) { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem; margin-top: .35rem; }
     /* 36px hit area around a 8px mark: easy to hit, invisible chrome. */
     .product-gallery :global(.gallery-dot) { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: 999px; }
