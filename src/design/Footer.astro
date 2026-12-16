@@ -47,6 +47,26 @@ function splitFooterLinks(links: StorefrontLink[]): {
 
 const { helpLinks, infoLinks } = splitFooterLinks(model.footerLinks);
 
+/**
+ * Chinese labels for the store's default policy/info pages. Menu labels and
+ * page titles are merchant content (stored in English), so the locale switch
+ * alone leaves them English; map the known default slugs here the same way the
+ * header curates its quick links. Links to any other page keep their text.
+ */
+const FOOTER_LABELS_ZH: Record<string, string> = {
+  '/pages/return-warranty': '退换与保修',
+  '/pages/shipping-payment': '配送与支付',
+  '/pages/terms-of-service': '服务条款',
+  '/pages/privacy-policy': '隐私政策',
+  '/pages/about': '关于我们',
+  '/pages/contact': '联系我们',
+  '/pages/track-order': '追踪包裹',
+};
+const localizeLinks = (links: StorefrontLink[]): StorefrontLink[] =>
+  zh ? links.map((link) => ({ ...link, text: FOOTER_LABELS_ZH[link.href] ?? link.text })) : links;
+const localizedHelpLinks = localizeLinks(helpLinks);
+const localizedInfoLinks = localizeLinks(infoLinks);
+
 const helpHeading = zh ? '帮助与政策' : 'HELP';
 const infoHeading = zh ? '品牌与信息' : 'INFORMATION';
 const contactHeading = zh ? '联系我们' : 'CONTACT US';
@@ -56,7 +76,9 @@ const socialNavLabel = zh ? '社交媒体' : 'Social media';
 const brandIntro = zh
   ? 'Namtsosoul 源自藏地灵感，把用心的设计与日常的祝福带入生活。我们相信，好的物件应当自然融入日常——经久可靠、设计克制，值得长久陪伴。'
   : 'Namtsosoul draws on Tibetan inspiration to bring considered design and everyday blessings into your life. We believe the best pieces fit naturally into daily routines—reliable, restrained in design, and made to last.';
-const serviceHours = 'Mon - Fri 10:00 – 19:00 (Beijing Time, GMT+8)';
+const serviceHours = zh
+  ? '周一至周五 10:00 – 19:00（北京时间，GMT+8）'
+  : 'Mon - Fri 10:00 – 19:00 (Beijing Time, GMT+8)';
 const contactReply = zh
   ? '工作日 24–48 小时内回复'
   : 'We aim to reply within 24–48 hours on business days.';
@@ -168,13 +190,13 @@ const configuredSocialLinks = [
       </div>
 
       {
-        helpLinks.length > 0 && (
+        localizedHelpLinks.length > 0 && (
           <nav aria-label={helpNavLabel} class="min-w-0">
             <h2 class="text-xs font-medium uppercase tracking-[0.18em] text-faint">
               {helpHeading}
             </h2>
             <ul class="mt-2">
-              {helpLinks.map((link) => (
+              {localizedHelpLinks.map((link) => (
                 <li>
                   <a
                     href={link.href}
@@ -190,13 +212,13 @@ const configuredSocialLinks = [
       }
 
       {
-        infoLinks.length > 0 && (
+        localizedInfoLinks.length > 0 && (
           <nav aria-label={infoNavLabel} class="min-w-0">
             <h2 class="text-xs font-medium uppercase tracking-[0.18em] text-faint">
               {infoHeading}
             </h2>
             <ul class="mt-2">
-              {infoLinks.map((link) => (
+              {localizedInfoLinks.map((link) => (
                 <li>
                   <a
                     href={link.href}

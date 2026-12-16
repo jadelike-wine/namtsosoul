@@ -444,8 +444,12 @@ describe('the store-owned footer', () => {
           locale: 'zh-CN',
           returnTo: '/pages/about?from=footer',
           footerItems: [
-            menuItem('退换与质保', '/pages/return-warranty'),
-            menuItem('关于我们', '/pages/about'),
+            menuItem('Return & Warranty', '/pages/return-warranty'),
+            menuItem('Shipping & Payment', '/pages/shipping-payment'),
+            menuItem('About Us', '/pages/about'),
+            menuItem('Contact Us', '/pages/contact'),
+            menuItem('Track Your Package', '/pages/track-order'),
+            menuItem('Wholesale', '/pages/wholesale'),
           ],
         }),
       ),
@@ -456,7 +460,18 @@ describe('the store-owned footer', () => {
     expect(html).toContain('联系我们');
     expect(html).toContain('藏地灵感');
     expect(html).toContain('工作日 24–48 小时内回复');
-    expect(html).toContain('Mon - Fri 10:00 – 19:00 (Beijing Time, GMT+8)');
+    expect(html).toContain('周一至周五 10:00 – 19:00（北京时间，GMT+8）');
+    expect(html).not.toContain('Mon - Fri 10:00 – 19:00 (Beijing Time, GMT+8)');
+    // Known store pages localize even when the menu/page titles are English;
+    // merchant-authored links outside that set keep their own text.
+    expect(html).toContain('退换与保修');
+    expect(html).toContain('配送与支付');
+    expect(html).toContain('关于我们');
+    expect(html).toContain('追踪包裹');
+    expect(html).not.toContain('>Return &amp; Warranty<');
+    expect(html).not.toContain('>About Us<');
+    expect(html).not.toContain('>Track Your Package<');
+    expect(html).toContain('>Wholesale<');
     expect(html).toContain('保留所有权利');
     expect(html).not.toContain('>HELP<');
     expect(html).not.toContain('>INFORMATION<');
