@@ -30,7 +30,7 @@ if (loaded.status === 'not_found') {
 const { model, purchase, seo } = loaded;
 // Only link to published policy pages the merchant has actually put in the menu.
 model.policyLinks = visibleItems((Astro.locals.menus ?? EMPTY_MENUS).footer)
-  .filter((item) => item.targetType === 'page' && /shipping|delivery|returns?|refund|配送|物流|退货|退款|退换/i.test(`${item.text} ${item.targetName ?? ''} ${item.href}`))
+  .filter((item) => item.targetType === 'page' && /shipping|delivery|returns?|refund|track|配送|物流|退货|退款|退换|追踪/i.test(`${item.text} ${item.targetName ?? ''} ${item.href}`))
   .map(({ text, href }) => ({ text, href }));
 addCacheTags(Astro.response.headers, productCacheTags(loaded.cacheTagIds));
 if (loaded.backfillRelated) {
@@ -206,30 +206,76 @@ if (loaded.backfillRelated) {
 
   <script>
     // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
-    // The info tabs are plain anchors; this only opens the target disclosure so
-    // the shopper lands on content instead of a closed header. Without script
-    // the jump still happens, which is why the tabs stay real links.
-    const openDisclosure = (id) => {
-      const target = document.getElementById(id);
-      if (target instanceof HTMLDetailsElement) target.open = true;
-    };
-    for (const tab of document.querySelectorAll('[data-disclosure-tab]')) {
-      tab.addEventListener('click', () => openDisclosure((tab.getAttribute('href') || '').slice(1)));
-    }
-    // A hash shared from the address bar (or restored on reload) should land
-    // on the opened answer too, not just a click made on this page. The browser
-    // resolves the fragment before this script opens the details; re-scroll
-    // afterwards so the CSS scroll-margin still clears the sticky header.
-    const openFromHash = () => {
-      const id = (location.hash || '').slice(1);
-      openDisclosure(id);
-      const target = document.getElementById(id);
-      if (target instanceof HTMLDetailsElement) {
-        requestAnimationFrame(() => target.scrollIntoView({ block: 'start' }));
+    // The product-info tabs open a native modal drawer. The server-rendered
+    // disclosures stay as the no-JS/no-dialog fallback; once the drawer is
+    // ready their content moves into it and the duplicate leaves are removed.
+    const infoDrawer = document.getElementById('product-info-drawer');
+    if (infoDrawer instanceof HTMLDialogElement && typeof infoDrawer.showModal === 'function') {
+      const infoTriggers = Array.from(document.querySelectorAll('[data-info-drawer-trigger]'));
+      const infoPanels = Array.from(infoDrawer.querySelectorAll('[data-info-panel]'));
+      const infoPanelIds = new Set(
+        infoPanels.map((panel) => panel.dataset.infoPanel).filter(Boolean),
+      );
+      const infoBody = infoDrawer.querySelector('.product-info-drawer__body');
+      let activeInfoTrigger = null;
+
+      for (const panel of infoPanels) {
+        const id = panel.dataset.infoPanel;
+        const slot = panel.querySelector('[data-info-slot]');
+        const source = id ? document.querySelector(`[data-info-source="${id}"]`) : null;
+        if (!(slot instanceof HTMLElement) || !(source instanceof HTMLElement)) continue;
+        slot.append(...source.childNodes);
+        source.closest('details')?.remove();
       }
-    };
-    window.addEventListener('hashchange', openFromHash);
-    window.addEventListener('pageshow', openFromHash);
-    openFromHash();
+
+      const setInfoExpanded = (openId) => {
+        for (const trigger of infoTriggers) {
+          trigger.setAttribute(
+            'aria-expanded',
+            String(trigger.getAttribute('data-info-drawer-trigger') === openId),
+          );
+        }
+      };
+
+      const openInfoDrawer = (panelId, trigger) => {
+        if (!infoPanelIds.has(panelId)) return false;
+        for (const panel of infoPanels) {
+          if (panel instanceof HTMLElement) panel.hidden = panel.dataset.infoPanel !== panelId;
+        }
+        activeInfoTrigger = trigger instanceof HTMLElement ? trigger : null;
+        if (!infoDrawer.open) infoDrawer.showModal();
+        document.documentElement.classList.add('product-info-drawer-open');
+        setInfoExpanded(panelId);
+        if (infoBody instanceof HTMLElement) infoBody.scrollTop = 0;
+        return true;
+      };
+
+      for (const trigger of infoTriggers) {
+        trigger.setAttribute('aria-expanded', 'false');
+        trigger.addEventListener('click', (event) => {
+          const id = trigger.getAttribute('data-info-drawer-trigger') || '';
+          // Keep the plain anchor jump if this panel was not enhanced.
+          if (!infoPanelIds.has(id)) return;
+          event.preventDefault();
+          openInfoDrawer(id, trigger);
+        });
+      }
+
+      const closeInfoButton = infoDrawer.querySelector('[data-info-drawer-close]');
+      if (closeInfoButton instanceof HTMLElement) {
+        closeInfoButton.addEventListener('click', () => infoDrawer.close());
+      }
+      // Native modal dialogs report clicks on the backdrop as clicks on the
+      // dialog element itself; the panel's contents fill the rest.
+      infoDrawer.addEventListener('click', (event) => {
+        if (event.target === infoDrawer) infoDrawer.close();
+      });
+      infoDrawer.addEventListener('close', () => {
+        document.documentElement.classList.remove('product-info-drawer-open');
+        setInfoExpanded('');
+        if (activeInfoTrigger instanceof HTMLElement) activeInfoTrigger.focus();
+        activeInfoTrigger = null;
+      });
+    }
   </script>
 </Layout>

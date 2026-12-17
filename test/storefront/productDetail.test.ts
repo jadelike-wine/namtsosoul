@@ -895,11 +895,12 @@ describe('description markdown', () => {
   });
 });
 
-// The info tabs (reference: SIZE GUIDE / Guarantee / Shipping & Return) are
-// anchors into the disclosures below the buy form. Their visibility follows the
-// disclosure they point at — a tab to a section that does not render would be
-// a dead link on a no-JS page, where the anchor is the only behavior.
-describe('the product info tabs', () => {
+// The info tabs (reference: SIZE GUIDE / Guarantee / Shipping & Return) open a
+// native right-hand dialog drawer once script is running. The same server copy
+// stays behind as inline disclosures for the no-JS page; the route script moves
+// it into the dialog and removes the fallback details. Visibility follows the
+// topic, so a trigger never points at a panel that was not rendered.
+describe('the product info drawer', () => {
   const braceletDetail = (overrides: Partial<ProductDetailModel> = {}) =>
     detail({ name: 'Turquoise bracelet', ...overrides });
   const policyLinks = [
@@ -907,18 +908,38 @@ describe('the product info tabs', () => {
     { text: 'Shipping & Payment', href: '/pages/shipping-payment' },
   ];
 
-  it('renders the three tabs for a bracelet, each anchored to its disclosure', async () => {
+  it('renders a right-hand dialog drawer with three topic triggers for a bracelet', async () => {
     const html = await render(ProductDetail, {
       model: braceletDetail({ policyLinks }),
       purchase: purchase(),
     });
+    const triggers = html.match(/<a[^>]*data-info-drawer-trigger="[^"]+"[^>]*>/g) ?? [];
 
-    for (const anchor of ['href="#size-guide"', 'href="#guarantee"', 'href="#shipping-returns"']) {
-      expect(html).toContain(anchor);
+    expect(triggers).toHaveLength(3);
+    for (const id of ['size-guide', 'guarantee', 'shipping-returns']) {
+      const trigger = triggers.find((tag) => tag.includes(`data-info-drawer-trigger="${id}"`));
+      expect(trigger, id).toBeDefined();
+      expect(trigger, id).toContain(`href="#${id}"`);
+      expect(trigger, id).toContain('aria-haspopup="dialog"');
+      expect(trigger, id).toContain('aria-controls="product-info-drawer"');
     }
-    for (const id of ['id="size-guide"', 'id="guarantee"', 'id="shipping-returns"']) {
-      expect(html).toContain(id);
+
+    const dialog = html.match(/<dialog[^>]*id="product-info-drawer"[^>]*>/)?.[0];
+    expect(dialog).toBeDefined();
+    expect(dialog).toContain('aria-labelledby="product-info-drawer-title"');
+    expect(dialog).toContain('aria-modal="true"');
+    expect(dialog).not.toMatch(/\bopen\b/);
+    expect(html).toMatch(/id="product-info-drawer-title"[^>]*>Product information<\/h2>/);
+    expect(html).toMatch(/<button[^>]*data-info-drawer-close[^>]*>/);
+    expect(html).toContain('aria-label="Close product information"');
+
+    for (const id of ['size-guide', 'guarantee', 'shipping-returns']) {
+      const panel = html.match(new RegExp(`<section[^>]*data-info-panel="${id}"[^>]*>`))?.[0];
+      expect(panel, id).toBeDefined();
+      expect(panel, id).toContain('hidden');
+      expect(html).toContain(`data-info-source="${id}"`);
     }
+
     // The tabs row sits in the buy column, below the form and above the disclosures.
     const form = html.indexOf('product-commerce');
     const tabs = html.indexOf('product-info-tabs');
@@ -932,8 +953,8 @@ describe('the product info tabs', () => {
       model: braceletDetail({ policyLinks }),
       purchase: purchase(),
     });
-    const guaranteeAt = html.indexOf('id="guarantee"');
-    const shippingAt = html.indexOf('id="shipping-returns"');
+    const guaranteeAt = html.indexOf('data-info-source="guarantee"');
+    const shippingAt = html.indexOf('data-info-source="shipping-returns"');
 
     const returnLinkAt = html.indexOf('href="/pages/return-warranty"');
     expect(returnLinkAt).toBeGreaterThan(guaranteeAt);
@@ -947,8 +968,13 @@ describe('the product info tabs', () => {
     const html = await render(ProductDetail, { model: detail(), purchase: purchase() });
 
     expect(html).not.toContain('href="#size-guide"');
+    expect(html).not.toContain('data-info-drawer-trigger="size-guide"');
+    expect(html).not.toContain('data-info-panel="size-guide"');
+    expect(html).not.toContain('data-info-source="size-guide"');
     expect(html).toContain('href="#guarantee"');
+    expect(html).toContain('data-info-drawer-trigger="guarantee"');
     expect(html).toContain('href="#shipping-returns"');
+    expect(html).toContain('data-info-drawer-trigger="shipping-returns"');
   });
 
   it('hides the shipping tab for digital downloads', async () => {
@@ -959,41 +985,46 @@ describe('the product info tabs', () => {
 
     expect(html).not.toContain('href="#shipping-returns"');
     expect(html).not.toContain('id="shipping-returns"');
+    expect(html).not.toContain('data-info-drawer-trigger="shipping-returns"');
+    expect(html).not.toContain('data-info-panel="shipping-returns"');
+    expect(html).not.toContain('data-info-source="shipping-returns"');
     // The guarantee stands on its own for digital products.
     expect(html).toContain('href="#guarantee"');
     expect(html).toContain('id="guarantee"');
+    expect(html).toContain('data-info-drawer-trigger="guarantee"');
+    expect(html).toContain('data-info-panel="guarantee"');
   });
 
-  it('starts with every disclosure closed and lets each tab open its own', async () => {
+  it('keeps the server-rendered disclosures as the closed no-JS fallback', async () => {
     const html = await render(ProductDetail, {
       model: braceletDetail({ policyLinks }),
       purchase: purchase(),
     });
 
-    // No `open` attribute on the three reference disclosures (nor any other):
-    // the tabs are the progressive enhancement that opens them on arrival.
     for (const id of ['size-guide', 'guarantee', 'shipping-returns']) {
-      expect(html).toMatch(new RegExp(`<details[^>]*id="${id}"[^>]*>`));
-      expect(html).not.toMatch(new RegExp(`<details[^>]*id="${id}"[^>]*open`));
+      const details = html.match(new RegExp(`<details[^>]*id="${id}"[^>]*>`))?.[0];
+      expect(details, id).toContain(`data-info-fallback="${id}"`);
+      expect(details, id).not.toMatch(/\bopen\b/);
     }
-    for (const anchor of ['#size-guide', '#guarantee', '#shipping-returns']) {
-      expect(html).toContain(`href="${anchor}"`);
-    }
+    expect(html).toContain('What if I am between sizes?');
+    expect(html).toContain('What does the limited warranty cover?');
+    expect(html).toContain('Who pays import duties and taxes?');
   });
 
-  it('describes our own policy terms in the disclosures instead of copying reference claims', async () => {
+  it('describes our own policy terms in the drawer copy instead of copying reference claims', async () => {
     const html = await render(ProductDetail, {
       model: braceletDetail({ policyLinks }),
       purchase: purchase(),
     });
 
-    // These match this store's published Return & Warranty and Shipping &
-    // Payment pages. Keeping assertions on facts that belong to our policies
-    // stops a future restyle from importing another store's numbers by mistake.
-    expect(html).toContain('30 days of delivery');
-    expect(html).toContain('limited warranty against manufacturing defects');
-    expect(html).toContain('1–3 business days');
-    expect(html).toContain('7–15 business days after dispatch');
+    // These match this store's published Return & Warranty, Shipping & Payment,
+    // and Track Your Package pages. Keeping assertions on facts that belong to
+    // our policies stops a restyle from importing another store's numbers.
+    expect(html).toContain('within 30 days of delivery');
+    expect(html).toContain('manufacturing defects in materials and workmanship');
+    expect(html).toContain('within 1–3 business days');
+    expect(html).toContain('estimated at 7–15 business days');
+    expect(html).toContain('Tracking can take 24–48 hours to update');
     expect(html).not.toContain('kailashenergy');
     expect(html).not.toContain('track123');
     expect(html).not.toContain('$18');

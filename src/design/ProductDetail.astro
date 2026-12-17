@@ -22,6 +22,84 @@ const isReturnPolicy = (link: { text: string; href: string }) =>
   /return|refund|warranty|退换|退货|退款|保修/i.test(`${link.text} ${link.href}`);
 const returnLinks = (model.policyLinks ?? []).filter(isReturnPolicy);
 const shippingLinks = (model.policyLinks ?? []).filter((link) => !isReturnPolicy(link));
+
+// The product-info drawer's copy. Every figure here comes from this store's
+// published policy pages rather than the reference shop's terms.
+interface InfoFaq {
+  question: string;
+  questionZh: string;
+  answer: string;
+  answerZh: string;
+}
+
+const sizeFaq: InfoFaq[] = [
+  {
+    question: 'How do I measure my wrist?',
+    questionZh: '如何测量手围？',
+    answer: 'Wrap a soft measuring tape around the wrist where you will wear the bracelet. Keep the tape snug but not tight, then choose the size range that covers your measurement.',
+    answerZh: '用软尺绕在计划佩戴手链的位置测量手腕周长。尺带贴合但不要勒紧，再选择能覆盖该尺寸的规格。',
+  },
+  {
+    question: 'What if I am between sizes?',
+    questionZh: '正好在两个尺寸之间怎么办？',
+    answer: 'Choose the next size up. If you select the custom-size option, a wrist-size field appears below the product options; enter your measurement there.',
+    answerZh: '建议选大一码。若选择“自定义”规格，商品选项下方会显示手围尺寸输入框，请按实际测量结果填写。',
+  },
+];
+
+const guaranteeFaq: InfoFaq[] = [
+  {
+    question: 'How long do I have to request a return or exchange?',
+    questionZh: '退换货期限是多久？',
+    answer: 'You may request a return or exchange within 30 days of delivery. Items should be unused and in the same condition as received, with their original packaging, tags, accessories, and documentation. Some products may not be eligible once opened or used for hygiene, safety, or customization reasons; where this applies, we will indicate it on the product page or before your order is confirmed.',
+    answerZh: '签收后 30 天内可申请退换。商品应保持未使用、与收到时相同的状态，并保留原包装、标签、配件和相关文件。部分商品因卫生、安全或定制原因，在拆封或使用后可能不符合退换条件；如适用，我们会在商品页或确认订单前说明。',
+  },
+  {
+    question: 'What does the limited warranty cover?',
+    questionZh: '有限保修覆盖哪些问题？',
+    answer: 'Every piece is covered against manufacturing defects in materials and workmanship under normal use. The warranty does not cover normal wear and tear, accidental damage, misuse, neglect, or unauthorized repairs. Warranty periods can vary by product; the product page or our support team will confirm the period that applies.',
+    answerZh: '每件商品均享有针对正常使用下材料和工艺制造缺陷的保修。保修不涵盖正常磨损、意外损坏、误用、疏忽或未经授权的维修。保修期限可能因商品而异，具体期限以商品页或客服确认为准。',
+  },
+  {
+    question: 'How do I start a return, exchange, or warranty claim?',
+    questionZh: '如何申请退换或保修？',
+    answer: 'Contact our support team with your order number, the item, and a short description of the reason. For damaged or defective items, include clear photos. We will confirm whether the item is eligible and send the next steps, including the return address. Please do not send an item before receiving our authorization.',
+    answerZh: '请联系客服，并提供订单号、商品名称及简短的原因说明。如商品破损或有缺陷，请附上清晰照片。我们会确认是否符合条件，并告知寄回地址及后续步骤；在收到我们的授权前，请勿先行寄回商品。',
+  },
+];
+
+const shippingFaq: InfoFaq[] = [
+  {
+    question: 'When will my order be dispatched?',
+    questionZh: '订单多久发出？',
+    answer: 'Most orders are prepared for dispatch within 1–3 business days, Monday to Friday, excluding public holidays. Orders placed on weekends or public holidays are usually processed on the next business day. Busy periods, product launches, or adverse weather can add time; if there is a significant delay, we will contact you using the email address provided at checkout.',
+    answerZh: '大多数订单会在 1–3 个工作日内备货发出（周一至周五，公共假日除外）。周末或假日下的订单通常会在下一个工作日处理。旺季、新品发售或恶劣天气可能需要更长时间；如遇明显延误，我们会通过结账时提供的邮箱联系你。',
+  },
+  {
+    question: 'How long will delivery take?',
+    questionZh: '多久能送达？',
+    answer: 'After dispatch, delivery to most destinations is estimated at 7–15 business days. Remote areas, customs inspection, or peak periods may take longer. These are estimates, not guarantees; actual timing depends on your address, the carrier, customs clearance, weather, and local holidays.',
+    answerZh: '发货后，多数目的地预计需要 7–15 个工作日送达。偏远地区、海关查验或高峰期可能需要更长时间。这些是预估时间，不是保证；实际时效取决于你的地址、承运商、清关、天气及当地节假日。',
+  },
+  {
+    question: 'How much does shipping cost?',
+    questionZh: '运费如何计算？',
+    answer: 'Shipping options and costs are calculated at checkout based on your delivery address and the method you choose. The available services and their prices are shown before you complete your order. We may offer free-shipping promotions from time to time; qualifying orders receive the discount automatically at checkout.',
+    answerZh: '配送方式及运费会根据你的收货地址和所选服务在结账时计算。可用服务及价格会在完成订单前显示。我们也会不时推出免运费活动，符合条件的订单会在结账时自动享受优惠。',
+  },
+  {
+    question: 'Who pays import duties and taxes?',
+    questionZh: '进口关税和税费由谁承担？',
+    answer: "International orders may be assessed import duties, taxes, customs fees, or brokerage charges. Unless these charges are explicitly included at checkout, they are the recipient's responsibility. Customs processing can also delay delivery, and we cannot control or predict those timelines.",
+    answerZh: '国际订单可能产生进口关税、税费、清关费或经纪费。除结账时已明确包含的费用外，这些费用由收件人承担。海关处理也可能造成延误，相关时间我们无法控制或预估。',
+  },
+  {
+    question: 'How do I track my order?',
+    questionZh: '如何追踪我的订单？',
+    answer: 'Once your order is dispatched, we send a shipping confirmation email to the address provided at checkout. Where available, it includes the carrier, tracking number, and a link to follow the parcel. Tracking can take 24–48 hours to update after dispatch. If your dispatch email does not include a tracking number, contact us and we will check how your order was sent.',
+    answerZh: '订单发货后，我们会向结账时提供的邮箱发送发货确认邮件；在可提供追踪信息的情况下，邮件会包含承运商、追踪号及查询链接。发货后追踪信息可能需要 24–48 小时才会更新。如果发货邮件没有追踪号，请联系我们查询订单的寄送方式。',
+  },
+];
 ---
 
 <article class="product-detail">
@@ -72,18 +150,16 @@ const shippingLinks = (model.policyLinks ?? []).filter((link) => !isReturnPolicy
           </ul>
         )}
 
-        <div class="product-commerce"><ProductPurchaseForm model={purchase} sizeGuideHref={isBracelet ? '#size-guide' : undefined} /></div>
+        <div class="product-commerce"><ProductPurchaseForm model={purchase} /></div>
 
         {/* Reference-style info tabs (SIZE GUIDE / Guarantee / Shipping &
-            Return): an icon row in the buy column, each item an anchor into the
-            disclosures below. Size guide is bracelet-only — the same gate as
-            the disclosure it points at — and shipping is hidden for digital
-            downloads, whose disclosure is absent too. Without script the
-            anchor still jumps to the section; the page script only opens the
-            disclosure on arrival. */}
+            Return): an icon row in the buy column. With script each opens a
+            right-hand modal drawer. The anchors still target server-rendered
+            inline disclosures, which remain the no-JS fallback. Size guide is
+            bracelet-only, and shipping is hidden for digital downloads. */}
         <nav class="product-info-tabs" aria-label={zh ? '商品信息' : 'Product information'}>
           {isBracelet && (
-            <a href="#size-guide" data-disclosure-tab>
+            <a href="#size-guide" data-info-drawer-trigger="size-guide" aria-haspopup="dialog" aria-controls="product-info-drawer">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="m3 16 13-13 5 5L8 21 3 16Z" />
                 <path d="m12 7 2 2m-5 1 2 2m-5 1 2 2" />
@@ -91,7 +167,7 @@ const shippingLinks = (model.policyLinks ?? []).filter((link) => !isReturnPolicy
               <Localized en="Size guide" zh="尺寸指南" />
             </a>
           )}
-          <a href="#guarantee" data-disclosure-tab>
+          <a href="#guarantee" data-info-drawer-trigger="guarantee" aria-haspopup="dialog" aria-controls="product-info-drawer">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
               <rect x="5.5" y="4.5" width="13" height="17" rx="1" />
               <path d="M9 4.5V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1.5" />
@@ -100,7 +176,7 @@ const shippingLinks = (model.policyLinks ?? []).filter((link) => !isReturnPolicy
             <Localized en="Guarantee" zh="保证" />
           </a>
           {!model.digitalDelivery && (
-            <a href="#shipping-returns" data-disclosure-tab>
+            <a href="#shipping-returns" data-info-drawer-trigger="shipping-returns" aria-haspopup="dialog" aria-controls="product-info-drawer">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
                 <path d="M4 7.5L12 12l8-4.5" />
@@ -113,27 +189,61 @@ const shippingLinks = (model.policyLinks ?? []).filter((link) => !isReturnPolicy
 
         <div class="product-disclosures">
           {isBracelet && (
-            <details id="size-guide">
+            <details id="size-guide" data-info-fallback="size-guide">
               <summary><Localized en="Size guide" zh="尺寸指南" /><span aria-hidden="true">+</span></summary>
-              <div class="disclosure-body">
-                <p><Localized en="Wrap a soft measuring tape around the wrist where you will wear the bracelet. Keep the tape snug but not tight, then choose the size that covers your measurement." zh="用软尺绕在计划佩戴手链的位置测量手腕周长。尺带贴合但不要勒紧，再选择能覆盖该尺寸的规格。" /></p>
-                <p><Localized en="Between sizes? Choose the next size up. The custom-size option includes a wrist-size field that unlocks when you select it." zh="正好在两个尺寸之间？建议选大一码。选择“自定义”时，下方会显示手围尺寸输入框。" /></p>
+              <div class="disclosure-body" data-info-source="size-guide">
+                <div class="info-qa">
+                  {sizeFaq.map((item) => (
+                    <div class="info-qa__item">
+                      <h4 class="info-qa__question"><Localized en={item.question} zh={item.questionZh} /></h4>
+                      <p class="info-qa__answer"><Localized en={item.answer} zh={item.answerZh} /></p>
+                    </div>
+                  ))}
+                </div>
               </div>
             </details>
           )}
-          <details id="guarantee">
+          <details id="guarantee" data-info-fallback="guarantee">
             <summary><Localized en="Guarantee" zh="保证" /><span aria-hidden="true">+</span></summary>
-            <div class="disclosure-body">
-              <p><Localized en="You may request a return or exchange within 30 days of delivery. Every piece is also covered by a limited warranty against manufacturing defects. Full terms are in the return & warranty policy." zh="签收后 30 天内可申请退换；每件商品另享针对制造缺陷的有限保修。完整条款见退换与保修政策。" /></p>
-              {returnLinks.length > 0 && <ul>{returnLinks.map((link) => <li><a href={link.href}>{link.text} ↗</a></li>)}</ul>}
+            <div class="disclosure-body" data-info-source="guarantee">
+              <div class="info-qa">
+                {guaranteeFaq.map((item) => (
+                  <div class="info-qa__item">
+                    <h4 class="info-qa__question"><Localized en={item.question} zh={item.questionZh} /></h4>
+                    <p class="info-qa__answer"><Localized en={item.answer} zh={item.answerZh} /></p>
+                  </div>
+                ))}
+              </div>
+              {returnLinks.length > 0 && (
+                <p class="info-qa__policies">
+                  <Localized en="Read the full policy:" zh="查看完整政策：" />
+                  {returnLinks.map((link, index) => (
+                    <>{index > 0 && <span aria-hidden="true"> · </span>}<a href={link.href}>{link.text} ↗</a></>
+                  ))}
+                </p>
+              )}
             </div>
           </details>
           {!model.digitalDelivery && (
-            <details id="shipping-returns">
+            <details id="shipping-returns" data-info-fallback="shipping-returns">
               <summary><Localized en="Shipping & returns" zh="运输与退货" /><span aria-hidden="true">+</span></summary>
-              <div class="disclosure-body">
-                <p><Localized en="Most orders are prepared for dispatch in 1–3 business days, with delivery estimated at 7–15 business days after dispatch for most destinations. Delivery options and shipping costs are shown at checkout based on your address. Customs checks, weather, and local holidays can add time." zh="大多数订单会在 1–3 个工作日内备货发出，多数目的地预计在发货后 7–15 个工作日送达。配送方式及运费会根据收货地址在结账时显示；海关查验、天气及当地节假日可能延长运输时间。" /></p>
-                {shippingLinks.length > 0 && <ul>{shippingLinks.map((link) => <li><a href={link.href}>{link.text} ↗</a></li>)}</ul>}
+              <div class="disclosure-body" data-info-source="shipping-returns">
+                <div class="info-qa">
+                  {shippingFaq.map((item) => (
+                    <div class="info-qa__item">
+                      <h4 class="info-qa__question"><Localized en={item.question} zh={item.questionZh} /></h4>
+                      <p class="info-qa__answer"><Localized en={item.answer} zh={item.answerZh} /></p>
+                    </div>
+                  ))}
+                </div>
+                {shippingLinks.length > 0 && (
+                  <p class="info-qa__policies">
+                    <Localized en="Read the full policy:" zh="查看完整政策：" />
+                    {shippingLinks.map((link, index) => (
+                      <>{index > 0 && <span aria-hidden="true"> · </span>}<a href={link.href}>{link.text} ↗</a></>
+                    ))}
+                  </p>
+                )}
               </div>
             </details>
           )}
@@ -165,6 +275,49 @@ const shippingLinks = (model.policyLinks ?? []).filter((link) => !isReturnPolicy
             </details>
           )}
         </div>
+
+        {/* Native modal dialog: right-aligned drawer with the sliding panel,
+            dimmed backdrop, Escape-to-close, and focus containment of the real
+            top-layer dialog. The route script fills each panel's slot from its
+            server-rendered fallback and removes those inline copies. */}
+        <dialog
+          id="product-info-drawer"
+          class="product-info-drawer"
+          aria-labelledby="product-info-drawer-title"
+          aria-modal="true"
+        >
+          <header class="product-info-drawer__header">
+            <h2 id="product-info-drawer-title"><Localized en="Product information" zh="产品信息" /></h2>
+            <button
+              type="button"
+              class="product-info-drawer__close"
+              aria-label={zh ? '关闭产品信息' : 'Close product information'}
+              data-info-drawer-close
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </header>
+          <div class="product-info-drawer__body">
+            {isBracelet && (
+              <section class="info-drawer__panel" data-info-panel="size-guide" hidden>
+                <h3><Localized en="Size guide" zh="尺寸指南" /></h3>
+                <div data-info-slot />
+              </section>
+            )}
+            <section class="info-drawer__panel" data-info-panel="guarantee" hidden>
+              <h3><Localized en="Guarantee" zh="保证" /></h3>
+              <div data-info-slot />
+            </section>
+            {!model.digitalDelivery && (
+              <section class="info-drawer__panel" data-info-panel="shipping-returns" hidden>
+                <h3><Localized en="Shipping & returns" zh="运输与退货" /></h3>
+                <div data-info-slot />
+              </section>
+            )}
+          </div>
+        </dialog>
 
         <button type="button" data-share data-share-title={model.name} class="product-share hidden">
           <span aria-hidden="true">↗</span> <span data-share-label><Localized en="Share" zh="分享" /></span>
@@ -379,8 +532,9 @@ const shippingLinks = (model.policyLinks ?? []).filter((link) => !isReturnPolicy
   .product-commerce :global(.item-note textarea::placeholder) { color: #9a8f80; }
   .product-commerce :global(.item-note-hint) { color: #c8b79f; }
   .product-commerce :global(span.cursor-not-allowed) { color: #d8c5aa; border-color: #766958; border-radius: 0; }
-  /* Reference info tabs: the icon+label row under the buy form. Plain anchors
-     into the disclosures; the row wraps on narrow screens. */
+  /* Reference info tabs: the icon+label row under the buy form. The triggers
+     open the right-hand drawer with script and fall back to the disclosures
+     below without it; the row wraps on narrow screens. */
   .product-info-tabs { display: flex; flex-wrap: wrap; gap: .55rem 1.75rem; margin-top: 1.5rem; }
   .product-info-tabs a { display: inline-flex; align-items: center; gap: .55rem; color: #f6f0e6; font-size: .8rem; font-weight: 600; }
   .product-info-tabs a:hover { color: var(--gold); }
@@ -400,6 +554,60 @@ const shippingLinks = (model.policyLinks ?? []).filter((link) => !isReturnPolicy
   .disclosure-body p + p { margin-top: .6rem; }
   .disclosure-body a { color: #e7c08a; text-decoration: underline; }
   .disclosure-body ul { margin-top: .6rem; }
+  /* Question-and-answer blocks shared by the no-JS disclosures (dark) and the
+     drawer (overridden on the light panel below). */
+  .info-qa { counter-reset: info-question; display: grid; gap: 1.25rem; }
+  .info-qa__item { min-width: 0; }
+  .info-qa__question { margin: 0 0 .35rem; font-family: var(--font-sans); font-size: .95rem; font-weight: 600; line-height: 1.55; color: #f2ebdf; overflow-wrap: anywhere; }
+  .info-qa__question::before { counter-increment: info-question; content: counter(info-question) '. '; color: #c8b79f; font-weight: 500; }
+  .info-qa__answer { margin: 0; overflow-wrap: anywhere; }
+  .info-qa__policies { margin: 1.25rem 0 0; color: #c8b79f; font-size: .82rem; line-height: 1.8; overflow-wrap: anywhere; }
+  .info-qa__policies a { margin-left: .2rem; color: #e7c08a; text-decoration: underline; text-underline-offset: 2px; }
+  .info-qa__policies a:hover { color: #f6d7a9; }
+
+  /* Right-hand product information drawer. Native <dialog>.showModal supplies
+     the top layer, dimmed backdrop, Escape handling and focus containment;
+     this makes it the reference's el-drawer shape: a light sheet sliding in
+     from the right edge, with a dark title bar and its own body scroller. */
+  :global(html.product-info-drawer-open) { overflow: hidden; }
+  .product-info-drawer {
+    position: fixed;
+    inset: 0 0 0 auto;
+    width: min(37.5rem, 100vw);
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: #fbfaf7;
+    color: #2b2721;
+    box-shadow: -1.25rem 0 3.5rem rgba(0, 0, 0, .3);
+    overflow: hidden;
+  }
+  .product-info-drawer[open] { display: flex; flex-direction: column; animation: product-info-drawer-in .28s cubic-bezier(.22, .61, .36, 1) both; }
+  .product-info-drawer::backdrop { background: rgba(10, 9, 8, .62); animation: product-info-backdrop-in .2s ease both; }
+  .product-info-drawer__header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 4.5rem; padding: 1rem 1.75rem 1rem 2rem; background: #393834; color: #f4f0e9; border-bottom: 1px solid rgba(255, 255, 255, .08); }
+  .product-info-drawer__header h2 { margin: 0; font-family: var(--font-sans); font-size: 1.25rem; font-weight: 500; line-height: 1.4; letter-spacing: .04em; color: #e7e1d8; }
+  .product-info-drawer__close { display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; margin-right: -.5rem; padding: 0; border: 0; border-radius: 999px; background: transparent; color: #e8e2d9; cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+  .product-info-drawer__close:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+  .product-info-drawer__close:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+  .product-info-drawer__close svg { width: 1.5rem; height: 1.5rem; }
+  .product-info-drawer__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2.15rem 2rem 3rem; background: #fbfaf7; color: #2b2721; scrollbar-width: thin; scrollbar-color: #b9ad9e transparent; }
+  .info-drawer__panel[hidden] { display: none; }
+  .info-drawer__panel > h3 { margin: 0 0 1.5rem; font-family: var(--font-sans); font-size: 1.35rem; font-weight: 600; line-height: 1.3; letter-spacing: .04em; color: #1f1d19; }
+  .info-drawer__panel .info-qa { gap: 1.65rem; }
+  .info-drawer__panel .info-qa__question { margin: 0 0 .5rem; font-size: 1.02rem; color: #211e19; }
+  .info-drawer__panel .info-qa__question::before { color: #847a6c; }
+  .info-drawer__panel .info-qa__answer { color: #464039; font-size: .95rem; line-height: 1.78; }
+  .info-drawer__panel .info-qa__policies { margin-top: 1.8rem; padding-top: 1.25rem; border-top: 1px solid #e2dcd2; color: #756d62; }
+  .info-drawer__panel .info-qa__policies a { color: #855719; font-weight: 600; text-underline-offset: 3px; }
+  .info-drawer__panel .info-qa__policies a:hover { color: #5f3c0c; }
+  .info-drawer__panel .info-qa__question a:focus-visible,
+  .info-drawer__panel .info-qa__policies a:focus-visible { outline: 2px solid #8a5a16; outline-offset: 2px; }
+  @keyframes product-info-drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+  @keyframes product-info-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
   .product-share { margin-top: 1.3rem; gap: .5rem; color: #d5c2a8; font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; }
   /* Store-wide brand & craft blocks.
      Reference proportions (Kailash at 1440, measured): the section is 1340px
@@ -480,6 +688,12 @@ const shippingLinks = (model.policyLinks ?? []).filter((link) => !isReturnPolicy
     .product-layout { grid-template-columns: minmax(0, 1fr); gap: 1.8rem; }
     .product-related ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .product-commerce :global(form[data-purchase-form] > div:last-child) { flex-direction: column; }
+    /* Phones: the drawer spans the full viewport, as an el-drawer does. */
+    .product-info-drawer { width: 100vw; box-shadow: none; }
+    .product-info-drawer__header { min-height: 4rem; padding: .85rem 1rem .85rem 1.5rem; }
+    .product-info-drawer__close { margin-right: -.35rem; }
+    .product-info-drawer__body { padding: 1.65rem 1.5rem 2.5rem; }
+    .info-drawer__panel > h3 { margin-bottom: 1.25rem; font-size: 1.25rem; }
     /* Phones: one frame at a time inside a native horizontal scroller. Nothing
        here needs JavaScript — the overflow track swipes (and scrolls with the
        arrow keys when focused) and every dot is an anchor to its frame. The
@@ -536,5 +750,7 @@ const shippingLinks = (model.policyLinks ?? []).filter((link) => !isReturnPolicy
   }
   @media (prefers-reduced-motion: reduce) {
     .product-gallery :global(.gallery-dot > span) { transition: none; }
+    .product-info-drawer[open], .product-info-drawer::backdrop { animation: none; }
+    .product-info-drawer__close { transition: none; }
   }
 </style>
