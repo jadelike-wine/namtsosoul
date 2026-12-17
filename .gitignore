@@ -34,6 +34,12 @@ wrangler.jsonc.bak
 coverage/
 .overmind.sock
 
+# Local product source materials
+/assets/product-source/
+
+# Local image-generation scratch output
+/dsh-image-gen/
+
 # Logs
 *.log
 npm-debug.log*
