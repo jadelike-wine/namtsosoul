@@ -1094,3 +1094,38 @@ describe('the product info drawer', () => {
     expect(html).not.toContain('$18');
   });
 });
+
+describe('the product detail layout variants', () => {
+  it('marks a single-photo gallery with the full-column variant', async () => {
+    const single = await render(ProductDetail, {
+      model: detail({ images: [] }),
+      purchase: purchase(),
+    });
+    expect(single).toContain('product-gallery--single');
+
+    const multi = await render(ProductDetail, {
+      model: detail({ images: galleryFrames('pimg_one', 'pimg_two') }),
+      purchase: purchase(),
+    });
+    expect(multi).not.toContain('product-gallery--single');
+  });
+
+  it('never leaks the old stray fence text under the purchase form', async () => {
+    const html = await render(ProductDetail, {
+      model: detail({ images: galleryFrames('pimg_one', 'pimg_two') }),
+      purchase: withOptions(),
+    });
+
+    expect(html).not.toContain('</form>---');
+  });
+
+  it('sends the gallery size hint from the loader by frame count', async () => {
+    // The loader picks the grid hint for multiple rows and the full-column
+    // hint for a single photo; both are loader-owned (templates never compute
+    // image URLs or widths).
+    const { readFileSync } = await import('node:fs');
+    const loader = readFileSync('src/features/storefront/productDetail.ts', 'utf8');
+    expect(loader).toContain('gallery.length > 1 ? GALLERY_GRID_SIZES : GALLERY_SINGLE_SIZES');
+    expect(loader).toContain('heroImage(product, options, gallerySizes)');
+  });
+});

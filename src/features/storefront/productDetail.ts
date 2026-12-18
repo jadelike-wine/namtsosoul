@@ -41,9 +41,21 @@ import type {
  */
 
 const RELATED_TARGET = 4;
-const HERO_SIZES = '(min-width: 768px) 528px, calc(100vw - 48px)';
+/**
+ * Gallery frame widths measured from the product layout: desktop tiles are a
+ * fifth of the viewport, tablet tiles just under a quarter (the 2-column grid
+ * keeps a full-width container until the phone breakpoint), and a phone
+ * carousel frame is the viewport minus the page gutters and slide gap.
+ */
+const GALLERY_GRID_SIZES =
+  '(min-width: 1428px) calc(27.8vw - 45px), (min-width: 1025px) 24.7vw, (min-width: 768px) 24.5vw, calc(100vw - 88px)';
+/** A single photo fills the gallery column instead of sharing it with a tile. */
+const GALLERY_SINGLE_SIZES =
+  '(min-width: 1428px) calc(55.5vw - 88px), (min-width: 768px) 49.3vw, calc(100vw - 48px)';
 const THUMBNAIL_SIZES = '64px';
-const RELATED_CARD_SIZES = '(min-width: 1024px) 252px, calc(50vw - 36px)';
+/** Related cards are four-up from 1025px and two-up below that. */
+const RELATED_CARD_SIZES =
+  '(min-width: 1025px) calc(25vw - 40px), (min-width: 768px) calc(46.5vw - 10px), calc(50vw - 36px)';
 
 export type LoadedProductDetail =
   | { status: 'not_found' }
@@ -77,12 +89,13 @@ export interface ProductDetailOptions {
 function heroImage(
   product: Product,
   options: ProductDetailOptions,
+  sizes: string,
 ): StorefrontImage {
   const sources = productImageSources(product.image_key, {
     baseUrl: options.imageBaseUrl,
     delivery: options.delivery,
     usage: 'detail',
-    sizes: HERO_SIZES,
+    sizes,
   });
   return {
     src: sources.src,
@@ -165,12 +178,17 @@ export async function loadProductDetail(
   };
   const firstInStockIndex = variants.findIndex((v) => availableStock(product, v) > 0);
 
+  // More than one gallery row is a tile in the desktop two-column grid (and a
+  // full slide in the phone carousel); one or none is the single full-width
+  // photo. Each frame gets the `sizes` string matching the slot it really fills.
+  const gallerySizes = gallery.length > 1 ? GALLERY_GRID_SIZES : GALLERY_SINGLE_SIZES;
+
   const images: StorefrontGalleryImage[] = gallery.map((image, index) => {
     const hero = productImageSources(image.image_key, {
       baseUrl: options.imageBaseUrl,
       delivery: options.delivery,
       usage: 'detail',
-      sizes: HERO_SIZES,
+      sizes: gallerySizes,
     });
     const thumbnail = productImageSources(image.image_key, {
       baseUrl: options.imageBaseUrl,
@@ -284,7 +302,7 @@ export async function loadProductDetail(
         href: `/categories/${category.slug}`,
       })),
       images,
-      heroImage: heroImage(product, options),
+      heroImage: heroImage(product, options, gallerySizes),
       ...(product.image_key
         ? { heroFullImage: fullImage(product.image_key, product.name, options) }
         : {}),

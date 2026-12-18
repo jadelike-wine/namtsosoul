@@ -117,7 +117,12 @@ const shippingFaq: InfoFaq[] = [
           dot per frame); the desktop keeps the 2-column grid this design was
           signed off on. The control renders both from the same markup, so the
           frame order, anchors, and LCP treatment are identical either way. */}
-      <div class="product-gallery">
+      <div
+        class:list={[
+          'product-gallery',
+          model.images.length <= 1 && 'product-gallery--single',
+        ]}
+      >
         <ProductGallery
           images={model.images}
           hero={model.heroImage}
@@ -439,7 +444,18 @@ const shippingFaq: InfoFaq[] = [
      canvas, running edge-to-edge under the header and down to the footer (the
      flex grow covers short content). All horizontal measure lives in
      .product-container below, so background and content width stay independent. */
-  .product-detail { --gold: #d2a668; --amber: #e39431; --rule: #5a5042; background: #282828; color: #f6f0e6; flex: 1 0 auto; }
+  .product-detail {
+    --gold: var(--color-brand);
+    --amber: var(--color-accent);
+    --rule: var(--color-line);
+    --canvas: var(--color-paper);
+    --muted-ink: var(--color-muted);
+    --faint-ink: var(--color-faint);
+    --panel: var(--color-surface);
+    flex: 1 0 auto;
+    background: var(--canvas);
+    color: var(--color-ink);
+  }
   /* Measure: match Kailash's product canvas. Its section is a full-bleed
      `.row` with a 35px gutter, and the inner `.columns` adds 15px, so the
      image layer actually starts 50px from the viewport edge at every desktop
@@ -454,15 +470,16 @@ const shippingFaq: InfoFaq[] = [
     .product-container { padding-inline: 2.1875rem; }
     .product-container > * { padding-inline: .9375rem; }
   }
-  .product-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; color: #c8b79f; font-size: clamp(.7rem, .9vw, .8rem); letter-spacing: .12em; text-transform: uppercase; line-height: 1.6; }
-  .product-breadcrumb a:hover { color: #fff; }
-  .product-breadcrumb [aria-current] { color: #f6f0e6; font-weight: 600; }
+  .product-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; color: var(--muted-ink); font-size: clamp(.68rem, .85vw, .76rem); letter-spacing: .12em; text-transform: uppercase; line-height: 1.6; }
+  .product-breadcrumb a:hover { color: var(--gold); }
+  .product-breadcrumb a:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  .product-breadcrumb [aria-current] { color: var(--color-ink); font-weight: 600; }
   .product-error { margin-top: 1rem; padding: .75rem; border: 1px solid #d2a668; color: #fff; }
   /* Reference proportions at 1440: gallery ≈ 53%, gutter ≈ 4.5%, info ≈ 42% —
      i.e. the media column gets a quarter more room than the buy column. */
-  .product-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(2rem, 4.2vw, 3.75rem); margin-top: 1.5rem; align-items: start; }
+  .product-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(2rem, 4.2vw, 3.75rem); margin-top: 1.25rem; align-items: start; }
   .product-gallery { min-width: 0; align-self: start; }
-  .product-gallery :global([data-hero-track]), .product-gallery > :global(div) { border-radius: 0; background: #282828; }
+  .product-gallery :global([data-hero-track]), .product-gallery > :global(div) { border-radius: 0; background: var(--canvas); }
   .product-gallery :global([data-hero-track]) { gap: 3px; }
   .product-gallery :global(img) { border-radius: 0; }
   /* Kailash-style portrait frames: the shared control crops gallery cells to
@@ -473,7 +490,14 @@ const shippingFaq: InfoFaq[] = [
      a square photo in a 3:4 frame would lose its sides to `cover`. Portrait
      shots (most of the catalog) fill the frame edge to edge, so the reference
      look is unchanged where it matters. */
-  .product-gallery :global(img.aspect-square) { aspect-ratio: 3 / 4; object-fit: contain; background: #282828; }
+  .product-gallery :global(img.aspect-square) { aspect-ratio: 3 / 4; object-fit: contain; background: var(--canvas); }
+  /* A single photo has the whole gallery column to itself: use a 4:5 frame
+     that fills the available left area and `contain` the product inside it so
+     the stored composition is never cropped. Multi-photo galleries keep the
+     desktop 3:4 grid tiles and the phone scroll-snap track. */
+  .product-gallery--single { width: 100%; }
+  .product-gallery--single :global(.gallery-root) { width: 100%; }
+  .product-gallery--single :global(img.aspect-square) { aspect-ratio: 4 / 5; width: 100%; height: auto; background: var(--canvas); object-fit: contain; }
   /* The carousel's slides are plain wrappers: on desktop they are the grid
      cells, on phones they are the full-width scroll stops. */
   .product-gallery :global(.gallery-slide) { min-width: 0; }
@@ -481,27 +505,28 @@ const shippingFaq: InfoFaq[] = [
      screen, so a position control there would be noise. */
   .product-gallery :global(.gallery-dots) { display: none; }
   .product-info { min-width: 0; }
-  .product-eyebrow { margin: 0 0 .8rem; color: var(--gold); font-size: .68rem; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; }
-  /* Reference: a compact, loud sans title (Archivo Narrow 26px/1.3 semibold,
-     uppercase) rather than the display-serif the shell uses. */
-  h1 { margin: 0; font-family: var(--font-sans); font-size: clamp(1.4rem, 2vw, 1.7rem); font-weight: 600; line-height: 1.3; letter-spacing: .01em; text-transform: uppercase; }
-  .product-digital { margin-top: .75rem; color: #dfc39b; font-size: .75rem; text-transform: uppercase; }
-  .product-price { margin-top: 1.1rem; color: var(--amber); font-size: 1.375rem; font-variant-numeric: tabular-nums; }
-  .product-price span { font-size: .85rem; }
-  .product-stock { margin-top: .55rem; color: #e6c28e; font-size: .75rem; }
+  .product-eyebrow { margin: 0 0 .55rem; color: var(--gold); font-size: .66rem; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; }
+  /* Namtsosoul's own editorial voice: the serif display face from the
+     wordmark and the home page, kept compact so the price and buy form stay
+     close beneath it. */
+  h1 { margin: 0; font-family: var(--font-serif); font-size: clamp(1.75rem, 2.35vw, 2.3rem); font-weight: 400; line-height: 1.14; letter-spacing: -.015em; overflow-wrap: anywhere; text-wrap: balance; }
+  .product-digital { margin-top: .55rem; color: var(--muted-ink); font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; }
+  .product-price { margin-top: .7rem; color: var(--amber); font-size: 1.35rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .product-price span { font-size: .8rem; color: var(--gold); }
+  .product-stock { margin-top: .4rem; color: var(--muted-ink); font-size: .74rem; }
   .product-stock::before { content: '●'; margin-right: .5rem; color: var(--gold); }
-  .product-intro { margin-top: 1.5rem; padding-left: 1.1rem; border-left: 2px solid var(--gold); color: #e3d8c9; font-size: 1rem; font-style: italic; line-height: 1.6; }
+  .product-intro { margin-top: 1.05rem; padding-left: .95rem; border-left: 2px solid var(--gold); color: #e3d8c9; font-size: .95rem; font-style: italic; line-height: 1.6; }
   /* Material tag chips under the intro. Inline list so the row wraps on narrow
      screens instead of overflowing; the whole element is absent when a product
      has no tags. Intent categories use the same chip geometry above these, but
      filled with the brand token so the two taxonomies read as separate groups. */
-  .product-intent-tags { margin-top: 1.1rem; }
+  .product-intent-tags { margin-top: .85rem; }
   .product-intent-label { margin: 0 0 .45rem; color: var(--color-muted); font-size: .62rem; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; }
   .product-intent-tags ul { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; }
   .product-intent-tags li a { display: inline-block; padding: .3rem .75rem; border: 1px solid var(--color-brand); background: var(--color-brand); color: var(--color-on-brand); font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
   .product-intent-tags li a:hover { border-color: var(--color-brand-hover); background: var(--color-brand-hover); }
   .product-intent-tags li a:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-  .product-tags { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1.1rem 0 0; padding: 0; list-style: none; }
+  .product-tags { display: flex; flex-wrap: wrap; gap: .45rem; margin: .8rem 0 0; padding: 0; list-style: none; }
   .product-tags li { padding: .3rem .75rem; border: 1px solid var(--color-faint); color: var(--color-muted); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; }
   /* Spec rows: label / value on one line, wrapping on narrow screens — the
      label column stays readable while the value reflows. */
@@ -512,10 +537,11 @@ const shippingFaq: InfoFaq[] = [
   .spec-row dd { margin: 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
   /* One purchase form for every product (options or not): Add to cart and Buy
      now share the variant, add-ons, quantity, and note. */
-  .product-commerce :global(form[data-purchase-form]) { max-width: none; margin-top: 1.5rem; }
-  .product-commerce :global(fieldset legend) { color: #e2d4c0; font-size: .7rem; letter-spacing: .14em; }
+  .product-commerce :global(form[data-purchase-form]) { max-width: none; margin-top: 1.1rem; }
+  .product-commerce :global(form[data-purchase-form] fieldset) { margin-bottom: 1rem; }
+  .product-commerce :global(fieldset legend) { margin-bottom: .45rem; color: #e2d4c0; font-size: .68rem; letter-spacing: .14em; }
   .product-commerce :global(fieldset > div:not(.size-units)) { display: flex; flex-direction: row; flex-wrap: wrap; gap: .5rem; }
-  .product-commerce :global(fieldset label:has(input[name='variant_id'])), .product-commerce :global(fieldset label:has(input[name='extra'])) { flex: 1 1 9rem; border: 1px solid #766958; border-radius: 0; color: #f6f0e6; }
+  .product-commerce :global(fieldset label:has(input[name='variant_id'])), .product-commerce :global(fieldset label:has(input[name='extra'])) { flex: 1 1 9rem; padding: .55rem .8rem; border: 1px solid #766958; border-radius: 0; color: var(--color-ink); }
   .product-commerce :global(fieldset label:has(input[name='variant_id']:checked)), .product-commerce :global(fieldset label:has(input[name='extra']:checked)) { border-color: var(--gold); background: #42372a; }
   .product-commerce :global(fieldset input) { accent-color: #d2a668; }
   .product-commerce :global(fieldset label span) { color: inherit; }
@@ -529,21 +555,39 @@ const shippingFaq: InfoFaq[] = [
   .product-commerce :global(.size-picker .size-guide-link) { color: #ddd; }
   .product-commerce :global(.custom-size-field select) { color: #f6f0e6; background: #242321; }
   .product-commerce :global(.custom-size-field option) { color: #f6f0e6; background: #242321; }
-  .product-commerce :global(button[type='submit']) { width: 100%; min-height: 3.25rem; padding: .8rem 1rem; border: 1px solid var(--gold); border-radius: 0; background: var(--gold); color: #211c16; font-size: .72rem; font-weight: 700; letter-spacing: .13em; }
-  .product-commerce :global(button[type='submit']:hover) { background: #e2bf8d; border-color: #e2bf8d; color: #211c16; }
-  .product-commerce :global(button[data-fullpage]), .product-commerce :global(form[action='/express'] button) { background: transparent; color: #f6f0e6; }
+  /* Primary = the warm gold fill (Add to cart). The secondary buy path keeps
+     the same square footprint with only a hairline gold border until hover. */
+  .product-commerce :global(button[type='submit']) {
+    width: 100%;
+    min-height: 3rem;
+    padding: .65rem 1rem;
+    border: 1px solid var(--gold);
+    border-radius: 0;
+    background: var(--gold);
+    color: var(--color-on-brand);
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .13em;
+    transition: background-color .18s ease, border-color .18s ease, color .18s ease;
+  }
+  .product-commerce :global(button[type='submit']:hover) { background: var(--color-brand-hover); border-color: var(--color-brand-hover); color: var(--color-on-brand); }
+  .product-commerce :global(button[data-fullpage]),
+  .product-commerce :global(form[action='/express'] button) { background: transparent; color: var(--color-ink); border-color: var(--gold); }
+  .product-commerce :global(button[data-fullpage]:hover),
+  .product-commerce :global(form[action='/express'] button:hover) { background: var(--gold); color: var(--color-on-brand); border-color: var(--gold); }
+  .product-commerce :global(button[type='submit']:focus-visible) { outline: 2px solid var(--color-ink); outline-offset: 3px; }
   /* The buttons stay the last row of the form; the quantity and the note sit
      above them in the same square, light-bordered language as the size buttons. */
   .product-commerce :global(form[data-purchase-form] > div:last-child) { display: flex; flex-wrap: nowrap; }
   .product-commerce :global(form[data-purchase-form] > div:last-child button) { flex: 1; }
-  .product-commerce :global(.qty-field) { margin-bottom: .8rem; }
+  .product-commerce :global(.qty-field) { margin-bottom: .65rem; }
   .product-commerce :global(.qty-label) { color: #fff; font-family: Arial, sans-serif; font-size: .8125rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
   .product-commerce :global(.qty-stepper) { border-color: #d1d1d1; border-radius: 0; }
   .product-commerce :global(.qty-stepper button) { width: 3rem; min-height: 3rem; color: #fff; font-size: 1.1rem; }
   .product-commerce :global(.qty-stepper button:hover) { background: #000; color: #e39431; }
   .product-commerce :global(.qty-input) { color: #f6f0e6; border-color: #d1d1d1; font-size: 1rem; }
-  .product-commerce :global(.item-note) { margin-bottom: .8rem; border-color: #766958; border-radius: 0; }
-  .product-commerce :global(.item-note summary) { padding: .85rem 1rem; color: #fff; font-family: Arial, sans-serif; font-size: .75rem; letter-spacing: .08em; }
+  .product-commerce :global(.item-note) { margin-bottom: .65rem; border-color: #766958; border-radius: 0; }
+  .product-commerce :global(.item-note summary) { padding: .7rem .9rem; color: var(--color-ink); font-family: var(--font-sans); font-size: .72rem; letter-spacing: .08em; }
   .product-commerce :global(.item-note-toggle) { color: var(--gold); }
   .product-commerce :global(.item-note textarea) { border-color: #766958; border-radius: 0; background: #242321; color: #f6f0e6; }
   .product-commerce :global(.item-note textarea::placeholder) { color: #9a8f80; }
@@ -552,7 +596,7 @@ const shippingFaq: InfoFaq[] = [
   /* Reference info tabs: the icon+label row under the buy form. The triggers
      open the right-hand drawer with script and fall back to the disclosures
      below without it; the row wraps on narrow screens. */
-  .product-info-tabs { display: flex; flex-wrap: wrap; gap: .55rem 1.75rem; margin-top: 1.5rem; }
+  .product-info-tabs { display: flex; flex-wrap: wrap; gap: .45rem 1.6rem; margin-top: 1.15rem; }
   .product-info-tabs a { display: inline-flex; align-items: center; gap: .55rem; color: #f6f0e6; font-size: .8rem; font-weight: 600; }
   .product-info-tabs a:hover { color: var(--gold); }
   .product-info-tabs a:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
@@ -560,10 +604,10 @@ const shippingFaq: InfoFaq[] = [
   /* Anchors land below the sticky storefront header (main bar + the desktop
      quick-link strip) so the summary and opening lines of a tab's answer are
      visible, not hidden under the chrome. */
-  .product-disclosures { margin-top: 2rem; border-top: 1px solid var(--rule); }
+  .product-disclosures { margin-top: 1.45rem; border-top: 1px solid var(--rule); }
   .product-disclosures details { scroll-margin-top: 6.75rem; }
   .product-disclosures details { border-bottom: 1px solid var(--rule); }
-  .product-disclosures summary { display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: 1rem 0; list-style: none; font-size: .75rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+  .product-disclosures summary { display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: .85rem 0; list-style: none; font-size: .73rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
   .product-disclosures summary::-webkit-details-marker { display: none; }
   .product-disclosures details[open] summary span { transform: rotate(45deg); }
   .product-disclosures summary span { color: var(--gold); font-size: 1.2rem; font-weight: 400; }
@@ -699,10 +743,15 @@ const shippingFaq: InfoFaq[] = [
   .faq-answer :global(img) { border-radius: 0; }
   .product-related { margin-top: 4rem; padding-top: 2.5rem; border-top: 1px solid var(--rule); }
   .product-related h2 { font-family: var(--font-serif); font-size: 2rem; font-weight: 400; }
-  .product-related ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.5rem; }
-  .product-related :global(li p) { color: #dfc39b; }
+  .product-related ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.5rem; }
+  .product-related :global(li p) { color: var(--muted-ink); }
+  @media (min-width: 1025px) {
+    .product-related ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
   @media (max-width: 767px) {
     .product-layout { grid-template-columns: minmax(0, 1fr); gap: 1.8rem; }
+    .product-info h1 { font-size: clamp(1.55rem, 7.4vw, 2rem); }
+    .product-price { margin-top: .5rem; font-size: 1.25rem; }
     .product-related ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .product-commerce :global(form[data-purchase-form] > div:last-child) { flex-direction: column; }
     /* Phones: the drawer spans the full viewport, as an el-drawer does. */
