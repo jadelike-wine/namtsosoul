@@ -1,5 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { MenuItem, MenuLocation, MenuTargetType } from './db.ts';
+import { isChildParentTargetType } from './db.ts';
+import type { CategoryOption } from '../categories/db.ts';
 
 /**
  * How many options a picker offers before the merchant has to search.
@@ -151,3 +153,43 @@ export const TARGET_TYPE_LABELS: Record<MenuTargetType, string> = {
   product: 'Product',
   category: 'Category',
 };
+
+export interface ChildParentChoice {
+  /** nav_ public ID submitted as parent_id. */
+  value: string;
+  location: MenuLocation;
+  text: string;
+}
+
+/**
+ * Top-level items that may own a dropdown of category children.
+ *
+ * Home and Catalog are singletons and cannot carry children, and an item
+ * without a public ID cannot be addressed by the form. Only the header renders
+ * dropdowns (StoreNav), so the admin passes `menus.header` here; the footer's
+ * rows stay flat.
+ */
+export function childParentChoices(items: MenuItem[]): ChildParentChoice[] {
+  return items.flatMap((item) => {
+    if (!item.publicId || !isChildParentTargetType(item.targetType)) return [];
+    return [{ value: item.publicId, location: item.location, text: item.text }];
+  });
+}
+
+export interface IndentedCategoryOption {
+  value: string;
+  text: string;
+}
+
+/**
+ * Depth-indented category choices for the child picker: the existing
+ * flattenTree order with NBSP indentation, matching the category admin form.
+ * Rows without a public ID cannot be submitted and are left out.
+ */
+export function indentedCategoryOptions(options: CategoryOption[]): IndentedCategoryOption[] {
+  return options.flatMap((o) =>
+    o.public_id
+      ? [{ value: o.public_id, text: `${'\u00A0\u00A0'.repeat(o.depth)}${o.name}` }]
+      : [],
+  );
+}

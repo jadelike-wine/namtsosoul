@@ -11,6 +11,7 @@ import {
   isMenuTargetType,
   isSingleton,
   getMenuItemIdByPublicId,
+  getMenuItemPlacement,
   menuItemIdsByPublicId,
   MENU_CAPS,
   type MenuTargetType,
@@ -50,6 +51,16 @@ const FAILURE_MESSAGES = {
     tr(
       'That page, product, or category is no longer available.',
       '该页面、商品或分类已不可用。',
+    ),
+  parent: (tr: Tr) =>
+    tr(
+      'Choose a top-level item in the same menu that can hold a dropdown.',
+      '请选择同一菜单中可容纳下拉项的顶级项目。',
+    ),
+  childType: (tr: Tr) =>
+    tr(
+      'Dropdown items can only link to a category.',
+      '下拉项只能链接到分类。',
     ),
 };
 
@@ -145,14 +156,32 @@ export const POST: APIRoute = async ({ request, redirect, cookies }) => {
   };
 
   if (action === 'add') {
-    const location = form.get('location');
-    const targetType = form.get('target_type');
-    if (!isMenuLocation(location)) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Invalid location', '位置无效'), { status: 400 });
-    if (!isMenuTargetType(targetType)) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Invalid target type', '目标类型无效'), { status: 400 });
+    let location = form.get('location');
+    const submittedType = form.get('target_type');
+    if (!isMenuTargetType(submittedType)) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Invalid target type', '目标类型无效'), { status: 400 });
 
     // Singletons carry no target; the rest submit a public ID that must resolve.
     let targetId: number | null = null;
-    if (!isSingleton(targetType)) {
+    let parentId: number | null = null;
+    const rawParent = form.get('parent_id');
+    if (typeof rawParent === 'string' && rawParent.trim() !== '') {
+      const parentPublicId = parsePublicId(rawParent, 'navItem');
+      parentId = parentPublicId ? await getMenuItemIdByPublicId(env.DB, parentPublicId) : null;
+      if (parentId === null) return back(tr('Choose a valid parent menu item.', '请选择有效的父菜单项。'));
+      // A child belongs to its parent's menu: "Add to" is not a free choice for it.
+      const placement = await getMenuItemPlacement(env.DB, parentId);
+      if (placement) location = placement.location;
+    }
+    if (!isMenuLocation(location)) return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Invalid location', '位置无效'), { status: 400 });
+
+    // Dropdown children are always categories and come from the indented
+    // picker; the chosen parent is what makes the row a child, so the
+    // top-level target_type/pickers are ignored in that mode.
+    const targetType: MenuTargetType = parentId !== null ? 'category' : submittedType;
+    if (parentId !== null) {
+      targetId = await resolveTargetId('category', form.get('child_category'));
+      if (targetId === null) return back(tr('Choose a category for the dropdown item.', '请为下拉项选择一个分类。'));
+    } else if (!isSingleton(targetType)) {
       // The admin form renders one picker per type and hides all but the chosen
       // one — hidden controls still submit, so the field is namespaced and only
       // the one matching target_type is read. `target_id` stays accepted so a
@@ -167,6 +196,7 @@ export const POST: APIRoute = async ({ request, redirect, cookies }) => {
       targetType,
       targetId,
       label: normalizeLabel(form.get('label')),
+      parentId,
     });
     if (result.ok) return saved();
 
@@ -176,7 +206,11 @@ export const POST: APIRoute = async ({ request, redirect, cookies }) => {
         ? FAILURE_MESSAGES.full(location, tr)
         : result.reason === 'duplicate'
           ? FAILURE_MESSAGES.duplicate(location, what, tr)
-          : FAILURE_MESSAGES.unavailable(tr),
+          : result.reason === 'parent'
+            ? FAILURE_MESSAGES.parent(tr)
+            : result.reason === 'child-type'
+              ? FAILURE_MESSAGES.childType(tr)
+              : FAILURE_MESSAGES.unavailable(tr),
     );
   }
 
