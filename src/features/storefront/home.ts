@@ -2,7 +2,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { listProducts } from '../products/db';
 import { listCategories, childrenOf } from '../categories/db';
 import type { ImageDelivery } from '../products/image';
-import { buildProductCard } from './productCard';
+import { loadProductCards } from './productCard';
 import type { HomeModel } from './models';
 
 /**
@@ -37,6 +37,14 @@ export async function loadHomeModel(
     listProducts(db, FEATURED_COUNT),
     listCategories(db),
   ]);
+  const cards = await loadProductCards(db, products, {
+    baseUrl: options.imageBaseUrl,
+    delivery: options.delivery,
+    currency: options.currency,
+    sizes: CARD_SIZES,
+    // The hero, not the cards, is the homepage's likely LCP image.
+    categoryTree: categories,
+  });
 
   return {
     heroImage: options.heroImageKey
@@ -45,15 +53,6 @@ export async function loadHomeModel(
     collections: childrenOf(categories, null)
       .slice(0, MAX_COLLECTIONS)
       .map((category) => ({ text: category.name, href: `/categories/${category.slug}` })),
-    products: products.map((product) =>
-      buildProductCard(product, {
-        baseUrl: options.imageBaseUrl,
-        delivery: options.delivery,
-        currency: options.currency,
-        sizes: CARD_SIZES,
-        // The hero, not the cards, is the homepage's likely LCP image.
-        priority: false,
-      }),
-    ),
+    products: cards,
   };
 }

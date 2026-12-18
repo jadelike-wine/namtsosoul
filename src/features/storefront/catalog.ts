@@ -5,7 +5,7 @@ import { orderByClause, parseStoreSortQuery, STORE_SORTS } from '../products/sor
 import { MAX_PUBLIC_PAGE, paginate, queryHref } from '../../pagination';
 import { addCacheTags, productCacheTags } from '../cache/tags';
 import type { ImageDelivery } from '../products/image';
-import { buildProductCard } from './productCard';
+import { loadProductCards } from './productCard';
 import type {
   CatalogPageModel,
   StorefrontPaginationItem,
@@ -135,6 +135,16 @@ export async function loadCatalogPage(
     MAX_PUBLIC_PAGE,
   );
   const products = await listProducts(db, PAGE_SIZE, offset, order);
+  const cards = await loadProductCards(db, products, {
+    baseUrl: options.imageBaseUrl,
+    delivery: options.delivery,
+    currency: options.currency,
+    sizes: CARD_SIZES,
+    // Only the first card is the page's likely LCP image.
+    priorityCount: 1,
+    // The same list read alongside the count, reused instead of read again.
+    categoryTree: categories,
+  });
 
   addCacheTags(
     options.responseHeaders,
@@ -148,16 +158,7 @@ export async function loadCatalogPage(
       text: category.name,
       href: `/categories/${category.slug}`,
     })),
-    products: products.map((product, index) =>
-      buildProductCard(product, {
-        baseUrl: options.imageBaseUrl,
-        delivery: options.delivery,
-        currency: options.currency,
-        sizes: CARD_SIZES,
-        // Only the first card is the page's likely LCP image.
-        priority: index === 0,
-      }),
-    ),
+    products: cards,
     sort: buildSortModel(options.base, sort, dir),
     pagination: buildPaginationModel(options.base, page, totalPages, sort, dir),
   };

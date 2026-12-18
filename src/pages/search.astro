@@ -7,7 +7,7 @@ import Layout from '../layouts/Layout.astro';
 import { getSearchProvider } from '../features/search';
 import { productsInSharedCategories } from '../features/categories/db';
 import ProductCard from '../design/ProductCard.astro';
-import { buildProductCard } from '../features/storefront/productCard';
+import { loadProductCards } from '../features/storefront/productCard';
 import { getConfig } from '../config';
 import { MAX_PUBLIC_PAGE, paginate, queryHref, requestedPage } from '../pagination';
 import Pagination from '../components/Pagination.astro';
@@ -53,17 +53,17 @@ addCacheTags(
   productCacheTags([...products, ...fillers].map((product) => product.public_id)),
 );
 // Cards are built here, where the store's image settings are known; the
-// template receives resolved models. Only the first result is the LCP image.
-const cardOptions = {
+// template receives resolved models. One bulk category read covers both the
+// result grid and its fillers; only the first result is the LCP image.
+const allCards = await loadProductCards(env.DB, [...products, ...fillers], {
   baseUrl: getConfig().images.baseUrl,
   currency: getConfig().currency,
   delivery: Astro.locals.settings?.imageDelivery,
   sizes: '(min-width: 1024px) 352px, calc(50vw - 36px)',
-};
-const cards = products.map((product, i) =>
-  buildProductCard(product, { ...cardOptions, priority: i === 0 }),
-);
-const fillerCards = fillers.map((product) => buildProductCard(product, cardOptions));
+  priorityCount: 1,
+});
+const cards = allCards.slice(0, products.length);
+const fillerCards = allCards.slice(products.length);
 ---
 
 <Layout title={q ? (storeChinese ? `搜索：${q}` : `Search: ${q}`) : (storeChinese ? '搜索' : 'Search')}>

@@ -51,6 +51,7 @@ interface ProductCardModel {
   image: StorefrontImage;  // already resolved: src, srcset, sizes, alt, priority
   formattedPrice: string;  // already formatted in the store's currency
   inStock: boolean;        // availability only — never a quantity
+  chips?: string[];        // category names (most specific first, max 2) then material tags; empty = no row
 }
 ```
 
