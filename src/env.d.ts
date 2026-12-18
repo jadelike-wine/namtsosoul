@@ -38,6 +38,9 @@ declare namespace App {
     /** Resolved header/footer navigation, batched with settings so uncached
      *  routes (/cart, /checkout, /account) pay no extra round trip. */
     menus?: import('./features/navigation/db').Menus;
+    /** Category tree read in the same batch as settings and menus, used by the
+     *  header to group dropdown children under their root category. */
+    categories?: import('./features/categories/db').Category[];
   }
 }
 

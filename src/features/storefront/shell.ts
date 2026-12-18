@@ -1,7 +1,14 @@
 import type { Locale } from '../i18n/locale';
 import type { MenuItem } from '../navigation/db';
+import type { Category } from '../categories/db';
+import { rootCategory } from '../categories/db';
 import { mediaUrl } from '../media/url';
-import type { StorefrontLink, StorefrontShellModel } from './models';
+import type {
+  StorefrontLink,
+  StorefrontNavColumn,
+  StorefrontNavDropdown,
+  StorefrontShellModel,
+} from './models';
 
 /**
  * Builds the header/footer model.
@@ -29,6 +36,13 @@ export interface ShellInput {
   /** Menu items, already filtered to the publishable ones. */
   headerItems: MenuItem[];
   footerItems: MenuItem[];
+  /**
+   * Category rows from the same batched read as the menus. Used to group a
+   * dropdown's children under their root category and to resolve the optional
+   * editorial card. Absent only for callers with no database (tests/templates),
+   * where each child falls back to a column of its own.
+   */
+  categories?: Category[];
   /** Current search term, normalized, or '' when not on the search route. */
   searchQuery: string;
   cartEnabled: boolean;
@@ -39,7 +53,64 @@ export interface ShellInput {
   accountsEnabled: boolean;
 }
 
-const toLink = (item: MenuItem): StorefrontLink => ({ text: item.text, href: item.href });
+/**
+ * Build the mega-menu data for a top-level item, or null when it has no visible
+ * children. Columns are ordered by the first child that belongs to each root;
+ * links keep the merchant's order. The editorial card is the item's own
+ * category, and only when that category has a hero image — the block is an
+ * optional enhancement, so a category without image_key renders no card.
+ */
+function toDropdown(
+  item: MenuItem,
+  categories: Category[],
+  imageBaseUrl: string,
+): StorefrontNavDropdown | null {
+  const children = item.children ?? [];
+  if (children.length === 0) return null;
+
+  const byId = new Map(categories.map((c) => [c.id, c]));
+  const columns = new Map<string | number, StorefrontNavColumn>();
+  for (const child of children) {
+    // Children are categories by contract; a stray row is ignored rather than
+    // published as a link the admin never meant to put in a dropdown.
+    if (child.targetType !== 'category') continue;
+    const own = child.targetId != null ? byId.get(child.targetId) : undefined;
+    const root = own ? (rootCategory(categories, own.id) ?? own) : undefined;
+    const key = root?.id ?? `child:${child.id}`;
+    const existing = columns.get(key);
+    if (existing) {
+      existing.links.push({ text: child.text, href: child.href });
+    } else {
+      columns.set(key, {
+        title: root?.name ?? child.targetName ?? child.text,
+        links: [{ text: child.text, href: child.href }],
+      });
+    }
+  }
+  if (columns.size === 0) return null;
+
+  const target =
+    item.targetType === 'category' && item.targetId != null
+      ? byId.get(item.targetId)
+      : undefined;
+  const feature = target?.image_key
+    ? {
+        href: item.href,
+        title: target.name,
+        description: target.description ?? '',
+        image: { src: mediaUrl(target.image_key, imageBaseUrl), alt: target.name },
+      }
+    : null;
+
+  return { columns: [...columns.values()], feature };
+}
+
+const toLink = (item: MenuItem, categories: Category[], imageBaseUrl: string): StorefrontLink => {
+  const link: StorefrontLink = { text: item.text, href: item.href };
+  const dropdown = toDropdown(item, categories, imageBaseUrl);
+  if (dropdown) link.dropdown = dropdown;
+  return link;
+};
 
 export function buildShellModel(input: ShellInput): StorefrontShellModel {
   return {
@@ -59,8 +130,11 @@ export function buildShellModel(input: ShellInput): StorefrontShellModel {
     announcement: input.announcement
       ? { text: input.announcement, href: input.announcementHref || null }
       : null,
-    headerLinks: input.headerItems.map(toLink),
-    footerLinks: input.footerItems.map(toLink),
+    headerLinks: input.headerItems.map((item) =>
+      toLink(item, input.categories ?? [], input.imageBaseUrl),
+    ),
+    // The footer stays a flat directory: only the header renders mega panels.
+    footerLinks: input.footerItems.map((item) => ({ text: item.text, href: item.href })),
     search: { action: '/search', query: input.searchQuery },
     cart: {
       enabled: input.cartEnabled,

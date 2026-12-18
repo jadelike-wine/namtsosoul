@@ -16,6 +16,7 @@ import {
   groupMenus,
   type MenuItemRow,
 } from './features/navigation/db';
+import { CATEGORIES_SQL, type Category } from './features/categories/db';
 import {
   checkRateLimit,
   rateLimitBucket,
@@ -75,15 +76,17 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
     !path.startsWith('/_') &&
     !path.startsWith('/partials/');
   if (isDocument) {
-    // Storefront documents also need the header/footer menus. Both reads go in
-    // ONE batch so /cart, /checkout, /account, /order, and /pay — which are never
+    // Storefront documents also need the header/footer menus and the category
+    // tree the header groups dropdown columns by. All reads go in ONE batch so
+    // /cart, /checkout, /account, /order, and /pay — which are never
     // edge-cached — don't pay a second D1 round trip.
     const wantsMenus = !path.startsWith('/admin');
     try {
       if (wantsMenus) {
-        const [settings, menus] = await env.DB.batch<Record<string, string>>([
+        const [settings, menus, categories] = await env.DB.batch<Record<string, string>>([
           env.DB.prepare(STORE_SETTINGS_SQL),
           env.DB.prepare(MENU_ITEMS_SQL),
+          env.DB.prepare(CATEGORIES_SQL),
         ]);
         context.locals.settings = parseStoreSettings(
           (settings.results ?? []) as Array<{ key: string; value: string }>,
@@ -92,6 +95,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
           (menus.results ?? []) as unknown as MenuItemRow[],
           context.locals.settings.homePage,
         );
+        context.locals.categories = (categories.results ?? []) as unknown as Category[];
       } else {
         context.locals.settings = await getStoreSettings(env.DB);
       }
@@ -104,6 +108,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
       try {
         context.locals.settings = await getStoreSettings(env.DB);
         context.locals.menus = EMPTY_MENUS;
+        context.locals.categories = [];
       } catch {
         // Settings table missing too → fall back to build-time defaults.
       }

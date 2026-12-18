@@ -54,6 +54,9 @@ const logoImageKey = Astro.locals.settings?.logoImageKey ?? null;
 // here rather than rendered as dead links — the storefront has no way to explain
 // the problem to a shopper, so admin is where it gets surfaced.
 const menus = Astro.locals.menus ?? EMPTY_MENUS;
+// Category rows / menu rows arrive together from one middleware batch; the
+// header uses them to group dropdown children under their root category.
+const categories = Astro.locals.categories ?? [];
 const headerItems = visibleItems(menus.header);
 const footerItems = visibleItems(menus.footer);
 // Cart can be switched off at runtime → browse-only catalog (hide the cart link).
@@ -108,6 +111,7 @@ const shell = buildShellModel({
   announcementHref,
   headerItems,
   footerItems,
+  categories,
   searchQuery: query,
   cartEnabled,
   cartCount,

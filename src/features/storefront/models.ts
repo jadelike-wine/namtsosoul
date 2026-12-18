@@ -59,11 +59,34 @@ export interface ProductCardModel {
   inStock: boolean;
 }
 
+/** One column of a header dropdown: a category root, then its curated links. */
+export interface StorefrontNavColumn {
+  /** Root category name — the column heading, plain text rather than a link. */
+  title: string;
+  links: StorefrontLink[];
+}
+
+/** Optional editorial card at the right of a dropdown. */
+export interface StorefrontNavFeature {
+  href: string;
+  title: string;
+  description: string;
+  image: { src: string; alt: string };
+}
+
+/** The mega-menu panel for one top-level header link. */
+export interface StorefrontNavDropdown {
+  columns: StorefrontNavColumn[];
+  feature: StorefrontNavFeature | null;
+}
+
 /** A resolved navigation link. Targets are validated upstream, so a template
  *  never renders a dead link or has to ask whether one is publishable. */
 export interface StorefrontLink {
   text: string;
   href: string;
+  /** Present only when this header link has visible category children. */
+  dropdown?: StorefrontNavDropdown;
 }
 
 /**
