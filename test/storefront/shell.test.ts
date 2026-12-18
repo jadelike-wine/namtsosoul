@@ -6,6 +6,7 @@ import AltHeader from './fixtures/shell/AltHeader.astro';
 import StoreNav from '../../src/features/storefront/controls/StoreNav.astro';
 import { buildShellModel, type ShellInput } from '../../src/features/storefront/shell';
 import type { MenuItem } from '../../src/features/navigation/db';
+import type { Category } from '../../src/features/categories/db';
 
 const menuItem = (text: string, href: string): MenuItem =>
   ({ text, href, available: true }) as MenuItem;
@@ -670,5 +671,107 @@ describe('an independently authored shell', () => {
     // because they live in the controls rather than in the template.
     expect(html).toContain('data-cart-open');
     expect(html).toContain('data-nav-disclosure');
+  });
+});
+
+describe('header mega menu', () => {
+  const category = (
+    over: Partial<Category> & { id: number; name: string; slug: string },
+  ): Category => ({
+    parent_id: null,
+    public_id: null,
+    image_key: null,
+    description: null,
+    created_at: '2026-01-01',
+    ...over,
+  });
+
+  const child = (id: number, text: string, targetId: number): MenuItem => ({
+    ...menuItem(text, `/categories/${text.toLowerCase().replace(/\s+/g, '-')}`),
+    id,
+    targetType: 'category',
+    targetId,
+  });
+
+  const categories: Category[] = [
+    category({ id: 1, name: 'Himalayan Style', slug: 'himalayan-style' }),
+    category({ id: 2, name: 'Malas', slug: 'malas', parent_id: 1 }),
+    category({ id: 3, name: 'Mala Bracelets', slug: 'mala-bracelets', parent_id: 2 }),
+    category({ id: 4, name: 'Sacred Materials', slug: 'sacred-materials' }),
+    category({ id: 5, name: 'Clear Quartz', slug: 'clear-quartz', parent_id: 4 }),
+    category({
+      id: 6,
+      name: 'Shop',
+      slug: 'shop',
+      image_key: 'media/shop-hero.jpg',
+      description: 'Everything in the shop.',
+    }),
+  ];
+
+  const shop = (over: Partial<MenuItem> = {}): MenuItem => ({
+    ...menuItem('Shop', '/categories/shop'),
+    id: 1,
+    targetType: 'category',
+    targetId: 6,
+    targetName: 'Shop',
+    children: [child(2, 'Malas', 2), child(3, 'Mala Bracelets', 3), child(6, 'Clear Quartz', 5)],
+    ...over,
+  });
+
+  it('groups children into columns under their root category, preserving order', () => {
+    const model = buildShellModel(input({ headerItems: [shop()], categories }));
+    const dropdown = model.headerLinks[0].dropdown;
+
+    expect(dropdown?.columns.map((c) => c.title)).toEqual(['Himalayan Style', 'Sacred Materials']);
+    expect(dropdown?.columns[0].links.map((l) => l.text)).toEqual(['Malas', 'Mala Bracelets']);
+    expect(dropdown?.columns[0].links.map((l) => l.href)).toEqual([
+      '/categories/malas',
+      '/categories/mala-bracelets',
+    ]);
+    expect(dropdown?.columns[1].links.map((l) => l.text)).toEqual(['Clear Quartz']);
+  });
+
+  it('adds the editorial card only when the item’s own category has a hero image', () => {
+    const withImage = buildShellModel(input({ headerItems: [shop()], categories }));
+    expect(withImage.headerLinks[0].dropdown?.feature).toEqual({
+      href: '/categories/shop',
+      title: 'Shop',
+      description: 'Everything in the shop.',
+      image: { src: '/images/media/shop-hero.jpg', alt: 'Shop' },
+    });
+
+    const noImage = categories.map((c) => (c.id === 6 ? { ...c, image_key: null } : c));
+    const without = buildShellModel(input({ headerItems: [shop()], categories: noImage }));
+    expect(without.headerLinks[0].dropdown?.feature).toBeNull();
+  });
+
+  it('leaves links without children as plain links', () => {
+    const model = buildShellModel(
+      input({ headerItems: [menuItem('About', '/pages/about')], categories }),
+    );
+    expect(model.headerLinks[0].dropdown).toBeUndefined();
+    expect(model.footerLinks.every((l) => l.dropdown === undefined)).toBe(true);
+  });
+
+  it('renders the panel as CSS-only hover/focus with a nested mobile list', async () => {
+    const model = buildShellModel(input({ headerItems: [shop()], categories }));
+    const container = await AstroContainer.create();
+    const html = await container.renderToString(StoreNav as never, {
+      props: { links: model.headerLinks },
+    });
+
+    expect(html).not.toContain('<script');
+    expect(html).toContain('group-hover:visible');
+    expect(html).toContain('group-focus-within:visible');
+    expect(html).toContain('Himalayan Style');
+    expect(html).toContain('Sacred Materials');
+    // Child links are in the desktop panel and again in the mobile disclosure.
+    expect(html.match(/href="\/categories\/mala-bracelets"/g)?.length).toBe(2);
+    expect(html).toContain('/images/media/shop-hero.jpg');
+    expect(html).toContain('data-nav-disclosure');
+
+    // The column heading is a plain <p>, not a link to the root.
+    expect(html).toMatch(/<p[^>]*>Himalayan Style<\/p>/);
+    expect(html).not.toContain('href="/categories/himalayan-style"');
   });
 });

@@ -11,6 +11,14 @@ import type { StorefrontLink } from '../models';
  * is already in the HTML, so making it script-dependent would be a strictly
  * worse trade — which is exactly the kind of decision that should not live in
  * an editable file. `data-nav-disclosure` is part of that contract.
+ *
+ * Desktop links with a dropdown open a white mega panel on hover / keyboard
+ * focus using only CSS (group-hover + group-focus-within). No script runs here,
+ * and the panel's links are ordinary anchors, so the storefront stays usable
+ * with scripts blocked. The trigger's own hit box is padded down to the panel's
+ * top edge (`pb-10 -mb-10`) so moving the pointer from the link into the panel
+ * never crosses a dead gap: the panel is anchored to the header's main row,
+ * which Header marks `xl:relative` for exactly this.
  */
 interface Props {
   links: StorefrontLink[];
@@ -43,11 +51,97 @@ const {
 {
   links.length > 0 && (
     <div class={inlineClass}>
-      {links.map((link) => (
-        <a href={link.href} title={link.text} class="min-w-0 truncate hover:text-brand">
-          {link.text}
-        </a>
-      ))}
+      {links.map((link) => {
+        const dropdown = link.dropdown;
+        if (!dropdown) {
+          return (
+            <a href={link.href} title={link.text} class="min-w-0 truncate hover:text-brand">
+              {link.text}
+            </a>
+          );
+        }
+        // The wrapper's hit box is padded sideways and down (negative margins
+        // keep the row layout unchanged) so leaving the link for the panel
+        // never crosses a dead gap.
+        return (
+          <div class="group -mx-3 -mb-10 px-3 pb-10">
+            <a
+              href={link.href}
+              title={link.text}
+              class="inline-flex min-w-0 items-center gap-1.5 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <span class="min-w-0 truncate">{link.text}</span>
+              <svg
+                width="9"
+                height="9"
+                viewBox="0 0 10 10"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.2"
+                aria-hidden="true"
+                class="shrink-0"
+              >
+                <path d="m1.5 3 3.5 4 3.5-4" />
+              </svg>
+            </a>
+
+            {/* White panel. The palette comes from tokens already in
+                tokens.css: `ink` is the warm white, `paper` the dark text.
+                `invisible` keeps the panel out of the tab order until its
+                trigger is hovered or focused — then focus-within keeps it open
+                while a child link has focus. */}
+            <div class="invisible absolute inset-x-0 top-full z-30 opacity-0 transition-opacity duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+              <div class="border-b border-line bg-ink text-paper shadow-xl">
+                <div class="flex flex-wrap items-start gap-x-10 gap-y-8 px-6 py-8">
+                  {dropdown.columns.map((column) => (
+                    <div class="min-w-32">
+                      <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-paper/70">
+                        {column.title}
+                      </p>
+                      <ul class="mt-4 flex flex-col gap-2.5">
+                        {column.links.map((item) => (
+                          <li>
+                            <a
+                              href={item.href}
+                              class="inline-block text-[11px] normal-case leading-snug tracking-normal text-paper/85 underline-offset-4 transition-colors hover:text-paper hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paper focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+                            >
+                              {item.text}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                  {dropdown.feature && (
+                    <a
+                      href={dropdown.feature.href}
+                      class="ml-auto hidden w-56 shrink-0 overflow-hidden rounded-sm border border-line bg-paper text-ink normal-case tracking-normal transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paper focus-visible:ring-offset-2 focus-visible:ring-offset-ink lg:block"
+                    >
+                      <img
+                        src={dropdown.feature.image.src}
+                        alt={dropdown.feature.image.alt}
+                        loading="lazy"
+                        decoding="async"
+                        class="aspect-[4/3] w-full object-cover"
+                      />
+                      <span class="block px-4 py-3">
+                        <span class="block font-serif text-base tracking-tight">
+                          {dropdown.feature.title}
+                        </span>
+                        {dropdown.feature.description && (
+                          <span class="mt-1 line-clamp-2 block text-[11px] leading-relaxed text-muted">
+                            {dropdown.feature.description}
+                          </span>
+                        )}
+                      </span>
+                    </a>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })}
     </div>
   )
 }
@@ -75,13 +169,44 @@ const {
         </svg>
       </summary>
       <div
-        class="absolute right-0 z-40 mt-3 flex min-w-44 flex-col gap-3 border border-line bg-surface p-4 shadow-lg"
+        class="absolute right-0 z-40 mt-3 max-h-[70vh] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto border border-line bg-surface p-4 shadow-lg"
       >
-        {links.map((link) => (
-          <a href={link.href} class="hover:text-brand">
-            {link.text}
-          </a>
-        ))}
+        <ul class="flex flex-col gap-3">
+          {links.map((link) => (
+            <li>
+              <a href={link.href} class="hover:text-brand">
+                {link.text}
+              </a>
+              {/* Dropdown content on narrow screens: the same curated links as
+                  nested lists (grouped under their root category), not a
+                  hover panel — there is no hover on touch and the disclosure
+                  must stay a native <details>. */}
+              {link.dropdown && (
+                <ul class="mt-3 flex flex-col gap-3 border-l border-line pl-3">
+                  {link.dropdown.columns.map((column) => (
+                    <li>
+                      <p class="text-[10px] uppercase tracking-[0.18em] text-faint">
+                        {column.title}
+                      </p>
+                      <ul class="mt-2 flex flex-col gap-2">
+                        {column.links.map((item) => (
+                          <li>
+                            <a
+                              href={item.href}
+                              class="text-[11px] normal-case tracking-normal text-muted hover:text-brand"
+                            >
+                              {item.text}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
       </div>
     </details>
   )

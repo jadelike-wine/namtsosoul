@@ -87,7 +87,12 @@ const quickLinks = QUICK_LINKS.flatMap((item) => {
       for StoreSearch's absolutely positioned panel because it is sticky, and
       giving it a height/positioning wrapper would make the panel hang off the
       row instead of spanning the header. */}
-  <div class="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-5 sm:px-6 sm:py-4">
+  {/* At xl this row is the containing block for the merchant mega panels: they
+      hang flush below it, span its max-w-6xl width, and open without a dead
+      gap because the trigger's hit box reaches the row's bottom edge. Below xl
+      the merchant nav is the native <details> disclosure, so the row stays
+      static and StoreSearch keeps the sticky <header> as its anchor. */}
+  <div class="mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-5 sm:px-6 sm:py-4 xl:relative">
     <a
       href="/"
       aria-label={model.storeName}
