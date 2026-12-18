@@ -7,6 +7,31 @@ state_dir="$(mktemp -d "${TMPDIR:-/tmp}/minshop-d1-integration.XXXXXX")"
 worker_log="$state_dir/worker.log"
 worker_pid=""
 test_port="${D1_TEST_PORT:-8791}"
+wrangler_cli=node_modules/wrangler/bin/wrangler.js
+phase="Database and storage setup"
+phase_started=$SECONDS
+
+finish_phase() {
+  printf '[D1] %s: %ss\n' "$phase" "$((SECONDS - phase_started))" >&2
+}
+
+start_phase() {
+  finish_phase
+  phase="$1"
+  phase_started=$SECONDS
+}
+
+timed_wrangler() {
+  local TIMEFORMAT="[D1]   $1: %3Rs"
+  shift
+  time node "$wrangler_cli" "$@"
+}
+
+d1_execute() {
+  local label="$1"
+  shift
+  timed_wrangler "$label" d1 execute DB --local --persist-to "$state_dir" "$@"
+}
 
 stop_worker() {
   if [[ -n "$worker_pid" ]] && kill -0 "$worker_pid" 2>/dev/null; then
@@ -29,19 +54,36 @@ stop_worker() {
 }
 
 cleanup() {
+  start_phase "Cleanup"
   stop_worker
   rm -rf "$state_dir"
+  finish_phase
 }
 trap cleanup EXIT INT TERM
 
-npx wrangler d1 migrations apply DB --local --persist-to "$state_dir" >/dev/null
-npx wrangler d1 execute DB --local --persist-to "$state_dir" --file ./seed.sql >/dev/null
-npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "INSERT INTO settings (key, value) VALUES ('setup_complete', '1');" >/dev/null
-npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 30) INSERT INTO products (name, slug, description, price_cents, stock) SELECT 'Pagination Item ' || n, 'pagination-item-' || n, 'pagination fixture', 1000 + n, 10 FROM seq;" >/dev/null
-npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "INSERT INTO categories (name, slug) VALUES ('Apparel', 'apparel'); INSERT INTO product_categories (product_id, category_id) SELECT p.id, c.id FROM products p, categories c WHERE p.slug = 'sample-tee' AND c.slug = 'apparel';" >/dev/null
+timed_wrangler 'Apply migrations' d1 migrations apply DB --local --persist-to "$state_dir" >/dev/null
+fixture_sql="$state_dir/fixtures.sql"
+cat seed.sql >"$fixture_sql"
+cat >>"$fixture_sql" <<'SQL'
+
+INSERT INTO settings (key, value) VALUES ('setup_complete', '1');
+
+WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 30)
+INSERT INTO products (name, slug, description, price_cents, stock)
+SELECT 'Pagination Item ' || n, 'pagination-item-' || n, 'pagination fixture', 1000 + n, 10 FROM seq;
+
+INSERT INTO categories (name, slug) VALUES ('Apparel', 'apparel');
+INSERT INTO product_categories (product_id, category_id)
+SELECT p.id, c.id FROM products p, categories c WHERE p.slug = 'sample-tee' AND c.slug = 'apparel';
+
+UPDATE products SET file_key = 'deliverables/integration/guide.txt', file_name = 'integration-guide.txt',
+  file_mime = 'text/plain', file_size_bytes = 1 WHERE slug = 'sample-tee';
+
+-- The public serializers require valid public IDs for rows created after seed.sql.
+UPDATE products SET public_id = 'prod_' || lower(substr(hex(randomblob(10)), 1, 10)) WHERE public_id IS NULL;
+UPDATE categories SET public_id = 'cat_' || lower(substr(hex(randomblob(10)), 1, 10)) WHERE public_id IS NULL;
+SQL
+d1_execute 'Seed catalog, settings and product metadata' --file "$fixture_sql" >/dev/null
 image_bucket="$(node -e '
   const config = require("node:fs").readFileSync("wrangler.jsonc", "utf8");
   const match = config.match(/"binding"\s*:\s*"BUCKET"[\s\S]*?"bucket_name"\s*:\s*"([^"]+)"/);
@@ -54,27 +96,37 @@ files_bucket="$(node -e '
   if (!match) throw new Error("FILES binding is missing a bucket_name");
   process.stdout.write(match[1]);
 ')"
-npx wrangler r2 object put "$image_bucket/media/cache-header-fixture.svg" \
+timed_wrangler 'Upload image fixture' r2 object put "$image_bucket/media/cache-header-fixture.svg" \
   --local --persist-to "$state_dir" --file public/favicon.svg \
   --content-type image/svg+xml >/dev/null
-npx wrangler r2 object put "$files_bucket/deliverables/integration/guide.txt" \
+timed_wrangler 'Upload download fixture' r2 object put "$files_bucket/deliverables/integration/guide.txt" \
   --local --persist-to "$state_dir" --file README.md \
   --content-type text/plain --cache-control 'private, no-store' >/dev/null
-npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "UPDATE products SET file_key = 'deliverables/integration/guide.txt', file_name = 'integration-guide.txt', file_mime = 'text/plain', file_size_bytes = 1 WHERE slug = 'sample-tee';" >/dev/null
-# Fixture rows need valid public_ids (hex ⊂ the Crockford alphabet) — the
-# public serializers refuse rows without one.
-npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "UPDATE products SET public_id = 'prod_' || lower(substr(hex(randomblob(10)),1,10)) WHERE public_id IS NULL; UPDATE categories SET public_id = 'cat_' || lower(substr(hex(randomblob(10)),1,10)) WHERE public_id IS NULL;" >/dev/null
 
-index_rows="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "SELECT name FROM sqlite_master WHERE type = 'index' AND name IN ('idx_orders_created', 'idx_orders_email_created', 'idx_products_active_created') ORDER BY name;")"
-for index_name in idx_orders_created idx_orders_email_created idx_products_active_created; do
-  if [[ "$index_rows" != *"$index_name"* ]]; then
-    echo "D1 integration failed: missing query index $index_name" >&2
-    exit 1
-  fi
-done
+# Verify migration effects together before the Worker starts. The media library
+# must track the existing image keys without moving the corresponding R2 files.
+schema_sql="$(cat <<'SQL'
+SELECT name FROM sqlite_master WHERE type = 'index'
+  AND name IN ('idx_orders_created', 'idx_orders_email_created', 'idx_products_active_created');
+SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('media', 'pages', 'page_media');
+SELECT COUNT(*) AS missing FROM (
+  SELECT image_key FROM product_images
+  UNION
+  SELECT image_key FROM products WHERE image_key IS NOT NULL AND image_key != ''
+) refs LEFT JOIN media m ON m.image_key = refs.image_key WHERE m.id IS NULL;
+SQL
+)"
+d1_execute 'Check indexes, media tables and backfill' --json --command "$schema_sql" |
+  node -e '
+    const [indexes, tables, backfill] = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    for (const name of ["idx_orders_created", "idx_orders_email_created", "idx_products_active_created"]) {
+      if (!indexes.results.some((row) => row.name === name)) throw new Error("Missing query index " + name);
+    }
+    for (const name of ["media", "page_media", "pages"]) {
+      if (!tables.results.some((row) => row.name === name)) throw new Error("Missing table " + name);
+    }
+    if (backfill.results[0]?.missing !== 0) throw new Error("Product image keys missing from media");
+  '
 
 # The production build's generated Worker must resolve the same D1 binding. Boot
 # it against the isolated state and exercise the public catalog end-to-end.
@@ -84,7 +136,7 @@ done
 export X_LOCAL_OBSERVABILITY=false
 start_worker() {
   # Restrict debug logging to the dev server: other Wrangler commands emit JSON.
-  ( export WRANGLER_LOG=debug; exec node node_modules/wrangler/bin/wrangler.js dev \
+  ( export WRANGLER_LOG=debug; exec node "$wrangler_cli" dev \
     --config dist/server/wrangler.json \
     --persist-to "$state_dir" \
     --var CANONICAL_ORIGIN:https://canonical.example \
@@ -94,6 +146,7 @@ start_worker() {
     --port "$test_port" ) >>"$worker_log" 2>&1 &
   worker_pid="$!"
 }
+start_phase 'Worker startup'
 start_worker
 
 # Every curl is bounded with --max-time. The readiness loop below bounds RETRIES,
@@ -120,6 +173,7 @@ if [[ -z "$catalog" ]]; then
   exit 1
 fi
 
+start_phase 'Catalog and content routes'
 node -e '
   const body = JSON.parse(process.argv[1]);
   if (!Number.isInteger(body.total) || body.total < 1) throw new Error("seeded product total missing");
@@ -164,24 +218,6 @@ sample_id="$(node -e '
   process.stdout.write(String(tee.id));
 ' "$sample_page")"
 
-# The media library must exist and already contain every product image key, so
-# existing uploads are manageable without moving a single R2 object.
-media_rows="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('media','pages','page_media') ORDER BY name;")"
-for table in media page_media pages; do
-  if [[ "$media_rows" != *"$table"* ]]; then
-    echo "D1 integration failed: missing table $table" >&2
-    exit 1
-  fi
-done
-
-backfill="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "SELECT COUNT(*) AS missing FROM (SELECT image_key FROM product_images UNION SELECT image_key FROM products WHERE image_key IS NOT NULL AND image_key != '') refs LEFT JOIN media m ON m.image_key = refs.image_key WHERE m.id IS NULL;")"
-if [[ "$backfill" != *"0"* ]]; then
-  echo "D1 integration failed: product image keys missing from media" >&2
-  exit 1
-fi
-
 # The public catalog routes are plural; the retired singular URLs are gone.
 for path in /products/sample-tee /categories/apparel; do
   status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
@@ -194,14 +230,18 @@ done
 
 # Merchant-authored pages: published ones are public and discoverable, drafts are
 # neither. Seeded directly because the integration harness has no admin session.
-npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "INSERT INTO pages (title, title_zh, slug, body_markdown, body_markdown_zh, published) VALUES ('Shipping Info', '配送说明', 'shipping', '## Shipping\n\nWe ship worldwide.', '## 配送\n\n我们配送至全球。', 1), ('Secret Draft', NULL, 'secret-draft', 'Not ready.', NULL, 0);" >/dev/null
-
 # Navigation is explicit now: publishing a page no longer puts it in the footer
 # by itself. The migration's seed only backfills pages that existed when it ran,
 # and these were created after it, so link them the way a merchant would.
-npx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "INSERT INTO menu_items (location, target_type, target_id, position) SELECT 'footer', 'page', id, 0 FROM pages WHERE slug = 'shipping';" >/dev/null
+pages_sql="$(cat <<'SQL'
+INSERT INTO pages (title, title_zh, slug, body_markdown, body_markdown_zh, published)
+VALUES ('Shipping Info', '配送说明', 'shipping', '## Shipping\n\nWe ship worldwide.', '## 配送\n\n我们配送至全球。', 1),
+  ('Secret Draft', NULL, 'secret-draft', 'Not ready.', NULL, 0);
+INSERT INTO menu_items (location, target_type, target_id, position)
+SELECT 'footer', 'page', id, 0 FROM pages WHERE slug = 'shipping';
+SQL
+)"
+d1_execute 'Seed content pages and published footer link' --command "$pages_sql" >/dev/null
 
 page_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
   "http://127.0.0.1:$test_port/pages/shipping")"
@@ -334,6 +374,7 @@ assert_cache_control() {
   fi
 }
 
+start_phase 'Response cache policy and tags'
 public_cache='public, max-age=0, s-maxage=600'
 private_cache='private, no-store'
 
@@ -501,10 +542,11 @@ if [[ "$missing_status" != "404" ]]; then
   exit 1
 fi
 
+start_phase 'Navigation and discovery'
 # The footer renders what the merchant put in the menu, and hides a menu item
 # whose target stops being published — the draft below is deliberately linked to
 # prove the storefront drops it rather than rendering a dead link.
-npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+d1_execute 'Link draft page' \
   --command "INSERT INTO menu_items (location, target_type, target_id, position) SELECT 'footer', 'page', id, 1 FROM pages WHERE slug = 'secret-draft';" >/dev/null
 
 home="$(curl --max-time 30 --fail --silent --show-error "http://127.0.0.1:$test_port/")"
@@ -540,6 +582,7 @@ if [[ "$robots" != *"Sitemap: https://canonical.example/sitemap.xml"* ]]; then
   exit 1
 fi
 
+start_phase 'Cart and checkout'
 # A shopper's cart stays private while the catalog shell remains shared. The
 # count fragment reads only the HttpOnly cookie, and the full drawer resolves
 # all cart rows through the batched product/variant/extra path.
@@ -596,7 +639,7 @@ fi
 # stock reservation + pending payment, settlement atomically writes the paid
 # order + items without decrementing twice, and the confirmation page reads that
 # committed state back.
-stock_before_demo="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" --json \
+stock_before_demo="$(d1_execute 'Read stock before checkout' --json \
   --command "SELECT stock FROM products WHERE slug = 'sample-tee';" |
   node -e 'let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(String(JSON.parse(s)[0].results[0].stock)))')"
 checkout="$(curl --max-time 30 --fail --silent --show-error \
@@ -612,7 +655,7 @@ confirming_item_id="$(node -e '
   if (!b.items?.[0]?.item_public_id?.startsWith("itm_")) throw new Error("confirming item has no itm_ identity");
   process.stdout.write(b.items[0].item_public_id);
 ' "$confirming")"
-stock_after_demo_hold="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" --json \
+stock_after_demo_hold="$(d1_execute 'Read stock after reservation' --json \
   --command "SELECT stock FROM products WHERE slug = 'sample-tee';" |
   node -e 'let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(String(JSON.parse(s)[0].results[0].stock)))')"
 if [[ "$stock_after_demo_hold" -ne $((stock_before_demo - 1)) ]]; then
@@ -627,7 +670,7 @@ fi
 # it against zone 1 before ship_to was even read — while a US order still fails
 # with the real missing_weight reason.
 two_zone_config='{"schema":3,"revision":1,"enabled":true,"packageWeightGrams":0,"zones":[{"name":"United States","countries":["US"],"rates":[{"label":"By weight","pricing":{"type":"weight","bands":[{"upToGrams":1000,"amountCents":500}]}}],"freeOverCents":null},{"name":"Rest of world","countries":["*"],"rates":[{"label":"International","pricing":{"type":"flat","amountCents":3000}}],"freeOverCents":null}]}'
-npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+d1_execute 'Set shipping zones' \
   --command "INSERT INTO settings (key, value) VALUES ('shipping_config', '$two_zone_config')" >/dev/null
 
 ca_body="$state_dir/ca-checkout.json"
@@ -661,7 +704,7 @@ node -e '
   }
 ' "$us_body"
 
-npx wrangler d1 execute DB --local --persist-to "$state_dir" \
+d1_execute 'Remove shipping zones' \
   --command "DELETE FROM settings WHERE key = 'shipping_config'" >/dev/null
 
 # A shipped in-app order without a destination must be refused, not quietly
@@ -676,6 +719,7 @@ if [[ "$no_ship_status" != "400" ]]; then
   exit 1
 fi
 
+start_phase 'Payment, download and cron'
 pay_path="$(node -e 'const b=JSON.parse(process.argv[1]); if (!b.checkout_url) process.exit(1); process.stdout.write(new URL(b.checkout_url).pathname)' "$checkout")"
 order_id="$(node -e 'const b=JSON.parse(process.argv[1]); if (!b.order_public_id) process.exit(1); process.stdout.write(b.order_public_id)' "$checkout")"
 
@@ -725,7 +769,7 @@ if [[ "$decline_zh" != *'付款被拒绝'* ]]; then
   exit 1
 fi
 
-stock_before_demo_settle="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" --json \
+stock_before_demo_settle="$(d1_execute 'Read stock before settlement' --json \
   --command "SELECT stock FROM products WHERE slug = 'sample-tee';" |
   node -e 'let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(String(JSON.parse(s)[0].results[0].stock)))')"
 settle_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
@@ -737,20 +781,17 @@ if [[ "$settle_status" != "303" ]]; then
   echo "D1 integration failed: demo settlement returned HTTP $settle_status" >&2
   exit 1
 fi
-stock_after_demo_settle="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" --json \
-  --command "SELECT stock FROM products WHERE slug = 'sample-tee';" |
-  node -e 'let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(String(JSON.parse(s)[0].results[0].stock)))')"
-if [[ "$stock_after_demo_settle" -ne "$stock_before_demo_settle" ]]; then
-  echo "D1 integration failed: demo settlement decremented reserved stock twice" >&2
-  exit 1
-fi
-reservation_status="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" --json \
-  --command "SELECT status FROM checkout_reservations WHERE public_id = '$order_id';" |
-  node -e 'let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(String(JSON.parse(s)[0].results[0].status)))')"
-if [[ "$reservation_status" != "settled" ]]; then
-  echo "D1 integration failed: demo reservation ended as $reservation_status, expected settled" >&2
-  exit 1
-fi
+d1_execute 'Check settled reservation and stock' --json \
+  --command "SELECT stock FROM products WHERE slug = 'sample-tee';
+    SELECT status FROM checkout_reservations WHERE public_id = '$order_id';" |
+  node -e '
+    const [product, reservation] = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    if (product.results[0]?.stock !== Number(process.argv[1])) {
+      throw new Error("Demo settlement did not preserve reserved stock");
+    }
+    const status = reservation.results[0]?.status;
+    if (status !== "settled") throw new Error("Expected settled reservation, got " + status);
+  ' "$stock_before_demo_settle"
 
 status_headers="$state_dir/status-headers.txt"
 paid_status="$(curl --max-time 30 --fail --silent --show-error --dump-header "$status_headers" "http://127.0.0.1:$test_port$status_path")"
@@ -773,7 +814,7 @@ if ! tr -d '\r' <"$download_headers" | grep -qi '^content-disposition: attachmen
   echo "D1 integration failed: download did not use its snapshotted filename" >&2
   exit 1
 fi
-download_count="$(npx wrangler d1 execute DB --local --persist-to "$state_dir" --json \
+download_count="$(d1_execute 'Read download count' --json \
   --command "SELECT downloads FROM order_items WHERE public_id = '$confirming_item_id';" |
   node -e 'let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(String(JSON.parse(s)[0].results[0].downloads)))')"
 if [[ "$download_count" != "1" ]]; then
