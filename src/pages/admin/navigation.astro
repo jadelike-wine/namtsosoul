@@ -18,7 +18,14 @@ import {
   unavailableReason,
   TARGET_TYPE_LABELS,
   PICKER_LIMIT,
+  childParentChoices,
+  indentedCategoryOptions,
 } from '../../features/navigation/admin';
+import {
+  listCategories,
+  buildTree,
+  flattenTree,
+} from '../../features/categories/db';
 
 const url = Astro.url;
 const error = url.searchParams.get('error');
@@ -51,6 +58,15 @@ const choices = Object.fromEntries(
 const truncated = OBJECT_TYPES.filter((t) => choices[t].remaining > 0);
 
 const isSingletonType = pickerType === 'home' || pickerType === 'catalog';
+
+// Dropdown children are added through their own small form. Only header
+// top-level items can host one: StoreNav is where dropdowns render, the footer
+// stays a flat directory. The category select is the full tree, depth-indented
+// (flattenTree order + NBSP), matching the category admin form.
+const parentChoices = childParentChoices(menus.header);
+const childCategoryOptions = indentedCategoryOptions(
+  flattenTree(buildTree(await listCategories(env.DB))),
+);
 
 // Chinese counterpart of SINGLETON_LABELS, kept beside this page's use of it (the
 // catalogue module stays the English source of truth for the stored values).
@@ -99,8 +115,8 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
     key: 'header',
     title: adminChinese ? '页眉' : 'Header',
     note: adminChinese
-      ? `最多 ${MENU_CAPS.header} 个项目 — 页眉中还包含标志、搜索和购物车。`
-      : `Up to ${MENU_CAPS.header} items — the header also holds your logo, search, and cart.`,
+      ? `最多 ${MENU_CAPS.header} 个顶级项目 — 页眉中还包含标志、搜索和购物车。下拉子项不计入名额。`
+      : `Up to ${MENU_CAPS.header} top-level items — the header also holds your logo, search, and cart. Dropdown children don't count.`,
   },
   {
     key: 'footer',
@@ -283,6 +299,87 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
       </div>
     </form>
 
+    {/* Dropdown children: a category hanging off a header top-level item. Kept
+        as its own small form — the parent select is the only thing that makes
+        the row a child, so the top-level type/target controls above stay out of
+        the way. No JavaScript is needed: the indented <select> is the existing
+        category tree, rendered server-side. */}
+    <div class="mt-8 border-t border-line pt-6">
+      <h3 class="font-serif text-lg tracking-tight">
+        {adminChinese ? '添加下拉子项（仅页眉）' : 'Add a dropdown child (header only)'}
+      </h3>
+      <p class="mt-1 mb-4 text-xs text-gray-500">
+        {adminChinese
+          ? '子项是顶级项悬停面板中的一个分类链接；同一根分类下的子项会归为一列，列标题为根分类名。子项不计入顶级项目上限。'
+          : 'A child is one category link inside its parent’s hover panel. Children sharing a root category form one column headed by the root name. Children do not count toward the top-level cap.'}
+      </p>
+      {
+        parentChoices.length === 0 ? (
+          <p class="rounded-md border border-dashed border-line px-4 py-3 text-xs text-gray-500">
+            {adminChinese
+              ? '还没有可容纳下拉的页眉顶级项目 — 请先添加一个分类、页面或商品。'
+              : 'No header top-level item can hold a dropdown yet — add a category, page, or product first.'}
+          </p>
+        ) : childCategoryOptions.length === 0 ? (
+          <p class="rounded-md border border-dashed border-line px-4 py-3 text-xs text-gray-500">
+            {adminChinese
+              ? '还没有分类 — 请先在“分类”页面创建一个分类。'
+              : 'No categories exist yet — create one on the Categories page first.'}
+          </p>
+        ) : (
+          <form
+            method="POST"
+            action="/api/admin/navigation"
+            data-add-child
+            class="flex flex-wrap items-end gap-3"
+          >
+            <input type="hidden" name="_action" value="add" />
+            <input type="hidden" name="target_type" value="category" />
+            <label class="text-xs uppercase tracking-wider text-gray-500">
+              {adminChinese ? '父菜单项' : 'Parent menu item'}
+              <select
+                name="parent_id"
+                required
+                class="mt-1 block rounded-md border border-line bg-white px-3 py-2 text-sm normal-case tracking-normal text-gray-900"
+              >
+                {parentChoices.map((choice) => (
+                  <option value={choice.value}>{choice.text}</option>
+                ))}
+              </select>
+            </label>
+            <label class="text-xs uppercase tracking-wider text-gray-500">
+              {adminChinese ? '子分类' : 'Child category'}
+              <select
+                name="child_category"
+                required
+                class="mt-1 block w-64 rounded-md border border-line bg-white px-3 py-2 text-sm normal-case tracking-normal text-gray-900"
+              >
+                {childCategoryOptions.map((option) => (
+                  <option value={option.value}>{option.text}</option>
+                ))}
+              </select>
+            </label>
+            <label class="text-xs uppercase tracking-wider text-gray-500">
+              {adminChinese ? '标签（可选）' : 'Label (optional)'}
+              <input
+                type="text"
+                name="label"
+                maxlength={MAX_MENU_LABEL}
+                placeholder={adminChinese ? '默认为其分类名' : 'Defaults to the category name'}
+                class="mt-1 block rounded-md border border-line px-3 py-2 text-sm normal-case tracking-normal"
+              />
+            </label>
+            <button
+              type="submit"
+              class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
+            >
+              {adminChinese ? '添加子项' : 'Add child'}
+            </button>
+          </form>
+        )
+      }
+    </div>
+
     {
       truncated.length > 0 && (
         <p class="mt-3 text-xs text-gray-500">
@@ -340,7 +437,8 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                 const rawReason = unavailableReason(item);
                 const reason = adminChinese && rawReason ? unavailableReasonZh[rawReason] ?? rawReason : rawReason;
                 return (
-                  <li data-menu-item={item.publicId} class="flex min-w-0 items-start gap-3 py-3">
+                  <li data-menu-item={item.publicId} class="min-w-0">
+                    <div class="flex min-w-0 items-start gap-3 py-3">
                     {/* Grip + grab cursor signal the row is draggable, matching the
                         product gallery. aria-hidden because Up/Down are the
                         accessible, no-JS way to do the same thing. */}
@@ -426,6 +524,135 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                         </form>
                       </details>
                     </div>
+                    </div>
+
+                    {/* Dropdown children render nested under their parent, not as
+                        top-level rows: they do not count toward the cap, are not
+                        draggable with the top-level order, and leave with the
+                        parent. Their Up/Down still posts the same move action;
+                        the server scopes it to siblings sharing the parent. */}
+                    {item.children.length > 0 && (
+                      <ul class="mb-3 ml-5 flex flex-col border-l border-line pl-3">
+                        {item.children.map((child, childIndex) => {
+                          const childReasonRaw = unavailableReason(child);
+                          const childReason =
+                            adminChinese && childReasonRaw
+                              ? unavailableReasonZh[childReasonRaw] ?? childReasonRaw
+                              : childReasonRaw;
+                          return (
+                            <li
+                              data-menu-item={child.publicId}
+                              class="flex min-w-0 items-start gap-2 py-2"
+                            >
+                              <div class="min-w-0 flex-1">
+                                <div class="flex min-w-0 flex-wrap items-center gap-2">
+                                  <span class="truncate text-xs font-medium">
+                                    {child.text || (adminChinese ? '未命名' : 'Untitled')}
+                                  </span>
+                                  <span class="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-gray-500">
+                                    {adminChinese ? TARGET_TYPE_LABELS_ZH[child.targetType] : TARGET_TYPE_LABELS[child.targetType]}
+                                  </span>
+                                </div>
+                                {childReason ? (
+                                  <p class="mt-0.5 text-xs text-amber-700">{childReason}</p>
+                                ) : (
+                                  <p class="mt-0.5 truncate text-[10px] text-gray-400">{child.href}</p>
+                                )}
+                                <details class="admin-rename mt-0.5">
+                                  <summary class="inline-flex cursor-pointer list-none text-xs text-gray-500 hover:text-brand">
+                                    {adminChinese ? '编辑链接文本' : 'Edit link text'}
+                                  </summary>
+                                  <form
+                                    method="POST"
+                                    action="/api/admin/navigation"
+                                    class="mt-2 rounded-md bg-gray-50 p-2"
+                                  >
+                                    <input type="hidden" name="_action" value="label" />
+                                    <input type="hidden" name="id" value={child.publicId} />
+                                    <label
+                                      for={`label-${child.publicId}`}
+                                      class="block text-[10px] uppercase tracking-wider text-gray-500"
+                                    >
+                                      {adminChinese ? '链接文本' : 'Link text'}
+                                    </label>
+                                    <div class="mt-1 flex gap-2">
+                                      <input
+                                        id={`label-${child.publicId}`}
+                                        type="text"
+                                        name="label"
+                                        value={child.label ?? ''}
+                                        maxlength={MAX_MENU_LABEL}
+                                        placeholder={child.targetName ?? (adminChinese ? '链接文本' : 'Link text')}
+                                        class="min-w-0 flex-1 rounded border border-line bg-white px-2 py-1 text-xs focus:border-brand focus:outline-none"
+                                      />
+                                      <button
+                                        type="submit"
+                                        class="rounded border border-line px-2 py-1 text-xs hover:border-brand hover:text-brand"
+                                      >
+                                        {adminChinese ? '保存' : 'Save'}
+                                      </button>
+                                    </div>
+                                  </form>
+                                </details>
+                              </div>
+                              <div class="flex flex-none items-center gap-1">
+                                <form method="POST" action="/api/admin/navigation">
+                                  <input type="hidden" name="_action" value="move" />
+                                  <input type="hidden" name="id" value={child.publicId} />
+                                  <input type="hidden" name="direction" value="up" />
+                                  <button
+                                    type="submit"
+                                    data-move="up"
+                                    aria-label={adminChinese ? '上移' : 'Move up'}
+                                    disabled={childIndex === 0}
+                                    class="px-1 text-gray-400 hover:text-brand disabled:invisible"
+                                  >
+                                    ↑
+                                  </button>
+                                </form>
+                                <form method="POST" action="/api/admin/navigation">
+                                  <input type="hidden" name="_action" value="move" />
+                                  <input type="hidden" name="id" value={child.publicId} />
+                                  <input type="hidden" name="direction" value="down" />
+                                  <button
+                                    type="submit"
+                                    data-move="down"
+                                    aria-label={adminChinese ? '下移' : 'Move down'}
+                                    disabled={childIndex === item.children.length - 1}
+                                    class="px-1 text-gray-400 hover:text-brand disabled:invisible"
+                                  >
+                                    ↓
+                                  </button>
+                                </form>
+                                <form
+                                  method="POST"
+                                  action="/api/admin/navigation"
+                                  onsubmit={
+                                    adminChinese
+                                      ? `return confirm('确定移除下拉项 ${(child.text || '该项目').replace(/'/g, "\\'")}？')`
+                                      : `return confirm('Remove the dropdown item ${(child.text || 'this item').replace(/'/g, "\\'")}?')`
+                                  }
+                                >
+                                  <input type="hidden" name="_action" value="remove" />
+                                  <input type="hidden" name="id" value={child.publicId} />
+                                  <button
+                                    type="submit"
+                                    aria-label={
+                                      adminChinese
+                                        ? `移除 ${child.text || '子项'}`
+                                        : `Remove ${child.text || 'child'}`
+                                    }
+                                    class="px-1 text-gray-400 hover:text-red-600"
+                                  >
+                                    ×
+                                  </button>
+                                </form>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
 
                     <div class="flex flex-none items-center gap-1">
                       {/* Up/Down, not drag-and-drop: works with no JavaScript.
@@ -637,6 +864,8 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
   const refreshEnds = (list: HTMLElement) => {
     const rows = [...list.children];
     rows.forEach((row, i) => {
+      // A top-level row's own arrows come before any nested child list in
+      // source order, so this query always finds the row's own controls.
       const up = row.querySelector('button[data-move="up"]') as HTMLButtonElement | null;
       const down = row.querySelector('button[data-move="down"]') as HTMLButtonElement | null;
       if (up) up.disabled = i === 0;
@@ -707,7 +936,12 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
       const direction = (form.querySelector('input[name="direction"]') as HTMLInputElement | null)?.value;
       const sibling =
         direction === 'up' ? row?.previousElementSibling : row?.nextElementSibling;
-      if (!row || !sibling) return; // already at the end — let the server no-op it
+      // The row's owning list: the top-level menu list for a parent row, or a
+      // nested child list. Moving must stay in that list — the server scopes
+      // sibling swaps by parent, so inserting into the top-level list would
+      // make the DOM disagree with the saved order until the next reload.
+      const parentList = row?.parentElement;
+      if (!row || !sibling || !parentList) return; // already at the end — let the server no-op it
 
       event.preventDefault();
       let response: Response;
@@ -726,9 +960,9 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
         return;
       }
 
-      if (direction === 'up') list.insertBefore(row, sibling);
-      else list.insertBefore(sibling, row);
-      refreshEnds(list);
+      if (direction === 'up') parentList.insertBefore(row, sibling);
+      else parentList.insertBefore(sibling, row);
+      refreshEnds(parentList);
     });
   }
 </script>
