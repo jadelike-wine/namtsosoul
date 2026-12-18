@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
 import { hashPassword } from '../../src/features/auth/password.ts';
@@ -155,6 +155,19 @@ export async function startWorker({ stateDir, port, authSecret, cacheEnabled = f
   throw new Error(`Worker did not become ready within 90s on ${origin}`);
 }
 
+async function waitForExit(exited, timeoutMs) {
+  let timeout;
+  try {
+    const deadline = new Promise((resolve) => {
+      timeout = setTimeout(resolve, timeoutMs, false);
+    });
+    return await Promise.race([exited.then(() => true), deadline]);
+  } finally {
+    // A pending timeout would keep the test process alive after the Worker exits.
+    clearTimeout(timeout);
+  }
+}
+
 export async function stopWorker() {
   const current = worker;
   if (!current) return;
@@ -166,7 +179,7 @@ export async function stopWorker() {
   if (process.platform === 'win32') {
     // Windows does not support signalling a negative process-group id.
     spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' });
-    await Promise.race([exited, sleep(8_000)]);
+    await waitForExit(exited, 8_000);
     return;
   }
   try {
@@ -174,14 +187,13 @@ export async function stopWorker() {
   } catch {
     child.kill('SIGTERM');
   }
-  const timedOut = await Promise.race([exited.then(() => false), sleep(8_000).then(() => true)]);
-  if (timedOut) {
+  if (!(await waitForExit(exited, 8_000))) {
     try {
       process.kill(-child.pid, 'SIGKILL');
     } catch {
       child.kill('SIGKILL');
     }
-    await Promise.race([exited, sleep(5_000)]);
+    await waitForExit(exited, 5_000);
   }
 }
 
@@ -267,37 +279,17 @@ export async function seedCleanStore(stateDir, password) {
     ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', stateDir],
     'migrations apply',
   );
-  run(
-    [
-      'wrangler',
-      'd1',
-      'execute',
-      'DB',
-      '--local',
-      '--persist-to',
-      stateDir,
-      '--file',
-      path.join(repoRoot, 'seed.sql'),
-    ],
-    'seed',
-  );
 
   // Finishing the wizard stops the storefront being funnelled to /admin/setup;
   // the password row puts the built Worker's gate into password-session mode.
   const passwordHash = await hashPassword(password);
+  const seed = await readFile(path.join(repoRoot, 'seed.sql'), 'utf8');
+  const settings = `INSERT OR REPLACE INTO settings (key, value) VALUES ('setup_complete', '1'), ('${HASH_KEY}', '${passwordHash}');`;
+  const fixturePath = path.join(stateDir, 'seed.sql');
+  await writeFile(fixturePath, `${seed}\n${settings}\n`, 'utf8');
   run(
-    [
-      'wrangler',
-      'd1',
-      'execute',
-      'DB',
-      '--local',
-      '--persist-to',
-      stateDir,
-      '--command',
-      `INSERT OR REPLACE INTO settings (key, value) VALUES ('setup_complete', '1'), ('${HASH_KEY}', '${passwordHash}');`,
-    ],
-    'settings seed',
+    ['wrangler', 'd1', 'execute', 'DB', '--local', '--persist-to', stateDir, '--file', fixturePath],
+    'seed catalog and setup settings',
   );
   return passwordHash;
 }

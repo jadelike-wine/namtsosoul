@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import {
   adminCookie,
   assertBuiltArtifactIsFresh,
   dumpLogs,
   freePort,
   observed,
-  run,
+  repoRoot,
   seedCleanStore,
   startWorker,
   stopWorker,
@@ -60,11 +61,57 @@ const SOLD_OUT = 'var_aaaaaaa003';
 const EXTRA = 'xtra_wrap000011';
 const PRODUCT_PATH = '/products/note-bracelet';
 
+const d1Timing = { calls: 0, ms: 0 };
+const httpTiming = { attempts: 0, failures: 0, ms: 0 };
+const seconds = (ms) => `${(ms / 1000).toFixed(2)}s`;
+
+function reportTiming(label, start) {
+  console.log(`[item-notes] ${label}: ${seconds(performance.now() - start)}`);
+}
+
+async function timeD1(operation, command) {
+  const start = performance.now();
+  try {
+    return await command();
+  } finally {
+    d1Timing.calls++;
+    const elapsed = performance.now() - start;
+    d1Timing.ms += elapsed;
+    if (elapsed >= 1_000 || operation === 'write') {
+      console.log(`[item-notes] D1 ${operation}: ${seconds(elapsed)}`);
+    }
+  }
+}
+
+async function timeHttp(label, operation) {
+  const start = performance.now();
+  try {
+    return await operation();
+  } finally {
+    const elapsed = performance.now() - start;
+    httpTiming.ms += elapsed;
+    if (elapsed >= 1_000) console.log(`[item-notes] ${label}: ${seconds(elapsed)}`);
+  }
+}
+
+async function timedFetch(url, init) {
+  httpTiming.attempts++;
+  const label = `HTTP ${init.method ?? 'GET'} /${url.pathname.split('/')[1]}`;
+  try {
+    return await timeHttp(label, () => fetch(url, init));
+  } catch (error) {
+    httpTiming.failures++;
+    console.log(`[item-notes] ${label} failed (${error.cause?.code ?? error.name})`);
+    throw error;
+  }
+}
+
 const steps = [];
 async function step(name, fn) {
+  const start = performance.now();
   await fn();
   steps.push(name);
-  console.log(`  ✓ ${name}`);
+  console.log(`  ✓ ${name} (${seconds(performance.now() - start)})`);
 }
 
 /** One shopper's cookies, read from Set-Cookie the way a browser would. */
@@ -103,7 +150,7 @@ class Shopper {
     let res;
     for (let attempt = 1; ; attempt++) {
       try {
-        res = await fetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
+        res = await timedFetch(url, { ...init, signal: AbortSignal.timeout(30_000) });
         break;
       } catch (error) {
         if (attempt >= 3) throw error;
@@ -115,7 +162,7 @@ class Shopper {
       const equals = pair.indexOf('=');
       if (equals > 0) this.cookies.set(pair.slice(0, equals), pair.slice(equals + 1));
     }
-    const text = await res.text();
+    const text = await timeHttp('Read HTTP response body', () => res.text());
     observed.push({ method, path: url.pathname + url.search, status: res.status });
     return { status: res.status, location: res.headers.get('location'), headers: res.headers, text };
   }
@@ -146,8 +193,8 @@ const onThisWorker = (url, origin) => {
 const fetchWithRetry = async (url, headers = {}) => {
   for (let attempt = 1; ; attempt++) {
     try {
-      const res = await fetch(url, { headers, redirect: 'manual', signal: AbortSignal.timeout(30_000) });
-      return { status: res.status, text: await res.text() };
+      const res = await timedFetch(url, { headers, redirect: 'manual', signal: AbortSignal.timeout(30_000) });
+      return { status: res.status, text: await timeHttp('Read HTTP response body', () => res.text()) };
     } catch (error) {
       if (attempt >= 3) throw error;
       await new Promise((resolve) => setTimeout(resolve, 1_000));
@@ -163,6 +210,7 @@ const purchaseForm = (html) => {
 };
 
 let stateDir = null;
+let d1Runtime = null;
 const startedAt = Date.now();
 
 try {
@@ -170,12 +218,27 @@ try {
   stateDir = await mkdtemp(path.join(os.tmpdir(), 'minshop-item-notes.'));
   console.log(`state dir: ${stateDir}`);
 
+  const seedStarted = performance.now();
   const passwordHash = await seedCleanStore(stateDir, ADMIN_PASSWORD);
+  reportTiming('Migrate and seed clean store', seedStarted);
   const admin = await adminCookie({ authSecret: AUTH_SECRET, passwordHash });
 
-  const d1 = (...args) => run(['wrangler', 'd1', 'execute', 'DB', '--local', '--persist-to', stateDir, ...args], 'd1 command');
-  /** Read rows straight out of the isolated D1 (the same file the Worker uses). */
-  const query = async (command) => JSON.parse(d1('--json', '--command', command))[0].results;
+  const d1Started = performance.now();
+  const config = JSON.parse(await readFile(path.join(repoRoot, 'dist/server/wrangler.json'), 'utf8'));
+  const binding = config.d1_databases?.find((entry) => entry.binding === 'DB');
+  if (!binding) throw new Error('Built Worker configuration is missing the DB binding');
+  // Match Wrangler's local D1 persistence so direct assertions see the same
+  // committed rows as the HTTP Worker, without booting workerd for every query.
+  d1Runtime = new Miniflare(convertV4MiniflareOptions({
+    modules: true,
+    script: '',
+    cf: false,
+    resourcePersistencePath: path.join(stateDir, 'v3'),
+    d1Databases: { DB: binding.preview_database_id ?? binding.database_id ?? binding.binding },
+  }));
+  const db = await d1Runtime.getD1Database('DB');
+  reportTiming('Open local D1 binding', d1Started);
+  const query = async (command) => (await timeD1('read', () => db.prepare(command).all())).results;
 
   const zone = {
     name: 'Everywhere',
@@ -183,36 +246,35 @@ try {
     rates: [{ label: 'Standard', pricing: { type: 'flat', amountCents: 500 } }],
     freeOverCents: null,
   };
-  const setShipping = async (enabled) =>
-    d1(
-      '--command',
-      `INSERT OR REPLACE INTO settings (key, value) VALUES ('shipping_config', '${JSON.stringify({
-schema: 3, revision: 1, enabled, packageWeightGrams: 0, zones: [zone],
-      })}');`,
-    );
+  const setShipping = (enabled) => timeD1('write', () =>
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('shipping_config', ?)")
+      .bind(JSON.stringify({ schema: 3, revision: 1, enabled, packageWeightGrams: 0, zones: [zone] }))
+      .run(),
+  );
 
   // One bracelet with every option shape: an ordinary size, a custom-size
   // option (size_kind 2 — the one that makes a measurement mandatory), a
   // sold-out size, and an add-on. Stock is per variant so reservations show.
   // Shipping starts OFF: the first orders go straight from /api/checkout to the
   // rail, the way a hosted rail's do.
-  d1(
-    '--command',
-    `INSERT INTO products (name, slug, description, price_cents, stock, public_id, variant_label, weight_grams)
-     VALUES ('Note Bracelet', 'note-bracelet', 'A bracelet for the item-note tests.', 2400, 30, '${P}', 'Size', 100);
-     INSERT INTO product_variants (product_id, label, price_cents, stock, sku, position, public_id, size_kind)
+  await timeD1('write', () => db.batch([
+    db.prepare(`INSERT INTO products (name, slug, description, price_cents, stock, public_id, variant_label, weight_grams)
+     VALUES ('Note Bracelet', 'note-bracelet', 'A bracelet for the item-note tests.', 2400, 30, '${P}', 'Size', 100)`),
+    db.prepare(`INSERT INTO product_variants (product_id, label, price_cents, stock, sku, position, public_id, size_kind)
      SELECT p.id, v.label, v.price, v.stock, NULL, v.pos, v.pid, v.kind FROM products p
      JOIN (SELECT 'Small' AS label, 2400 AS price, 10 AS stock, 0 AS pos, '${SMALL}' AS pid, 0 AS kind
            UNION ALL SELECT 'Customize', 2600, 60, 1, '${CUSTOM}', 2
            UNION ALL SELECT 'Large', 2600, 0, 2, '${SOLD_OUT}', 0) v
-     WHERE p.slug = 'note-bracelet';
-     INSERT INTO product_extras (product_id, label, price_delta_cents, position, public_id)
-     SELECT p.id, 'Polishing cloth', 300, 0, '${EXTRA}' FROM products p WHERE p.slug = 'note-bracelet';`,
-  );
+     WHERE p.slug = 'note-bracelet'`),
+    db.prepare(`INSERT INTO product_extras (product_id, label, price_delta_cents, position, public_id)
+     SELECT p.id, 'Polishing cloth', 300, 0, '${EXTRA}' FROM products p WHERE p.slug = 'note-bracelet'`),
+  ]));
   await setShipping(false);
 
+  const workerStarted = performance.now();
   const port = await freePort();
   const { origin } = await startWorker({ stateDir, port, authSecret: AUTH_SECRET, label: 'item-notes' });
+  reportTiming('Start Worker and wait for HTTP', workerStarted);
   const ordersCount = async () => (await query('SELECT COUNT(*) AS n FROM orders'))[0].n;
   const pendingCount = async () => (await query('SELECT COUNT(*) AS n FROM pending_payments'))[0].n;
   const itemsOf = async (orderPublicId) =>
@@ -1065,6 +1127,14 @@ schema: 3, revision: 1, enabled, packageWeightGrams: 0, zones: [zone],
   dumpLogs();
   process.exitCode = 1;
 } finally {
-  await stopWorker();
-  if (stateDir) await rm(stateDir, { recursive: true, force: true });
+  const cleanupStarted = performance.now();
+  try {
+    await d1Runtime?.dispose();
+  } finally {
+    await stopWorker();
+    if (stateDir) await rm(stateDir, { recursive: true, force: true });
+  }
+  reportTiming('Close local D1 and Worker and remove state', cleanupStarted);
+  console.log(`[item-notes] D1 fixture and verification operations: ${d1Timing.calls} in ${seconds(d1Timing.ms)}`);
+  console.log(`[item-notes] HTTP I/O: ${httpTiming.attempts} attempts, ${httpTiming.failures} fetch failures, ${seconds(httpTiming.ms)}`);
 }

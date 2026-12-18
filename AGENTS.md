@@ -20,6 +20,15 @@ During implementation, run the smallest relevant tests/checks after a coherent
 change. Run the complete gate once on the final code before handoff; rerun it
 only if subsequent changes could affect the result. Do not separately rerun
 checks already covered by a successful gate unless investigating a failure.
+For efficient AI iterations, inspect the current diff and relevant files first;
+batch independent reads and avoid repeatedly rereading long session logs. Reuse
+one isolated local server and state directory for related browser checks, and
+capture only the views needed to answer the current visual question. Prefer
+readiness probes to fixed startup sleeps. For repeated local D1 assertions,
+reuse Local Explorer or a shared test binding instead of starting Wrangler for
+each query. Keep test databases isolated and retain the same assertions. Once
+the final code is ready, start the full gate once and use its stage timings to
+investigate any bottleneck or failure.
 On Windows, do not run `nvm use` during unattended work: nvm-windows can open a
 UAC prompt even when the requested version is already active. Check
 `node --version` first. If a different installed version is needed, prepend its
