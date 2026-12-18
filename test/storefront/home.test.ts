@@ -208,6 +208,8 @@ describe('the store-owned homepage', () => {
     expect(html).toContain('id="home-title"');
     expect(html).toContain('href="/products"');
     expect(html).toContain('Shop the collection');
+    expect(html).toMatch(/<p class="hero-eyebrow"[^>]*>kailashorigin<\/p>/);
+    expect(html).not.toContain('Namtsosoul');
     expect(html).toContain('loading="eager"');
     expect(html).toContain('fetchpriority="high"');
   });

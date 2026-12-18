@@ -1,8 +1,8 @@
 > English · [中文](./README.zh-CN.md)
 
-# Namtsosoul
+# kailashorigin
 
-The Namtsosoul storefront — a Tibetan-inspired shop built on [minshop](https://github.com/ddyy/minshop).
+The kailashorigin storefront — a Tibetan-inspired shop built on [minshop](https://github.com/ddyy/minshop).
 
 ## minshop platform guide
 

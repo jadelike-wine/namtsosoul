@@ -92,22 +92,22 @@ describe('buildShellModel', () => {
 });
 
 describe('the store-owned header', () => {
-  it('renders the bundled brand logo when no admin logo is set', async () => {
+  it('renders the store name as the fallback wordmark when no admin logo is set', async () => {
     const html = await render(Header, buildShellModel(input()));
 
-    expect(html).toContain('src="/namtsosoul-logo.png"');
-    expect(html).toContain('alt="My Shop"');
+    expect(html).toMatch(/<span class="brand-wordmark"[^>]*>My Shop<\/span>/);
+    expect(html).not.toContain('<img');
   });
 
-  it('prefers the configured logo over the bundled brand mark', async () => {
+  it('prefers the configured logo over the text fallback', async () => {
     const html = await render(
       Header,
       buildShellModel(input({ logoImageKey: 'media/logo.png' })),
     );
 
     expect(html).toContain('src="/images/media/logo.png"');
-    expect(html).not.toContain('src="/namtsosoul-logo.png"');
     expect(html).toContain('alt="My Shop"');
+    expect(html).not.toContain('brand-wordmark');
   });
 
   it('keeps the cart hooks the drawer script depends on', async () => {
@@ -401,10 +401,13 @@ describe('the store-owned footer', () => {
     );
 
     expect(html).toContain('My Shop');
+    expect(html).toContain('kailashorigin draws on Tibetan inspiration');
+    expect(html).not.toContain('Namtsosoul');
     expect(html).toContain('everyday blessings');
     expect(html).toContain('href="/pages/privacy"');
-    expect(html).toContain('href="mailto:support@enovamotion.com"');
-    expect(html).toContain('support@enovamotion.com');
+    expect(html).toContain('href="mailto:service@kailashorigin.com"');
+    expect(html).toContain('service@kailashorigin.com');
+    expect(html).not.toContain('enovamotion.com');
     expect(html).toContain('Mon - Fri 10:00 – 19:00 (Beijing Time, GMT+8)');
     expect(html).toContain('We aim to reply within 24–48 hours on business days.');
     // Labelled, but the label itself belongs to the design.
@@ -417,7 +420,7 @@ describe('the store-owned footer', () => {
 
     expect(navCount(html)).toBe(0);
     // The contact column is content, not a nav, and still renders without links.
-    expect(html).toContain('mailto:support@enovamotion.com');
+    expect(html).toContain('mailto:service@kailashorigin.com');
   });
 
   it('renders the language picker inside the footer, never as a second row below it', async () => {
@@ -460,6 +463,8 @@ describe('the store-owned footer', () => {
     expect(html).toContain('品牌与信息');
     expect(html).toContain('联系我们');
     expect(html).toContain('藏地灵感');
+    expect(html).toContain('kailashorigin 源自藏地灵感');
+    expect(html).not.toContain('Namtsosoul');
     expect(html).toContain('工作日 24–48 小时内回复');
     expect(html).toContain('周一至周五 10:00 – 19:00（北京时间，GMT+8）');
     expect(html).not.toContain('Mon - Fri 10:00 – 19:00 (Beijing Time, GMT+8)');
@@ -544,7 +549,7 @@ describe('the store-owned footer', () => {
             menuItem('Shipping & Payment', '/pages/shipping-payment'),
             menuItem('Wholesale', '/pages/wholesale'),
             menuItem('Terms of Service', '/pages/terms-of-service'),
-            menuItem('About Namtsosoul', '/pages/about'),
+            menuItem('About kailashorigin', '/pages/about'),
             menuItem('Privacy Policy', '/pages/privacy-policy'),
             menuItem('Contact Us', '/pages/contact'),
           ],
@@ -579,7 +584,7 @@ describe('the store-owned footer', () => {
     expect(html).not.toContain('>HELP<');
     expect(html).toContain('>INFORMATION<');
     expect(html).toContain('href="/pages/about"');
-    expect(html).toContain('mailto:support@enovamotion.com');
+    expect(html).toContain('mailto:service@kailashorigin.com');
   });
 
   it('omits an empty INFORMATION column without dropping HELP', async () => {
@@ -595,7 +600,7 @@ describe('the store-owned footer', () => {
     expect(html).not.toContain('>INFORMATION<');
     expect(html).toContain('>HELP<');
     expect(html).toContain('href="/pages/return-warranty"');
-    expect(html).toContain('mailto:support@enovamotion.com');
+    expect(html).toContain('mailto:service@kailashorigin.com');
   });
 
   it('keeps every footer link at least 44px tall on the required theme tokens', async () => {
@@ -607,7 +612,7 @@ describe('the store-owned footer', () => {
     const anchors = anchorsOf(footer);
     const expectedHrefs = [
       ...allFooterPages.map((link) => link.href),
-      'mailto:support@enovamotion.com',
+      'mailto:service@kailashorigin.com',
     ];
 
     for (const href of expectedHrefs) {

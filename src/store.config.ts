@@ -13,8 +13,13 @@ import type { DeepPartial, SiteConfig } from './config';
  *   images: { maxWidth: 1000 },
  * Operational switches and integrations belong in Admin → Settings.
  */
+const STORE_NAME = 'kailashorigin';
+
 export const storeOverrides: DeepPartial<SiteConfig> = {
-  storeName: 'Namtsosoul',
+  storeName: STORE_NAME,
+  // Admin → Settings → Email can override the sender display name at runtime;
+  // keep the build-time fallback aligned with the store name.
+  email: { fromName: STORE_NAME },
   // Product categories under this top-level category render as the product
   // page's separate "By intention" chip group.
   intentRoot: 'Blessings by Intention',

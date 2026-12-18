@@ -1,8 +1,8 @@
 > 中文版 · [English](./README.md)
 
-# Namtsosoul
+# kailashorigin
 
-Namtsosoul 店面 —— 一家以藏地灵感为主题的商店，基于 [minshop](https://github.com/ddyy/minshop) 构建。
+kailashorigin 店面 —— 一家以藏地灵感为主题的商店，基于 [minshop](https://github.com/ddyy/minshop) 构建。
 
 ## minshop 平台指南
 

@@ -32,10 +32,9 @@ interface Props {
 const { model } = Astro.props;
 const zh = model.locale === 'zh-CN';
 
-/* Bundled brand wordmark (ivory on transparent, tuned for the dark header).
-   It is the default top-left mark until an admin uploads a logo in Settings;
-   the admin-managed image always takes precedence. */
-const BUNDLED_LOGO_SRC = '/namtsosoul-logo.png';
+/* The previous bundled wordmark carried the retired brand and is no longer
+   referenced here. Until a replacement is uploaded in Settings, the store name
+   is the top-left wordmark; the admin-managed image always takes precedence. */
 
 const SHOP_HREF = '/products';
 const shopLabel = zh ? '商店' : 'Shop';
@@ -112,11 +111,7 @@ const quickLinks = QUICK_LINKS.flatMap((item) => {
             class="brand-logo brand-logo--custom h-8 w-auto max-w-full object-contain sm:h-10 sm:max-w-48"
           />
         ) : (
-          <img
-            src={BUNDLED_LOGO_SRC}
-            alt={model.storeName}
-            class="brand-logo brand-logo--bundled h-9 w-auto max-w-full object-contain sm:h-11 sm:max-w-48"
-          />
+          <span class="brand-wordmark">{model.storeName}</span>
         )
       }
     </a>
@@ -208,6 +203,22 @@ const quickLinks = QUICK_LINKS.flatMap((item) => {
     display: inline-flex;
     align-items: center;
   }
+  /* Holds the same header height as the former bundled image without
+     rendering an asset that still carries the old wordmark. */
+  .brand-wordmark {
+    display: block;
+    overflow: hidden;
+    max-width: 100%;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 2.25rem;
+  }
+
+  @media (min-width: 640px) {
+    .brand-wordmark {
+      line-height: 2.75rem;
+    }
+  }
 
   /* Narrow phones: keep all three zones on one row at 320px. The brand mark
      shrinks a step and the standalone Shop link tightens its padding before
@@ -217,11 +228,12 @@ const quickLinks = QUICK_LINKS.flatMap((item) => {
       gap: 0.25rem;
       padding-inline: 0.75rem;
     }
-    .brand-logo--bundled {
-      height: 2rem;
-    }
     .brand-logo--custom {
       height: 1.9rem;
+    }
+    .brand-wordmark {
+      font-size: 1.125rem;
+      line-height: 2rem;
     }
     .header-shop-link {
       padding-inline: 0.3rem;
