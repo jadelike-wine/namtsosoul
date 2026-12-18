@@ -7,6 +7,7 @@ import {
   type ProductCardOptions,
 } from '../../src/features/storefront/productCard';
 import type { Product } from '../../src/features/products/db';
+import type { Category } from '../../src/features/categories/db';
 
 const product = (overrides: Partial<Product> = {}): Product => ({
   id: 42,
@@ -149,6 +150,95 @@ describe('the store-owned product card', () => {
     const lcp = await render(ProductCard, cardFor(product(), { priority: true }));
 
     expect(lcp).not.toContain('data-image-fade');
+  });
+});
+
+describe('card chips', () => {
+  const category = (over: Partial<Category> & { id: number }): Category => ({
+    name: `Category ${over.id}`,
+    slug: `category-${over.id}`,
+    parent_id: null,
+    public_id: null,
+    image_key: null,
+    description: null,
+    created_at: '2026-01-01',
+    ...over,
+  });
+  const tree = [
+    category({ id: 1, name: 'Bracelets', slug: 'bracelets' }),
+    category({ id: 2, name: 'Turquoise Bracelets', slug: 'turquoise-bracelets', parent_id: 1 }),
+    category({ id: 3, name: 'Rings', slug: 'rings' }),
+  ];
+
+  it('shows category names before material tags, most specific category first', () => {
+    const card = cardFor(product({ tags: 'Turquoise, Handwoven' }), {
+      categories: [tree[0]!, tree[1]!],
+      categoryTree: tree,
+    });
+
+    expect(card.chips).toEqual(['Turquoise Bracelets', 'Bracelets', 'Turquoise', 'Handwoven']);
+  });
+
+  it('keeps at most two categories but every material tag', () => {
+    const card = cardFor(product({ tags: 'Turquoise, Cotton Cord, Handwoven' }), {
+      categories: [tree[0]!, tree[1]!, tree[2]!],
+      categoryTree: tree,
+    });
+
+    expect(card.chips).toEqual([
+      'Turquoise Bracelets',
+      'Rings',
+      'Turquoise',
+      'Cotton Cord',
+      'Handwoven',
+    ]);
+  });
+
+  it('drops a material tag that repeats a category chip (case-insensitively)', () => {
+    const card = cardFor(product({ tags: 'bracelets, Turquoise' }), {
+      categories: [tree[1]!, tree[0]!],
+      categoryTree: tree,
+    });
+
+    expect(card.chips).toEqual(['Turquoise Bracelets', 'Bracelets', 'Turquoise']);
+  });
+
+  it('has no chips for a product with neither categories nor tags', () => {
+    expect(cardFor(product()).chips).toEqual([]);
+  });
+
+  it('renders the outlined chips row when the product has chips', async () => {
+    const html = await render(
+      ProductCard,
+      cardFor(product({ tags: 'Turquoise, Handwoven' }), {
+        categories: [tree[1]!, tree[0]!],
+        categoryTree: tree,
+      }),
+    );
+
+    expect(html).toContain('data-card-chips');
+    expect(html).toContain('Turquoise Bracelets');
+    expect(html).toContain('Bracelets');
+    expect(html).toContain('Turquoise');
+    expect(html).toContain('Handwoven');
+    expect(html).toContain('border-faint');
+  });
+
+  it('renders no chips row at all when the product has neither tags nor categories', async () => {
+    const html = await render(ProductCard, cardFor(product()));
+
+    expect(html).not.toContain('data-card-chips');
+    expect(html).not.toContain('border-faint');
+  });
+
+  it('escapes chip text as plain text, never markup', async () => {
+    const html = await render(
+      ProductCard,
+      cardFor(product({ tags: '<b>Not markup</b>' })),
+    );
+
+    expect(html).toContain('&lt;b&gt;Not markup&lt;/b&gt;');
+    expect(html).not.toContain('<b>Not markup</b>');
   });
 });
 

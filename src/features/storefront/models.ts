@@ -57,6 +57,10 @@ export interface ProductCardModel {
   /** Availability as a boolean, deliberately not a quantity: exact stock counts
    *  stay private, and bucket-level changes avoid cache invalidation. */
   inStock: boolean;
+  /** Outlined chips in display order: the product's most specific category
+   *  names (at most two, leaf categories first), then its material tags,
+   *  deduplicated. Empty/absent = render no chip row at all. */
+  chips?: string[];
 }
 
 /** One column of a header dropdown: a category root, then its curated links. */
@@ -324,6 +328,10 @@ export interface ProductDetailModel {
   policyLinks?: StorefrontLink[];
   /** Material tag chips; empty list = the tag row stays hidden. */
   materialTags?: string[];
+  /** Categories whose top-level ancestor is the configured intent root, as
+   *  links. Shown as a filled chip group, separate from the material tags;
+   *  empty/absent = render no intent group. */
+  intentCategories?: StorefrontLink[];
   /** Ordered name/value pairs for the "Specs" disclosure; empty = hidden. */
   specs?: Array<{ name: string; value: string }>;
   /** Raw Markdown source (also what the catalog API returns). */

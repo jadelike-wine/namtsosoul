@@ -1,15 +1,25 @@
+import type { D1Database } from '@cloudflare/workers-types';
 import type { Product } from '../products/db';
 import { productImageSources, type ImageDelivery } from '../products/image';
 import { requirePublicId } from '../catalog/serialize';
 import { stockState } from '../products/stock';
+import { materialTagList } from '../products/form';
+import {
+  cardCategoryNames,
+  categoriesForProducts,
+  listCategories,
+  type Category,
+} from '../categories/db';
 import { formatMoney } from '../../money';
 import type { ProductCardModel, StorefrontImage } from './models';
 
 /**
  * Builders that turn authoritative product data into the presentation models
- * store-owned templates receive. Pure: no D1, no R2, no request context. Every
- * decision a template must not make — which delivery mode, which width ladder,
- * how money reads, whether the row is purchasable — is made here.
+ * store-owned templates receive. The builders are pure: no D1, no R2, no request
+ * context. Every decision a template must not make — which delivery mode, which
+ * width ladder, how money reads, whether the row is purchasable — is made here.
+ * `loadProductCards` is the one async entry point: it does the bulk category
+ * reads a grid needs and hands rows to those pure builders.
  */
 
 export interface StorefrontImageOptions {
@@ -63,6 +73,45 @@ export interface ProductCardOptions extends StorefrontImageOptions {
    * pass the store's configured currency.
    */
   currency: string;
+  /** The product's categories from the batched categoriesForProducts read.
+   *  Omitted = the product shows material chips only. */
+  categories?: Category[];
+  /** The full category list, so chip selection can prefer leaf categories.
+   *  Falls back to `categories` when omitted. */
+  categoryTree?: Category[];
+}
+
+/** Options for a whole page's card grid, built from one bulk category read. */
+export interface ProductCardListOptions extends StorefrontImageOptions {
+  currency: string;
+  /** How many leading cards are the page's likely LCP image. Default 0. */
+  priorityCount?: number;
+  /** An already-loaded category tree, avoiding a second listCategories read. */
+  categoryTree?: Category[];
+}
+
+/**
+ * Category and material chips in card order: category names first, then
+ * material tags, with case-insensitive repeats dropped. Empty when a product
+ * has neither.
+ */
+export function productCardChips(categoryNames: string[], materialTags: string[]): string[] {
+  const chips: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of [...categoryNames, ...materialTags]) {
+    const label = raw.trim();
+    if (!label) continue;
+    const key = label.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    chips.push(label);
+  }
+  return chips;
+}
+
+function cardCategoryNamesFor(options: ProductCardOptions): string[] {
+  const assigned = options.categories ?? [];
+  return cardCategoryNames(assigned, options.categoryTree ?? assigned, 2);
 }
 
 /**
@@ -85,5 +134,44 @@ export function buildProductCard(
     // Availability only — never the count. `stockState` is the authoritative
     // classification; re-deriving `stock > 0` here would fork that rule.
     inStock: stockState(product.stock) !== 'out',
+    // The detail page's parser, so both surfaces read one tags column the same way.
+    chips: productCardChips(
+      cardCategoryNamesFor(options),
+      materialTagList(product.tags),
+    ),
   };
+}
+
+/**
+ * Every record grid's entry point: category map and category tree are read in
+ * bulky batches (never per card), then handed to buildProductCard along with
+ * the material tags it parses for itself. Callers own query semantics and only
+ * pass presentation options.
+ */
+export async function loadProductCards(
+  db: D1Database,
+  products: Product[],
+  options: ProductCardListOptions,
+): Promise<ProductCardModel[]> {
+  if (products.length === 0) return [];
+  const [byProduct, fetchedTree] = await Promise.all([
+    categoriesForProducts(
+      db,
+      products.map((product) => product.id),
+    ),
+    options.categoryTree ? Promise.resolve(options.categoryTree) : listCategories(db),
+  ]);
+  const categoryTree = options.categoryTree ?? fetchedTree;
+  const priorityCount = options.priorityCount ?? 0;
+  return products.map((product, index) =>
+    buildProductCard(product, {
+      baseUrl: options.baseUrl,
+      delivery: options.delivery,
+      currency: options.currency,
+      sizes: options.sizes,
+      priority: index < priorityCount,
+      categories: byProduct.get(product.id) ?? [],
+      categoryTree,
+    }),
+  );
 }
