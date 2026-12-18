@@ -15,6 +15,7 @@ import {
 } from '../../features/categories/db';
 import ProductCard from '../../design/ProductCard.astro';
 import StoreImage from '../../features/storefront/controls/StoreImage.astro';
+import Localized from '../../features/storefront/controls/Localized.astro';
 import { buildStorefrontImage, loadProductCards } from '../../features/storefront/productCard';
 import { getConfig } from '../../config';
 import { orderByClause, parseStoreSortQuery } from '../../features/products/sort';
@@ -60,16 +61,15 @@ const { page, offset, totalPages } = paginate(
 );
 const products = await productsInCategory(env.DB, category.id, PAGE_SIZE, offset, order);
 addCacheTags(Astro.response.headers, productCacheTags(products.map((product) => product.public_id)));
-// Keep the category hero on the same resolved-image path as every other
-// storefront image: original /images delivery by default, the shared responsive
-// ladder when on-demand delivery is enabled. This editorial image uses the
-// non-priority treatment (lazy + fade) rather than competing with the first
-// product card for LCP priority.
+// Same resolved-image path as every other storefront image: original
+// /images delivery by default, the shared responsive ladder when on-demand
+// delivery is enabled. The category hero is editorial, not the LCP candidate
+// (the first product card is), so it stays lazy and fades in.
 const heroImage = category.image_key
   ? buildStorefrontImage(category.image_key, category.name, {
       baseUrl: config.images.baseUrl,
       delivery: Astro.locals.settings?.imageDelivery,
-      sizes: '(min-width: 1024px) 600px, (min-width: 768px) calc(50vw - 44px), calc(100vw - 48px)',
+      sizes: '(min-width: 1024px) 600px, (min-width: 768px) calc(55vw - 60px), calc(100vw - 48px)',
     })
   : null;
 // Presentation models are built here, where the store's image settings are
@@ -80,7 +80,7 @@ const cards = await loadProductCards(env.DB, products, {
   baseUrl: config.images.baseUrl,
   currency: config.currency,
   delivery: Astro.locals.settings?.imageDelivery,
-  sizes: '(min-width: 1024px) 352px, calc(50vw - 36px)',
+  sizes: '(min-width: 1280px) 349px, (min-width: 1024px) calc(32vw - 18px), calc(50vw - 32px)',
   priorityCount: 1,
   categoryTree: categories,
 });
@@ -96,121 +96,339 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
 ---
 
 <Layout title={category.name} description={description ?? undefined}>
-  <nav
-    aria-label={storeChinese ? '面包屑导航' : 'Breadcrumb'}
-    class="mb-4 flex flex-wrap gap-x-2 text-xs uppercase tracking-widest text-faint"
-  >
-    <a href={shopHref} class="hover:text-brand">{storeChinese ? '商店' : 'Shop'}</a>
-    {
-      trail.map((c, i) => (
-        <span class="flex items-center gap-x-2">
-          <span aria-hidden="true">/</span>
-          {
-            i === trail.length - 1 ? (
-              <span aria-current="page">{c.name}</span>
-            ) : (
-              <a href={`/categories/${c.slug}`} class="hover:text-brand">
-                {c.name}
-              </a>
-            )
-          }
-        </span>
-      ))
-    }
-  </nav>
-
-  <section
-    data-category-hero
-    aria-labelledby="category-title"
-    class:list={[
-      'mb-8 grid gap-6',
-      heroImage && 'md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:items-center md:gap-10',
-    ]}
-  >
-    {
-      heroImage && (
-        <div class="aspect-[4/3] overflow-hidden rounded-lg border border-line bg-surface">
-          <StoreImage image={heroImage} fade class="h-full w-full object-cover" />
-        </div>
-      )
-    }
-    <div class="min-w-0">
-      <p class="text-[0.68rem] uppercase tracking-[0.28em] text-brand">
-        {storeChinese ? '系列' : 'Collection'}
-      </p>
-      <h1 id="category-title" class="mt-3 font-serif text-4xl tracking-tight sm:text-5xl">
-        {category.name}
-      </h1>
+  <div class="category-page">
+    <nav
+      class="category-breadcrumb flex flex-wrap items-center gap-x-2 gap-y-1 text-xs uppercase tracking-widest text-faint"
+      aria-label={storeChinese ? '面包屑导航' : 'Breadcrumb'}
+    >
+      <a href={shopHref} class="transition-colors hover:text-brand">{storeChinese ? '商店' : 'Shop'}</a>
       {
-        description && (
-          <p class="mt-4 max-w-xl whitespace-pre-line text-sm leading-relaxed text-muted sm:text-base">
-            {description}
-          </p>
+        trail.map((c, i) => (
+          <span class="flex items-center gap-x-2">
+            <span aria-hidden="true">/</span>
+            {
+              i === trail.length - 1 ? (
+                <span aria-current="page" class="text-muted">{c.name}</span>
+              ) : (
+                <a href={`/categories/${c.slug}`} class="transition-colors hover:text-brand">
+                  {c.name}
+                </a>
+              )
+            }
+          </span>
+        ))
+      }
+    </nav>
+
+    <section
+      data-category-hero
+      class:list={[
+        'category-hero',
+        heroImage ? 'category-hero--media' : 'category-hero--text',
+      ]}
+      aria-labelledby="category-title"
+    >
+      {
+        heroImage && (
+          <div class="category-hero__media">
+            <StoreImage image={heroImage} fade class="category-hero__img" />
+          </div>
         )
       }
-    </div>
-  </section>
-
-  {
-    subcats.length > 0 && (
-      <nav
-        aria-label={storeChinese ? '子分类' : 'Subcategories'}
-        data-category-subnav
-        class="mb-8 rounded-lg border border-line bg-surface"
-      >
-        <p class="sr-only">
-          {storeChinese
-            ? '括号内为直接挂在该分类的商品数，不含其子分类。'
-            : 'Counts in parentheses are for products directly in that category, not its subcategories.'}
+      <div class="category-hero__copy">
+        <p class="category-kicker">{storeChinese ? '系列' : 'Collection'}</p>
+        <h1 id="category-title" class="category-title">{category.name}</h1>
+        {
+          description && (
+            <p class="category-desc whitespace-pre-line">{description}</p>
+          )
+        }
+        <p class="category-total" data-category-total>
+          <Localized
+            en={`${total} ${total === 1 ? 'product' : 'products'}`}
+            zh={`${total} 件商品`}
+          />
         </p>
-        <ul class="no-scrollbar flex items-center gap-1 overflow-x-auto p-1.5">
-          <li class="shrink-0">
-            <a
-              href={base}
-              aria-current="page"
-              class="flex min-h-11 items-center whitespace-nowrap rounded-md bg-brand px-3.5 text-xs font-medium uppercase tracking-widest text-on-brand transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-            >
-              {storeChinese ? '全部' : 'All'}
-            </a>
-          </li>
-          {subcats.map((c) => {
-            const count = counts.get(c.id) ?? 0;
-            const countLabel = storeChinese
-              ? `该分类 ${count} 件商品`
-              : `${count} ${count === 1 ? 'product' : 'products'} in this category`;
-            return (
-              <li class="shrink-0">
-                <a
-                  href={`/categories/${c.slug}`}
-                  class="flex min-h-11 items-center whitespace-nowrap rounded-md px-3.5 text-xs uppercase tracking-widest text-muted transition-colors hover:bg-paper hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                >
-                  {c.name}{' '}
-                  <span
-                    class="ml-1.5 text-xs tabular-nums text-faint"
-                    title={countLabel}
-                  >
-                    ({count})
-                  </span>
-                </a>
-              </li>
-            );
-          })}
+      </div>
+    </section>
+
+    {
+      subcats.length > 0 && (
+        <nav
+          aria-label={storeChinese ? '子分类' : 'Subcategories'}
+          data-category-subnav
+          class="category-subnav"
+        >
+          <p class="sr-only">
+            {storeChinese
+              ? '括号内为直接挂在该分类的商品数，不含其子分类。'
+              : 'Counts in parentheses are for products directly in that category, not its subcategories.'}
+          </p>
+          <ul class="no-scrollbar flex items-center gap-1.5 overflow-x-auto p-1.5">
+            <li class="shrink-0">
+              <a href={base} aria-current="page" class="category-subnav__link category-subnav__link--all">
+                {storeChinese ? '全部' : 'All'}
+              </a>
+            </li>
+            {subcats.map((c) => {
+              const count = counts.get(c.id) ?? 0;
+              const countLabel = storeChinese
+                ? `该分类 ${count} 件商品`
+                : `${count} ${count === 1 ? 'product' : 'products'} in this category`;
+              return (
+                <li class="shrink-0">
+                  <a href={`/categories/${c.slug}`} class="category-subnav__link">
+                    {c.name}{' '}
+                    <span class="category-subnav__count tabular-nums" title={countLabel}>
+                      ({count})
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+      )
+    }
+
+    <div class="category-bar">
+      <CatalogSort model={buildSortModel(base, sort, dir)} class="category-sort" />
+    </div>
+
+    {
+      products.length === 0 && (
+        <p role="status" class="category-empty">
+          <Localized en="No products in this category yet." zh="此分类暂无商品。" />
+        </p>
+      )
+    }
+
+    {
+      products.length > 0 && (
+        <ul class="category-grid" role="list">
+          {cards.map((card, i) => (
+            <ProductCard card={card} index={i} />
+          ))}
         </ul>
-      </nav>
-    )
+      )
+    }
+
+    <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} />
+  </div>
+</Layout>
+
+<style>
+  .category-page {
+    width: 100%;
+    padding-bottom: clamp(1rem, 3vw, 2.5rem);
+  }
+  .category-breadcrumb {
+    margin-bottom: clamp(1rem, 2.4vw, 1.5rem);
+    line-height: 1.6;
+  }
+  .category-breadcrumb a:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 3px;
   }
 
-  <CatalogSort model={buildSortModel(base, sort, dir)} />
+  /* Editorial category lead-in: photo beside the title when the category has
+     one, a compact heading-only band when it does not. */
+  .category-hero {
+    margin-bottom: clamp(1.5rem, 3vw, 2.25rem);
+  }
+  .category-hero--media {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(1.5rem, 4vw, 3.5rem);
+  }
+  .category-hero--text {
+    padding-block: 0.2rem clamp(0.5rem, 1.5vw, 1rem);
+  }
+  .category-hero__media {
+    min-width: 0;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg, 0.5rem);
+    background: var(--color-surface);
+  }
+  .category-hero__media :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .category-hero__copy {
+    min-width: 0;
+  }
+  .category-kicker {
+    margin: 0;
+    color: var(--color-brand);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+  }
+  .category-title {
+    margin: 0.55rem 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(2.6rem, 4.8vw, 4rem);
+    font-weight: 400;
+    line-height: 1.03;
+    letter-spacing: -0.026em;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  .category-hero--text .category-title {
+    font-size: clamp(2.2rem, 3.8vw, 3.1rem);
+  }
+  .category-desc {
+    margin: 1.05rem 0 0;
+    max-width: 34rem;
+    color: var(--color-muted);
+    font-family: var(--font-serif);
+    font-size: clamp(1rem, 1.25vw, 1.14rem);
+    font-style: italic;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+  .category-total {
+    margin: 1.15rem 0 0;
+    color: var(--color-faint);
+    font-size: 0.66rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
 
-  {products.length === 0 && <p class="text-muted">{storeChinese ? '此分类暂无商品。' : 'No products in this category yet.'}</p>}
+  .category-subnav {
+    margin-bottom: clamp(1rem, 2vw, 1.35rem);
+    overflow: hidden;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg, 0.5rem);
+    background: var(--color-surface);
+  }
+  .category-subnav__link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 0.95rem;
+    border-radius: var(--radius-md, 0.375rem);
+    color: var(--color-muted);
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+  .category-subnav__link:hover {
+    background: var(--color-paper);
+    color: var(--color-brand);
+  }
+  .category-subnav__link:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: -2px;
+  }
+  .category-subnav__link--all,
+  .category-subnav__link--all:hover {
+    background: var(--color-brand);
+    color: var(--color-on-brand);
+  }
+  .category-subnav__count {
+    margin-left: 0.4rem;
+    color: var(--color-faint);
+    font-size: 0.64rem;
+    letter-spacing: 0.04em;
+  }
+  .category-subnav__link--all .category-subnav__count {
+    color: inherit;
+    opacity: 0.65;
+  }
 
-  <ul class="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-3">
-    {
-      cards.map((card, i) => (
-        <ProductCard card={card} index={i} />
-      ))
+  .category-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem 1.5rem;
+    padding-block: 0.4rem clamp(1.2rem, 2.5vw, 1.8rem);
+  }
+  .category-bar :global(.category-sort) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 1.1rem;
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.66rem;
+    letter-spacing: 0.14em;
+    line-height: 1.6;
+    text-transform: uppercase;
+  }
+  .category-bar :global(.category-sort > span) {
+    color: var(--color-faint);
+  }
+  .category-bar :global(.category-sort a) {
+    display: inline-block;
+    padding-block: 0.35rem;
+    text-underline-offset: 5px;
+    transition: color 0.2s ease;
+  }
+  .category-bar :global(.category-sort a:hover) {
+    color: var(--color-brand);
+  }
+  .category-bar :global(.category-sort a[aria-current='true']) {
+    color: var(--color-brand);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+  }
+  .category-bar :global(.category-sort a:focus-visible) {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 3px;
+  }
+  .category-empty {
+    margin: 0 0 1rem;
+    padding: 1.25rem 0;
+    color: var(--color-muted);
+    font-size: 0.95rem;
+    line-height: 1.7;
+  }
+  .category-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(1rem, 2.2vw, 1.75rem);
+    row-gap: clamp(2rem, 4vw, 3.1rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  @media (min-width: 1024px) {
+    .category-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-  </ul>
-
-  <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} />
-</Layout>
+  }
+  @media (max-width: 767px) {
+    .category-hero--media {
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+      gap: 1.25rem;
+    }
+    .category-title {
+      font-size: clamp(2.2rem, 9.2vw, 3rem);
+    }
+    .category-hero--text .category-title {
+      font-size: clamp(2rem, 8.2vw, 2.5rem);
+    }
+    .category-desc {
+      margin-top: 0.85rem;
+      font-size: 1rem;
+    }
+    .category-total {
+      margin-top: 0.9rem;
+    }
+  }
+</style>

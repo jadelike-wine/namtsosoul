@@ -161,23 +161,40 @@ export interface StorefrontPaginationModel {
 export interface CatalogPageModel {
   eyebrow: string;
   heading: string;
+  /** Total active products across every page, not the cards on this page. */
+  total: number;
   categories: StorefrontLink[];
   products: ProductCardModel[];
   sort: StorefrontSortModel;
   pagination: StorefrontPaginationModel;
 }
 
+/** The homepage hero: an editorial banner or a product-photo split. */
+export interface HomeHeroModel {
+  image: StorefrontImage;
+  layout: 'full-bleed' | 'split';
+}
+
+/** One top-level collection entry, with its resolved category photo if any. */
+export interface HomeCollectionModel {
+  text: string;
+  href: string;
+  image: StorefrontImage | null;
+}
+
 /**
  * The brand homepage model — see features/storefront/home.ts. Copy and layout
  * live in the store-owned Home template; the model carries only what must be
- * resolved from data: the hero image URL, top-level collections, and featured
- * products.
+ * resolved from data: the resolved hero, top-level collections with their
+ * images, featured products, and the published brand page when one exists.
  */
 export interface HomeModel {
-  /** Absolute-root hero image URL, or null for the template's gradient. */
-  heroImage: string | null;
-  collections: StorefrontLink[];
+  /** Resolved hero, or null when there is no usable banner or product photo. */
+  hero: HomeHeroModel | null;
+  collections: HomeCollectionModel[];
   products: ProductCardModel[];
+  /** Published brand/about page link, or null when none is available. */
+  brandLink?: StorefrontLink | null;
 }
 
 /**

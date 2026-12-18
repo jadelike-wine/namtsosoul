@@ -24,8 +24,9 @@ import type {
 
 const PAGE_SIZE = 24;
 
-/** Matches the card slot in the default three-column grid. */
-const CARD_SIZES = '(min-width: 1024px) 352px, calc(50vw - 36px)';
+/** Matches the card slot in the three-column catalog grid. */
+const CARD_SIZES =
+  '(min-width: 1280px) 349px, (min-width: 1024px) calc(32vw - 18px), calc(50vw - 32px)';
 
 /**
  * Sort links deliberately drop `page`: changing the ordering while holding page
@@ -154,6 +155,7 @@ export async function loadCatalogPage(
   return {
     eyebrow: options.eyebrow,
     heading: options.heading,
+    total,
     categories: childrenOf(categories, null).map((category) => ({
       text: category.name,
       href: `/categories/${category.slug}`,

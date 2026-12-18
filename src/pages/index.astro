@@ -17,6 +17,10 @@ const homePath = await resolveHomePath(env.DB, Astro.locals.settings?.homePage);
 if (homePath) return Astro.rewrite(homePath);
 
 const config = getConfig();
+// No separate banner field exists yet: the loader uses an owned banner only
+// when the caller passes its key, otherwise it derives the home hero from the
+// first featured product's own resolved photo. Pass heroImageKey here when a
+// real banner association exists in media; never hardcode an R2 key here.
 const model = await loadHomeModel(env.DB, {
   imageBaseUrl: config.images.baseUrl,
   currency: config.currency,

@@ -4,67 +4,137 @@ import Localized from '../features/storefront/controls/Localized.astro';
 import StoreImage from '../features/storefront/controls/StoreImage.astro';
 
 /**
- * STORE-OWNED. Edit freely — this file belongs to your store, and upstream will
- * not rewrite it. It renders every product card on the storefront: catalog,
- * category, search, and recommendations.
+ * STORE-OWNED. Edit freely — this file belongs to your store. It renders every
+ * product card: catalog, category, search, recommendations and the homepage.
  *
- * The contract, in full:
- *   - `card` is a ProductCardModel. Its URLs, price string, and availability
- *     are already resolved; do not recompute them.
- *   - Render the image through <StoreImage>. It owns responsive attributes and
- *     LCP behavior; copying its markup to change spacing loses both.
- *   - `card.inStock` is a boolean on purpose. Exact stock counts are private.
- *
- * See CUSTOMIZING.md for the full store-owned surface.
+ * Contract:
+ *   - `card` is a ProductCardModel; URLs, price and availability are resolved.
+ *   - The photo goes through <StoreImage> (responsive ladder + LCP behavior).
+ *   - `card.inStock` is a boolean; exact stock counts never reach the page.
+ *   - The whole card links to the real product URL; chips stay in
+ *     `[data-card-chips]` and are only rendered when there are any.
  */
 interface Props {
   card: ProductCardModel;
   /** Stagger index for the page-load reveal (capped at 8 steps). */
   index?: number;
-  /** Heading level for the card title, so cards nested under a section heading
-   *  keep the document outline correct. */
+  /** Heading level so cards nested under a section heading keep the outline. */
   headingLevel?: 'h2' | 'h3';
 }
 
 const { card, index = 0, headingLevel = 'h2' } = Astro.props;
 const Heading = headingLevel;
 // Resolved upstream: category names (most specific first, capped at two) then
-// material tags. Empty means the whole row stays out of the DOM.
+// material tags. Empty means the whole chip row stays out of the DOM.
 const chips = card.chips ?? [];
 ---
 
-<li class="reveal group" style={`animation-delay:${Math.min(index, 8) * 60}ms`}>
-  <a href={card.href} class="block">
-    <div class="relative overflow-hidden rounded-md bg-surface">
+<li class="card reveal group" style={`animation-delay:${Math.min(index, 8) * 60}ms`}>
+  <a
+    href={card.href}
+    class="card-link block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-paper"
+  >
+    <div class="card-media relative overflow-hidden rounded-md bg-surface">
       <StoreImage
         image={card.image}
         fade
-        class={`aspect-square w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]${card.inStock ? '' : ' opacity-60'}`}
+        class={`card-img h-full w-full object-cover${card.inStock ? '' : ' opacity-60'}`}
       />
       {
         !card.inStock && (
-          <span class="absolute left-3 top-3 rounded-full bg-surface/90 px-2.5 py-0.5 text-xs uppercase tracking-widest text-muted ring-1 ring-line">
+          <span class="card-soldout absolute left-3 top-3 inline-flex items-center rounded-sm bg-paper/90 px-2.5 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-ink ring-1 ring-brand/50">
             <Localized en="Sold out" zh="已售罄" />
           </span>
         )
       }
     </div>
-    <Heading class="mt-4 text-sm font-medium tracking-tight">{card.name}</Heading>
-    <p class="mt-1 text-sm tabular-nums text-muted">{card.formattedPrice}</p>
-    {
-      chips.length > 0 && (
-        <ul
-          class="mt-2 flex flex-wrap justify-end gap-1.5"
-          role="list"
-          data-card-chips
-        >
-          {chips.map((chip) => (
-            <li class="border border-faint px-2 py-0.5 text-[0.7rem] uppercase leading-4 tracking-[0.08em] text-muted">
-              {chip}
-            </li>
-          ))}
-        </ul>
-      )
-    }
+    <div class="card-body">
+      <Heading class="card-name">{card.name}</Heading>
+      <p class="card-price">{card.formattedPrice}</p>
+      {
+        chips.length > 0 && (
+          <ul
+            class="card-chips flex flex-wrap justify-start gap-x-1.5 gap-y-1.5"
+            role="list"
+            data-card-chips
+          >
+            {chips.map((chip) => (
+              <li class="border border-faint px-1.5 py-0.5 text-[0.65rem] uppercase leading-4 tracking-[0.08em] text-faint">
+                {chip}
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    </div>
   </a>
 </li>
+
+<style>
+  /* One frame ratio for every product photo (the catalog's portraits are
+     3:4; a 4:5 frame crops only a sliver and keeps a uniform, taller
+     editorial rhythm on mobile and desktop). The wrapper reserves the slot
+     before the bitmap arrives, so nothing shifts around the card text. */
+  .card-media {
+    aspect-ratio: 4 / 5;
+    border: 1px solid var(--color-line);
+  }
+  .card-media :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .card-img {
+    transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .group:hover .card-img,
+  .group:focus-within .card-img {
+    transform: scale(1.035);
+  }
+  .card-body {
+    padding-top: 0.9rem;
+  }
+  .card-name {
+    margin: 0;
+    color: var(--color-ink);
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.42;
+    letter-spacing: -0.004em;
+    overflow-wrap: anywhere;
+    transition: color 0.2s ease;
+  }
+  .card-link:hover .card-name,
+  .card-link:focus-visible .card-name {
+    color: var(--color-brand);
+  }
+  .card-price {
+    margin: 0.3rem 0 0;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+  }
+  .card-chips {
+    margin: 0.65rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .card-chips li {
+    max-width: 100%;
+    border-radius: 0;
+    background: transparent;
+    overflow-wrap: anywhere;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card-img,
+    .card-name {
+      transition: none;
+    }
+    .group:hover .card-img,
+    .group:focus-within .card-img {
+      transform: none;
+    }
+  }
+</style>

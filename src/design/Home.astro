@@ -2,138 +2,796 @@
 import type { HomeModel } from '../features/storefront/models';
 import ProductCard from './ProductCard.astro';
 import Localized from '../features/storefront/controls/Localized.astro';
+import StoreImage from '../features/storefront/controls/StoreImage.astro';
 import OrnamentBand from './OrnamentBand.astro';
 
 /**
- * STORE-OWNED brand homepage. The home is a brand story, not a product dump:
- * hero → brand statement → collection cards → featured products. The catalog
- * itself stays at /products (and the `/` route falls through here only when
- * the merchant has not pointed the home setting at a page or product).
+ * STORE-OWNED brand homepage. Order: hero → themed collections → featured
+ * products → a short brand note. The catalog itself stays at /products.
  *
- * Copy lives here on purpose: this template IS the store's brand surface, and
- * keeping the words beside the layout keeps both editable in one place. The
- * model (see features/storefront/home.ts) carries everything resolved from
- * data; this component renders from props alone.
+ * Copy lives here on purpose; the model (features/storefront/home.ts) carries
+ * the resolved hero, top-level category photos, featured cards and the brand
+ * link. This component renders from props alone.
  */
 interface Props {
   model: HomeModel;
 }
 
 const { model } = Astro.props;
-
-/* The colored strip under each collection card — a quiet echo of the prayer-flag
-   ribbon on the footer, rotated per card. The colours are tokens in
-   tokens.css; the white band is omitted so every strip carries a colour. */
-const STRIP_CLASSES = ['bg-flag-blue', 'bg-flag-red', 'bg-flag-green', 'bg-flag-yellow'];
+const { hero, collections, products } = model;
+const collectionCount = collections.length;
+const imageCollections = collections.filter((collection) => collection.image !== null);
+const textCollections = collections.filter((collection) => collection.image === null);
+const featuredIsCompact = products.length === 1 && hero?.layout === 'split';
+const collectionLabel =
+  collectionCount === 1
+    ? 'One collection'
+    : `${collectionCount} collections`;
 ---
 
-<div class="flex flex-1 flex-col">
+<div class="home flex flex-1 flex-col" data-home data-hero={hero?.layout ?? 'none'}>
   {/* ── Hero ─────────────────────────────────────────────────────────── */}
   <section
-    class="relative flex min-h-[68vh] items-center justify-center overflow-hidden bg-gradient-to-b from-[#1d1a15] via-paper to-paper"
+    class:list={[
+      'home-hero',
+      hero ? `home-hero--${hero.layout}` : 'home-hero--none',
+    ]}
+    aria-labelledby="home-title"
   >
     {
-      model.heroImage && (
-        <img
-          src={model.heroImage}
-          alt=""
-          class="absolute inset-0 h-full w-full object-cover opacity-60"
-          fetchpriority="high"
-        />
+      hero && (
+        <div class="hero-media">
+          <StoreImage image={hero.image} class="hero-img" />
+          <div class="hero-shade" aria-hidden="true" />
+        </div>
       )
     }
-    <div class="relative mx-auto max-w-2xl px-6 py-20 text-center">
-      <p class="text-xs uppercase tracking-[0.3em] text-muted">Namtsosoul</p>
-      <h1 class="mt-4 font-serif text-4xl leading-tight tracking-tight text-ink sm:text-5xl">
+    <div class="hero-copy">
+      <p class="hero-eyebrow">Namtsosoul</p>
+      <h1 id="home-title" class="hero-title">
         <Localized
           en="Everyday essentials, made with intention."
           zh="为日常而作，以用心制成。"
         />
       </h1>
-      <p class="mt-5 text-base italic text-muted">
+      <p class="hero-lede">
         <Localized
           en="Quiet design, honest materials, and pieces that stay with you."
           zh="安静的设计，诚实的材料，值得长久陪伴的物件。"
         />
       </p>
-      <a
-        href="/products"
-        class="mt-8 inline-block rounded-md bg-brand px-8 py-3 text-sm font-medium uppercase tracking-widest text-on-brand transition-colors hover:bg-brand-hover"
-      >
+      <a href="/products" class="hero-cta">
         <Localized en="Shop the collection" zh="浏览全系列" />
+        <span aria-hidden="true">→</span>
       </a>
     </div>
   </section>
 
-  {/* ── Ornament band ────────────────────────────────────────────────── */}
   <OrnamentBand />
 
-  {/* ── Brand statement ──────────────────────────────────────────────── */}
-  <section class="mx-auto max-w-2xl px-6 py-16 text-center">
-    <h2 class="font-serif text-2xl tracking-tight text-brand sm:text-3xl">
-      <Localized en="Designed to disappear into your day" zh="融入日常的设计" />
-    </h2>
-    <p class="mt-4 text-sm leading-relaxed text-muted">
-      <Localized
-        en="We make a small number of things and take our time with each one — objects that bring ease and intention to everyday moments."
-        zh="我们只做少量的东西，并愿意为每一件慢下来——让日常的每个瞬间都多一分从容与用心。"
-      />
-    </p>
-  </section>
-
+  {/* ── Themed collections ────────────────────────────────────────────── */}
   {
-    model.collections.length > 0 && (
-      /* ── Collections ──────────────────────────────────────────────── */
-      <section class="mx-auto w-full max-w-6xl px-6 py-12">
-        <h2 class="text-center font-serif text-2xl tracking-tight text-brand sm:text-3xl">
-          <Localized en="Collections" zh="系列" />
-        </h2>
-        <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {model.collections.map((collection, i) => (
-            <a
-              href={collection.href}
-              class="group overflow-hidden rounded-md bg-surface transition-colors hover:bg-[#3a3a3a]"
-            >
-              <div class="px-5 pb-6 pt-8 text-center">
-                <h3 class="font-serif text-lg tracking-tight text-ink">{collection.text}</h3>
-                <p class="mt-2 text-xs uppercase tracking-[0.25em] text-accent">
-                  <Localized en="Explore →" zh="探索 →" />
-                </p>
-              </div>
-              <div
-                class:list={[
-                  'h-1.5 w-full',
-                  STRIP_CLASSES[i % STRIP_CLASSES.length],
-                ]}
-              />
-            </a>
-          ))}
+    collections.length > 0 && (
+      <section
+        class="home-collections"
+        aria-labelledby="home-collections-title"
+        data-home-collections={collectionCount}
+      >
+        <div class="section-head">
+          <p class="section-kicker">
+            <Localized en="Explore by theme" zh="按主题探索" />
+          </p>
+          <h2 id="home-collections-title" class="section-title">
+            <Localized en="Collections" zh="系列" />
+          </h2>
         </div>
+        {imageCollections.length > 0 && (
+          <ul
+            class="collection-grid"
+            data-count={imageCollections.length}
+            role="list"
+            aria-label={collectionLabel}
+          >
+            {imageCollections.map((collection) => (
+              <li>
+                <a href={collection.href} class="collection-card collection-card--media">
+                  <span class="collection-media">
+                    <StoreImage image={collection.image!} class="collection-img" />
+                  </span>
+                  <span class="collection-meta">
+                    <span class="collection-name">{collection.text}</span>
+                    <span class="collection-arrow" aria-hidden="true">→</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        {textCollections.length > 0 && (
+          <ul
+            class="collection-links"
+            data-count={textCollections.length}
+            role="list"
+            aria-label={collectionLabel}
+          >
+            {textCollections.map((collection) => (
+              <li>
+                <a href={collection.href} class="collection-text-link">
+                  <span>{collection.text}</span>
+                  <span class="collection-arrow" aria-hidden="true">→</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     )
   }
 
+  {/* ── Featured products ─────────────────────────────────────────────── */}
   {
-    model.products.length > 0 && (
-      /* ── Featured ─────────────────────────────────────────────────── */
-      <section class="mx-auto w-full max-w-6xl px-6 pb-20 pt-4">
-        <h2 class="text-center font-serif text-2xl tracking-tight text-brand sm:text-3xl">
-          <Localized en="Featured" zh="精选" />
-        </h2>
-        <ul class="mt-8 grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-3">
-          {model.products.map((card, i) => (
+    products.length > 0 && (
+      <section
+        class:list={['home-featured', featuredIsCompact && 'home-featured--compact']}
+        aria-labelledby="home-featured-title"
+      >
+        <div class="section-head section-head--row">
+          <div>
+            <p class="section-kicker">
+              <Localized en="Selected pieces" zh="精选之作" />
+            </p>
+            <h2 id="home-featured-title" class="section-title">
+              <Localized en="Featured" zh="精选" />
+            </h2>
+          </div>
+          <a href="/products" class="featured-all">
+            <Localized en="View all products" zh="查看全部商品" />
+            <span aria-hidden="true">→</span>
+          </a>
+        </div>
+        <ul class="featured-grid" role="list">
+          {products.map((card, i) => (
             <ProductCard card={card} index={i} headingLevel="h3" />
           ))}
         </ul>
-        <p class="mt-10 text-center">
-          <a
-            href="/products"
-            class="text-xs uppercase tracking-[0.25em] text-accent hover:text-brand"
-          >
-            <Localized en="View all products →" zh="查看全部商品 →" />
-          </a>
-        </p>
       </section>
     )
   }
+
+  {/* ── Brand note ────────────────────────────────────────────────────── */}
+  <section class="home-brand" aria-labelledby="home-brand-title">
+    <div class="brand-inner">
+      <div class="brand-heading">
+        <p class="section-kicker">
+          <Localized en="Our approach" zh="我们的方式" />
+        </p>
+        <h2 id="home-brand-title" class="brand-title">
+          <Localized
+            en="Designed to disappear into your day"
+            zh="融入日常的设计"
+          />
+        </h2>
+      </div>
+      <div class="brand-copy">
+        <p>
+          <Localized
+            en="We make a small number of things and take our time with each one — objects that bring ease and intention to everyday moments."
+            zh="我们只做少量的东西，并愿意为每一件慢下来——让日常的每个瞬间都多一分从容与用心。"
+          />
+        </p>
+        <p>
+          <Localized
+            en="Rooted in Tibet's highland colours and quiet rituals, each piece is chosen to sit easily beside what you already carry."
+            zh="灵感来自高原的色彩与安静仪式，每一件都自然地融入你已经珍视的日常。"
+          />
+        </p>
+        {
+          model.brandLink && (
+            <a href={model.brandLink.href} class="brand-link">
+              <Localized en="Read our story" zh="了解品牌故事" />
+              <span aria-hidden="true">→</span>
+            </a>
+          )
+        }
+      </div>
+    </div>
+  </section>
 </div>
+
+<style>
+  .home {
+    width: 100%;
+    color: var(--color-ink);
+  }
+
+  /* ── Shared section typography ──────────────────────────────────────── */
+  .section-kicker {
+    margin: 0;
+    color: var(--color-brand);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+  }
+  .section-title {
+    margin: 0.55rem 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(2rem, 3.4vw, 2.85rem);
+    font-weight: 400;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    color: var(--color-ink);
+  }
+  .section-head--row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+  }
+  .featured-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 44px;
+    color: var(--color-brand);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+  .featured-all:hover {
+    color: var(--color-brand-hover);
+  }
+  .featured-all :global(span) {
+    display: inline-block;
+    transition: transform 0.2s ease;
+  }
+  .featured-all:hover :global(span) {
+    transform: translateX(3px);
+  }
+
+  /* ── Hero: no photo — compact text lead-in, never 68vh of empty space ── */
+  .home-hero--none {
+    max-width: var(--page-max, 72rem);
+    margin-inline: auto;
+    padding: clamp(2.25rem, 5.5vw, 4.5rem) var(--page-pad-x, 1.5rem) clamp(2.5rem, 5vw, 4rem);
+  }
+  .home-hero--none .hero-copy {
+    max-width: 44rem;
+  }
+  .home-hero--none .hero-title {
+    margin: 0.75rem 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(2.35rem, 5.2vw, 4.25rem);
+    font-weight: 400;
+    line-height: 1.06;
+    letter-spacing: -0.025em;
+  }
+  .home-hero--none .hero-lede {
+    margin: 1.25rem 0 0;
+    max-width: 34rem;
+    color: var(--color-muted);
+    font-family: var(--font-serif);
+    font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+    font-style: italic;
+    line-height: 1.6;
+  }
+
+  .hero-eyebrow {
+    margin: 0;
+    color: var(--color-brand);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.34em;
+    text-transform: uppercase;
+  }
+  .hero-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-height: 48px;
+    margin-top: clamp(1.5rem, 3vw, 2.25rem);
+    padding: 0.85rem 1.65rem;
+    border: 1px solid var(--color-brand);
+    border-radius: var(--radius-md, 0.375rem);
+    background: var(--color-brand);
+    color: var(--color-on-brand);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+  .hero-cta:hover {
+    background: var(--color-brand-hover);
+    border-color: var(--color-brand-hover);
+  }
+  .hero-cta:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 4px;
+  }
+  .hero-cta :global(span) {
+    font-size: 1rem;
+    line-height: 1;
+    letter-spacing: 0;
+  }
+
+  /* ── Hero: full-bleed banner ────────────────────────────────────────── */
+  .home-hero--full-bleed {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    min-height: clamp(440px, 42vw, 660px);
+    overflow: hidden;
+    background: #1d1a15;
+  }
+  .home-hero--full-bleed .hero-media {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .home-hero--full-bleed .hero-media :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 42%;
+  }
+  /* The shade stays on the copy side only so the scene on the other side
+     keeps its full colour. It never receives pointer events. */
+  .hero-shade {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .home-hero--full-bleed .hero-shade {
+    background: linear-gradient(
+      90deg,
+      rgba(21, 18, 14, 0.9) 0%,
+      rgba(21, 18, 14, 0.72) 30%,
+      rgba(21, 18, 14, 0.3) 52%,
+      rgba(21, 18, 14, 0) 72%
+    );
+  }
+  .home-hero--full-bleed .hero-copy {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: min(100%, 46rem);
+    padding: clamp(2.5rem, 6vw, 5rem) clamp(1.5rem, 6vw, 5.5rem);
+    color: var(--color-ink);
+  }
+  .home-hero--full-bleed .hero-copy > * {
+    pointer-events: none;
+  }
+  .home-hero--full-bleed .hero-copy :global(a) {
+    pointer-events: auto;
+  }
+  .home-hero--full-bleed .hero-title {
+    margin: 0.85rem 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(2.65rem, 4.9vw, 4.4rem);
+    font-weight: 400;
+    line-height: 1.04;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  .home-hero--full-bleed .hero-lede {
+    margin: 1.15rem 0 0;
+    max-width: 31rem;
+    color: #eadfce;
+    font-family: var(--font-serif);
+    font-size: clamp(1.05rem, 1.5vw, 1.3rem);
+    font-style: italic;
+    line-height: 1.55;
+  }
+
+  /* ── Hero: split product-photo composition ─────────────────────────── */
+  .home-hero--split {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: center;
+    gap: clamp(2rem, 5.5vw, 5rem);
+    width: 100%;
+    max-width: var(--page-max, 72rem);
+    margin-inline: auto;
+    padding: clamp(1.75rem, 3.5vw, 3rem) var(--page-pad-x, 1.5rem) clamp(2rem, 4vw, 3.5rem);
+  }
+  .home-hero--split .hero-copy {
+    order: 2;
+    min-width: 0;
+  }
+  .home-hero--split .hero-media {
+    order: 1;
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: var(--radius-lg, 0.5rem);
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+    aspect-ratio: 4 / 5;
+  }
+  .home-hero--split .hero-media :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .home-hero--split .hero-shade {
+    display: none;
+  }
+  .home-hero--split .hero-title {
+    margin: 0.85rem 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(2.6rem, 4.6vw, 4.15rem);
+    font-weight: 400;
+    line-height: 1.04;
+    letter-spacing: -0.028em;
+    text-wrap: balance;
+  }
+  .home-hero--split .hero-lede {
+    margin: 1.3rem 0 0;
+    max-width: 28rem;
+    color: var(--color-muted);
+    font-family: var(--font-serif);
+    font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+    font-style: italic;
+    line-height: 1.6;
+  }
+
+  /* ── Collections ────────────────────────────────────────────────────── */
+  .home-collections {
+    width: 100%;
+    max-width: var(--page-max, 72rem);
+    margin-inline: auto;
+    padding: clamp(2.5rem, 5vw, 4rem) var(--page-pad-x, 1.5rem) clamp(0.5rem, 1.5vw, 1rem);
+  }
+  .collection-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(1rem, 2vw, 1.6rem);
+    align-items: start;
+    margin: clamp(1.4rem, 2.5vw, 2.1rem) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .collection-grid[data-count='1'] {
+    grid-template-columns: minmax(0, 23rem);
+    justify-content: center;
+  }
+  .collection-grid[data-count='2'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 44rem;
+    margin-inline: auto;
+  }
+  .collection-grid[data-count='3'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .collection-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    color: var(--color-ink);
+    text-decoration: none;
+    border-radius: var(--radius-md, 0.375rem);
+  }
+  .collection-card:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 4px;
+  }
+  .collection-media {
+    position: relative;
+    display: block;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md, 0.375rem);
+    background: var(--color-surface);
+  }
+  .collection-media :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .collection-card--media:hover .collection-media :global(img) {
+    transform: scale(1.04);
+  }
+  .collection-card--media:hover .collection-name,
+  .collection-text-link:hover > span:first-child {
+    color: var(--color-brand);
+  }
+  .collection-meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-inline: 0.1rem;
+  }
+  .collection-name {
+    font-family: var(--font-serif);
+    font-size: clamp(1.05rem, 1.35vw, 1.3rem);
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    transition: color 0.2s ease;
+  }
+  .collection-arrow {
+    flex: none;
+    color: var(--color-brand);
+    font-size: 0.95rem;
+    line-height: 1;
+    transition: transform 0.2s ease;
+  }
+  /* No photo: compact text entries beneath the image grid, never empty
+     image frames or ragged holes in a multi-column row. */
+  .collection-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem 0.65rem;
+    margin: 1.15rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .collection-text-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 44px;
+    padding: 0.4rem 0.95rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    color: var(--color-ink);
+    font-family: var(--font-serif);
+    font-size: clamp(0.98rem, 1.2vw, 1.12rem);
+    line-height: 1.25;
+    text-decoration: none;
+    transition: border-color 0.2s ease, color 0.2s ease;
+  }
+  .collection-text-link > span:first-child {
+    transition: color 0.2s ease;
+  }
+  .collection-text-link:hover {
+    border-color: var(--color-brand);
+  }
+  .collection-text-link:hover .collection-arrow {
+    transform: translateX(2px);
+  }
+  .collection-text-link:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 3px;
+  }
+
+  /* ── Featured ───────────────────────────────────────────────────────── */
+  .home-featured {
+    width: 100%;
+    max-width: var(--page-max, 72rem);
+    margin-inline: auto;
+    padding: clamp(2.5rem, 5vw, 4rem) var(--page-pad-x, 1.5rem) clamp(2.5rem, 5vw, 4.5rem);
+  }
+  .featured-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(1rem, 2vw, 1.5rem);
+    row-gap: clamp(2rem, 3.5vw, 3rem);
+    margin: clamp(1.4rem, 2.5vw, 2.1rem) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* One product whose own photo already leads the hero: keep the featured
+     row deliberately modest, centred, and still a real ProductCard. */
+  .home-featured--compact {
+    padding-top: clamp(1rem, 2.5vw, 2rem);
+    padding-bottom: clamp(2rem, 4vw, 3.25rem);
+  }
+  .home-featured--compact .section-head--row {
+    align-items: center;
+  }
+  .home-featured--compact .featured-grid {
+    grid-template-columns: minmax(0, 17rem);
+    justify-content: center;
+    margin-top: 1.35rem;
+  }
+  .home-featured--compact .featured-all {
+    min-height: 36px;
+  }
+
+  /* ── Brand note ─────────────────────────────────────────────────────── */
+  .home-brand {
+    margin-top: auto;
+    border-top: 1px solid var(--color-line);
+    background: linear-gradient(180deg, rgba(50, 50, 50, 0.4), transparent 75%);
+  }
+  .brand-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    gap: clamp(1.5rem, 4.5vw, 4.5rem);
+    width: 100%;
+    max-width: var(--page-max, 72rem);
+    margin-inline: auto;
+    padding: clamp(2.5rem, 5vw, 4.25rem) var(--page-pad-x, 1.5rem) clamp(3rem, 6vw, 5rem);
+  }
+  .brand-title {
+    margin: 0.7rem 0 0;
+    max-width: 24rem;
+    font-family: var(--font-serif);
+    font-size: clamp(1.85rem, 3.1vw, 2.7rem);
+    font-weight: 400;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .brand-copy {
+    padding-top: 0.35rem;
+    color: var(--color-muted);
+    font-size: 0.95rem;
+    line-height: 1.8;
+  }
+  .brand-copy p {
+    margin: 0;
+    max-width: 34rem;
+  }
+  .brand-copy p + p {
+    margin-top: 0.85rem;
+  }
+  .brand-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 44px;
+    margin-top: 0.85rem;
+    color: var(--color-brand);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+  .brand-link:hover {
+    color: var(--color-brand-hover);
+  }
+
+  @media (min-width: 1024px) {
+    .featured-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .home-featured--compact .featured-grid {
+      grid-template-columns: minmax(0, 17rem);
+    }
+  }
+
+  @media (max-width: 1023px) {
+    .collection-grid,
+    .collection-grid[data-count='3'],
+    .collection-grid[data-count='4'] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .collection-grid[data-count='1'] {
+      grid-template-columns: minmax(0, 23rem);
+    }
+  }
+
+  @media (max-width: 767px) {
+    /* Split hero: copy first, then a moderate portrait photo. The CTA stays
+       inside the first screen's reading order. */
+    .home-hero--split {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.5rem;
+      padding-top: clamp(1.5rem, 6vw, 2.25rem);
+      padding-bottom: 1.5rem;
+    }
+    .home-hero--split .hero-copy {
+      order: 1;
+    }
+    .home-hero--split .hero-media {
+      order: 2;
+      width: 100%;
+      max-height: min(58svh, 30rem);
+      aspect-ratio: 4 / 5;
+    }
+    .home-hero--split .hero-title {
+      font-size: clamp(2.2rem, 9.2vw, 3rem);
+    }
+    .home-hero--split .hero-lede {
+      margin-top: 0.95rem;
+      font-size: 1rem;
+    }
+    .home-hero--split .hero-cta {
+      margin-top: 1.35rem;
+    }
+
+    /* Full-bleed banner: its own crop and text wrap. The gradient reads from
+       the bottom where the copy sits, leaving the upper scene clear. */
+    .home-hero--full-bleed {
+      align-items: flex-end;
+      min-height: clamp(500px, 78svh, 670px);
+    }
+    .home-hero--full-bleed .hero-media :global(img) {
+      object-position: 58% center;
+    }
+    .home-hero--full-bleed .hero-shade {
+      background: linear-gradient(
+        180deg,
+        rgba(21, 18, 14, 0.12) 0%,
+        rgba(21, 18, 14, 0.22) 34%,
+        rgba(21, 18, 14, 0.78) 66%,
+        rgba(21, 18, 14, 0.95) 100%
+      );
+    }
+    .home-hero--full-bleed .hero-copy {
+      max-width: none;
+      padding: clamp(2rem, 9vw, 3rem) var(--page-pad-x, 1.5rem) clamp(1.75rem, 7vw, 2.5rem);
+    }
+    .home-hero--full-bleed .hero-title {
+      font-size: clamp(2.2rem, 10.2vw, 3.1rem);
+      line-height: 1.07;
+    }
+    .home-hero--full-bleed .hero-lede {
+      margin-top: 0.9rem;
+      font-size: 1rem;
+    }
+    .home-hero--full-bleed .hero-cta {
+      margin-top: 1.4rem;
+    }
+
+    .section-title {
+      font-size: clamp(1.8rem, 7vw, 2.25rem);
+    }
+    .brand-inner {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.1rem;
+    }
+    .brand-copy {
+      padding-top: 0;
+    }
+  }
+
+  /* Narrow phones: the overlay copy would crowd the scene, so the banner
+     becomes a stacked composition — photo above, copy below on the canvas. */
+  @media (max-width: 349px) {
+    .home-hero--full-bleed {
+      display: block;
+      min-height: 0;
+      background: var(--color-paper);
+    }
+    .home-hero--full-bleed .hero-media {
+      position: relative;
+      aspect-ratio: 4 / 3;
+    }
+    .home-hero--full-bleed .hero-shade {
+      display: none;
+    }
+    .home-hero--full-bleed .hero-copy {
+      padding-top: 1.5rem;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .collection-grid,
+    .collection-grid[data-count='3'],
+    .collection-grid[data-count='4'] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem 0.85rem;
+    }
+    .collection-grid[data-count='1'] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .collection-media :global(img),
+    .collection-arrow,
+    .collection-name,
+    .featured-all :global(span),
+    .hero-cta {
+      transition: none;
+    }
+    .collection-card--media:hover .collection-media :global(img) {
+      transform: none;
+    }
+    .collection-text-link:hover .collection-arrow {
+      transform: none;
+    }
+  }
+</style>

@@ -1,0 +1,343 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { experimental_AstroContainer as AstroContainer } from 'astro/container';
+import type { D1Database } from '@cloudflare/workers-types';
+import type { Category } from '../../src/features/categories/db';
+import type { Product } from '../../src/features/products/db';
+import Home from '../../src/design/Home.astro';
+import type { HomeModel } from '../../src/features/storefront/models';
+
+const mocks = vi.hoisted(() => ({
+  listProducts: vi.fn(),
+  listCategories: vi.fn(),
+  categoriesForProducts: vi.fn(),
+  getPublishedPageBySlug: vi.fn(),
+}));
+
+vi.mock('../../src/features/products/db', () => ({
+  listProducts: mocks.listProducts,
+}));
+vi.mock('../../src/features/categories/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/features/categories/db')>();
+  return {
+    ...actual,
+    listCategories: mocks.listCategories,
+    categoriesForProducts: mocks.categoriesForProducts,
+  };
+});
+vi.mock('../../src/features/pages/db', () => ({
+  getPublishedPageBySlug: mocks.getPublishedPageBySlug,
+}));
+
+const { loadHomeModel } = await import('../../src/features/storefront/home');
+const { buildProductCard } = await import('../../src/features/storefront/productCard');
+
+const product = (n: number, overrides: Partial<Product> = {}): Product => ({
+  id: n,
+  public_id: `prod_home00000${n}`,
+  name: `Home Product ${n}`,
+  slug: `home-product-${n}`,
+  description: null,
+  short_description: null,
+  tags: null,
+  specs_json: null,
+  design_story: null,
+  price_cents: 1000 + n,
+  currency: 'usd',
+  image_key: `media/home-${n}.jpg`,
+  file_key: null,
+  file_name: null,
+  file_mime: null,
+  file_size_bytes: null,
+  stock: 5,
+  active: 1,
+  variant_label: null,
+  weight_grams: null,
+  requires_shipping: 1,
+  related_ids: null,
+  created_at: '2026-01-01T00:00:00Z',
+  ...overrides,
+});
+
+const category = (over: Partial<Category> & { id: number }): Category => ({
+  name: `Collection ${over.id}`,
+  slug: `collection-${over.id}`,
+  parent_id: null,
+  public_id: `cat_home00000${over.id}`,
+  image_key: null,
+  description: null,
+  created_at: '2026-01-01',
+  ...over,
+});
+
+const renderHome = async (model: HomeModel) => {
+  const container = await AstroContainer.create();
+  return container.renderToString(Home as never, { props: { model } });
+};
+
+const cardFor = (p: Product, priority = false) =>
+  buildProductCard(p, { currency: 'usd', priority });
+
+const homeModel = (overrides: Partial<HomeModel> = {}): HomeModel => ({
+  hero: {
+    image: { src: '/images/media/hero.jpg', alt: 'Hero', priority: true },
+    layout: 'split',
+  },
+  collections: [],
+  products: [cardFor(product(1, { image_key: 'media/home-1.jpg' }))],
+  brandLink: null,
+  ...overrides,
+});
+
+describe('loadHomeModel', () => {
+  beforeEach(() => {
+    mocks.listProducts.mockReset();
+    mocks.listCategories.mockReset();
+    mocks.categoriesForProducts.mockReset();
+    mocks.getPublishedPageBySlug.mockReset();
+    mocks.categoriesForProducts.mockResolvedValue(new Map());
+    mocks.listCategories.mockResolvedValue([]);
+    mocks.getPublishedPageBySlug.mockResolvedValue(null);
+  });
+
+  const options = { imageBaseUrl: '', currency: 'usd' };
+
+  it('uses the first real product photo as a split hero when there is no banner', async () => {
+    const first = product(1, { image_key: null });
+    const second = product(2, { image_key: 'media/blue.jpg' });
+    mocks.listProducts.mockResolvedValue([first, second, product(3)]);
+
+    const model = await loadHomeModel({} as D1Database, options);
+
+    expect(model.hero?.layout).toBe('split');
+    expect(model.hero?.image.src).toBe('/images/media/blue.jpg');
+    expect(model.hero?.image.alt).toBe('Home Product 2');
+    expect(model.hero?.image.priority).toBe(true);
+    // The hero owns the LCP slot; no featured card competes with it.
+    expect(model.products.map((card) => card.image.priority)).toEqual([false, false, false]);
+  });
+
+  it('prefers an owned banner when the caller supplies one', async () => {
+    mocks.listProducts.mockResolvedValue([product(1), product(2)]);
+
+    const model = await loadHomeModel({} as D1Database, {
+      ...options,
+      heroImageKey: 'media/banner.jpg',
+    });
+
+    expect(model.hero).toMatchObject({
+      layout: 'full-bleed',
+      image: { src: '/images/media/banner.jpg', priority: true, alt: '' },
+    });
+    expect(model.products.map((card) => card.image.priority)).toEqual([false, false]);
+  });
+
+  it('returns no hero when nothing has media and hands priority to the first card', async () => {
+    mocks.listProducts.mockResolvedValue([
+      product(1, { image_key: null }),
+      product(2, { image_key: '   ' }),
+      product(3, { image_key: null }),
+    ]);
+
+    const model = await loadHomeModel({} as D1Database, options);
+
+    expect(model.hero).toBeNull();
+    expect(model.products.map((card) => card.image.priority)).toEqual([true, false, false]);
+  });
+
+  it('maps top-level categories with resolved images and skips child rows', async () => {
+    mocks.listProducts.mockResolvedValue([]);
+    mocks.listCategories.mockResolvedValue([
+      category({ id: 1, name: 'Turquoise', slug: 'turquoise', image_key: 'media/hero.jpg' }),
+      category({ id: 2, name: 'Craft', slug: 'craft', image_key: '  ' }),
+      category({ id: 3, name: 'Wealth', slug: 'wealth', parent_id: 1, image_key: 'media/hero.jpg' }),
+      category({ id: 4, name: 'Care', slug: 'care', image_key: 'media/care.jpg' }),
+      category({ id: 5, name: 'Ritual', slug: 'ritual', image_key: 'media/ritual.jpg' }),
+      category({ id: 6, name: 'Fifth', slug: 'fifth', image_key: 'media/fifth.jpg' }),
+    ]);
+
+    const model = await loadHomeModel({} as D1Database, options);
+
+    expect(model.collections).toHaveLength(4);
+    expect(model.collections.map((item) => item.text)).toEqual([
+      'Care',
+      'Craft',
+      'Fifth',
+      'Ritual',
+    ]);
+    expect(model.collections[0]).toEqual({
+      text: 'Care',
+      href: '/categories/care',
+      image: expect.objectContaining({ src: '/images/media/care.jpg', alt: 'Care' }),
+    });
+    // A blank key is "no image", not an empty-key placeholder URL.
+    expect(model.collections.find((item) => item.text === 'Craft')?.image).toBeNull();
+  });
+
+  it('exposes a brand link only for a published about page', async () => {
+    mocks.listProducts.mockResolvedValue([]);
+    mocks.getPublishedPageBySlug.mockResolvedValue({ title: 'About Us', slug: 'about' });
+    const withPage = await loadHomeModel({} as D1Database, options);
+    expect(withPage.brandLink).toEqual({ text: 'About Us', href: '/pages/about' });
+
+    mocks.getPublishedPageBySlug.mockResolvedValue(null);
+    const withoutPage = await loadHomeModel({} as D1Database, options);
+    expect(withoutPage.brandLink).toBeNull();
+  });
+
+  it('resolves cloudflare gallery delivery with hero priority and responsive sizes', async () => {
+    mocks.listProducts.mockResolvedValue([product(1)]);
+
+    const model = await loadHomeModel({} as D1Database, {
+      imageBaseUrl: 'https://images.example.com',
+      delivery: 'cloudflare',
+      currency: 'usd',
+    });
+
+    expect(model.hero?.image.src).toContain('/cdn-cgi/image/width=768,');
+    expect(model.hero?.image.srcset).toContain('width=1024,');
+    expect(model.hero?.image.sizes).toContain('462px');
+    expect(model.products[0]?.image.src).toContain('/cdn-cgi/image/width=384,');
+  });
+});
+
+describe('the store-owned homepage', () => {
+  it('renders one h1 and keeps the hero CTA pointed at /products', async () => {
+    const html = await renderHome(homeModel());
+
+    expect(html.match(/<h1\b/g)).toHaveLength(1);
+    expect(html).toContain('id="home-title"');
+    expect(html).toContain('href="/products"');
+    expect(html).toContain('Shop the collection');
+    expect(html).toContain('loading="eager"');
+    expect(html).toContain('fetchpriority="high"');
+  });
+
+  it('orders hero → collections → featured → brand note with one ornament band', async () => {
+    const html = await renderHome(
+      homeModel({
+        collections: [
+          {
+            text: 'Turquoise',
+            href: '/categories/turquoise',
+            image: { src: '/images/media/cat.jpg', alt: 'Turquoise', priority: false },
+          },
+        ],
+        products: [cardFor(product(1)), cardFor(product(2))],
+      }),
+    );
+
+    const order = ['data-home', 'data-hero', 'home-collections', 'home-featured', 'home-brand'].map(
+      (marker) => html.indexOf(marker),
+    );
+    for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThan(order[i - 1]!);
+    expect(html.match(/id="ornament-band-tile"/g)).toHaveLength(1);
+    expect(html.match(/<h1\b/g)).toHaveLength(1);
+  });
+
+  it.each([
+    [0, 0, 0],
+    [1, 1, 0],
+    [2, 2, 0],
+    [3, 3, 0],
+    [4, 4, 0],
+  ])('handles %i collections without squeezing one into a four-column row', async (count, media, text) => {
+    const collections = Array.from({ length: count }, (_, i) => ({
+      text: `Collection ${i + 1}`,
+      href: `/categories/c${i + 1}`,
+      image:
+        i < media
+          ? { src: `/images/media/c${i + 1}.jpg`, alt: `Collection ${i + 1}`, priority: false }
+          : null,
+    }));
+    const html = await renderHome(homeModel({ collections }));
+
+    if (count === 0) {
+      expect(html).not.toContain('data-home-collections');
+      expect(html).not.toContain('Collections');
+      return;
+    }
+    expect(html).toContain(`data-home-collections="${count}"`);
+    expect(html.match(/class="collection-card collection-card--media"/g) ?? []).toHaveLength(media);
+    expect(html.match(/class="collection-text-link"/g) ?? []).toHaveLength(text);
+    expect(html).toContain(`data-count="${media}"`);
+  });
+
+  it('shows compact text entries for collections without a photo', async () => {
+    const html = await renderHome(
+      homeModel({
+        collections: [
+          { text: 'Craft', href: '/categories/craft', image: null },
+          {
+            text: 'Turquoise',
+            href: '/categories/turquoise',
+            image: { src: '/images/media/cat.jpg', alt: 'Turquoise', priority: false },
+          },
+        ],
+      }),
+    );
+
+    expect(html).toContain('class="collection-links"');
+    expect(html).toContain('href="/categories/craft"');
+    expect(html).toContain('href="/categories/turquoise"');
+    expect(html).not.toContain('collection-card--text');
+  });
+
+  it('keeps the single-product featured row compact only when the split hero uses that photo', async () => {
+    const compact = await renderHome(homeModel());
+    expect(compact).toContain('home-featured--compact');
+    expect(compact).toContain('Home Product 1');
+    expect(compact).toContain('$10.01');
+    expect(compact).toContain('href="/products/home-product-1"');
+
+    const banner = await renderHome(
+      homeModel({
+        hero: {
+          image: { src: '/images/media/banner.jpg', alt: '', priority: true },
+          layout: 'full-bleed',
+        },
+      }),
+    );
+    expect(banner).not.toContain('home-featured--compact');
+
+    const many = await renderHome(
+      homeModel({ products: [cardFor(product(1)), cardFor(product(2))] }),
+    );
+    expect(many).not.toContain('home-featured--compact');
+  });
+
+  it('drops the hero image entirely in the no-photo state and stays compact', async () => {
+    const html = await renderHome(homeModel({ hero: null }));
+
+    expect(html).toContain('home-hero--none');
+    expect(html).toContain('data-hero="none"');
+    expect(html).not.toContain('hero-media');
+    expect(html).not.toContain('home-featured--compact');
+  });
+
+  it('renders a brand link only when the model carries a published page', async () => {
+    const withLink = await renderHome(
+      homeModel({ brandLink: { text: 'About Us', href: '/pages/about' } }),
+    );
+    expect(withLink).toContain('class="brand-link"');
+    expect(withLink).toContain('href="/pages/about"');
+    expect(withLink).toContain('Read our story');
+
+    const withoutLink = await renderHome(homeModel());
+    expect(withoutLink).not.toContain('class="brand-link"');
+    expect(withoutLink).not.toContain('/pages/');
+  });
+
+  it('escapes names and localizes interface copy', async () => {
+    const container = await AstroContainer.create();
+    const html = await container.renderToString(Home as never, {
+      props: {
+        model: homeModel({
+          collections: [{ text: '<script>alert(1)</script>', href: '/categories/x', image: null }],
+        }),
+      },
+    });
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).not.toContain('<script>alert(1)</script>');
+    expect(html).toContain('Shop the collection');
+  });
+});

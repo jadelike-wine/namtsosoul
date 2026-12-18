@@ -37,6 +37,7 @@ const product = (n: number, overrides: Partial<Product> = {}): Product => ({
 const model = (overrides: Partial<CatalogPageModel> = {}): CatalogPageModel => ({
   eyebrow: 'Shop',
   heading: 'All products',
+  total: 2,
   categories: [{ text: 'Apparel', href: '/categories/apparel' }],
   // Mirrors the loader: only the first card is the page's likely LCP image.
   products: [product(1), product(2)].map((p, i) => buildProductCard(p, { currency: 'usd', priority: i === 0 })),
@@ -180,6 +181,21 @@ describe('the store-owned catalog', () => {
 
     expect(html.match(/loading="eager"/g)?.length).toBe(1);
     expect(html.match(/loading="lazy"/g)?.length).toBe(1);
+  });
+
+  it('shows the full catalog total from the model, never the cards on this page', async () => {
+    const html = await render(Catalog, model({ total: 35 }));
+
+    expect(html).toContain('35 products');
+    expect(html).not.toContain('2 products');
+    expect(html.match(/<h1\b/g)).toHaveLength(1);
+  });
+
+  it('uses singular wording for a one-product catalog', async () => {
+    const html = await render(Catalog, model({ total: 1 }));
+
+    expect(html).toContain('1 product');
+    expect(html).not.toContain('1 products');
   });
 
   it('publishes no numeric row identifiers', async () => {
