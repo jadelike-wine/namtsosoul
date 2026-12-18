@@ -63,17 +63,12 @@ export interface ShippingRate {
   pricing: RatePricing;
 }
 
-/** What a zone may hold. The legacy `{ label, amountCents }` shape predates weight
- *  pricing and is still what installed `store.config.ts` files contain, so it stays
- *  accepted at the boundary and is normalized to flat pricing on read. */
-export type ConfiguredRate = ShippingOption | ShippingRate;
-
 export interface ShippingZone {
   /** Optional display name. Admin requires one; build-time config never had them. */
   name?: string;
   /** ISO 3166-1 alpha-2 codes this zone serves, or ['*'] as a catch-all. */
   countries: string[];
-  rates: ConfiguredRate[];
+  rates: ShippingRate[];
   /** Add a $0 "Free shipping" option once the subtotal reaches this (null = never). */
   freeOverCents: number | null;
 }
@@ -125,12 +120,6 @@ export interface ShippingQuoteInput {
   missingWeight?: MissingWeightRecord[];
 }
 
-/** Normalize either accepted rate shape to the internal discriminated one. */
-export function normalizeRate(rate: ConfiguredRate): ShippingRate {
-  if ('pricing' in rate) return rate;
-  return { label: rate.label, pricing: { type: 'flat', amountCents: rate.amountCents } };
-}
-
 /** First zone whose `countries` includes `country`; falls back to a '*' zone. */
 export function shippingZoneFor(country: string, zones: ShippingZone[]): ShippingZone | null {
   const cc = country.toUpperCase();
@@ -163,7 +152,7 @@ export function quoteShipping(cfg: ShippingConfig, input: ShippingQuoteInput): S
   const shipmentWeightGrams =
     input.itemWeightGrams == null ? null : packageWeightGrams + input.itemWeightGrams;
 
-  const rates = zone.rates.map(normalizeRate);
+  const rates = zone.rates;
   const options: ShippingOption[] = [];
   const omitted: OmittedRate[] = [];
 
@@ -226,7 +215,7 @@ export function allowedCountries(cfg: ShippingConfig): string[] {
 export function zonesRequireWeight(cfg: ShippingConfig): boolean {
   if (!cfg.enabled) return false;
   return cfg.zones.some((zone) => {
-    const rates = zone.rates.map(normalizeRate);
+    const rates = zone.rates;
     return rates.length > 0 && rates.every((rate) => rate.pricing.type === 'weight');
   });
 }

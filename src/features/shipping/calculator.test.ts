@@ -4,7 +4,6 @@ import {
   zonesRequireWeight,
   quoteShipping,
   shippingZoneFor,
-  normalizeRate,
   allowedCountries,
   hasCatchAllZone,
   FREE_SHIPPING_LABEL,
@@ -18,13 +17,13 @@ const cfg: ShippingConfig = {
     {
       countries: ['US'],
       rates: [
-        { label: 'Standard', amountCents: 500 },
-        { label: 'Express', amountCents: 1500 },
+        { label: 'Standard', pricing: { type: 'flat', amountCents: 500 } },
+        { label: 'Express', pricing: { type: 'flat', amountCents: 1500 } },
       ],
       freeOverCents: 5000,
     },
-    { countries: ['CA', 'MX'], rates: [{ label: 'Standard', amountCents: 1500 }], freeOverCents: null },
-    { countries: ['*'], rates: [{ label: 'International', amountCents: 3000 }], freeOverCents: null },
+    { countries: ['CA', 'MX'], rates: [{ label: 'Standard', pricing: { type: 'flat', amountCents: 1500 } }], freeOverCents: null },
+    { countries: ['*'], rates: [{ label: 'International', pricing: { type: 'flat', amountCents: 3000 } }], freeOverCents: null },
   ],
 };
 
@@ -55,12 +54,12 @@ const weightCfg: ShippingConfig = {
 
 describe('shippingZoneFor', () => {
   it('matches an exact country (case-insensitive)', () => {
-    expect(normalizeRate(shippingZoneFor('us', cfg.zones)!.rates[0]!).label).toBe('Standard');
-    const ca = normalizeRate(shippingZoneFor('CA', cfg.zones)!.rates[0]!).pricing;
+    expect(shippingZoneFor('us', cfg.zones)!.rates[0]!.label).toBe('Standard');
+    const ca = shippingZoneFor('CA', cfg.zones)!.rates[0]!.pricing;
     expect(ca).toEqual({ type: 'flat', amountCents: 1500 });
   });
   it('falls back to the catch-all zone', () => {
-    expect(normalizeRate(shippingZoneFor('GB', cfg.zones)!.rates[0]!).label).toBe('International');
+    expect(shippingZoneFor('GB', cfg.zones)!.rates[0]!.label).toBe('International');
   });
   it('returns null when no zone matches and there is no catch-all', () => {
     const noCatch: ShippingConfig = {
@@ -244,7 +243,7 @@ describe('unknown weight', () => {
         {
           countries: ['US'],
           rates: [
-            { label: 'Flat', amountCents: 700 },
+            { label: 'Flat', pricing: { type: 'flat', amountCents: 700 } },
             { label: 'By weight', pricing: { type: 'weight', bands: BANDS } },
           ],
           freeOverCents: null,

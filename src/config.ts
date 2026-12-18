@@ -192,13 +192,13 @@ function defaultConfig(): SiteConfig {
         {
           countries: ['US'],
           rates: [
-            { label: 'Standard', amountCents: 500 },
-            { label: 'Express', amountCents: 1500 },
+            { label: 'Standard', pricing: { type: 'flat', amountCents: 500 } },
+            { label: 'Express', pricing: { type: 'flat', amountCents: 1500 } },
           ],
           freeOverCents: 5000, // free shipping at $50+ (null to disable)
         },
         // Add more zones as needed, e.g. an international catch-all (matched last):
-        // { countries: ['*'], rates: [{ label: 'International', amountCents: 3000 }], freeOverCents: null },
+        // { countries: ['*'], rates: [{ label: 'International', pricing: { type: 'flat', amountCents: 3000 } }], freeOverCents: null },
       ],
     },
     discounts: {

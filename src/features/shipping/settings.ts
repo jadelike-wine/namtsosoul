@@ -428,11 +428,7 @@ export function validateBuildTimeShipping(cfg: ShippingConfig): string | null {
       // configuration the merchant has no way to edit from here.
       name: zone.name ?? `Zone ${index + 1}`,
       countries: zone.countries,
-      rates: zone.rates.map((rate) =>
-        'pricing' in rate
-          ? { label: rate.label, pricing: rate.pricing }
-          : { label: rate.label, pricing: { type: 'flat' as const, amountCents: rate.amountCents } },
-      ),
+      rates: zone.rates,
       freeOverCents: zone.freeOverCents,
     })),
   };
@@ -732,15 +728,13 @@ export function migrationCandidate(
       rates: zone.rates.map((rate) => ({
         token: nextToken('r'),
         label: rate.label,
-        mode: 'pricing' in rate ? rate.pricing.type : ('flat' as const),
+        mode: rate.pricing?.type ?? 'flat',
         amountValue:
-          'pricing' in rate
-            ? rate.pricing.type !== 'weight'
-              ? amountToValue(rate.pricing.amountCents, currency)
-              : ''
-            : amountToValue(rate.amountCents, currency),
+          rate.pricing && rate.pricing.type !== 'weight'
+            ? amountToValue(rate.pricing.amountCents, currency)
+            : '',
         bands:
-          'pricing' in rate && rate.pricing.type === 'weight'
+          rate.pricing?.type === 'weight'
             ? rate.pricing.bands.map((band) => ({
                 token: nextToken('b'),
                 upToValue: band.upToGrams == null ? '' : String(band.upToGrams),

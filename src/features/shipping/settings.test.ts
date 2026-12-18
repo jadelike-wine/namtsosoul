@@ -22,8 +22,8 @@ const buildTime: ShippingConfig = {
     {
       countries: ['US'],
       rates: [
-        { label: 'Standard', amountCents: 500 },
-        { label: 'Express', amountCents: 1500 },
+        { label: 'Standard', pricing: { type: 'flat', amountCents: 500 } },
+        { label: 'Express', pricing: { type: 'flat', amountCents: 1500 } },
       ],
       freeOverCents: 5000,
     },
@@ -125,11 +125,11 @@ describe('effectiveShippingConfig', () => {
         {
           countries: ['US'],
           rates: [
-            { label: 'A', amountCents: 100 },
-            { label: 'B', amountCents: 200 },
-            { label: 'C', amountCents: 300 },
-            { label: 'D', amountCents: 400 },
-            { label: 'E', amountCents: 500 },
+            { label: 'A', pricing: { type: 'flat', amountCents: 100 } },
+            { label: 'B', pricing: { type: 'flat', amountCents: 200 } },
+            { label: 'C', pricing: { type: 'flat', amountCents: 300 } },
+            { label: 'D', pricing: { type: 'flat', amountCents: 400 } },
+            { label: 'E', pricing: { type: 'flat', amountCents: 500 } },
           ],
           // Free shipping synthesizes a sixth option — one past Stripe's maximum.
           freeOverCents: 1000,
@@ -344,7 +344,7 @@ describe('build-time migration', () => {
   it('shows offending build-time values even when the storefront fails closed', () => {
     const broken: ShippingConfig = {
       enabled: true,
-      zones: [{ countries: ['US', 'ZZ'], rates: [{ label: 'Std', amountCents: 500 }], freeOverCents: null }],
+      zones: [{ countries: ['US', 'ZZ'], rates: [{ label: 'Std', pricing: { type: 'flat', amountCents: 500 } }], freeOverCents: null }],
     };
     expect(effectiveShippingConfig(broken, { status: 'absent' }).config.zones).toEqual([]);
     // Admin still renders the bad code so the merchant can fix it.
