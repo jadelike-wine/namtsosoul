@@ -95,12 +95,27 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
   }
 
   const slug = await uniqueCategorySlug(env.DB, parsed.data.slugInput || parsed.data.name, id);
-  await updateCategory(env.DB, id, {
+  // A stale caller that predates a field keeps its stored value when the field
+  // is absent; the current admin form always submits both. An empty string is a
+  // deliberate clear, and the no-JS remove-image checkbox clears the association.
+  const description = form.has('description')
+    ? parsed.data.description
+    : (category.description ?? null);
+  const imageKey =
+    form.has('image_key') || form.has('remove_image')
+      ? parsed.data.imageKey
+      : (category.image_key ?? null);
+  const updated = await updateCategory(env.DB, id, {
     name: parsed.data.name,
     slug,
     parent_id: parentId,
     size_template: sizeTemplate || null,
+    image_key: imageKey,
+    description,
   });
+  if (!updated) {
+    return fail(tr('That image is no longer in the media library.', '该图片已不在媒体库中。'));
+  }
   // If the slug moved, record the old URL for the redirect export (301 history).
   if (category.slug && slug !== category.slug) {
     try {

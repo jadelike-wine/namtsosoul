@@ -13,6 +13,7 @@ import {
   pageMediaClaimStatements,
 } from '../../src/features/media/db.ts';
 import { mediaUsage, mediaUsageForIds, isUnused } from '../../src/features/media/usage.ts';
+import { createCategory, updateCategory } from '../../src/features/categories/db.ts';
 import { uploadMedia } from '../../src/features/media/upload.ts';
 import { savePageBody } from '../../src/features/pages/save.ts';
 import { resolveHomePath, homeTargetIsValid } from '../../src/features/settings/home.ts';
@@ -128,6 +129,16 @@ try {
        key TEXT PRIMARY KEY,
        value TEXT NOT NULL,
        updated_at TEXT NOT NULL DEFAULT (datetime('now')))`,
+    `CREATE TABLE categories (
+       id INTEGER PRIMARY KEY AUTOINCREMENT,
+       public_id TEXT UNIQUE,
+       name TEXT NOT NULL,
+       slug TEXT NOT NULL UNIQUE,
+       parent_id INTEGER,
+       size_template TEXT,
+       image_key TEXT,
+       description TEXT,
+       created_at TEXT NOT NULL DEFAULT (datetime('now')))`,
   ]) {
     await db.prepare(sql).run();
   }
@@ -233,6 +244,82 @@ try {
     assert.equal(await deleteMediaRecord(db, m.id), null);
     await db.prepare("DELETE FROM settings WHERE key = 'logo_image_key'").run();
     assert.equal(await deleteMediaRecord(db, m.id), m.image_key, 'freed media still refused');
+  });
+
+  await check('media used as a category hero cannot be deleted', async () => {
+    const m = await newMedia('media/category-hero.png');
+    await db
+      .prepare('INSERT INTO categories (name, slug, image_key) VALUES (?, ?, ?)')
+      .bind('Himalayan Style', 'himalayan-style', m.image_key)
+      .run();
+    assert.equal(await deleteMediaRecord(db, m.id), null, 'a category hero reference was ignored');
+    const usage = await mediaUsage(db, m.id);
+    assert.deepEqual(
+      usage.categories.map((c) => c.name),
+      ['Himalayan Style'],
+      'category usage was not reported — the grid would offer a Delete the guard refuses',
+    );
+    assert.equal(isUnused(usage), false);
+    // Clearing the association (not the file) is what makes the media deletable.
+    await db.prepare("UPDATE categories SET image_key = NULL WHERE slug = 'himalayan-style'").run();
+    assert.equal(await deleteMediaRecord(db, m.id), m.image_key, 'freed media still refused');
+  });
+
+  console.log('\ncategory media associations');
+
+  await check('creating and updating a category guards the media association', async () => {
+    const m = await newMedia('media/category-guard.png');
+    const base = { name: 'Category Guard', slug: 'category-guard', parent_id: null };
+    const id = await createCategory(db, {
+      ...base,
+      image_key: m.image_key,
+      description: 'Hero description',
+    });
+    assert.ok(id, 'a valid image was refused');
+    let row = await db
+      .prepare('SELECT image_key, description FROM categories WHERE id = ?')
+      .bind(id)
+      .first();
+    assert.equal(row.image_key, m.image_key);
+    assert.equal(row.description, 'Hero description');
+
+    // A key that is not in the library must not be stored, on either path.
+    const missing = await createCategory(db, {
+      ...base,
+      slug: 'category-guard-missing',
+      image_key: 'media/does-not-exist.png',
+      description: null,
+    });
+    assert.equal(missing, null, 'a category was created with an unknown image');
+    assert.equal(
+      await updateCategory(db, id, {
+        ...base,
+        image_key: 'media/does-not-exist.png',
+        description: 'Should not land',
+      }),
+      false,
+      'an update accepted a deleted media row',
+    );
+    row = await db
+      .prepare('SELECT image_key, description FROM categories WHERE id = ?')
+      .bind(id)
+      .first();
+    assert.equal(row.image_key, m.image_key, 'a missing key replaced a good hero');
+    assert.equal(row.description, 'Hero description', 'a refused update changed the description');
+
+    assert.equal(
+      await updateCategory(db, id, { ...base, image_key: null, description: 'Updated' }),
+      true,
+      'clearing the image was refused',
+    );
+    row = await db
+      .prepare('SELECT image_key, description FROM categories WHERE id = ?')
+      .bind(id)
+      .first();
+    assert.equal(row.image_key, null);
+    assert.equal(row.description, 'Updated');
+    // No longer referenced: only the media row owns the file, and it is free again.
+    assert.equal(await deleteMediaRecord(db, m.id), m.image_key);
   });
 
   console.log('\nguarded association writes');

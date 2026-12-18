@@ -50,6 +50,22 @@ describe('usageLinks', () => {
     expect(usageLinks(inStory, 'zh-CN')[0]!.label).toBe('商品故事');
   });
 
+  it('links a category hero image to the category editor and counts it as used', () => {
+    const inCategory = usage({
+      categories: [{ id: 8, public_id: 'cat_0000000008', name: 'Himalayan Style' }],
+    });
+    expect(isUnused(inCategory)).toBe(false);
+    expect(usageLinks(inCategory)).toEqual([
+      {
+        href: '/admin/categories/cat_0000000008/edit',
+        label: 'Himalayan Style',
+        kind: 'category',
+        title: 'Edit the Himalayan Style category',
+      },
+    ]);
+    expect(describeUsage(inCategory)).toContain('1 category (Himalayan Style)');
+  });
+
   it('lists every use of a file shared across features', () => {
     const links = usageLinks(
       usage({

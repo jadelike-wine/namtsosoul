@@ -27,6 +27,8 @@ function makeCategory(over: Partial<Category> = {}): Category {
     slug: 'shirts',
     parent_id: null,
     public_id: null,
+    image_key: null,
+    description: null,
     created_at: '2025-01-01T00:00:00Z',
     ...over,
   };

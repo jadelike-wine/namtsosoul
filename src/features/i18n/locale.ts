@@ -90,6 +90,8 @@ export function formError(locale: Locale, message: string): string {
   const messages: Record<string, string> = {
     'Name is required.': '请输入名称。',
     'Invalid parent category.': '父分类无效。',
+    'Invalid category image.': '分类头图无效。',
+    'Category description must be 500 characters or fewer.': '分类描述不能超过 500 个字符。',
     'That image is already in this product’s gallery.': '该图片已在此商品的图片库中。',
     'That image is no longer in the media library.': '该图片已不在媒体库中。',
     'Price must be a non-negative number.': '价格必须是非负数。',

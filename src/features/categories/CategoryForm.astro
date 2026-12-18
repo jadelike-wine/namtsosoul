@@ -3,6 +3,10 @@ import { formError, localeFromCookie as storeLocaleFromCookie } from '../i18n/lo
 const storeChinese = storeLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 
 import type { Category, CategoryOption } from './db';
+import { CATEGORY_DESCRIPTION_MAX } from './form';
+import { getConfig } from '../../config';
+import MediaPicker from '../media/MediaPicker.astro';
+import { mediaUrl } from '../media/url';
 
 interface Props {
   action: string;
@@ -16,9 +20,12 @@ interface Props {
 const { action, submitLabel, category = null, parentOptions, error = null } = Astro.props;
 const inputClass =
   'mt-1 w-full rounded-md border border-line px-3 py-2 focus:border-brand focus:outline-none';
+const imageSrc = category?.image_key
+  ? mediaUrl(category.image_key, getConfig().images.baseUrl)
+  : null;
 ---
 
-<form method="POST" action={action} class="max-w-lg space-y-4">
+<form method="POST" action={action} class="max-w-lg space-y-4" data-category-form>
   {
     error && (
       <p class="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -55,6 +62,79 @@ const inputClass =
     </select>
   </div>
 
+  <div data-category-image>
+    <label class="block text-sm font-medium" for="category-image-key">
+      {storeChinese ? '分类头图' : 'Category hero image'}
+    </label>
+    <p class="mt-1 text-xs text-muted">
+      {storeChinese
+        ? '用于导航下拉面板和分类页的编辑化头图。图片从媒体库选择。'
+        : 'Editorial image for the navigation panel and category page. Choose one from the media library.'}
+    </p>
+    <div class="mt-3 flex flex-wrap items-start gap-3">
+      <div
+        data-category-image-preview
+        class="flex h-24 w-36 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-surface"
+      >
+        {
+          imageSrc ? (
+            <img
+              src={imageSrc}
+              alt={storeChinese ? '当前分类头图' : 'Current category hero image'}
+              class="h-full w-full object-contain"
+            />
+          ) : (
+            <span class="text-xs text-faint">{storeChinese ? '未选择' : 'None selected'}</span>
+          )
+        }
+      </div>
+      <div class="flex flex-col gap-2">
+        <input
+          id="category-image-key"
+          type="hidden"
+          name="image_key"
+          value={category?.image_key ?? ''}
+          data-category-image-key
+        />
+        <MediaPicker
+          id="category-image"
+          label={category?.image_key
+            ? storeChinese ? '更换分类头图' : 'Replace header image'
+            : storeChinese ? '选择分类头图' : 'Choose header image'}
+        />
+        {
+          category?.image_key && (
+            <label class="flex items-center gap-2 text-xs text-muted">
+              <input type="checkbox" name="remove_image" value="1" class="rounded" />
+              {storeChinese ? '保存时移除头图（不删除文件）' : 'Remove on save (keeps the file)'}
+            </label>
+          )
+        }
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <label class="block text-sm font-medium" for="description">
+      {storeChinese ? '描述' : 'Description'}
+    </label>
+    <textarea
+      id="description"
+      name="description"
+      rows="4"
+      maxlength={CATEGORY_DESCRIPTION_MAX}
+      class={inputClass}
+      placeholder={storeChinese
+        ? '介绍这个分类的材质、故事或气质（可选）'
+        : 'Introduce the category’s materials, story, or mood (optional)'}
+    >{category?.description ?? ''}</textarea>
+    <p class="mt-1 text-xs text-muted">
+      {storeChinese
+        ? `显示在分类导航图块中，最多 ${CATEGORY_DESCRIPTION_MAX} 个字符。`
+        : `Shown with the category navigation feature, up to ${CATEGORY_DESCRIPTION_MAX} characters.`}
+    </p>
+  </div>
+
   <div>
     <label class="block text-sm font-medium" for="size_template">{storeChinese ? '默认手链尺寸（可选）' : 'Default bracelet sizes (optional)'}</label>
     <p class="mt-1 text-xs text-muted">{storeChinese
@@ -70,3 +150,35 @@ const inputClass =
     <a href="/admin/categories" class="rounded-md border border-line px-5 py-2 hover:bg-surface">{storeChinese ? '取消' : 'Cancel'}</a>
   </div>
 </form>
+
+<script>
+  // The picker owns the media rows; the category form only stores the chosen
+  // key and previews it until Save. Previewing detail.url keeps IMAGE_BASE_URL
+  // handling consistent with the picker itself.
+  const keyField = document.querySelector('[data-category-image-key]') as HTMLInputElement | null;
+  const preview = document.querySelector('[data-category-image-preview]') as HTMLElement | null;
+
+  document.addEventListener('media:selected', (event) => {
+    const picker = (event.target instanceof Element ? event.target : null)?.closest(
+      '[data-media-picker]',
+    );
+    if (
+      !keyField ||
+      !preview ||
+      picker?.getAttribute('data-media-picker') !== 'category-image'
+    ) {
+      return;
+    }
+    const detail = (event as CustomEvent).detail as { imageKey?: string; url?: string };
+    if (!detail.imageKey) return;
+    keyField.value = detail.imageKey;
+    const remove = document.querySelector('[data-category-form] input[name="remove_image"]');
+    if (remove instanceof HTMLInputElement) remove.checked = false;
+    preview.replaceChildren();
+    const image = document.createElement('img');
+    image.src = detail.url ?? '';
+    image.alt = document.documentElement.lang === 'zh-CN' ? '当前分类头图' : 'Current category hero image';
+    image.className = 'h-full w-full object-contain';
+    preview.appendChild(image);
+  });
+</script>

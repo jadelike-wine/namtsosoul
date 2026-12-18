@@ -35,12 +35,20 @@ export const POST: APIRoute = async ({ request, redirect, cookies }) => {
   }
 
   const slug = await uniqueCategorySlug(env.DB, parsed.data.slugInput || parsed.data.name);
-  await createCategory(env.DB, {
+  const created = await createCategory(env.DB, {
     name: parsed.data.name,
     slug,
     parent_id: parentId,
     size_template: sizeTemplate || null,
+    image_key: parsed.data.imageKey,
+    description: parsed.data.description,
   });
+  if (created === null) {
+    return redirect(
+      fail(tr('That image is no longer in the media library.', '该图片已不在媒体库中。')),
+      303,
+    );
+  }
   // The row is COMMITTED here, so the purge reports instead of throwing: a cache
   // miss must not answer a finished create with a bare 500 and invite a duplicate.
   const cache = await invalidateCacheTags([CACHE_TAG.catalog]);

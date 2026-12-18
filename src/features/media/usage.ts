@@ -5,17 +5,24 @@ import { productStoryImageKeys } from '../settings/productStory.ts';
 export interface MediaUsage {
   products: Array<{ id: number; public_id: string | null; name: string }>;
   pages: Array<{ id: number; public_id: string | null; title: string }>;
+  categories: Array<{ id: number; public_id: string | null; name: string }>;
   logo: boolean;
   /** Used by a store-wide product-page story block. */
   story: boolean;
 }
 
 export function emptyUsage(): MediaUsage {
-  return { products: [], pages: [], logo: false, story: false };
+  return { products: [], pages: [], categories: [], logo: false, story: false };
 }
 
 export function isUnused(usage: MediaUsage): boolean {
-  return usage.products.length === 0 && usage.pages.length === 0 && !usage.logo && !usage.story;
+  return (
+    usage.products.length === 0 &&
+    usage.pages.length === 0 &&
+    usage.categories.length === 0 &&
+    !usage.logo &&
+    !usage.story
+  );
 }
 
 /**
@@ -47,6 +54,14 @@ const PAGE_USAGE_SQL = `
    WHERE pm.media_id IN (%IDS%)
    ORDER BY pg.title`;
 
+const CATEGORY_USAGE_SQL = `
+  SELECT DISTINCT m.id AS media_id, c.id AS category_id,
+                  c.public_id AS category_public_id, c.name AS category_name
+    FROM media m
+    JOIN categories c ON c.image_key = m.image_key
+   WHERE m.id IN (%IDS%)
+   ORDER BY c.name`;
+
 /**
  * Usage for a whole grid page in a bounded number of statements — never one
  * query per row. Ids are bound once per statement (48 parameters for a full
@@ -61,9 +76,10 @@ export async function mediaUsageForIds(
   if (ids.length === 0) return usage;
 
   const placeholders = ids.map(() => '?').join(', ');
-  const [products, pages, logo, story] = await db.batch<Record<string, unknown>>([
+  const [products, pages, categories, logo, story] = await db.batch<Record<string, unknown>>([
     db.prepare(PRODUCT_USAGE_SQL.replace('%IDS%', placeholders)).bind(...ids),
     db.prepare(PAGE_USAGE_SQL.replace('%IDS%', placeholders)).bind(...ids),
+    db.prepare(CATEGORY_USAGE_SQL.replace('%IDS%', placeholders)).bind(...ids),
     db.prepare("SELECT value FROM settings WHERE key = 'logo_image_key'"),
     db.prepare("SELECT value FROM settings WHERE key = 'product_story'"),
   ]);
@@ -87,6 +103,20 @@ export async function mediaUsageForIds(
     usage
       .get(row.media_id)
       ?.pages.push({ id: row.page_id, public_id: row.page_public_id, title: row.page_title });
+  }
+  for (const row of (categories.results ?? []) as Array<{
+    media_id: number;
+    category_id: number;
+    category_public_id: string | null;
+    category_name: string;
+  }>) {
+    usage
+      .get(row.media_id)
+      ?.categories.push({
+        id: row.category_id,
+        public_id: row.category_public_id,
+        name: row.category_name,
+      });
   }
 
   const logoKey = ((logo.results ?? []) as Array<{ value: string }>)[0]?.value;
@@ -128,7 +158,7 @@ export async function mediaUsage(db: D1Database, id: number): Promise<MediaUsage
 export interface UsageLink {
   href: string;
   label: string;
-  kind: 'product' | 'page' | 'logo' | 'story';
+  kind: 'product' | 'page' | 'category' | 'logo' | 'story';
   /** Tooltip. Per-kind rather than templated: "the logo that uses this image"
    *  reads wrong, because the logo IS the use rather than a thing having one. */
   title: string;
@@ -152,6 +182,12 @@ export function usageLinks(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'): Us
       label: p.title,
       kind: 'page' as const,
       title: locale === 'zh-CN' ? `编辑页面 ${p.title}` : `Edit the ${p.title} page`,
+    })),
+    ...usage.categories.map((c) => ({
+      href: `/admin/categories/${c.public_id}/edit`,
+      label: c.name,
+      kind: 'category' as const,
+      title: locale === 'zh-CN' ? `编辑分类 ${c.name}` : `Edit the ${c.name} category`,
     })),
     // The logo is a setting, not a row, so it links to where it is chosen.
     ...(usage.logo
@@ -187,6 +223,7 @@ export function describeUsage(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'):
     const parts: string[] = [];
     if (usage.products.length) parts.push(`${usage.products.length} 个商品（${usage.products.map(p => p.name).join('、')}）`);
     if (usage.pages.length) parts.push(`${usage.pages.length} 个页面（${usage.pages.map(p => p.title).join('、')}）`);
+    if (usage.categories.length) parts.push(`${usage.categories.length} 个分类（${usage.categories.map(c => c.name).join('、')}）`);
     if (usage.logo) parts.push('商店标志');
     if (usage.story) parts.push('商品故事');
     return parts.join('和');
@@ -203,6 +240,13 @@ export function describeUsage(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'):
     parts.push(
       `${usage.pages.length} page${usage.pages.length === 1 ? '' : 's'} (${usage.pages
         .map((p) => p.title)
+        .join(', ')})`,
+    );
+  }
+  if (usage.categories.length > 0) {
+    parts.push(
+      `${usage.categories.length} categor${usage.categories.length === 1 ? 'y' : 'ies'} (${usage.categories
+        .map((c) => c.name)
         .join(', ')})`,
     );
   }

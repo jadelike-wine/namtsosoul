@@ -9,6 +9,10 @@ export interface Category {
   parent_id: number | null;
   public_id: string | null;
   size_template?: string | null;
+  /** Media-owned R2 key for the category's editorial hero; null = none. */
+  image_key: string | null;
+  /** Short editorial copy shown with the category, or null. */
+  description: string | null;
   created_at: string;
 }
 
@@ -31,12 +35,19 @@ export interface CategoryFields {
   slug: string;
   parent_id: number | null;
   size_template?: string | null;
+  image_key: string | null;
+  description: string | null;
 }
 
+/**
+ * The category list behind the admin, storefront navigation, and the
+ * middleware's batched shell read. Kept as one constant so the read shape
+ * cannot drift between its callers.
+ */
+export const CATEGORIES_SQL = 'SELECT * FROM categories ORDER BY name';
+
 export async function listCategories(db: D1Database): Promise<Category[]> {
-  const { results } = await db
-    .prepare('SELECT * FROM categories ORDER BY name')
-    .all<Category>();
+  const { results } = await db.prepare(CATEGORIES_SQL).all<Category>();
   return results ?? [];
 }
 
@@ -70,21 +81,68 @@ export async function getCategoriesByPublicIds(
   return results ?? [];
 }
 
-export async function createCategory(db: D1Database, c: CategoryFields): Promise<number> {
+/**
+ * Insert a category, guarding the media association in the same statement.
+ * A non-null `image_key` must still exist in `media`; null means no image.
+ * Returns null when that guard refused (the caller reports the stale picker).
+ */
+export async function createCategory(
+  db: D1Database,
+  c: CategoryFields,
+): Promise<number | null> {
   return withPublicId('category', async (publicId) => {
     const row = await db
-      .prepare('INSERT INTO categories (name, slug, parent_id, public_id, size_template) VALUES (?, ?, ?, ?, ?) RETURNING id')
-      .bind(c.name, c.slug, c.parent_id, publicId, c.size_template ?? null)
+      .prepare(
+        `INSERT INTO categories
+           (name, slug, parent_id, public_id, size_template, image_key, description)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+          WHERE ?6 IS NULL OR EXISTS (SELECT 1 FROM media WHERE image_key = ?6)
+         RETURNING id`,
+      )
+      .bind(
+        c.name,
+        c.slug,
+        c.parent_id,
+        publicId,
+        c.size_template ?? null,
+        c.image_key,
+        c.description,
+      )
       .first<{ id: number }>();
-    return row!.id;
+    return row?.id ?? null;
   });
 }
 
-export async function updateCategory(db: D1Database, id: number, c: CategoryFields): Promise<void> {
-  await db
-    .prepare('UPDATE categories SET name = ?, slug = ?, parent_id = ?, size_template = ? WHERE id = ?')
-    .bind(c.name, c.slug, c.parent_id, c.size_template ?? null, id)
-    .run();
+/**
+ * Replace the editable category fields. Like create, the image association is
+ * claimed in the same guarded statement so a concurrently deleted media row
+ * cannot leave a dangling key. Returns false when that guard refused.
+ */
+export async function updateCategory(
+  db: D1Database,
+  id: number,
+  c: CategoryFields,
+): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `UPDATE categories
+          SET name = ?1, slug = ?2, parent_id = ?3, size_template = ?4,
+              image_key = ?5, description = ?6
+        WHERE id = ?7
+          AND (?5 IS NULL OR EXISTS (SELECT 1 FROM media WHERE image_key = ?5))
+        RETURNING id`,
+    )
+    .bind(
+      c.name,
+      c.slug,
+      c.parent_id,
+      c.size_template ?? null,
+      c.image_key,
+      c.description,
+      id,
+    )
+    .first<{ id: number }>();
+  return row != null;
 }
 
 /**
@@ -95,6 +153,8 @@ export async function updateCategory(db: D1Database, id: number, c: CategoryFiel
 export async function deleteCategory(db: D1Database, id: number): Promise<void> {
   const cat = await getCategory(db, id);
   if (!cat) return;
+  // The row itself records the hero association, so deleting it releases that
+  // usage without touching the R2 object. Only the media API may delete files.
   await db.batch([
     db.prepare('UPDATE categories SET parent_id = ? WHERE parent_id = ?').bind(cat.parent_id, id),
     db.prepare('DELETE FROM product_categories WHERE category_id = ?').bind(id),
@@ -122,13 +182,16 @@ export async function descendantIds(db: D1Database, id: number): Promise<number[
 export async function ancestors(db: D1Database, id: number): Promise<Category[]> {
   const { results } = await db
     .prepare(
-      `WITH RECURSIVE up(id, name, slug, parent_id, created_at, depth) AS (
-         SELECT id, name, slug, parent_id, created_at, 0 FROM categories WHERE id = ?1
+      `WITH RECURSIVE up(id, name, slug, parent_id, created_at, image_key, description, depth) AS (
+         SELECT id, name, slug, parent_id, created_at, image_key, description, 0
+           FROM categories WHERE id = ?1
          UNION ALL
-         SELECT c.id, c.name, c.slug, c.parent_id, c.created_at, up.depth + 1
+         SELECT c.id, c.name, c.slug, c.parent_id, c.created_at, c.image_key, c.description,
+                up.depth + 1
          FROM categories c JOIN up ON c.id = up.parent_id
        )
-       SELECT id, name, slug, parent_id, created_at FROM up ORDER BY depth DESC`,
+       SELECT id, name, slug, parent_id, created_at, image_key, description
+         FROM up ORDER BY depth DESC`,
     )
     .bind(id)
     .all<Category>();
@@ -171,7 +234,8 @@ export async function categoriesForProducts(
   const { results } = await db
     .prepare(
       `SELECT pc.product_id,
-              c.id, c.name, c.slug, c.parent_id, c.created_at
+              c.id, c.name, c.slug, c.parent_id, c.public_id, c.size_template,
+              c.image_key, c.description, c.created_at
          FROM product_categories pc
          JOIN categories c ON c.id = pc.category_id
         WHERE pc.product_id IN (${placeholders})
