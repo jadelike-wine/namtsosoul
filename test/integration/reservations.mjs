@@ -525,21 +525,10 @@ try {
   );
 
   // ---------------------------------------------------------------------
-  // Cross-release rollback safety.
-  //
-  // The rollout gates are a compile-time constant, so a build pinned at
-  // release 4 cannot execute release 1's writers. What it CAN do is meet
-  // release 1's readers with data only a later release produces — which is
-  // precisely the rollback that loses money if a reader was gated. Readers are
-  // release-invariant (pinned structurally in rollout.test.ts), so exercising
-  // them here IS exercising the rollback target.
+  // Reservation identities, status, and digital entitlements survive settlement.
   // ---------------------------------------------------------------------
 
-  // (1) A reservation written by a Release-2 build, settled by a Release-1
-  // build. Release 1 never mints itm_ IDs of its own, so the published
-  // identity survives only if settlement copies the snapshot's. If it minted a
-  // fresh one instead, an agent that already polled `confirming` would see the
-  // item's identity change under it at `paid`.
+  // Settlement must preserve the item identity published before payment.
   await db.prepare(
     `INSERT INTO products (public_id, name, slug, description, price_cents, currency, stock, active)
      VALUES ('prod_rollback1234', 'Rollback tee', 'rollback-tee', '', 500, 'usd', 5, 1)`,
@@ -550,8 +539,7 @@ try {
   const r2Items = [
     { productId: rollbackProduct.id, name: 'Rollback tee', priceCents: 500, quantity: 1, publicId: r2ItemId },
   ];
-  // Exactly what Release 2 leaves behind: the snapshot carries the identity and
-  // the registry owns it, both written before provider handoff.
+  // The snapshot and identity registry are written before provider handoff.
   await db.batch([
     db
       .prepare(
@@ -597,10 +585,7 @@ try {
     'an active reservation is not decremented twice at settlement',
   );
 
-  // (2) The status URL Release 2 published is still answerable by Release 1.
-  // This is the snapshot the route serializes; a 404 here is what a polling
-  // agent would read as "unknown or revoked" — permanent loss — rather than a
-  // temporary rollback.
+  // The status snapshot retains item identity through terminal states.
   const r2StatusPublicId = crypto.randomUUID();
   const r2StatusItemId = 'itm_r2status01';
   await db
@@ -627,11 +612,7 @@ try {
   assert.equal(terminalSnapshot.status, 'expired', 'a terminal R2 checkout is still readable, not absent');
   assert.equal(terminalSnapshot.items[0].publicId, r2StatusItemId, 'identity is stable across confirming → expired');
 
-  // (3) A file attached under Release 4, bought in a checkout that BEGINS after
-  // a rollback to Release 3. The product row survives the rollback and shoppers
-  // keep buying, so Release 3 must still write the entitlement into the
-  // snapshot — otherwise the paid order records no file_key and the
-  // entitlement is destroyed permanently, unrecoverable by rolling forward.
+  // The paid order must retain the file attached when checkout began.
   await db.prepare(
     `INSERT INTO products (public_id, name, slug, description, price_cents, currency, stock, active,
                            file_key, file_name, file_mime, file_size_bytes)
@@ -641,9 +622,7 @@ try {
   const attachedProduct = await db.prepare("SELECT id FROM products WHERE slug = 'attached-guide'").first();
   const r3PublicId = crypto.randomUUID();
   // Drive the REAL builder over a file-bearing product row, not a hand-written
-  // item: hand-writing the snapshot would pass even if checkout stopped copying
-  // the entitlement, gated it at the wrong release, or dropped a field — which
-  // is the entire failure this case exists to catch.
+  // item: hand-writing the snapshot would miss a broken entitlement copy.
   const attachedRow = await db
     .prepare('SELECT * FROM products WHERE id = ?')
     .bind(attachedProduct.id)
@@ -689,13 +668,7 @@ try {
   );
   assert.ok(r3Settled.public_id?.startsWith('itm_'), 'and the item is addressable for download');
 
-  // (4) Stock-transition purges must fire in EVERY release, including the
-  // compatibility one that writes no identity claims. The decrement results sit
-  // at a different batch offset there, and reading the wrong slot fails silently
-  // — no error, just a storefront showing "In stock" for a sold-out product
-  // until the cache TTL expires. Pass the actual Release 1 boundary: omitting
-  // item identities is not equivalent under a Release 4 build, because that
-  // build mints them before constructing its claim statements.
+  // Stock transitions must purge a product that becomes sold out.
   await db.prepare(
     `INSERT INTO products (public_id, name, slug, description, price_cents, currency, stock, active)
      VALUES ('prod_purgeboundary', 'Last one', 'last-one', '', 400, 'usd', 1, 1)`,
@@ -712,7 +685,6 @@ try {
       async (publicIds) => {
         purged.push(...publicIds);
       },
-      1,
     ),
     true,
   );
@@ -748,7 +720,7 @@ try {
   assert.equal(sharedException.variant_id, sharedVariants[0].id, 'the order retains the selected size');
   assert.equal(sharedException.shortfall_qty, 2, 'late payment reports the shared-stock shortage');
 
-  console.log('Reservation integration passed: concurrency + pending + terminal settlement + inventory exception + legacy + cross-release rollback + stock purge offset');
+  console.log('Reservation integration passed: concurrency + pending + terminal settlement + inventory exception + item identity + stock purge');
 } finally {
   await mf.dispose();
 }

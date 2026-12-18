@@ -46,7 +46,6 @@ import {
 } from '../../features/orders/reservations';
 import { reservationItems, compactItemsJson, type LineDraft } from '../../features/orders/reservationItems.ts';
 import { purgeStockProductCache } from '../../features/cache/purge';
-import { lifecycleActive } from '../../features/digitalDelivery/rollout.ts';
 import { mintLightningOrder } from '../../features/payments/lightning-provider';
 import { getLightningBackend } from '../../features/payments/lightning';
 import { localeFromCookie, localized } from '../../features/i18n/locale';
@@ -956,9 +955,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
         available_methods: available,
         flow: 'invoice',
         checkout_url: minted.payUrl,
-        ...(lifecycleActive()
-          ? { order_status_url: `${origin}/order/${lnAccessToken}/status` }
-          : {}),
+        order_status_url: `${origin}/order/${lnAccessToken}/status`,
         lightning: {
           invoice: minted.bolt11,
           amount_sat: minted.amountSat,
@@ -1076,7 +1073,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
     available_methods: available, // what else this store offers
     flow: ln ? 'invoice' : 'redirect',
     checkout_url: result.url, // human fallback (QR page for Lightning, hosted page otherwise)
-    ...(lifecycleActive() ? { order_status_url: `${origin}/order/${accessToken}/status` } : {}),
+    order_status_url: `${origin}/order/${accessToken}/status`,
     ...(ln && {
       lightning: {
         invoice: ln.invoice,

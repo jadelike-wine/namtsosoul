@@ -6,7 +6,6 @@ import type { Product } from './db';
 import type { CategoryOption } from '../categories/db';
 import { getConfig, toMajorUnits, currencyDecimals } from '../../config';
 import { formatWeightValue, type WeightUnit } from '../shipping/weight';
-import { attachmentActive } from '../digitalDelivery/rollout.ts';
 import { materialTagList, parseSpecsJson, SHORT_DESCRIPTION_MAX, SPEC_NAME_MAX, SPEC_VALUE_MAX } from './form';
 
 interface Props {
@@ -222,7 +221,7 @@ const tagLines = product ? materialTagList(product.tags) : [];
     </div>
   </div>
 
-  {attachmentActive() && <fieldset class="rounded-md border border-line p-4">
+  <fieldset class="rounded-md border border-line p-4">
     <legend class="px-1 text-sm font-medium">{storeChinese ? '配送' : 'Shipping'}</legend>
     <label class="flex items-center gap-2 text-sm">
       <input
@@ -262,7 +261,7 @@ const tagLines = product ? materialTagList(product.tags) : [];
         )}
       </p>
     </div>
-  </fieldset>}
+  </fieldset>
 
   <fieldset class="rounded-md border border-line p-4">
     <legend class="px-1 text-sm font-medium">{storeChinese ? '数字交付' : 'Digital delivery'}</legend>

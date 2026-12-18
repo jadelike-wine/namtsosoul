@@ -6,11 +6,6 @@ import {
 import type { OrderItemInput } from './db';
 import { settleItemNote } from './itemNote.ts';
 import { generatePublicId, isPublicIdConflict } from '../ids/publicId.ts';
-import {
-  DIGITAL_DELIVERY_RELEASE,
-  lifecycleActive,
-  type DigitalDeliveryRelease,
-} from '../digitalDelivery/rollout.ts';
 
 export interface ReservationItem extends OrderItemInput {
   productId: number;
@@ -227,7 +222,7 @@ export async function markInventoryReservationTerminal(
   status: 'expired' | 'failed',
   purger?: StockTransitionPurger,
 ): Promise<boolean> {
-  const result = await releaseReservation(db, publicId, lifecycleActive() ? status : 'released');
+  const result = await releaseReservation(db, publicId, status);
   await purgeTransitions(db, result.changedProductIds, purger);
   return result.released;
 }
@@ -253,7 +248,7 @@ export async function releaseExpiredReservations(
     const released = await releaseReservation(
       db,
       row.public_id,
-      lifecycleActive() ? 'expired' : 'released',
+      'expired',
     );
     changedProductIds.push(...released.changedProductIds);
   }
@@ -278,7 +273,7 @@ export async function expireSelfRenderedReservation(
   const released = await releaseReservation(
     db,
     publicId,
-    lifecycleActive() ? 'expired' : 'released',
+    'expired',
   );
   await purgeTransitions(db, released.changedProductIds, purger);
   return released.released;
@@ -296,7 +291,6 @@ export async function reserveInventory(
   ttlSeconds: number,
   paymentMethod: 'stripe' | 'opennode' | 'lightning' | 'demo',
   purger?: StockTransitionPurger,
-  release: DigitalDeliveryRelease = DIGITAL_DELIVERY_RELEASE,
 ): Promise<boolean> {
   if (items.length === 0 || !Number.isInteger(ttlSeconds) || ttlSeconds < 60) return false;
   await releaseExpiredReservations(db, 50, purger);
@@ -333,14 +327,11 @@ export async function reserveInventory(
   for (let attempt = 0; attempt < 3; attempt++) {
     claimedItems = items.map((item) => ({
       ...item,
-      publicId: item.publicId ?? (lifecycleActive(release) ? generatePublicId('orderItem') : undefined),
+      publicId: item.publicId ?? generatePublicId('orderItem'),
     }));
 
     // Transitional guard while historical order-item IDs are being registered.
-    if (
-      lifecycleActive(release) &&
-      (await hasClaimedItemId(db, claimedItems.map((item) => item.publicId!)))
-    ) {
+    if (await hasClaimedItemId(db, claimedItems.map((item) => item.publicId!))) {
       items = items.map((item) => ({ ...item, publicId: undefined }));
       continue;
     }
@@ -354,10 +345,7 @@ export async function reserveInventory(
          RETURNING public_id`,
       )
       .bind(publicId, JSON.stringify(claimedItems), paymentMethod, `+${ttlSeconds} seconds`, ...checkValues);
-    // Release 1 writes no claims, so the decrement results sit at a different
-    // offset there. Index off the statements actually batched, never off the
-    // item count — getting this wrong silently skips every stock purge.
-    const claims = lifecycleActive(release) ? claimedItems.map((item) =>
+    const claims = claimedItems.map((item) =>
       db
         .prepare(
           `INSERT INTO order_item_ids (public_id, order_public_id)
@@ -366,7 +354,7 @@ export async function reserveInventory(
            )`,
         )
         .bind(item.publicId, publicId, publicId),
-    ) : [];
+    );
     claimStatementCount = claims.length;
     const activeGuard =
       "EXISTS (SELECT 1 FROM checkout_reservations WHERE public_id = ? AND status = 'active')";

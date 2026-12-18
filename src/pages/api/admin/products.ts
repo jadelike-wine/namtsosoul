@@ -20,7 +20,6 @@ import { uploadMedia } from '../../../features/media/upload';
 import { attachMediaToProduct } from '../../../features/media/db';
 import { getStorage, getFileStorage } from '../../../features/storage';
 import { uploadDigitalFile, validateDigitalFile } from '../../../features/products/digitalFile.ts';
-import { attachmentActive } from '../../../features/digitalDelivery/rollout.ts';
 import { CACHE_TAG } from '../../../features/cache/tags';
 import { invalidateCacheTags } from '../../../features/cache/purge';
 import { withAdminWarnings, type AdminWarningCode } from '../../../features/admin/notices';
@@ -55,7 +54,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
     mediaIds.push(media.id);
   }
   const deliverable = form.get('deliverable');
-  if (attachmentActive() && deliverable instanceof File && deliverable.size > 0) {
+  if (deliverable instanceof File && deliverable.size > 0) {
     const fileError = validateDigitalFile(deliverable);
     if (fileError) return redirect(fail(fileError), 303);
   }
@@ -95,7 +94,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   // Instead each failure is recorded and the merchant is told exactly which
   // parts did not land.
   const incomplete = await runWritebackSteps<AdminWarningCode>([
-    ...(attachmentActive() && deliverable instanceof File && deliverable.size > 0
+    ...(deliverable instanceof File && deliverable.size > 0
       ? [
           {
             code: 'created-without-file' as const,

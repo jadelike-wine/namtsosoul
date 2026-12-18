@@ -25,7 +25,6 @@ import {
 } from '../../../../features/products/variants';
 import { getFileStorage } from '../../../../features/storage';
 import { uploadDigitalFile, validateDigitalFile } from '../../../../features/products/digitalFile.ts';
-import { attachmentActive } from '../../../../features/digitalDelivery/rollout.ts';
 import { indexProduct, unindexProduct } from '../../../../features/search';
 import { parsePublicId } from '../../../../features/ids/publicId';
 import { recordUrlAlias } from '../../../../features/shopify/db';
@@ -155,9 +154,7 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
   const parsed = parseProductForm(form, {
     unit: weightUnit,
     requireWeight: zonesRequireWeight(shippingFor(locals.settings).config),
-    // Content fields the request does not submit keep their stored value: a
-    // stale page or an old caller must not wipe what it never saw. (The MCP
-    // update tool keeps the same contract for its own callers.)
+    // Partial updates leave omitted content untouched, as does the MCP API.
     existing,
   });
   if ('error' in parsed) return fail(parsed.error);
@@ -177,7 +174,7 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
   // so the current primary is carried through untouched.
   const image_key = existing.image_key ?? null;
   const deliverable = form.get('deliverable');
-  if (attachmentActive() && deliverable instanceof File && deliverable.size > 0) {
+  if (deliverable instanceof File && deliverable.size > 0) {
     const fileError = validateDigitalFile(deliverable);
     if (fileError) return fail(fileError);
   }
@@ -214,16 +211,14 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
   // it is instead of raising — the save is not rolled back, and a generic 500
   // would make the merchant redo an edit that already landed.
   //
-  // The attachment gates stay inline on their own sites (release 4 owns them, and
-  // an earlier build must not execute them) — see rollout-gates.test.mjs.
   const fileSteps: WritebackStep<AdminWarningCode>[] = [];
-  if (attachmentActive() && deliverable instanceof File && deliverable.size > 0) {
+  if (deliverable instanceof File && deliverable.size > 0) {
     fileSteps.push({
       code: 'saved-without-file',
       run: async () =>
         setProductFile(env.DB, id, await uploadDigitalFile(getFileStorage(), deliverable)),
     });
-  } else if (attachmentActive() && form.get('remove_deliverable') != null) {
+  } else if (form.get('remove_deliverable') != null) {
     fileSteps.push({
       code: 'saved-without-file',
       run: () => setProductFile(env.DB, id, null),

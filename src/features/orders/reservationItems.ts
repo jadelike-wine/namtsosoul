@@ -1,6 +1,5 @@
 import type { Product } from '../products/db.ts';
 import type { ReservationItem } from './reservations.ts';
-import { entitlementWriterActive } from '../digitalDelivery/rollout.ts';
 import { settleItemNote } from './itemNote.ts';
 
 /**
@@ -38,11 +37,6 @@ export interface LineDraft extends ReservationLine {
  * D1 once, at checkout, and settlement reads it back. It never goes through a
  * payment provider's metadata, whose size and character limits differ per rail
  * and would silently truncate buyer text.
- *
- * Gated at release 3 — the fulfillment *compatibility* release — deliberately
- * one release before attachment is enabled. A file attached under release 4
- * survives a rollback in D1, and shoppers keep buying, so release 3 must
- * already write this or those checkouts settle with no entitlement at all.
  */
 export const reservationItems = (lines: ReservationLine[]): ReservationItem[] =>
   lines.map((line) => {
@@ -55,7 +49,7 @@ export const reservationItems = (lines: ReservationLine[]): ReservationItem[] =>
       priceCents: line.unitPriceCents,
       quantity: line.qty,
       ...(note ? { note } : {}),
-      ...(entitlementWriterActive() && line.product.file_key
+      ...(line.product.file_key
         ? {
             fileKey: line.product.file_key,
             fileName: line.product.file_name,
