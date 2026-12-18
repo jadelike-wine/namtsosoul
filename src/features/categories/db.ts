@@ -397,6 +397,25 @@ export function buildTree(cats: Category[]): CategoryNode[] {
   return roots;
 }
 
+/**
+ * The topmost ancestor of a category (the category itself when it has no
+ * parent). Null only when the id is not in the list. A cycle stops at the last
+ * reachable row instead of looping forever — bad data must not hang a render.
+ */
+export function rootCategory(cats: Category[], id: number): Category | null {
+  const byId = new Map(cats.map((c) => [c.id, c]));
+  let current = byId.get(id);
+  if (!current) return null;
+  const seen = new Set<number>();
+  while (current.parent_id != null && !seen.has(current.id)) {
+    seen.add(current.id);
+    const parent = byId.get(current.parent_id);
+    if (!parent) break;
+    current = parent;
+  }
+  return current;
+}
+
 /** Flatten a tree to depth-tagged options (pre-order) for selects/checkboxes. */
 export function flattenTree(nodes: CategoryNode[]): CategoryOption[] {
   const out: CategoryOption[] = [];

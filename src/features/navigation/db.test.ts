@@ -22,6 +22,7 @@ const row = (over: Partial<MenuItemRow> = {}): MenuItemRow => ({
   target_id: 7,
   position: 0,
   label: null,
+  parent_id: null,
   target_name: 'About',
   target_slug: 'about',
   available: 1,
@@ -104,6 +105,42 @@ describe('groupMenus', () => {
   it('returns both menus even when empty', () => {
     expect(groupMenus([], null)).toEqual({ header: [], footer: [] });
   });
+
+  it('attaches children to their top-level parent in position order', () => {
+    const menus = groupMenus(
+      [
+        row({ id: 1, location: 'header', position: 0, target_name: 'Shop' }),
+        row({ id: 10, location: 'header', position: 2, target_name: 'Second', parent_id: 1, target_type: 'category' }),
+        row({ id: 11, location: 'header', position: 1, target_name: 'First', parent_id: 1, target_type: 'category' }),
+        row({ id: 2, location: 'header', position: 1, target_name: 'About' }),
+      ],
+      null,
+    );
+    // Children never become top-level entries (the header cap counts only these).
+    expect(menus.header.map((i) => i.text)).toEqual(['Shop', 'About']);
+    expect(menus.header[0].children.map((i) => i.text)).toEqual(['First', 'Second']);
+    expect(menus.header[1].children).toEqual([]);
+  });
+
+  it('drops an orphan child whose parent is outside the read', () => {
+    const menus = groupMenus(
+      [row({ id: 1, target_name: 'Shop' }), row({ id: 9, target_name: 'Stray', parent_id: 99 })],
+      null,
+    );
+    expect(menus.header.map((i) => i.text)).toEqual(['Shop']);
+    expect(menus.header[0].children).toEqual([]);
+  });
+
+  it('ignores a non-category child row', () => {
+    const menus = groupMenus(
+      [
+        row({ id: 1, target_name: 'Shop' }),
+        row({ id: 10, target_name: 'A page', target_type: 'page', parent_id: 1 }),
+      ],
+      null,
+    );
+    expect(menus.header[0].children).toEqual([]);
+  });
 });
 
 describe('visibleItems', () => {
@@ -121,6 +158,22 @@ describe('visibleItems', () => {
   it('drops a nameless item, which would render as an invisible link', () => {
     const items = groupMenus([row({ target_name: null, available: 1 })], null).header;
     expect(visibleItems(items)).toHaveLength(0);
+  });
+
+  it('filters children recursively and leaves the parent otherwise intact', () => {
+    const items = groupMenus(
+      [
+        row({ id: 1, label: 'Shop', target_name: 'Shop', available: 1 }),
+        row({ id: 10, target_name: 'Live child', available: 1, parent_id: 1, target_type: 'category' }),
+        row({ id: 11, target_name: 'Deleted child', available: 0, parent_id: 1, target_type: 'category' }),
+      ],
+      null,
+    ).header;
+    const visible = visibleItems(items);
+    expect(visible.map((i) => i.text)).toEqual(['Shop']);
+    expect(visible[0].children.map((i) => i.text)).toEqual(['Live child']);
+    // The input is not mutated — filtering is a pure projection.
+    expect(items[0].children).toHaveLength(2);
   });
 });
 
@@ -151,7 +204,19 @@ describe('MENU_ITEMS_SQL', () => {
     // Both LIMITs must sit inside subqueries, not on the outer statement, or the
     // whole table is still read and ranked on every request.
     expect(MENU_ITEMS_SQL).toContain('UNION ALL');
-    expect(MENU_ITEMS_SQL.trimEnd().endsWith('ORDER BY mi.location, mi.position, mi.id')).toBe(true);
+    expect(MENU_ITEMS_SQL).toContain("location = 'header' AND parent_id IS NULL");
+    expect(MENU_ITEMS_SQL).toContain("location = 'footer' AND parent_id IS NULL");
+    expect(MENU_ITEMS_SQL.trimEnd().endsWith('mi.position, mi.id')).toBe(true);
+  });
+
+  it('reads children only for the bounded top-level parents, never against the cap', () => {
+    // The cap ranks top-level rows only; children are scoped to those parents
+    // so an orphan or a large dropdown cannot widen the storefront hot-path read.
+    expect(MENU_ITEMS_SQL).toContain(
+      "mi.parent_id IN (SELECT id FROM bounded) AND mi.target_type = 'category'",
+    );
+    // Selecting parent_id is what lets groupMenus attach the rows.
+    expect(MENU_ITEMS_SQL).toContain('mi.parent_id,');
   });
 
   it('keeps the header cap at what a single header row can hold', () => {
