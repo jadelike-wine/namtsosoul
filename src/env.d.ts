@@ -98,10 +98,8 @@ declare namespace Cloudflare {
     // magic-link login token + session cookies (HMAC). Set via wrangler secret;
     // never commit the value.
     AUTH_SECRET?: string;
-    // Optional dedicated secret for the signed post-deploy cache purge. Prefer
-    // this on long-lived instances so deploy access never requires distributing
-    // or rotating AUTH_SECRET. The deploy command accepts AUTH_SECRET as a
-    // compatibility fallback.
+    // Dedicated secret for the signed post-deploy cache purge; required when
+    // cross-version caching is enabled.
     CACHE_PURGE_SECRET?: string;
     // Mirrors `cache.enabled` from the deployment's Wrangler config. The runtime
     // cannot read that file, so the deploy carries the value in here and

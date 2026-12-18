@@ -95,9 +95,8 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
   }
 
   const slug = await uniqueCategorySlug(env.DB, parsed.data.slugInput || parsed.data.name, id);
-  // A stale caller that predates a field keeps its stored value when the field
-  // is absent; the current admin form always submits both. An empty string is a
-  // deliberate clear, and the no-JS remove-image checkbox clears the association.
+  // Partial updates keep omitted fields. Empty strings or the no-JS removal
+  // checkbox explicitly clear them.
   const description = form.has('description')
     ? parsed.data.description
     : (category.description ?? null);

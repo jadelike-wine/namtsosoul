@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { signDeployPurgeAuthorization } from '../../src/features/cache/deployPurgeAuth.ts';
 import {
   adminCookie,
   assertBuiltArtifactIsFresh,
@@ -135,6 +136,15 @@ try {
   let offRow;
   let multiRow;
   let multiImages;
+
+  await step('deploy purge requires its own secret, even when AUTH_SECRET is set', async () => {
+    const authorization = await signDeployPurgeAuthorization(AUTH_SECRET, Date.now() / 1000);
+    const res = await fetch(`${off.origin}/api/internal/cache-purge`, {
+      method: 'POST',
+      headers: { authorization, origin: off.origin },
+    });
+    assert.equal(res.status, 503);
+  });
 
   await step('cache off: create → 303 to /admin/products with no warn', async () => {
     const res = await postForm(off.origin, '/api/admin/products', cookie, {
@@ -433,10 +443,8 @@ try {
     assert.ok(storefront.text.includes('>Cotton Cord<'), 'the tags were lost on re-save');
   });
 
-  await step('cache off: an old-format update (no content fields) keeps the content', async () => {
-    // A caller that predates the content fields — a stale page or an old
-    // script — submits only what it knew about. That must not wipe what it
-    // never saw: absent fields keep their stored values.
+  await step('cache off: a partial update keeps omitted content', async () => {
+    // Omitted fields retain their stored values.
     const res = await postForm(off.origin, `/api/admin/products/${offRow.publicId}`, cookie, [
       ['name', OFF_RENAMED],
       ['description', OFF_RENAMED + ' long description.'],
@@ -445,7 +453,7 @@ try {
       ['currency', 'usd'],
       ['active', 'on'],
     ]);
-    assert.equal(res.status, 303, `old-format update answered ${res.status}, expected 303`);
+    assert.equal(res.status, 303, `partial update answered ${res.status}, expected 303`);
     const storefront = await request(off.origin, `/products/${offRow.slug}`);
     assert.ok(
       storefront.text.includes('Blue-green stones on a warm woven cord.'),

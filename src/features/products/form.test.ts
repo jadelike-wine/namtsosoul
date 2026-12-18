@@ -215,7 +215,7 @@ describe('parseProductForm — absent vs submitted content fields', () => {
     design_story: 'Saved story.',
   };
 
-  it('an update request without the content fields preserves them (stale page / old caller)', () => {
+  it('a partial update preserves omitted content fields', () => {
     const r = parseProductForm(form({ name: 'X', price: '5', stock: '1' }), { existing: existingContent });
     if ('error' in r) throw new Error(r.error);
     expect(r.data.short_description).toBe('Saved intro.');
@@ -289,7 +289,7 @@ describe('parseProductForm — absent vs submitted content fields', () => {
     expect(r.data.short_description).toBe('Saved intro.');
   });
 
-  it('without the marker, even submitted spec fields do not overwrite (old caller)', () => {
+  it('without the editor marker, submitted spec fields do not overwrite', () => {
     const r = parseProductForm(
       form({ name: 'X', price: '5', stock: '1', spec_name: 'Hacked', spec_value: 'nope' }),
       { existing: existingContent },

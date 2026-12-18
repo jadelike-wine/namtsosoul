@@ -333,7 +333,7 @@ that deploys frequently may add `"cross_version_cache": true` beside
 `cache.enabled`, but only after setting the same `CACHE_PURGE_SECRET` in the
 Worker and its deploy environment (an uncommitted `.dev.vars` is supported).
 Use a dedicated random value so deploy access never requires distributing or
-rotating `AUTH_SECRET`; the latter remains a compatibility fallback.
+rotating `AUTH_SECRET`.
 `npm run deploy` preflights that secret plus the single canonical hostname,
 deploys, then calls a short-lived HMAC-authenticated Worker endpoint to purge
 the shared cache. It retries transient purge failures. If all attempts fail,
@@ -353,6 +353,10 @@ npx wrangler secret put CACHE_PURGE_SECRET
 # .dev.vars — do not commit
 CACHE_PURGE_SECRET=<the same random value>
 ```
+
+For GitHub Actions deployments, also store the same value in the repository's
+`CACHE_PURGE_SECRET` Actions secret; the production workflow passes it to the
+deploy process.
 
 Then enable the shared cache:
 

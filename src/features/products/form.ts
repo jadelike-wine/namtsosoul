@@ -12,13 +12,9 @@ export interface ProductFormOptions {
    */
   requireWeight?: boolean;
   /**
-   * The row being edited, if any. A content field the request does NOT submit
-   * (a stale page, or a caller that predates the field) keeps its stored value;
-   * a field submitted — even as an empty string — is cleared. The admin form
-   * always submits every textarea, so normal edits behave exactly as before.
-   * The specs editor is the exception: its rows are removable, so the form
-   * marks its presence with a `specs_editor` field and specs are replaced only
-   * when that marker is submitted.
+   * Existing content for partial updates. Omitted fields remain unchanged;
+   * submitted empty fields clear their values. The specs editor uses a marker
+   * because removing every row submits no spec fields.
    */
   existing?: {
     short_description: string | null;
@@ -164,9 +160,7 @@ export function parseProductForm(
   const price_cents = toMinorUnits(price, currency);
   const description = String(form.get('description') ?? '').trim() || null;
   // Short intro shown under the price; plain text, so it renders verbatim.
-  // A field the request never submitted keeps its stored value — only a field
-  // that was actually submitted (even empty) writes, so a caller that predates
-  // a field cannot wipe content it never saw.
+  // Omitted fields retain their values; submitted empty fields clear them.
   const short_description = form.has('short_description')
     ? String(form.get('short_description') ?? '').trim()
     : (existing?.short_description ?? '');
@@ -184,9 +178,8 @@ export function parseProductForm(
   }
   let specs_json: string | null;
   // The specs editor submits a `specs_editor` marker: rows removed with
-  // JavaScript send NO spec fields at all, and without the marker that would
-  // be indistinguishable from an old caller that never had the editor (which
-  // must keep its stored specs instead of clearing them).
+  // JavaScript send no spec fields at all; the marker distinguishes an
+  // intentional clear from a partial update that omits the editor.
   if (form.has('specs_editor')) {
     const parsedSpecs = parseSpecsForm(form);
     if ('error' in parsedSpecs) return parsedSpecs;

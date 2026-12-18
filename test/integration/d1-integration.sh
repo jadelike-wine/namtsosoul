@@ -89,6 +89,7 @@ start_worker() {
     --persist-to "$state_dir" \
     --var CANONICAL_ORIGIN:https://canonical.example \
     --var AUTH_SECRET:integration-auth-secret \
+    --var CACHE_PURGE_SECRET:integration-cache-purge-secret \
     --ip 127.0.0.1 \
     --port "$test_port" ) >>"$worker_log" 2>&1 &
   worker_pid="$!"

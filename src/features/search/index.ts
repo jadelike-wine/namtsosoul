@@ -20,16 +20,11 @@ export type { SearchProvider, SearchResult } from './provider';
  * Effective search backend. The runtime setting (Admin → Settings → Search,
  * persisted in D1) overlays the build-time default (config.search.provider /
  * SEARCH_PROVIDER) — so an owner can switch to semantic search without a redeploy.
- * Falls back to the build-time default if the setting is unset or the table is
- * missing (pre-migration).
+ * Falls back to the build-time default if the setting is unset.
  */
 async function effectiveProvider(): Promise<'fts' | 'vector'> {
-  try {
-    const runtime = await getSetting(env.DB, 'search_provider');
-    if (runtime === 'fts' || runtime === 'vector') return runtime;
-  } catch {
-    // settings table absent (pre-migration) → use the build-time default
-  }
+  const runtime = await getSetting(env.DB, 'search_provider');
+  if (runtime === 'fts' || runtime === 'vector') return runtime;
   return getConfig().search.provider;
 }
 
