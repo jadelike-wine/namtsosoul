@@ -5,10 +5,10 @@ small, full-Cloudflare ecommerce store (Astro 7 SSR on Workers + D1 + R2 +
 Stripe / Lightning). Read this before editing. It's the map, the rules, the
 recipes, and the traps.
 
-## The loop (run this constantly)
+## The loop
 
 ```sh
-nvm use            # REQUIRED — use the Node version in .nvmrc (Node 26)
+node --version     # must match .nvmrc (Node 26)
 npm run verify     # complete storefront + D1 + MCP green/red gate
 ```
 
@@ -16,7 +16,33 @@ npm run verify     # complete storefront + D1 + MCP green/red gate
 full Astro diagnostics, the storefront boundary check, the production build, the
 compiled-CSS checks, the clean-room D1 integration, and the MCP
 typecheck/deployment dry run. If it's green, the change holds together.
-Run it after every meaningful edit, not just at the end.
+During implementation, run the smallest relevant tests/checks after a coherent
+change. Run the complete gate once on the final code before handoff; rerun it
+only if subsequent changes could affect the result. Do not separately rerun
+checks already covered by a successful gate unless investigating a failure.
+On Windows, do not run `nvm use` during unattended work: nvm-windows can open a
+UAC prompt even when the requested version is already active. Check
+`node --version` first. If a different installed version is needed, prepend its
+directory to the current process PATH and verify the version, without changing
+the system installation. If it is unavailable, report the blocker.
+
+### Unattended Windows execution and the production database
+
+- Keep execution noninteractive: run commands without a visible window, avoid
+  launching or interrupting `.cmd`/`.bat` wrappers for long-running servers,
+  and launch Node entry points directly when practical. Track and stop only the
+  process tree started for the task. Never wait for a batch prompt. Report any
+  unavoidable authentication or permission blocker instead of hiding it.
+- Production D1 is the source of truth for the deployed shop. For tasks that
+  depend on current catalog data, settings, or schema, inspect the remote DB
+  read-only and check migrations against it; do not infer production state from
+  a local D1. `npm run dev:remote` binds the deployed D1 and R2, so its admin
+  writes affect the live shop. Do not start it without considering that effect.
+- Do not manually patch divergent local database files or migration history to
+  simulate production. Use an isolated, disposable local database for automated
+  fixtures and integration tests; never point those tests at production. Schema
+  changes remain additive migrations. Applying a remote migration, deploying,
+  and other production mutations require the authorization described below.
 
 Other commands: `npm run dev` (astro dev), `npm run preview` (wrangler dev =
 production mode, for testing middleware/auth), `npm run db:migrate` (local D1),
@@ -239,7 +265,7 @@ To swap/add a provider, write one adapter file + wire the factory:
 
 These cost afternoons. Most are in the README "Gotchas" section too.
 
-- **Node 26** (`nvm use`). Use the version specified in `.nvmrc` for development and verification.
+- **Node 26.** Use the version specified in `.nvmrc` for development and verification; follow the unattended Windows instructions above.
 - **Bare `<` / `<=` in an Astro `{expression}`** parses as a tag open → a
   misleading "Unable to assign attributes when using <> Fragment shorthand"
   error. Fix: flip operands (`0 >= x`), use `!==`, or compute the boolean in
