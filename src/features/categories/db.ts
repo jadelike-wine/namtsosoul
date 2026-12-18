@@ -416,6 +416,62 @@ export function rootCategory(cats: Category[], id: number): Category | null {
   return current;
 }
 
+/**
+ * How many levels below its top-level ancestor a category sits (the root is 0).
+ * Missing ids return -1. A cycle stops climbing, mirroring rootCategory.
+ */
+export function categoryDepth(cats: Category[], id: number): number {
+  const byId = new Map(cats.map((c) => [c.id, c]));
+  let current = byId.get(id);
+  if (!current) return -1;
+  let depth = 0;
+  const seen = new Set<number>();
+  while (current.parent_id != null && !seen.has(current.id)) {
+    seen.add(current.id);
+    const parent = byId.get(current.parent_id);
+    if (!parent) break;
+    current = parent;
+    depth += 1;
+  }
+  return depth;
+}
+
+/**
+ * The category names a product card shows: at most `limit`, most specific
+ * first — leaves before parents, then deeper before shallower. A product
+ * assigned only broad categories still shows those. Names are deduplicated
+ * case-insensitively so one category linked twice cannot double a chip.
+ */
+export function cardCategoryNames(
+  assigned: Category[],
+  all: Category[],
+  limit = 2,
+): string[] {
+  const max = Math.floor(limit);
+  if (!(max > 0) || assigned.length === 0) return [];
+  const tree = all.length > 0 ? all : assigned;
+  const parents = new Set<number>();
+  for (const c of tree) if (c.parent_id != null) parents.add(c.parent_id);
+  const ranked = assigned
+    .map((category) => ({
+      name: category.name.trim(),
+      leaf: parents.has(category.id) ? 0 : 1,
+      depth: categoryDepth(tree, category.id),
+    }))
+    .filter((entry) => entry.name !== '')
+    .sort((a, b) => b.leaf - a.leaf || b.depth - a.depth || a.name.localeCompare(b.name));
+  const names: string[] = [];
+  const seen = new Set<string>();
+  for (const { name } of ranked) {
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    names.push(name);
+    if (names.length >= max) break;
+  }
+  return names;
+}
+
 /** Flatten a tree to depth-tagged options (pre-order) for selects/checkboxes. */
 export function flattenTree(nodes: CategoryNode[]): CategoryOption[] {
   const out: CategoryOption[] = [];
