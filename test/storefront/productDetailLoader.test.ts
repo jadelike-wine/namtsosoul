@@ -46,10 +46,15 @@ vi.mock('../../src/features/products/variants', () => ({
   listVariants: vi.fn(async () => rows.variants),
   listExtras: vi.fn(async () => rows.extras),
 }));
-vi.mock('../../src/features/categories/db', () => ({
-  categoriesForProduct: vi.fn(async () => []),
-  relatedProducts: vi.fn(async () => []),
-}));
+vi.mock('../../src/features/categories/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/features/categories/db')>();
+  return {
+    ...actual,
+    categoriesForProduct: vi.fn(async () => []),
+    relatedProducts: vi.fn(async () => []),
+    listCategories: vi.fn(async () => []),
+  };
+});
 vi.mock('../../src/features/search', () => ({
   getRelatedStored: vi.fn(async () => []),
   storeRelatedIds: vi.fn(async () => undefined),
@@ -273,6 +278,86 @@ describe('loadProductDetail image renditions', () => {
 
     expect(loaded.model.heroImage.src).toBe('/placeholder.png');
     expect(loaded.model.heroFullImage).toBeUndefined();
+  });
+});
+
+describe('loadProductDetail intent categories', () => {
+  type CategoryRow = {
+    id: number;
+    name: string;
+    slug: string;
+    parent_id: number | null;
+    public_id: string | null;
+    image_key: string | null;
+    description: string | null;
+    created_at: string;
+  };
+  const category = (
+    over: Partial<CategoryRow> & { id: number; name: string; slug: string },
+  ): CategoryRow => ({
+    parent_id: null,
+    public_id: null,
+    image_key: null,
+    description: null,
+    created_at: '2026-01-01',
+    ...over,
+  });
+  const tree: CategoryRow[] = [
+    category({ id: 1, name: 'Blessings by Intention', slug: 'blessings-by-intention' }),
+    category({ id: 2, name: 'Wealth', slug: 'wealth', parent_id: 1 }),
+    category({ id: 3, name: 'Protection', slug: 'protection', parent_id: 1 }),
+    category({ id: 4, name: 'Himalaya Turquoise', slug: 'himalaya-turquoise' }),
+    category({ id: 5, name: 'Turquoise Bracelets', slug: 'turquoise-bracelets', parent_id: 4 }),
+  ];
+
+  const loadWithCategories = async (
+    assignedIds: number[],
+    options: Partial<Parameters<typeof loadProductDetail>[1]> = {},
+  ) => {
+    const db = await import('../../src/features/categories/db');
+    vi.mocked(db.categoriesForProduct).mockResolvedValueOnce(
+      assignedIds.map((id) => tree.find((c) => c.id === id)!),
+    );
+    vi.mocked(db.listCategories).mockResolvedValueOnce(tree);
+    return load(undefined, options);
+  };
+
+  it('splits categories under the configured intent root into the intent group', async () => {
+    const loaded = await loadWithCategories([2, 5], {
+      intentRoot: 'Blessings by Intention',
+    });
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+
+    expect(loaded.model.intentCategories).toEqual([
+      { text: 'Wealth', href: '/categories/wealth' },
+    ]);
+    // The breadcrumb/category list still carries every assigned category.
+    expect(loaded.model.categories.map((c) => c.text)).toEqual(['Wealth', 'Turquoise Bracelets']);
+  });
+
+  it('accepts the intent root slug', async () => {
+    const loaded = await loadWithCategories([3, 5], {
+      intentRoot: 'blessings-by-intention',
+    });
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+
+    expect(loaded.model.intentCategories).toEqual([
+      { text: 'Protection', href: '/categories/protection' },
+    ]);
+  });
+
+  it('renders no intent group when no intent root is configured', async () => {
+    const loaded = await loadWithCategories([2, 5]);
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+
+    expect(loaded.model.intentCategories).toEqual([]);
+  });
+
+  it('leaves out categories from other roots', async () => {
+    const loaded = await loadWithCategories([5], { intentRoot: 'Blessings by Intention' });
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+
+    expect(loaded.model.intentCategories).toEqual([]);
   });
 });
 

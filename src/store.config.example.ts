@@ -12,6 +12,8 @@ import type { DeepPartial, SiteConfig } from './config';
 export const storeOverrides: DeepPartial<SiteConfig> = {
   // currency: 'usd',                // ISO 4217, lowercase
   //
+  // intentRoot: 'Blessings by Intention', // top-level category for the product page's intent chips
+  //
   // features: { accounts: false },  // magic-link customer login
   //
   // images: { maxWidth: 1000 },      // optimization on/off lives in Admin

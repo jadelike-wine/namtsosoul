@@ -3,7 +3,8 @@ import type { StoreSettings } from '../settings/db';
 import { getProductBySlug, listProductImages, type Product } from '../products/db';
 import { materialTagList, parseSpecsJson } from '../products/form';
 import { listVariants, listExtras } from '../products/variants';
-import { categoriesForProduct, relatedProducts } from '../categories/db';
+import { categoriesForProduct, listCategories, relatedProducts } from '../categories/db';
+import { intentCategories } from '../categories/intent';
 import { getRelatedStored, storeRelatedIds } from '../search';
 import { enabledMethods } from '../payments';
 import { markdownExcerpt, renderMarkdown } from '../pages/markdown.ts';
@@ -15,7 +16,7 @@ import { MAX_ITEM_NOTE_LENGTH } from '../orders/itemNote.ts';
 import { catalogPath } from '../settings/home';
 import { formatMoney, toMajorUnits, currencyDecimals } from '../../money';
 import { requirePublicId } from '../catalog/serialize';
-import { buildProductCard } from './productCard';
+import { loadProductCards } from './productCard';
 import { buildProductAssurance } from './productAssurance';
 import { buildProductStory } from './productStory';
 import type {
@@ -65,6 +66,9 @@ export interface ProductDetailOptions {
   imageBaseUrl: string;
   delivery: ImageDelivery | undefined;
   currency: string;
+  /** Top-level category whose subtree renders as the "By intention" chip
+   *  group. Matches the category name or slug; empty/undefined = no group. */
+  intentRoot?: string;
   /** Absolute origin for SEO URLs. */
   origin: string;
   pathname: string;
@@ -120,13 +124,17 @@ export async function loadProductDetail(
 
   // Independent once the product is known. Run together so an uncached render
   // pays one concurrent wait instead of a serial chain.
-  const [categories, storedRelated, variants, extras, gallery] = await Promise.all([
+  const [categories, categoryTree, storedRelated, variants, extras, gallery] = await Promise.all([
     categoriesForProduct(db, product.id),
+    // One read of the whole tree: the intent-root walk needs the ancestors of
+    // each assigned category, and the related cards reuse it for leaf ranking.
+    listCategories(db),
     getRelatedStored(product, RELATED_TARGET),
     listVariants(db, product.id),
     listExtras(db, product.id),
     listProductImages(db, product.id),
   ]);
+  const intentAssigned = intentCategories(categoryTree, categories, options.intentRoot);
 
   const semantic = storedRelated ?? [];
   let related = semantic;
@@ -268,19 +276,25 @@ export async function loadProductDetail(
         text: category.name,
         href: `/categories/${category.slug}`,
       })),
+      // The intent group is a view over the assigned categories: the full
+      // breadcrumb list above stays untouched, and these are shown as filled
+      // chips above the outlined material tags.
+      intentCategories: intentAssigned.map((category) => ({
+        text: category.name,
+        href: `/categories/${category.slug}`,
+      })),
       images,
       heroImage: heroImage(product, options),
       ...(product.image_key
         ? { heroFullImage: fullImage(product.image_key, product.name, options) }
         : {}),
-      related: related.map((candidate) =>
-        buildProductCard(candidate, {
-          baseUrl: options.imageBaseUrl,
-          delivery: options.delivery,
-          currency: options.currency,
-          sizes: RELATED_CARD_SIZES,
-        }),
-      ),
+      related: await loadProductCards(db, related, {
+        baseUrl: options.imageBaseUrl,
+        delivery: options.delivery,
+        currency: options.currency,
+        sizes: RELATED_CARD_SIZES,
+        categoryTree,
+      }),
       backHref: catalogPath(options.settings?.homePage),
       error: options.searchParams.get('error'),
     },

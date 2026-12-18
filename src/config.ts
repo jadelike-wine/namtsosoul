@@ -25,6 +25,14 @@ export interface SiteConfig {
    * TIME_ZONE remains the deployment-level fallback.
    */
   timeZone: string;
+  /**
+   * The top-level category whose subtree is the store's "intent" taxonomy (for
+   * example "Blessings by Intention"). A product's categories under that root
+   * render as their own chip group on the product page, separate from material
+   * tags. Matched against the root category's name or slug, case-insensitively.
+   * Empty string disables the grouping.
+   */
+  intentRoot: string;
   features: {
     /**
      * Customer accounts (passwordless magic-link login + /account order history).
@@ -178,6 +186,7 @@ function defaultConfig(): SiteConfig {
     storeName: env.STORE_NAME ?? 'My Shop',
     currency: 'usd', // store-wide currency (ISO 4217, lowercase)
     timeZone: env.TIME_ZONE ?? 'UTC', // setup/admin settings can override this at runtime
+    intentRoot: '', // top-level category for the product page's intent group; '' = off
     features: {
       accounts: false, // magic-link customer login; needs AUTH_SECRET + email
     },

@@ -831,6 +831,70 @@ describe('the per-product content blocks', () => {
   });
 });
 
+describe('the intent category group', () => {
+  const intents = [
+    { text: 'Wealth', href: '/categories/wealth' },
+    { text: 'Protection', href: '/categories/protection' },
+  ];
+
+  it('renders intent categories as their own linked chip group above the material tags', async () => {
+    const html = await render(ProductDetail, {
+      model: detail({ intentCategories: intents, materialTags: ['Turquoise', 'Cotton Cord'] }),
+      purchase: purchase(),
+    });
+
+    expect(html).toContain('class="product-intent-tags"');
+    expect(html).toContain('By intention');
+    expect(html).toContain('href="/categories/wealth"');
+    expect(html).toContain('href="/categories/protection"');
+    expect(html).toContain('>Wealth<');
+    // Material tags remain their own outlined list, not folded into the group.
+    expect(html).toContain('class="product-tags"');
+    expect(html).toContain('>Turquoise<');
+    expect(html.indexOf('product-intent-tags')).toBeLessThan(html.indexOf('class="product-tags"'));
+  });
+
+  it('renders the group only when a product has intent categories', async () => {
+    const html = await render(ProductDetail, {
+      model: detail({ materialTags: ['Turquoise'] }),
+      purchase: purchase(),
+    });
+
+    expect(html).not.toContain('product-intent-tags');
+    expect(html).not.toContain('By intention');
+    expect(html).toContain('class="product-tags"');
+  });
+
+  it('escapes an intent category name as plain text', async () => {
+    const html = await render(ProductDetail, {
+      model: detail({
+        intentCategories: [{ text: '<b>Wealth</b>', href: '/categories/wealth' }],
+      }),
+      purchase: purchase(),
+    });
+
+    expect(html).toContain('&lt;b&gt;Wealth&lt;/b&gt;');
+    expect(html).not.toContain('<b>Wealth</b>');
+  });
+
+  it('keeps the category breadcrumb links untouched when the intent group is present', async () => {
+    const html = await render(ProductDetail, {
+      model: detail({
+        categories: [
+          { text: 'Blessings by Intention', href: '/categories/blessings-by-intention' },
+          { text: 'Wealth', href: '/categories/wealth' },
+        ],
+        intentCategories: [intents[0]!],
+      }),
+      purchase: purchase(),
+    });
+
+    const breadcrumb = html.match(/<nav class="product-breadcrumb"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+    expect(breadcrumb).toContain('Blessings by Intention');
+    expect(breadcrumb).toContain('href="/categories/wealth"');
+  });
+});
+
 describe('an independently authored product page', () => {
   it('satisfies the same models with the purchase form above the gallery', async () => {
     // The gallery and the purchase form are coupled through DOM anchors, so a

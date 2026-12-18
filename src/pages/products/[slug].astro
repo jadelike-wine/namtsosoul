@@ -17,6 +17,7 @@ const loaded = await loadProductDetail(env.DB, {
   imageBaseUrl: getConfig().images.baseUrl,
   delivery: Astro.locals.settings?.imageDelivery,
   currency: getConfig().currency,
+  intentRoot: getConfig().intentRoot,
   origin: publicOrigin(Astro.url.origin, env.CANONICAL_ORIGIN),
   pathname: Astro.url.pathname,
 });

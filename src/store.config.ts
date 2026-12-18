@@ -15,4 +15,7 @@ import type { DeepPartial, SiteConfig } from './config';
  */
 export const storeOverrides: DeepPartial<SiteConfig> = {
   storeName: 'Namtsosoul',
+  // Product categories under this top-level category render as the product
+  // page's separate "By intention" chip group.
+  intentRoot: 'Blessings by Intention',
 };
