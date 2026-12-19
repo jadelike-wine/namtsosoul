@@ -11,23 +11,26 @@
 	// and adds `scheduled` for the cron below; the adapter still builds the app.
 	// No `assets` here: @astrojs/cloudflare supplies that itself.
 	//
-	// THIS FILE IS NOW THE namtsosoul PRODUCTION INSTANCE CONFIG: real D1 id, real
-	// R2 bucket names, and the shop.enovamotion.com custom domain. `npm run deploy`
+	// THIS FILE IS NOW THE kailashorigin PRODUCTION INSTANCE CONFIG: real D1 id, real
+	// R2 bucket names, and the production custom domains. `npm run deploy`
 	// (migrate → build → deploy) is therefore reproducible from here; the generic
 	// template default lives in wrangler.template.jsonc.
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "namtsosoul",
+	"name": "kailashorigin",
 	"main": "./src/worker.ts",
 	"compatibility_date": "2026-07-20",
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
 	// Production ingress. custom_domain makes `wrangler deploy` provision the DNS
-	// record and certificate for shop.enovamotion.com (zone is on this account).
-	// workers.dev stays enabled as a fallback until the domain is confirmed live.
+	// records and certificates for the canonical store domains.
 	"routes": [
 		{
-			"pattern": "shop.enovamotion.com",
+			"pattern": "kailashorigin.com",
+			"custom_domain": true
+		},
+		{
+			"pattern": "www.kailashorigin.com",
 			"custom_domain": true
 		}
 	],
@@ -44,11 +47,14 @@
 		// tail spikes we chase are exactly the ones sampling would drop.
 		"traces": { "enabled": true, "head_sampling_rate": 1 }
 	},
-	// Cloudflare Access on the admin surface. The edge application "namtsosoul
-	// admin" covers shop.enovamotion.com/admin and …/api/admin; these two values
+	// Cloudflare Access on the admin surface. The edge application "kailashorigin
+	// admin" covers kailashorigin.com/admin and …/api/admin; these two values
 	// make the Worker verify the edge-injected JWT itself (features/auth/access.ts),
 	// so a request that bypasses the edge is rejected instead of trusted.
 	"vars": {
+		"CANONICAL_ORIGIN": "https://kailashorigin.com",
+		"IMAGE_BASE_URL": "https://images.kailashorigin.com",
+		"GA_MEASUREMENT_ID": "G-LYJPQVLKPY",
 		"CF_ACCESS_TEAM_DOMAIN": "https://fragrant-sky-292c.cloudflareaccess.com",
 		"CF_ACCESS_AUD": "c512b15b53b656bddc1c8e6bb63ea7146e4a6c803257a27fe5f07185f3f036f7",
 		"CACHE_ENABLED": "false"
@@ -96,20 +102,20 @@
 	"d1_databases": [
 		{
 			"binding": "DB",
-			"database_name": "namtsosoul-db",
-			"database_id": "3041230d-1f55-412f-9098-e2430bd85036",
+			"database_name": "kailashorigin-db",
+			"database_id": "0d146461-493e-40d9-830a-b677fbd077bc",
 			"migrations_dir": "migrations"
 		}
 	],
 	"r2_buckets": [
 		{
 			"binding": "BUCKET",
-			"bucket_name": "namtsosoul-images"
+			"bucket_name": "kailashorigin-images"
 		},
 		{
 			"binding": "FILES",
 			// Private deliverables: never enable r2.dev or attach a custom domain.
-			"bucket_name": "namtsosoul-files"
+			"bucket_name": "kailashorigin-files"
 		}
 	],
 	// Optional integrations — uncomment + redeploy to enable (see README → Search,

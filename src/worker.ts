@@ -5,6 +5,7 @@ import { releaseExpiredReservations } from './features/orders/reservations';
 import { getSetting } from './features/settings/db';
 import { getStorage } from './features/storage';
 import { cleanupExpiredExports } from './features/shopify/export';
+import { redirectStoreHost } from './features/http/redirectStoreHost';
 
 /**
  * Worker entrypoint.
@@ -62,7 +63,9 @@ async function runScheduledSweeps(): Promise<void> {
 }
 
 export default {
-  fetch: handle,
+  fetch(request, env, ctx) {
+    return redirectStoreHost(request) ?? handle(request, env, ctx);
+  },
 
   // Each sweep catches its own errors, so one failing job never strands the
   // others. waitUntil keeps the invocation alive for the whole pass.

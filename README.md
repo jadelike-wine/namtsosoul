@@ -458,7 +458,7 @@ Deliberately **no runtime plugin system** — Workers bundle at build time, so c
 The current schema is one squashed file, `migrations/0001_init.sql` (the historical 0001–0046 upgrade chain was collapsed because this store has never been public). New changes still go in a new numbered file — never edit one that has run anywhere:
 
 ```sh
-npx wrangler d1 migrations create namtsosoul-db add_product_sku   # writes migrations/0002_…
+npx wrangler d1 migrations create kailashorigin-db add_product_sku   # writes migrations/0002_…
 # edit it (ALTER TABLE / CREATE TABLE — additive, no destructive DROP)
 npm run db:migrate            # local
 npm run db:migrate:remote     # production

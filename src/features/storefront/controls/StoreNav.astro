@@ -147,10 +147,6 @@ const {
 }
 {
   links.length > 0 && (
-    /* order-last puts the hamburger at the far right of the row. In
-       source order it precedes Search/Cart/Account so the menu reads
-       first for a screen reader and in the no-CSS fallback, but
-       visually it belongs at the edge, past the store controls. */
     <details data-nav-disclosure class={disclosureClass}>
       <summary
         aria-label={zh ? '菜单' : 'Menu'}
@@ -166,9 +162,11 @@ const {
           aria-hidden="true"
         >
           <path d="M2 4.5h14M2 9h14M2 13.5h14" />
+          <path d="m3.5 3.5 11 11m0-11-11 11" />
         </svg>
       </summary>
       <div
+        data-nav-panel
         class="absolute right-0 z-40 mt-3 max-h-[70vh] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto border border-line bg-surface p-4 shadow-lg"
       >
         <ul class="flex flex-col gap-3">
@@ -211,3 +209,13 @@ const {
     </details>
   )
 }
+
+<style>
+  summary path:last-child,
+  details[open] summary path:first-child {
+    display: none;
+  }
+  details[open] summary path:last-child {
+    display: inline;
+  }
+</style>

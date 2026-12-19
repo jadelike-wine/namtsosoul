@@ -10,6 +10,7 @@ import { COUNT_COOKIE } from '../features/cart/cart';
 import { buildShellModel } from '../features/storefront/shell';
 import StoreHeader from '../design/Header.astro';
 import StoreFooter from '../design/Footer.astro';
+import Analytics from '../features/analytics/Analytics.astro';
 import '../styles/global.css';
 
 interface Props {
@@ -25,6 +26,8 @@ interface Props {
    *  the header and down to the footer, and the design renders its own content
    *  column (.page-shell-inner). Other pages keep the standard shell. */
   fullBleed?: boolean;
+  /** Let a full-width home banner extend behind the sticky storefront header. */
+  headerOverHero?: boolean;
   /** Keep a private page (account center and its sign-in flow) out of search
    *  indexes. These routes are already `private, no-store` at the edge — this
    *  is the crawler-facing half of the same privacy boundary. */
@@ -37,6 +40,7 @@ const {
   image,
   canonical: canonicalOverride,
   fullBleed,
+  headerOverHero,
   noindex,
 } = Astro.props;
 const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
@@ -45,8 +49,7 @@ const config = getConfig();
 const { features } = config;
 // Runtime override (set by the setup wizard) wins over the build-time default.
 const storeName = Astro.locals.settings?.storeName ?? config.storeName;
-// Optional header logo. Falls back to the text store name whenever unset, so
-// the header can never end up empty.
+// The design supplies the default wordmark when no header image is set.
 const logoImageKey = Astro.locals.settings?.logoImageKey ?? null;
 // Loaded by middleware alongside settings (one batched D1 read), so navigation
 // costs no extra round trip on uncached routes like /cart and /checkout.
@@ -86,6 +89,8 @@ const accountsOn =
 const announcement = Astro.locals.settings?.announcement ?? '';
 const announcementHref = Astro.locals.settings?.announcementHref ?? '';
 const pageTitle = title ? `${title} — ${storeName}` : storeName;
+const tabStoreName = /^kailash\s*origin$/i.test(storeName.trim()) ? 'Kailash Origin' : storeName;
+const tabTitle = title ? `${title} — ${tabStoreName}` : tabStoreName;
 const query =
   Astro.url.pathname === '/search'
     ? normalizeSearchQuery(Astro.url.searchParams.get('q') ?? '')
@@ -132,7 +137,7 @@ const shell = buildShellModel({
         the branded 404 page. The files are also present as static assets, which
         answers the agents that probe regardless without invoking the Worker. */}
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <title>{pageTitle}</title>
+    <title>{tabTitle}</title>
     <meta name="description" content={desc} />
     <link rel="canonical" href={canonical} />
     {noindex && <meta name="robots" content="noindex" />}
@@ -167,13 +172,14 @@ const shell = buildShellModel({
     </script>
   </head>
   <body class="flex min-h-screen flex-col bg-paper text-ink antialiased">
-    <StoreHeader model={shell} />
+    <StoreHeader model={shell} overHero={headerOverHero} />
 
     <main class:list={['page-shell', { 'page-shell--flush': fullBleed }]}>
       <slot />
     </main>
 
     <StoreFooter model={shell} />
+    <Analytics measurementId={env.GA_MEASUREMENT_ID} locale={locale} path={Astro.url.pathname} />
 
     {/* Slide-out cart drawer. Progressive enhancement: hidden + inert until JS
         opens it; the /cart page and plain form posts are the no-JS baseline. */}

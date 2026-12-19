@@ -1,0 +1,58 @@
+---
+interface Props {
+  measurementId?: string;
+  locale: string;
+  path: string;
+}
+
+const { measurementId, locale, path } = Astro.props;
+// Do not load a third-party tag on private or token-bearing pages.
+const publicPage = path === '/' || path === '/products' || path.startsWith('/products/') ||
+  path.startsWith('/categories/') || path.startsWith('/pages/');
+const enabled = publicPage && /^G-[A-Z0-9]+$/.test(measurementId ?? '');
+const zh = locale === 'zh-CN';
+---
+
+{enabled && (
+  <div data-analytics-id={measurementId}>
+    <aside data-analytics-consent hidden class="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-xl rounded-lg border border-line bg-paper p-5 text-ink shadow-xl" aria-label={zh ? '分析 Cookie 设置' : 'Analytics cookie preferences'}>
+      <p class="text-sm">{zh ? '我们希望使用 Google Analytics 了解网站的使用情况。您可以选择是否允许分析 Cookie。' : 'We use Google Analytics to understand how our site is used. You can choose whether to allow analytics cookies.'} <a class="underline" href="/pages/privacy-policy">{zh ? '隐私政策' : 'Privacy policy'}</a></p>
+      <div class="mt-4 flex flex-wrap gap-3">
+        <button type="button" data-analytics-accept class="rounded border border-ink bg-ink px-4 py-2 text-sm text-paper">{zh ? '允许分析' : 'Allow analytics'}</button>
+        <button type="button" data-analytics-reject class="rounded border border-ink px-4 py-2 text-sm">{zh ? '拒绝' : 'Decline'}</button>
+      </div>
+    </aside>
+    <button type="button" data-analytics-settings hidden class="mx-auto mb-4 text-xs underline">{zh ? '分析 Cookie 设置' : 'Analytics cookie settings'}</button>
+    <script is:inline>
+      (() => {
+        const root = document.querySelector('[data-analytics-id]');
+        if (!root) return;
+        const panel = root.querySelector('[data-analytics-consent]');
+        const settings = root.querySelector('[data-analytics-settings]');
+        const key = 'minshop-analytics-consent';
+        const read = () => { try { return localStorage.getItem(key); } catch { return null; } };
+        const write = (value) => { try { localStorage.setItem(key, value); } catch {} };
+        let loaded = false;
+        const load = () => {
+          if (loaded) return;
+          loaded = true;
+          window.dataLayer = window.dataLayer || [];
+          function gtag() { window.dataLayer.push(arguments); }
+          gtag('js', new Date());
+          // Query strings, fragments and full referrers may contain personal data.
+          gtag('config', root.dataset.analyticsId, { page_location: location.origin + location.pathname, page_referrer: document.referrer ? new URL(document.referrer).origin : '', send_page_view: true, allow_google_signals: false, allow_ad_personalization_signals: false });
+          const script = document.createElement('script');
+          script.async = true;
+          script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(root.dataset.analyticsId);
+          document.head.appendChild(script);
+        };
+        if (read() === 'yes') load();
+        else if (read() !== 'no') panel.hidden = false;
+        settings.hidden = false;
+        settings.addEventListener('click', () => { panel.hidden = false; });
+        root.querySelector('[data-analytics-accept]').addEventListener('click', () => { write('yes'); panel.hidden = true; load(); });
+        root.querySelector('[data-analytics-reject]').addEventListener('click', () => { write('no'); panel.hidden = true; if (loaded) location.reload(); });
+      })();
+    </script>
+  </div>
+)}

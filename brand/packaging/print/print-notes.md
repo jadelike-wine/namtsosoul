@@ -1,18 +1,18 @@
-# Namtsosoul 盒盖印刷交付说明
+# kailashorigin 盒盖印刷交付说明
 
 ## 发给厂家的主图
-- **印刷图（含出血）**：`namtsosoul-lid-print-artwork_226x156mm_3mm-bleed_300dpi.png`
+- **印刷图（含出血）**：`kailashorigin-lid-print-artwork_226x156mm_3mm-bleed_300dpi.png`
   - 盒盖成品 220 × 150 mm，文件四周各加 3 mm 出血，总尺寸 226 × 156 mm。
   - 300 dpi，内嵌 sRGB ICC；2669 × 1843 px。
   - 底色：炭岩褐 `#231E19`；logo：古金 `#C6A064` 的单色平网（不是渐变）。
   - logo 占位 120 × 40 mm，水平、垂直居中；即左右各留 50 mm，上下各留 55 mm。
   - 盒盖不加第二行字、不加底纹、不覆亮膜、不做 UV。
-- **同尺寸 PDF**：`namtsosoul-lid-print-artwork_226x156mm_3mm-bleed.pdf`
+- **同尺寸 PDF**：`kailashorigin-lid-print-artwork_226x156mm_3mm-bleed.pdf`
 - `*.jpg` 是方便只能传 JPG 的平台的同款图。
 
 ## 烫金版（如果做烫哑金）
-- `namtsosoul-lid-foil-plate_220x150mm_300dpi.png`（灰阶黑白图）
-- `namtsosoul-lid-foil-plate_220x150mm_300dpi_1bit.png`（1-bit）
+- `kailashorigin-lid-foil-plate_220x150mm_300dpi.png`（灰阶黑白图）
+- `kailashorigin-lid-foil-plate_220x150mm_300dpi_1bit.png`（1-bit）
 - 烫金版白底黑图，只含 logo；文件是盒盖成品尺寸 220 × 150 mm，logo 120 × 40 mm 居中，1:1。
 - 这张只用于制作烫金版 / 专色金版，不要把它当彩色印刷图直接印背景。
 

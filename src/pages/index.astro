@@ -28,6 +28,6 @@ const model = await loadHomeModel(env.DB, {
 });
 ---
 
-<Layout fullBleed>
+<Layout fullBleed headerOverHero={model.hero?.layout === 'full-bleed'}>
   <Home model={model} />
 </Layout>

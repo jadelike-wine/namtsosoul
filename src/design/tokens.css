@@ -78,6 +78,19 @@
   --page-pad-y: 3rem;
 }
 
+/* Warm paper for the storefront's scrolled header and its open panels. */
+:root {
+  --header-paper: #f6eee2;
+  --header-surface: #eee2d3;
+  --header-ink: #2b211a;
+  --header-muted: #574536;
+  --header-faint: #6b5542;
+  --header-line: #dbccba;
+  --header-brand: #785125;
+  --header-brand-hover: #56361b;
+  --header-on-brand: #fff8ed;
+}
+
 :root {
   --prose-measure: 48rem;
   --prose-leading: 1.75;

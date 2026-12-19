@@ -15,14 +15,15 @@
 	// Keep the resource ids in sync with wrangler.jsonc when a binding changes; this
 	// file exists only because Wrangler has no config inheritance.
 	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "namtsosoul",
+	"name": "kailashorigin",
 	"main": "./src/worker.ts",
 	"compatibility_date": "2026-07-20",
 	"compatibility_flags": ["nodejs_compat"],
 	// Same var the Worker reads to decide whether content writes must purge the edge
 	// cache. Caching stays off, exactly as in the committed production config.
 	"vars": {
-		"CACHE_ENABLED": "false"
+		"CACHE_ENABLED": "false",
+		"IMAGE_BASE_URL": "https://images.kailashorigin.com"
 	},
 	"ratelimits": [
 		{
@@ -44,8 +45,8 @@
 	"d1_databases": [
 		{
 			"binding": "DB",
-			"database_name": "namtsosoul-db",
-			"database_id": "3041230d-1f55-412f-9098-e2430bd85036",
+			"database_name": "kailashorigin-db",
+			"database_id": "0d146461-493e-40d9-830a-b677fbd077bc",
 			"migrations_dir": "migrations",
 			"remote": true
 		}
@@ -53,12 +54,12 @@
 	"r2_buckets": [
 		{
 			"binding": "BUCKET",
-			"bucket_name": "namtsosoul-images",
+			"bucket_name": "kailashorigin-images",
 			"remote": true
 		},
 		{
 			"binding": "FILES",
-			"bucket_name": "namtsosoul-files",
+			"bucket_name": "kailashorigin-files",
 			"remote": true
 		}
 	]

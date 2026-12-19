@@ -333,7 +333,7 @@ src/
 当前表结构收敛为单个文件 `migrations/0001_init.sql`（本店从未公开上线，历史上的 0001–0046 升级链已经折叠）。要演进表结构仍然新增带编号的文件 —— 永远不要修改已经在任何地方执行过的迁移：
 
 ```sh
-npx wrangler d1 migrations create namtsosoul-db add_product_sku   # writes migrations/0002_…
+npx wrangler d1 migrations create kailashorigin-db add_product_sku   # writes migrations/0002_…
 # edit it (ALTER TABLE / CREATE TABLE — additive, no destructive DROP)
 npm run db:migrate            # local
 npm run db:migrate:remote     # production

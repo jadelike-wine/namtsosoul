@@ -2,7 +2,7 @@ from PIL import Image, ImageFilter, ImageDraw
 import numpy as np
 
 base = Image.open('brand/packaging/source/hero-base.png').convert('RGBA')
-logo = Image.open('public/namtsosoul-logo.png').convert('RGBA')
+logo = Image.open('brand/packaging/reference/kailashorigin-logo.png').convert('RGBA')
 
 # Turn the ivory wordmark into warm metallic gold leaf, using its own alpha as the mask.
 w, h = logo.size
@@ -60,5 +60,5 @@ sx, sy = 512, 864
 out.alpha_composite(shadow, (sx - 58, sy - 54))
 out.alpha_composite(sticker, (sx - sticker.width // 2, sy - sticker.height // 2))
 
-out.convert('RGB').save('brand/packaging/namtsosoul-packaging-hero.png', optimize=True)
+out.convert('RGB').save('brand/packaging/kailashorigin-packaging-hero.png', optimize=True)
 print('hero rebuilt', out.size)

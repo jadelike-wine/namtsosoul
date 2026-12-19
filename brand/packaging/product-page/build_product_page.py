@@ -2,7 +2,7 @@ from PIL import Image, ImageFilter, ImageDraw
 import numpy as np
 
 SRC = 'brand/packaging/product-page/source/product-page-base.png'
-LOGO = 'public/namtsosoul-logo.png'
+LOGO = 'brand/packaging/reference/kailashorigin-logo.png'
 OUT = 'brand/packaging/product-page'
 
 base = Image.open(SRC).convert('RGBA')
@@ -54,9 +54,9 @@ out = Image.alpha_composite(base, Image.fromarray(sh, 'RGBA'))
 out = Image.alpha_composite(out, foil)
 
 out = out.convert('RGB')
-out.save(f'{OUT}/namtsosoul-packaging-product-page_1086x1448.png', optimize=True)
-out.resize((900, 1200), Image.Resampling.LANCZOS).save(f'{OUT}/namtsosoul-packaging-product-page_900x1200.png', optimize=True)
-out.resize((900, 1200), Image.Resampling.LANCZOS).save(f'{OUT}/namtsosoul-packaging-product-page_900x1200.jpg', quality=94, subsampling=0, optimize=True)
+out.save(f'{OUT}/kailashorigin-packaging-product-page_1086x1448.png', optimize=True)
+out.resize((900, 1200), Image.Resampling.LANCZOS).save(f'{OUT}/kailashorigin-packaging-product-page_900x1200.png', optimize=True)
+out.resize((900, 1200), Image.Resampling.LANCZOS).save(f'{OUT}/kailashorigin-packaging-product-page_900x1200.jpg', quality=94, subsampling=0, optimize=True)
 # handy 900px-wide preview for viewing at chat scale
 out.resize((750, 1000), Image.Resampling.LANCZOS).save('/tmp/product-page-preview.jpg', quality=92)
 print('saved', out.size)

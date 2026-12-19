@@ -245,7 +245,7 @@ To swap/add a provider, write one adapter file + wire the factory:
   `store.config.ts`). Pure logic lives in `shipping/calculator.ts` — unit-test it.
 - **A migration:** `npx wrangler d1 migrations create minshop-db <name>` → edit →
   `npm run db:migrate` (local) → `npm run db:migrate:remote` (prod, before deploy).
-  (The database name in this checkout is `namtsosoul-db`.)
+  (The database name in this checkout is `kailashorigin-db`.)
 - **An admin page:** `src/pages/admin/<x>.astro` using `AdminLayout` (add a nav
   entry there). Mutations go through `/api/admin/*` (covered by the auth gate).
 - **A storefront feature behind a flag:** `config.features.<x>` toggle; gate the

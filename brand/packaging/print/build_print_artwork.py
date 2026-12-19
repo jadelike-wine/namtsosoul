@@ -2,7 +2,7 @@ from PIL import Image, ImageFilter, ImageCms, PngImagePlugin
 import numpy as np
 
 # ── Inputs ────────────────────────────────────────────────────────────────
-SRC_LOGO = 'public/namtsosoul-logo.png'   # official 900×300 transparent brand artwork
+SRC_LOGO = 'brand/packaging/reference/kailashorigin-logo.png'   # original 900×300 brand artwork
 OUT = 'brand/packaging/print'
 
 # ── Production palette (flat, single spot colour, not a gradient) ─────────
@@ -45,13 +45,13 @@ y = (art_h - lh) // 2
 art_rgba.alpha_composite(logo_layer, (x, y))
 art = art_rgba.convert('RGB')
 meta = PngImagePlugin.PngInfo()
-meta.add_text('Title', 'Namtsosoul - lid print artwork')
+meta.add_text('Title', 'kailashorigin - lid print artwork')
 meta.add_text('Description', 'Lid face 220x150mm trim, 3mm bleed each side; logo 120x40mm centred; charcoal #231E19; gold #C6A064. sRGB, 300dpi.')
-meta.add_text('Software', 'Namtsosoul packaging studio / 2026.12')
-art.save(f'{OUT}/namtsosoul-lid-print-artwork_226x156mm_3mm-bleed_300dpi.png',
+meta.add_text('Software', 'kailashorigin packaging studio / 2026.12')
+art.save(f'{OUT}/kailashorigin-lid-print-artwork_226x156mm_3mm-bleed_300dpi.png',
          dpi=(300, 300), icc_profile=srgb, pnginfo=meta, optimize=True)
 # A .jpg copy for portals / chat that only accept JPG.
-art.save(f'{OUT}/namtsosoul-lid-print-artwork_226x156mm_3mm-bleed_300dpi.jpg',
+art.save(f'{OUT}/kailashorigin-lid-print-artwork_226x156mm_3mm-bleed_300dpi.jpg',
          dpi=(300, 300), quality=97, subsampling=0, optimize=True)
 
 # ── 02  Foil plate: K black only, full lid 220×150 trim, 1:1 ──────────────
@@ -61,12 +61,12 @@ mask = resized_alpha(lw, lh)
 mask = mask.point(lambda a: 255 if a >= 110 else 0)
 plate = Image.new('L', (plate_w, plate_h), 255)
 plate.paste(Image.new('L', (lw, lh), 0), ((plate_w - lw) // 2, (plate_h - lh) // 2), mask)
-plate.convert('RGB').save(f'{OUT}/namtsosoul-lid-foil-plate_220x150mm_300dpi.png',
+plate.convert('RGB').save(f'{OUT}/kailashorigin-lid-foil-plate_220x150mm_300dpi.png',
                           dpi=(300, 300), optimize=True)
 # also a pure bitmap (1-bit) version for RIP / engraving
 plate.point(lambda a: 0 if a < 128 else 255, mode='1').save(
-    f'{OUT}/namtsosoul-lid-foil-plate_220x150mm_300dpi_1bit.png', optimize=True)
-plate.convert('RGB').save(f'{OUT}/namtsosoul-lid-foil-plate_220x150mm_300dpi.jpg',
+    f'{OUT}/kailashorigin-lid-foil-plate_220x150mm_300dpi_1bit.png', optimize=True)
+plate.convert('RGB').save(f'{OUT}/kailashorigin-lid-foil-plate_220x150mm_300dpi.jpg',
                           dpi=(300, 300), quality=97, subsampling=0, optimize=True)
 
 print('artwork:', (art_w, art_h), 'logo', (lw, lh), 'at', (x, y), 'mm', round(x/MM, 2), round(y/MM, 2))

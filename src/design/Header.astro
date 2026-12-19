@@ -4,6 +4,7 @@ import StoreNav from '../features/storefront/controls/StoreNav.astro';
 import StoreSearch from '../features/storefront/controls/StoreSearch.astro';
 import StoreCartControl from '../features/storefront/controls/StoreCartControl.astro';
 import StoreAccountControl from '../features/storefront/controls/StoreAccountControl.astro';
+import KailashWordmark from './KailashWordmark.astro';
 
 /**
  * STORE-OWNED. Edit freely — this file belongs to your store.
@@ -27,14 +28,12 @@ import StoreAccountControl from '../features/storefront/controls/StoreAccountCon
  */
 interface Props {
   model: StorefrontShellModel;
+  overHero?: boolean;
 }
 
-const { model } = Astro.props;
+const { model, overHero = false } = Astro.props;
 const zh = model.locale === 'zh-CN';
-
-/* The previous bundled wordmark carried the retired brand and is no longer
-   referenced here. Until a replacement is uploaded in Settings, the store name
-   is the top-left wordmark; the admin-managed image always takes precedence. */
+const isKailashOrigin = model.storeName.trim().toLowerCase().replace(/\s+/g, '') === 'kailashorigin';
 
 const SHOP_HREF = '/products';
 const shopLabel = zh ? '商店' : 'Shop';
@@ -90,91 +89,192 @@ const quickLinks = QUICK_LINKS.flatMap((item) => {
   )
 }
 
-<header class="site-header sticky top-0 z-20 border-b border-line bg-paper/85 backdrop-blur">
-  {/* `xl:relative` is the containing block for the merchant mega panels at
-      desktop; it is deliberately absent below xl so StoreSearch's panel hangs
-      from the sticky <header> there instead of from this row. */}
-  <div class="header-row mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-4 sm:px-6 sm:py-4 xl:relative">
-    <a
-      href="/"
-      aria-label={model.storeName}
-      class="brand-link min-w-0 shrink font-serif text-xl tracking-tight sm:text-2xl"
-    >
-      {
-        model.logo ? (
-          /* Not lazy: the header logo is above the fold on every page. The
-             store name stays the alt text, so the header still reads the
-             same to a screen reader or when the image fails. */
-          <img
-            src={model.logo.src}
-            alt={model.logo.alt}
-            class="brand-logo brand-logo--custom h-8 w-auto max-w-full object-contain sm:h-10 sm:max-w-48"
-          />
-        ) : (
-          <span class="brand-wordmark">{model.storeName}</span>
-        )
-      }
-    </a>
-
-    <nav
-      aria-label={zh ? '主导航' : 'Primary'}
-      class="primary-nav ml-auto flex min-w-0 flex-1 items-center justify-end text-xs uppercase tracking-widest text-muted xl:justify-center"
-    >
-      {
-        hasMerchantLinks ? (
-          <StoreNav
-            links={navLinks}
-            class="hidden min-w-0 items-center gap-5 xl:flex xl:gap-7"
-            disclosureClass="relative xl:hidden"
-          />
-        ) : (
-          <a
-            href={SHOP_HREF}
-            class="header-shop-link inline-flex h-11 items-center gap-1.5 rounded-md px-2 text-xs uppercase tracking-widest text-muted transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
-          >
-            {zh ? '商店' : 'Shop'}
-            <span class="header-shop-arrow" aria-hidden="true">→</span>
-          </a>
-        )
-      }
-    </nav>
-
-    <div class="header-controls flex shrink-0 items-center gap-0.5 sm:gap-1">
-      {model.account.enabled && <StoreAccountControl href={model.account.href} />}
-      <StoreSearch action={model.search.action} query={model.search.query} />
-      {model.cart.enabled && (
-        <StoreCartControl href={model.cart.href} count={model.cart.count} />
-      )}
-    </div>
-  </div>
-
-  {/* Desktop-only second deck: quiet policy shortcuts from published pages.
-      The main navigation stays the only shopping nav at every width. */}
-  {
-    quickLinks.length > 0 && (
-      <nav
-        data-quick-links
-        aria-label={zh ? '快捷链接' : 'Quick links'}
-        class="hidden border-t border-line/60 lg:block"
+<div data-header-marker class="header-marker" aria-hidden="true"></div>
+<div class:list={['header-sticky sticky top-0 z-20', { 'header-sticky--overlay': overHero }]}>
+  <header class="site-header border-b backdrop-blur" data-site-header>
+    {/* `xl:relative` is the containing block for the merchant mega panels at
+        desktop; it is deliberately absent below xl so StoreSearch's panel hangs
+        from the sticky <header> there instead of from this row. */}
+    <div class="header-row mx-auto grid max-w-6xl items-center gap-x-2 px-4 py-2.5 sm:gap-x-4 sm:px-6 sm:py-3 xl:relative">
+      <a
+        href="/"
+        aria-label={model.storeName}
+        class="brand-link min-w-0 rounded-sm font-serif text-xl tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:text-2xl"
       >
-        <ul class="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-10 gap-y-0.5 px-6 py-2 font-serif text-xs italic tracking-[0.22em] text-brand xl:gap-x-14">
-          {quickLinks.map((link) => (
-            <li>
-              <a
-                href={link.href}
-                class="inline-block rounded-sm py-1 transition-colors hover:text-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-paper"
-              >
-                {link.label}
-              </a>
-            </li>
-          ))}
-        </ul>
+        {
+          model.logo ? (
+            /* Not lazy: the header logo is above the fold on every page. The
+               store name stays the alt text, so the header still reads the
+               same to a screen reader or when the image fails. */
+            <img
+              src={model.logo.src}
+              alt={model.logo.alt}
+              class="brand-logo brand-logo--custom h-8 w-auto max-w-full object-contain sm:h-10 xl:max-w-48"
+            />
+          ) : isKailashOrigin ? (
+            <>
+              <img src="/favicon.svg" alt="" width="42" height="42" class="brand-emblem" />
+              <KailashWordmark />
+            </>
+          ) : (
+            <span class="brand-wordmark">{model.storeName}</span>
+          )
+        }
+      </a>
+
+      <nav
+        aria-label={zh ? '主导航' : 'Primary'}
+        class="primary-nav flex min-w-0 items-center text-xs uppercase tracking-widest text-muted xl:justify-center"
+      >
+        {
+          hasMerchantLinks ? (
+            <StoreNav
+              links={navLinks}
+              class="hidden min-w-0 items-center gap-5 xl:flex xl:gap-7"
+              disclosureClass="xl:hidden"
+            />
+          ) : (
+            <a
+              href={SHOP_HREF}
+              class="header-shop-link inline-flex h-11 items-center gap-1.5 rounded-md px-2 text-xs uppercase tracking-widest text-muted transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+            >
+              {zh ? '商店' : 'Shop'}
+              <span class="header-shop-arrow" aria-hidden="true">→</span>
+            </a>
+          )
+        }
       </nav>
-    )
+
+      <div class="header-controls flex shrink-0 items-center gap-0.5 sm:gap-1">
+        {model.account.enabled && <StoreAccountControl href={model.account.href} />}
+        <StoreSearch action={model.search.action} query={model.search.query} />
+        {model.cart.enabled && (
+          <StoreCartControl href={model.cart.href} count={model.cart.count} />
+        )}
+      </div>
+    </div>
+
+    {/* Desktop-only second deck: quiet policy shortcuts from published pages.
+        The main navigation stays the only shopping nav at every width. */}
+    {
+      quickLinks.length > 0 && (
+        <nav
+          data-quick-links
+          aria-label={zh ? '快捷链接' : 'Quick links'}
+          class="hidden border-t border-line/60 lg:block"
+        >
+          <ul class="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-10 gap-y-0.5 px-6 py-2 font-serif text-xs italic tracking-[0.22em] text-brand xl:gap-x-14">
+            {quickLinks.map((link) => (
+              <li>
+                <a
+                  href={link.href}
+                  class="inline-block rounded-sm py-1 transition-colors hover:text-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-paper"
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )
+    }
+  </header>
+</div>
+
+<script>
+  const marker = document.querySelector('[data-header-marker]');
+  const header = document.querySelector('[data-site-header]');
+  if (marker && header) {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry) header.toggleAttribute('data-scrolled', entry.boundingClientRect.bottom < -12);
+    }, { rootMargin: '12px 0px 0px 0px' });
+    observer.observe(marker);
+
+    const menu = header.querySelector<HTMLDetailsElement>('[data-nav-disclosure]');
+    if (menu) {
+      matchMedia('(min-width: 80rem)').addEventListener('change', ({ matches }) => {
+        if (matches) menu.open = false;
+      });
+      menu.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !menu.open) return;
+        event.preventDefault();
+        menu.open = false;
+        menu.querySelector('summary')?.focus();
+      });
+    }
   }
-</header>
+</script>
 
 <style>
+  .header-marker {
+    flex: none;
+    height: 1px;
+    margin-block-end: -1px;
+    pointer-events: none;
+  }
+  .header-sticky {
+    flex: none;
+  }
+  .header-sticky--overlay {
+    height: 0;
+  }
+  .site-header {
+    position: relative;
+    border-color: var(--color-line);
+    background-color: color-mix(in srgb, var(--color-paper) 92%, transparent);
+    color: var(--color-ink);
+    transition: background-color 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
+  }
+  .header-sticky--overlay .site-header {
+    background-color: rgb(28 23 19 / 72%);
+  }
+  .site-header[data-scrolled],
+  .site-header:has([data-nav-disclosure][open], [data-search-panel]:not([hidden])) {
+    --color-paper: var(--header-paper);
+    --color-surface: var(--header-surface);
+    --color-ink: var(--header-ink);
+    --color-muted: var(--header-muted);
+    --color-faint: var(--header-faint);
+    --color-line: var(--header-line);
+    --color-brand: var(--header-brand);
+    --color-brand-hover: var(--header-brand-hover);
+    --color-on-brand: var(--header-on-brand);
+
+    background-color: var(--color-paper);
+    box-shadow: 0 4px 20px rgb(28 23 19 / 16%);
+  }
+  .header-row {
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
+    grid-template-areas: 'nav brand controls';
+  }
+  .brand-link {
+    grid-area: brand;
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-self: center;
+    gap: clamp(0.28rem, 1vw, 0.65rem);
+    color: var(--color-ink);
+    transition: color 240ms ease;
+  }
+  .brand-emblem {
+    width: clamp(2rem, 4.5vw, 2.625rem);
+    height: auto;
+    flex: none;
+    border-radius: 50%;
+  }
+  .brand-wordmark {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .primary-nav {
+    grid-area: nav;
+  }
+  .header-controls {
+    grid-area: controls;
+    justify-self: end;
+  }
   .header-shop-arrow {
     color: var(--color-brand);
     font-size: 0.85rem;
@@ -184,46 +284,40 @@ const quickLinks = QUICK_LINKS.flatMap((item) => {
   .header-shop-link:hover .header-shop-arrow {
     transform: translateX(2px);
   }
-  .primary-nav {
-    min-width: 0;
-  }
-  /* Below xl the disclosure panel must stay inside the viewport even when the
-     trigger sits left of the search/cart controls (e.g. 320px with a standalone
-     Shop link). With no positioned ancestor between it and the sticky header,
-     the absolutely positioned panel resolves against the header and its
-     `right: 0` pins to the viewport edge rather than to the 44px summary. */
-  @media (max-width: 1279px) {
-    .primary-nav :global([data-nav-disclosure]) {
-      position: static;
+  @media (width < 80rem) {
+    .primary-nav :global([data-nav-panel]) {
+      inset: 100% 0 auto;
+      width: auto;
+      max-width: none;
+      max-height: 70dvh;
+      margin: 0;
+      padding: 1rem max(1rem, calc((100% - 34rem) / 2)) 1.5rem;
+      border-width: 0 0 1px;
+      background: var(--color-paper);
+    }
+    .primary-nav :global([data-nav-disclosure][open] [data-nav-panel]) {
+      animation: open-menu 230ms ease-out both;
+    }
+    .primary-nav :global([data-nav-panel] > ul > li > a) {
+      display: flex;
+      min-height: 2.75rem;
+      align-items: center;
+      border-bottom: 1px solid var(--color-line);
+      font-size: 0.8125rem;
     }
   }
-  /* The logo is the one flexible element in the row; long merchant menus
-     ellipsize inside StoreNav instead of pushing the controls off-screen. */
-  .brand-link {
-    display: inline-flex;
-    align-items: center;
-  }
-  /* Holds the same header height as the former bundled image without
-     rendering an asset that still carries the old wordmark. */
-  .brand-wordmark {
-    display: block;
-    overflow: hidden;
-    max-width: 100%;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    line-height: 2.25rem;
-  }
-
-  @media (min-width: 640px) {
-    .brand-wordmark {
-      line-height: 2.75rem;
+  @media (width >= 80rem) {
+    .header-row {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2.8fr) minmax(max-content, 1fr);
+      grid-template-areas: 'brand nav controls';
+    }
+    .brand-link {
+      justify-self: start;
+      max-width: 100%;
     }
   }
 
-  /* Narrow phones: keep all three zones on one row at 320px. The brand mark
-     shrinks a step and the standalone Shop link tightens its padding before
-     any 44px control target is touched. */
-  @media (max-width: 379px) {
+  @media (width < 24rem) {
     .header-row {
       gap: 0.25rem;
       padding-inline: 0.75rem;
@@ -245,9 +339,21 @@ const quickLinks = QUICK_LINKS.flatMap((item) => {
     }
   }
 
+  @keyframes open-menu {
+    from {
+      opacity: 0;
+      transform: translateY(-0.45rem);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    .site-header,
+    .brand-link,
     .header-shop-arrow {
       transition: none;
+    }
+    .primary-nav :global([data-nav-disclosure][open] [data-nav-panel]) {
+      animation: none;
     }
     .header-shop-link:hover .header-shop-arrow {
       transform: none;
