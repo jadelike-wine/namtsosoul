@@ -442,6 +442,24 @@ const shippingFaq: InfoFaq[] = [
   </div>
 </article>
 
+<script>
+  const info = document.querySelector<HTMLElement>('.product-info');
+  const header = document.querySelector<HTMLElement>('.header-sticky');
+  if (info && typeof ResizeObserver !== 'undefined') {
+    // Disclosures, custom sizing, fonts and viewport changes can all resize the
+    // column. Measure its natural height; CSS handles scrolling without a handler.
+    const updateStickyMetrics = () => {
+      info.style.setProperty('--product-info-height', `${info.getBoundingClientRect().height}px`);
+      info.style.setProperty('--product-header-height', `${header?.getBoundingClientRect().height ?? 0}px`);
+      info.setAttribute('data-sticky-ready', '');
+    };
+    const observer = new ResizeObserver(updateStickyMetrics);
+    observer.observe(info);
+    if (header) observer.observe(header);
+    updateStickyMetrics();
+  }
+</script>
+
 <style>
   /* The page renders full-bleed (Layout `fullBleed`): this article IS the dark
      canvas, running edge-to-edge under the header and down to the footer (the
@@ -509,9 +527,13 @@ const shippingFaq: InfoFaq[] = [
   .product-gallery :global(.gallery-dots) { display: none; }
   .product-info { min-width: 0; }
   @media (min-width: 768px) {
-    /* Keep the purchase column beside the scrolling gallery. The grid bounds
-       release it at the last image, before the story and recommendations. */
-    .product-info { position: sticky; top: 6.75rem; }
+    /* Short columns stop below the header; tall ones scroll until their last
+       line clears the viewport bottom. The gallery still bounds the sticky area.
+       Without measurements the column stays in normal flow and remains readable. */
+    .product-info[data-sticky-ready] {
+      position: sticky;
+      top: min(calc(var(--product-header-height) + 1rem), calc(100dvh - var(--product-info-height) - 1rem));
+    }
   }
   .product-eyebrow { margin: 0 0 .55rem; color: var(--gold); font-size: .66rem; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; }
   /* The store's own editorial voice: the serif display face from the
