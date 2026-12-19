@@ -35,7 +35,7 @@ export interface ProductSpec {
 }
 
 /** Limits for the per-product content fields the product page renders. */
-export const SHORT_DESCRIPTION_MAX = 300;
+export const SHORT_DESCRIPTION_MAX = 350;
 export const TAGS_MAX = 24;
 export const TAG_MAX = 60;
 export const SPECS_MAX = 20;
@@ -165,7 +165,7 @@ export function parseProductForm(
     ? String(form.get('short_description') ?? '').trim()
     : (existing?.short_description ?? '');
   if (short_description.length > SHORT_DESCRIPTION_MAX) {
-    return { error: 'Short description must be 300 characters or fewer.' };
+    return { error: `Short description must be ${SHORT_DESCRIPTION_MAX} characters or fewer.` };
   }
   const short_description_final = short_description || null;
   let tags: string | null;

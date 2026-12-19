@@ -148,7 +148,7 @@ Admin API 里没有任何字段能标识“线上商店”，而 `Publication.na
 | --- | --- | --- |
 | 长描述 | `products.csv` → `Description` 列 | 与之前完全一致：原始描述转义为 HTML。不与其他内容合并，同一段文字不会写两次。 |
 | 材质标签 | `products.csv` → `Tags` 列 | 原样导出（逗号分隔）——这本身就是 Shopify 的标签格式。 |
-| 短简介 | `metafields.json` → `minshop.short_description` | 纯文本（≤300 字符）。 |
+| 短简介 | `metafields.json` → `minshop.short_description` | 纯文本（≤350 字符）。 |
 | 规格 Specs | `metafields.json` → `minshop.specs` | 存储的 JSON 数组（`{name, value}` 行）。 |
 | 设计故事 | `metafields.json` → `minshop.design_story` | Markdown 源码。 |
 

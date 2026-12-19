@@ -1,6 +1,6 @@
 import type { Locale } from '../i18n/locale';
 import type { MenuItem } from '../navigation/db';
-import type { Category } from '../categories/db';
+import { categoryHasProducts, type Category } from '../categories/db';
 import { rootCategory } from '../categories/db';
 import { mediaUrl } from '../media/url';
 import type {
@@ -51,6 +51,54 @@ export interface ShellInput {
    *  absent means 0 (badge hidden). */
   cartCount?: number;
   accountsEnabled: boolean;
+}
+
+/**
+ * Build the default category navigation from the product-backed category tree.
+ *
+ * A merchant-created header menu still wins in `buildShellModel`, but a fresh
+ * store should not require a second navigation setup step before its categories
+ * are discoverable. `CATEGORIES_SQL` supplies subtree counts, so a root remains
+ * visible when only one of its descendants has an active product, while empty
+ * branches disappear automatically.
+ */
+export function categoryNavigation(categories: Category[]): StorefrontLink[] {
+  const visible = categories.filter(
+    (category) =>
+      categoryHasProducts(category) &&
+      category.name.trim() !== '' &&
+      category.slug.trim() !== '',
+  );
+  const byId = new Map(visible.map((category) => [category.id, category]));
+  const roots = visible
+    .filter((category) => category.parent_id == null || !byId.has(category.parent_id))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  return roots.map((root) => {
+    const children = visible
+      .filter((category) => category.parent_id === root.id)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const link: StorefrontLink = {
+      text: root.name,
+      href: `/categories/${root.slug}`,
+    };
+
+    if (children.length > 0) {
+      link.dropdown = {
+        columns: [
+          {
+            title: root.name,
+            links: children.map((child) => ({
+              text: child.name,
+              href: `/categories/${child.slug}`,
+            })),
+          },
+        ],
+        feature: null,
+      };
+    }
+    return link;
+  });
 }
 
 /**
@@ -113,6 +161,16 @@ const toLink = (item: MenuItem, categories: Category[], imageBaseUrl: string): S
 };
 
 export function buildShellModel(input: ShellInput): StorefrontShellModel {
+  const curatedHeaderLinks = input.headerItems.map((item) =>
+    toLink(item, input.categories ?? [], input.imageBaseUrl),
+  );
+  // An explicitly curated menu remains authoritative. Empty-menu stores get a
+  // useful category navigation automatically, with no admin wiring required.
+  const headerLinks =
+    curatedHeaderLinks.length > 0
+      ? curatedHeaderLinks
+      : categoryNavigation(input.categories ?? []);
+
   return {
     storeName: input.storeName,
     locale: input.locale ?? 'en',
@@ -130,9 +188,7 @@ export function buildShellModel(input: ShellInput): StorefrontShellModel {
     announcement: input.announcement
       ? { text: input.announcement, href: input.announcementHref || null }
       : null,
-    headerLinks: input.headerItems.map((item) =>
-      toLink(item, input.categories ?? [], input.imageBaseUrl),
-    ),
+    headerLinks,
     // The footer stays a flat directory: only the header renders mega panels.
     footerLinks: input.footerItems.map((item) => ({ text: item.text, href: item.href })),
     search: { action: '/search', query: input.searchQuery },

@@ -260,7 +260,7 @@ different routes:
 | --- | --- | --- |
 | Long description | `products.csv` → `Description` column | Unchanged: the original description, converted to escaped HTML exactly as before. Never merged with the other blocks, so no text is written twice. |
 | Material tags | `products.csv` → `Tags` column | Verbatim, comma-separated — this IS Shopify's tag format. |
-| Short description | `metafields.json` → `minshop.short_description` | Plain text (≤300 chars). |
+| Short description | `metafields.json` → `minshop.short_description` | Plain text (≤350 chars). |
 | Specs | `metafields.json` → `minshop.specs` | The stored JSON array of `{name, value}` rows. |
 | Design story | `metafields.json` → `minshop.design_story` | Markdown source. |
 

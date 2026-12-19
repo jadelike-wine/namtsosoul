@@ -169,15 +169,15 @@ describe('parseProductForm', () => {
   });
 
   it('rejects an over-long short description', () => {
-    const r = parseProductForm(form({ name: 'X', price: '5', stock: '1', short_description: 'a'.repeat(301) }));
+    const r = parseProductForm(form({ name: 'X', price: '5', stock: '1', short_description: 'a'.repeat(351) }));
     expect('error' in r).toBe(true);
     if ('error' in r) expect(r.error).toMatch(/Short description/);
   });
 
   it('accepts a short description at the limit', () => {
-    const r = parseProductForm(form({ name: 'X', price: '5', stock: '1', short_description: 'a'.repeat(300) }));
+    const r = parseProductForm(form({ name: 'X', price: '5', stock: '1', short_description: 'a'.repeat(350) }));
     if ('error' in r) throw new Error(r.error);
-    expect(r.data.short_description).toHaveLength(300);
+    expect(r.data.short_description).toHaveLength(350);
   });
 
   it('reports the spec row that is only half filled', () => {

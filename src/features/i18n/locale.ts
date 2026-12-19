@@ -106,7 +106,7 @@ export function formError(locale: Locale, message: string): string {
     'Deliverable files must be 25 MB or smaller.': '交付文件不能超过 25 MB。',
     'Use a PDF, ZIP, EPUB, MP3, M4A, or plain-text file.': '请使用 PDF、ZIP、EPUB、MP3、M4A 或纯文本文件。',
     'This product needs a shipping weight: every shipping zone prices by weight, so without one it cannot be purchased.': '此商品需要填写配送重量：所有配送区域均按重量计费，未填写时无法购买。',
-    'Short description must be 300 characters or fewer.': '短简介不能超过 300 个字符。',
+    'Short description must be 350 characters or fewer.': '短简介不能超过 350 个字符。',
     'Each tag must be 60 characters or fewer.': '单个标签不能超过 60 个字符。',
     'Use 24 material tags or fewer.': '材质标签不能超过 24 个。',
     'The spec rows are inconsistent — reload the page and try again.': '规格行数据不一致，请刷新页面后重试。',

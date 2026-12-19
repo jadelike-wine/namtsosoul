@@ -18,6 +18,7 @@ import {
   type ProductInput,
 } from '../../src/features/products/db';
 import { slugify, uniqueSlug } from '../../src/features/products/slug';
+import { SHORT_DESCRIPTION_MAX } from '../../src/features/products/form';
 import {
   listOrders,
   countOrders,
@@ -418,7 +419,7 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
           name: z.string().min(1),
           price_cents: z.number().int().nonnegative(),
           description: z.string().optional(),
-          short_description: z.string().max(300).optional(),
+          short_description: z.string().max(SHORT_DESCRIPTION_MAX).optional(),
           tags: z.array(z.string().max(60)).max(24).optional(),
           specs: z.array(z.object({ name: z.string().max(60), value: z.string().max(300) })).max(20).optional(),
           design_story: z.string().optional(),
@@ -465,7 +466,7 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
           name: z.string().min(1).optional(),
           price_cents: z.number().int().nonnegative().optional(),
           description: z.string().nullable().optional(),
-          short_description: z.string().max(300).nullable().optional(),
+          short_description: z.string().max(SHORT_DESCRIPTION_MAX).nullable().optional(),
           tags: z.array(z.string().max(60)).max(24).nullable().optional(),
           specs: z.array(z.object({ name: z.string().max(60), value: z.string().max(300) })).max(20).nullable().optional(),
           design_story: z.string().nullable().optional(),
