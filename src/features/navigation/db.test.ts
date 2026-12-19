@@ -175,6 +175,19 @@ describe('visibleItems', () => {
     // The input is not mutated — filtering is a pure projection.
     expect(items[0].children).toHaveLength(2);
   });
+
+  it('hides category links whose subtree has no active products', () => {
+    const items = groupMenus(
+      [
+        row({ id: 1, target_type: 'category', target_id: 10, target_name: 'Populated' }),
+        row({ id: 2, target_type: 'category', target_id: 20, target_name: 'Empty' }),
+      ],
+      null,
+    ).header;
+
+    const visible = visibleItems(items, new Map([[10, 3], [20, 0]]));
+    expect(visible.map((item) => item.text)).toEqual(['Populated']);
+  });
 });
 
 describe('guards', () => {

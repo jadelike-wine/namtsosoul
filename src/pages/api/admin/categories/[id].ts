@@ -55,7 +55,7 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
     }
     // The delete is COMMITTED; reporting a cache miss as a failure would make a
     // finished delete look failed. Redirect with the warning instead.
-    const cache = await invalidateCacheTags([CACHE_TAG.catalog]);
+    const cache = await invalidateCacheTags([CACHE_TAG.catalog, CACHE_TAG.shell]);
     return redirect(
       withAdminWarnings(
         '/admin/categories',
@@ -130,7 +130,7 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
   }
   // Same rule as the delete above: the update is committed, so a purge failure
   // is a warning on the list page, never a 500 that hides the saved change.
-  const cache = await invalidateCacheTags([CACHE_TAG.catalog]);
+  const cache = await invalidateCacheTags([CACHE_TAG.catalog, CACHE_TAG.shell]);
   return redirect(
     withAdminWarnings(
       '/admin/categories',

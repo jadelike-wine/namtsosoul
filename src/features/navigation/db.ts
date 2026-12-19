@@ -250,10 +250,21 @@ export function groupMenus(rows: MenuItemRow[], homePage: string | null | undefi
  * Storefront view: unavailable targets are dropped, never rendered as dead
  * links — recursively, so a dead child cannot leave an empty dropdown behind.
  */
-export function visibleItems(items: MenuItem[]): MenuItem[] {
+export function visibleItems(
+  items: MenuItem[],
+  categoryProductCounts?: ReadonlyMap<number, number>,
+): MenuItem[] {
   return items.flatMap((item) => {
     if (!item.available || item.text === '') return [];
-    return [{ ...item, children: visibleItems(item.children ?? []) }];
+    if (
+      item.targetType === 'category' &&
+      item.targetId != null &&
+      categoryProductCounts &&
+      (categoryProductCounts.get(item.targetId) ?? 0) <= 0
+    ) {
+      return [];
+    }
+    return [{ ...item, children: visibleItems(item.children ?? [], categoryProductCounts) }];
   });
 }
 

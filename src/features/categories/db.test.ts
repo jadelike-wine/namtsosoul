@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   cardCategoryNames,
+  categoriesWithProducts,
+  categoryHasProducts,
   categoryDepth,
   rootCategory,
   buildTree,
@@ -141,5 +143,18 @@ describe('category tree helpers', () => {
       ['A child', 1],
       ['B', 0],
     ]);
+  });
+});
+
+describe('product-backed visibility', () => {
+  it('keeps categories with active products and hides empty branches', () => {
+    const populated = category({ id: 1, product_count: 2 });
+    const empty = category({ id: 2, product_count: 0 });
+    const unknown = category({ id: 3 });
+
+    expect(categoryHasProducts(populated)).toBe(true);
+    expect(categoryHasProducts(empty)).toBe(false);
+    expect(categoryHasProducts(unknown)).toBe(true);
+    expect(categoriesWithProducts([populated, empty])).toEqual([populated]);
   });
 });

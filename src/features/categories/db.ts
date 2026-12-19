@@ -13,6 +13,8 @@ export interface Category {
   image_key: string | null;
   /** Short editorial copy shown with the category, or null. */
   description: string | null;
+  /** Number of active products in this category or any descendant category. */
+  product_count?: number;
   created_at: string;
 }
 
@@ -44,11 +46,44 @@ export interface CategoryFields {
  * middleware's batched shell read. Kept as one constant so the read shape
  * cannot drift between its callers.
  */
-export const CATEGORIES_SQL = 'SELECT * FROM categories ORDER BY name';
+/**
+ * Category rows used by the storefront carry the active-product count for the
+ * whole subtree. A parent therefore stays visible when only one of its child
+ * categories has products, while empty branches can disappear without a
+ * second query per category.
+ */
+export const CATEGORIES_SQL = `
+WITH RECURSIVE descendants(ancestor_id, descendant_id) AS (
+  SELECT id, id FROM categories
+  UNION ALL
+  SELECT d.ancestor_id, c.id
+    FROM descendants d
+    JOIN categories c ON c.parent_id = d.descendant_id
+)
+SELECT c.*, COUNT(DISTINCT p.id) AS product_count
+  FROM categories c
+  LEFT JOIN descendants d ON d.ancestor_id = c.id
+  LEFT JOIN product_categories pc ON pc.category_id = d.descendant_id
+  LEFT JOIN products p ON p.id = pc.product_id AND p.active = 1
+ GROUP BY c.id
+ ORDER BY c.name`;
 
 export async function listCategories(db: D1Database): Promise<Category[]> {
   const { results } = await db.prepare(CATEGORIES_SQL).all<Category>();
   return results ?? [];
+}
+
+/** A category is storefront-visible when its subtree has an active product. */
+export function categoryHasProducts(category: Pick<Category, 'product_count'>): boolean {
+  // Hand-built presentation fixtures and non-storefront callers may not carry
+  // the optional aggregate. Only an explicit zero is evidence of an empty
+  // category; the database-backed storefront always supplies the count.
+  return category.product_count == null || category.product_count > 0;
+}
+
+/** Keep only categories that can lead a shopper to at least one product. */
+export function categoriesWithProducts(categories: Category[]): Category[] {
+  return categories.filter(categoryHasProducts);
 }
 
 export async function getCategory(db: D1Database, id: number): Promise<Category | null> {

@@ -1,6 +1,6 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { listProducts, countProducts } from '../products/db';
-import { listCategories, childrenOf } from '../categories/db';
+import { categoriesWithProducts, listCategories, childrenOf } from '../categories/db';
 import { orderByClause, parseStoreSortQuery, STORE_SORTS } from '../products/sort';
 import { MAX_PUBLIC_PAGE, paginate, queryHref } from '../../pagination';
 import { addCacheTags, productCacheTags } from '../cache/tags';
@@ -129,6 +129,7 @@ export async function loadCatalogPage(
   const order = orderByClause(sort, dir);
 
   const [total, categories] = await Promise.all([countProducts(db), listCategories(db)]);
+  const visibleCategories = categoriesWithProducts(categories);
   const { page, offset, totalPages } = paginate(
     options.searchParams,
     total,
@@ -156,7 +157,7 @@ export async function loadCatalogPage(
     eyebrow: options.eyebrow,
     heading: options.heading,
     total,
-    categories: childrenOf(categories, null).map((category) => ({
+    categories: childrenOf(visibleCategories, null).map((category) => ({
       text: category.name,
       href: `/categories/${category.slug}`,
     })),

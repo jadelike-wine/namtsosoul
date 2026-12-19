@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { PUBLIC_CACHE_CONTROL } from '../features/cache/public';
 import { env } from 'cloudflare:workers';
 import { listProducts, countProducts } from '../features/products/db';
-import { listCategories } from '../features/categories/db';
+import { categoriesWithProducts, listCategories } from '../features/categories/db';
 import { listPublishedPages } from '../features/pages/db';
 import { catalogPath } from '../features/settings/home';
 import { publicOrigin } from '../features/http/origin';
@@ -44,7 +44,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
   const origin = publicOrigin(url.origin, env.CANONICAL_ORIGIN);
   const total = await countProducts(env.DB);
   const products = total > 0 ? await listProducts(env.DB, total, 0) : [];
-  const categories = await listCategories(env.DB);
+  const categories = categoriesWithProducts(await listCategories(env.DB));
   const pages = await listPublishedPages(env.DB);
 
   const locs = sitemapLocs(origin, locals.settings?.homePage, { categories, products, pages });

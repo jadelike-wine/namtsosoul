@@ -60,8 +60,11 @@ const menus = Astro.locals.menus ?? EMPTY_MENUS;
 // Category rows / menu rows arrive together from one middleware batch; the
 // header uses them to group dropdown children under their root category.
 const categories = Astro.locals.categories ?? [];
-const headerItems = visibleItems(menus.header);
-const footerItems = visibleItems(menus.footer);
+const categoryProductCounts = new Map(
+  categories.map((category) => [category.id, category.product_count ?? 0]),
+);
+const headerItems = visibleItems(menus.header, categoryProductCounts);
+const footerItems = visibleItems(menus.footer, categoryProductCounts);
 // Cart can be switched off at runtime → browse-only catalog (hide the cart link).
 const cartEnabled = Astro.locals.settings?.cartEnabled ?? true;
 // Initial badge count from the script-readable mirror cookie written beside the

@@ -51,7 +51,7 @@ export const POST: APIRoute = async ({ request, redirect, cookies }) => {
   }
   // The row is COMMITTED here, so the purge reports instead of throwing: a cache
   // miss must not answer a finished create with a bare 500 and invite a duplicate.
-  const cache = await invalidateCacheTags([CACHE_TAG.catalog]);
+  const cache = await invalidateCacheTags([CACHE_TAG.catalog, CACHE_TAG.shell]);
   return redirect(
     withAdminWarnings(
       '/admin/categories',

@@ -146,6 +146,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   // merchant whose cache purge failed must not be told the create failed.
   const cache = await invalidateCacheTags([
     CACHE_TAG.catalog,
+    CACHE_TAG.shell,
     ...(created?.public_id ? [CACHE_TAG.product(created.public_id)] : []),
   ]);
   if (cache.status === 'failed') incomplete.push('cache-not-refreshed');

@@ -1,6 +1,6 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { listProducts } from '../products/db';
-import { listCategories, childrenOf } from '../categories/db';
+import { categoriesWithProducts, listCategories, childrenOf } from '../categories/db';
 import { getPublishedPageBySlug } from '../pages/db';
 import type { ImageDelivery } from '../products/image';
 import { buildStorefrontImage, loadProductCards } from './productCard';
@@ -98,7 +98,7 @@ export async function loadHomeModel(
     categoryTree: categories,
   });
 
-  const topLevel = childrenOf(categories, null).slice(0, MAX_COLLECTIONS);
+  const topLevel = childrenOf(categoriesWithProducts(categories), null).slice(0, MAX_COLLECTIONS);
   const imageCount = topLevel.filter((category) => category.image_key?.trim()).length;
   const collectionImageSizes = collectionSizes(imageCount);
   const collections: HomeCollectionModel[] = topLevel

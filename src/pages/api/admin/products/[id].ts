@@ -137,7 +137,11 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
     // The delete is committed. A cache that would not clear is reported, never
     // raised: a 500 here tells the merchant the delete failed, and the obvious
     // retry is a second delete of something that is already gone.
-    const cache = await invalidateCacheTags([CACHE_TAG.catalog, CACHE_TAG.product(publicId)]);
+    const cache = await invalidateCacheTags([
+      CACHE_TAG.catalog,
+      CACHE_TAG.shell,
+      CACHE_TAG.product(publicId),
+    ]);
     const warnings: AdminWarningCode[] =
       cache.status === 'failed' ? ['cache-not-refreshed'] : [];
     return redirect(withAdminWarnings('/admin/products', warnings), 303);
@@ -263,7 +267,11 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
     console.error('Search index (update) failed:', err);
   }
 
-  const cache = await invalidateCacheTags([CACHE_TAG.catalog, CACHE_TAG.product(publicId)]);
+  const cache = await invalidateCacheTags([
+    CACHE_TAG.catalog,
+    CACHE_TAG.shell,
+    CACHE_TAG.product(publicId),
+  ]);
   if (cache.status === 'failed') incomplete.push('cache-not-refreshed');
   return redirect(withAdminWarnings('/admin/products', incomplete), 303);
 };

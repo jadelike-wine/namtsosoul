@@ -82,7 +82,8 @@ function productHero(html) {
 /** Object key behind a served /images/ URL, so two pages can be compared. */
 function imageKey(src) {
   const pathname = new URL(src, 'https://local.invalid').pathname;
-  return pathname.startsWith('/images/') ? pathname.slice('/images/'.length) : '';
+  const match = /^\/(?:images\/)?(media\/.*)$/.exec(pathname);
+  return match?.[1] ?? '';
 }
 
 const PNG_1x1 = Buffer.from(
