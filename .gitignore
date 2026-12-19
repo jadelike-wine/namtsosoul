@@ -37,6 +37,10 @@ coverage/
 # Local product source materials
 /assets/product-source/
 
+# Local research and generated task artifacts
+/outputs/
+/tmp_research/
+
 # Local image-generation scratch output
 /dsh-image-gen/
 
