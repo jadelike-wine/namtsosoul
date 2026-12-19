@@ -1,6 +1,4 @@
 ---
-import { localeFromCookie as notFoundLocaleFromCookie } from '../../features/i18n/locale';
-const notFoundChinese = notFoundLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import ProductDetail from '../../design/ProductDetail.astro';
@@ -25,7 +23,7 @@ const loaded = await loadProductDetail(env.DB, {
 // Status, metadata, JSON-LD, and cache tagging stay with the route: none of
 // them is a presentation decision, and all of them are easy to break silently.
 if (loaded.status === 'not_found') {
-  return new Response(notFoundChinese ? '未找到' : 'Not found', { status: 404 });
+  return Astro.rewrite('/404');
 }
 
 const { model, purchase, seo } = loaded;
