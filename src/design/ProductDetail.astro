@@ -507,6 +507,11 @@ const shippingFaq: InfoFaq[] = [
      screen, so a position control there would be noise. */
   .product-gallery :global(.gallery-dots) { display: none; }
   .product-info { min-width: 0; }
+  @media (min-width: 768px) {
+    /* Keep the purchase column beside the scrolling gallery. The grid bounds
+       release it at the last image, before the story and recommendations. */
+    .product-info { position: sticky; top: 6.75rem; }
+  }
   .product-eyebrow { margin: 0 0 .55rem; color: var(--gold); font-size: .66rem; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; }
   /* The store's own editorial voice: the serif display face from the
      wordmark and the home page, kept compact so the price and buy form stay
