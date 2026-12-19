@@ -431,6 +431,7 @@ const shippingFaq: InfoFaq[] = [
       </div>
     )}
 
+    <slot name="product-faqs" />
     {model.related.length > 0 && (
       <section class="product-related">
         <p class="product-eyebrow"><Localized en="Continue the journey" zh="继续探索" /></p>

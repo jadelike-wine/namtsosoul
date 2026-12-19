@@ -1,4 +1,5 @@
 import {saveBlock,assign,blocks} from '../../src/features/product-story/db.ts';
+import {saveFaq} from '../../src/features/product-faq/db.ts';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
@@ -153,7 +154,7 @@ try {
       size_bytes: 10,
     });
 
-  for (const file of ['0005_product_story_blocks.sql','0006_product_story_media.sql']) {
+  for (const file of ['0005_product_story_blocks.sql','0006_product_story_media.sql','0007_product_faqs.sql']) {
     for (const sql of readFileSync(new URL('../../migrations/'+file,import.meta.url),'utf8').split(';').filter(s=>s.trim())) await db.prepare(sql).run();
   }
   await check('story CRUD, cards, independent product order, disabling and media guards', async()=>{
@@ -180,6 +181,17 @@ try {
     assert.deepEqual(await blocks(db,899),[]);
     assert.equal(await deleteMediaRecord(db,image.id),image.image_key);
     await db.prepare('DELETE FROM products WHERE id IN (898,899)').run();
+  });
+  await check('FAQ Markdown claims prevent media deletion and roll back missing references',async()=>{
+    const image=await newMedia('media/faq-check.png');
+    const value={name:'Media FAQ',question:'Image?',question_zh:'',answer_markdown:`![Detail](/images/${image.image_key})`,answer_markdown_zh:'',category:'general',enabled:1};
+    const id=await saveFaq(db,null,value);
+    assert.equal(await deleteMediaRecord(db,image.id),null);
+    assert.equal(isUnused(await mediaUsage(db,image.id)),false);
+    await assert.rejects(saveFaq(db,id,{...value,answer_markdown:'![Missing](/images/not-in-library.png)'}));
+    assert.equal(await deleteMediaRecord(db,image.id),null);
+    await db.prepare('DELETE FROM product_faqs WHERE id=?').bind(id).run();
+    assert.equal(await deleteMediaRecord(db,image.id),image.image_key);
   });
   console.log('\nupload lifecycle');
 

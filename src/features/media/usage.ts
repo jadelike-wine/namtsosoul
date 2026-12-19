@@ -7,6 +7,7 @@ export interface MediaUsage {
   pages: Array<{ id: number; public_id: string | null; title: string }>;
   categories: Array<{ id: number; public_id: string | null; name: string }>;
   blocks?: Array<{id: number; name: string}>;
+  faqs?: Array<{id:number;name:string}>;
   logo: boolean;
   /** Used by a store-wide product-page story block. */
   story: boolean;
@@ -22,6 +23,7 @@ export function isUnused(usage: MediaUsage): boolean {
     usage.pages.length === 0 &&
     usage.categories.length === 0 &&
     !(usage.blocks?.length) &&
+    !(usage.faqs?.length) &&
     !usage.logo &&
     !usage.story
   );
@@ -152,6 +154,8 @@ export async function mediaUsageForIds(
     ON b.image_key=m.image_key OR EXISTS (SELECT 1 FROM product_story_block_media r WHERE r.block_id=b.id AND r.image_key=m.image_key)
     WHERE m.id IN (${placeholders})`).bind(...ids).all<{media_id:number;id:number;name:string}>();
   for (const row of refs.results ?? []) { const entry=usage.get(row.media_id); if(entry) (entry.blocks ??= []).push({id:row.id,name:row.name}); }
+  const faqRefs=await db.prepare(`SELECT m.id AS media_id,f.id,f.name FROM media m JOIN product_faq_media r ON r.image_key=m.image_key JOIN product_faqs f ON f.id=r.faq_id WHERE m.id IN (${placeholders})`).bind(...ids).all<{media_id:number;id:number;name:string}>();
+  for(const row of faqRefs.results){const entry=usage.get(row.media_id);if(entry)(entry.faqs??=[]).push({id:row.id,name:row.name});}
   return usage;
 }
 
@@ -177,6 +181,7 @@ export interface UsageLink {
  */
 export function usageLinks(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'): UsageLink[] {
   return [
+    ...(usage.faqs??[]).map(f=>({href:`/admin/product-faqs?id=${f.id}`,label:f.name,kind:'story' as const,title:f.name})),
     ...(usage.blocks ?? []).map(b => ({href:`/admin/story-blocks?id=${b.id}`,label:b.name,kind:"story" as const,title:b.name})),
     ...usage.products.map((p) => ({
       href: `/admin/products/${p.public_id}/edit`,

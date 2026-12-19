@@ -1,5 +1,7 @@
 ---
 import StoryBlocks from '../../features/product-story/StoryBlocks.astro';
+import Faqs from '../../features/product-faq/Faqs.astro';
+import { productFaqs } from '../../features/product-faq/db';
 import { blocks } from '../../features/product-story/db';
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
@@ -31,6 +33,7 @@ if (loaded.status === 'not_found') {
 const { model, purchase, seo } = loaded;
 const storyProduct=await env.DB.prepare('SELECT id FROM products WHERE public_id=?').bind(model.id).first<{id:number}>();
 const productStories=Astro.locals.settings?.productStoryBlocksEnabled && storyProduct ? await blocks(env.DB,storyProduct.id) : [];
+const faqs=storyProduct?await productFaqs(env.DB,storyProduct.id):[];
 // Only link to published policy pages the merchant has actually put in the menu.
 model.policyLinks = visibleItems((Astro.locals.menus ?? EMPTY_MENUS).footer)
   .filter((item) => item.targetType === 'page' && /shipping|delivery|returns?|refund|track|配送|物流|退货|退款|退换|追踪/i.test(`${item.text} ${item.targetName ?? ''} ${item.href}`))
@@ -43,7 +46,10 @@ if (loaded.backfillRelated) {
 ---
 
 <Layout title={seo.title} description={seo.description ?? undefined} image={seo.imagePath} fullBleed>
-  <ProductDetail model={model} purchase={purchase}><StoryBlocks slot="product-stories" blocks={productStories} baseUrl={getConfig().images.baseUrl} zh={Astro.cookies.get('locale')?.value==='zh-CN'}/></ProductDetail>
+  <ProductDetail model={model} purchase={purchase}>
+    <StoryBlocks slot="product-stories" blocks={productStories} baseUrl={getConfig().images.baseUrl} zh={Astro.cookies.get('locale')?.value==='zh-CN'}/>
+    <Faqs slot="product-faqs" faqs={faqs} baseUrl={getConfig().images.baseUrl} zh={Astro.cookies.get('locale')?.value==='zh-CN'}/>
+  </ProductDetail>
 
   <script is:inline type="application/ld+json" set:html={seo.jsonLd} />
 

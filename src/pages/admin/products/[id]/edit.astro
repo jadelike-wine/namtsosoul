@@ -6,6 +6,7 @@ import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../../layouts/AdminLayout.astro';
 import MediaPicker from '../../../../features/media/MediaPicker.astro';
 import StoryAssignments from '../../../../features/product-story/Assignments.astro';
+import FaqAssignments from '../../../../features/product-faq/Assignments.astro';
 import ProductForm from '../../../../features/products/ProductForm.astro';
 import { getProductByPublicId, listProductImages } from '../../../../features/products/db';
 import { parsePublicId } from '../../../../features/ids/publicId';
@@ -90,6 +91,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
   />
 
   <StoryAssignments product={product}/>
+  <FaqAssignments product={product}/>
 
   <section id="gallery" class="mt-12 scroll-mt-20 border-t border-line pt-8">
     <div class="mb-4 flex items-baseline justify-between gap-3">

@@ -1,0 +1,26 @@
+---
+import {localizeFaq,type Faq} from './model';
+import {renderMarkdown} from '../pages/markdown';
+interface Props {faqs:Faq[];zh?:boolean;baseUrl?:string}
+const {faqs,zh=false,baseUrl=''}=Astro.props;
+---
+{faqs.length>0 && <section class="product-faqs" aria-labelledby="product-faq-heading">
+  <h2 id="product-faq-heading">{zh?'常见问题':'Frequently Asked Questions'}</h2>
+  <div>{faqs.map(f=>{const text=localizeFaq(f,zh);return <details>
+    <summary><h3>{text.question}</h3><span aria-hidden="true" class="icon"/></summary>
+    <div class="markdown-content answer" set:html={renderMarkdown(text.answer,{baseUrl})}/>
+  </details>})}</div>
+</section>}
+<style>
+ .product-faqs{margin:clamp(3rem,6vw,5rem) auto 0;max-width:50rem;color:var(--color-ink)}
+ h2{font-family:var(--font-serif);font-weight:400;text-align:center;font-size:clamp(1.8rem,3vw,2.5rem);line-height:1.25;margin:0 0 2rem}
+ details{border-top:1px solid var(--color-line)}details:last-child{border-bottom:1px solid var(--color-line)}
+ summary{display:flex;align-items:center;justify-content:space-between;gap:1.5rem;cursor:pointer;list-style:none;padding:1.35rem 0}summary::-webkit-details-marker{display:none}
+ summary:focus-visible{outline:2px solid var(--color-brand);outline-offset:5px}h3{font:inherit;font-size:1rem;line-height:1.6;margin:0}
+ .icon{flex-shrink:0;color:var(--color-brand);font-size:1.5rem;line-height:1}.icon::before{content:'+'}details[open] .icon::before{content:'−'}
+ .answer{font-size:1rem;line-height:1.85;padding:0 2.5rem 1.4rem 0;color:var(--color-muted);overflow-wrap:anywhere}
+ .answer :global(p+p){margin-top:1rem}.answer :global(img){max-width:100%;height:auto}
+ @supports(interpolate-size:allow-keywords){details{interpolate-size:allow-keywords}details::details-content{height:0;overflow:clip;transition:height .22s ease,content-visibility .22s allow-discrete}details[open]::details-content{height:auto}}
+ @media(prefers-reduced-motion:reduce){details::details-content{transition:none}}
+ @media(max-width:640px){summary{padding:1.15rem 0}.answer{padding-right:0;font-size:.95rem}}
+</style>

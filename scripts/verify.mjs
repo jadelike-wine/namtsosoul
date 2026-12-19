@@ -17,6 +17,7 @@ const integrationTests = [
   ['Refunds', 'refunds'],
   ['Media', 'media'],
   ['Product story blocks', 'story-blocks'],
+  ['Product FAQs', 'product-faqs'],
   ['Guest access', 'guest-access'],
   ['Shipping', 'shipping'],
   ['Admin writes', 'admin-writes'],

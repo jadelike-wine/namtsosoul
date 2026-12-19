@@ -1,0 +1,90 @@
+---
+interface Item {id:number;label:string;meta:string;href:string}
+interface Props {id:string;endpoint:string;name:string;selected:Item[];placeholder:string;ordered?:boolean;quickCreate?:boolean}
+const {id,endpoint,name,selected,placeholder,ordered=false,quickCreate=false}=Astro.props;
+---
+<div data-remote-associations data-endpoint={endpoint} data-name={name} data-ordered={ordered} data-empty={name==='faq_id'?'No matching FAQs / 无匹配 FAQ':'No matching products / 无匹配商品'}>
+ <label for={id} class="block mb-2">{placeholder}</label>
+ <input id={id} role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls={`${id}-options`} autocomplete="off" placeholder={placeholder} class="w-full border border-line p-3"/>
+ <p data-status role="status" class="my-2 text-sm"/>
+ <button type="button" data-retry hidden>Retry / 重试</button>
+ <ul id={`${id}-options`} role="listbox" hidden class="border border-line bg-surface"/>
+ <ul data-selected class="my-4">{selected.map(item=><li data-id={item.id} class="flex flex-wrap items-center gap-3 border-b border-line py-3">
+  <input type="hidden" name={name} value={item.id}/><a class="underline" href={item.href}>{item.label}</a><span class="text-sm">{item.meta}</span>
+  {ordered&&<><button type="button" data-up aria-label={`Move up: ${item.label}`}>↑</button><button type="button" data-down aria-label={`Move down: ${item.label}`}>↓</button></>}
+  <button type="button" data-remove>Unlink / 解除关联</button>
+ </li>)}</ul>
+ {quickCreate&&<><button type="button" data-create class="border border-line p-2">Create New FAQ / 新建 FAQ</button>
+ <dialog data-quick-dialog class="bg-paper text-ink border border-line p-6 max-w-xl w-full">
+  <h3 class="text-xl mb-4">Create New FAQ</h3>
+  <label class="block">Internal name / 内部名称<input data-field="name" class="block w-full border border-line p-2 mb-3" maxlength="500"/></label>
+  <label class="block">Question / 问题<input data-field="question" class="block w-full border border-line p-2 mb-3" maxlength="500"/></label>
+  <label class="block">Answer · Markdown / 答案<textarea data-field="answer_markdown" rows="6" class="block w-full border border-line p-2 mb-3" maxlength="30000"/></label>
+  <label class="block">Category / 分类<select data-field="category" class="block w-full border border-line p-2 mb-3">{Object.entries((await import('../product-faq/model')).CATEGORIES).map(([key,label])=><option value={key}>{label}</option>)}</select></label>
+  <p data-create-error role="alert"/>
+  <button type="button" data-create-save class="bg-brand text-on-brand p-2">Create and add / 创建并添加</button>
+  <button type="button" data-create-cancel class="p-2">Cancel / 取消</button>
+ </dialog></>}
+</div>
+<script>
+ import {latestSearch} from './remoteSearch';
+ interface Item {id:number;label:string;meta:string;href:string}
+ document.querySelectorAll<HTMLElement>('[data-remote-associations]').forEach(root=>{
+  const input=root.querySelector<HTMLInputElement>('[role=combobox]')!;
+  const options=root.querySelector<HTMLUListElement>('[role=listbox]')!;
+  const selected=root.querySelector<HTMLElement>('[data-selected]')!;
+  const status=root.querySelector<HTMLElement>('[data-status]')!;
+  const retry=root.querySelector<HTMLButtonElement>('[data-retry]')!;
+  let results:Item[]=[];let active=-1;let timer:ReturnType<typeof setTimeout>;
+  const request=latestSearch();
+  const close=()=>{options.hidden=true;input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1;};
+  const ids=()=>Array.from(selected.querySelectorAll<HTMLElement>('[data-id]')).map(r=>Number(r.dataset.id));
+  const add=(item:Item)=>{
+   if(ids().includes(item.id))return;
+   const row=document.createElement('li');row.dataset.id=String(item.id);row.className='flex flex-wrap items-center gap-3 border-b border-line py-3';
+   const hidden=document.createElement('input');hidden.type='hidden';hidden.name=root.dataset.name!;hidden.value=String(item.id);row.appendChild(hidden);
+   const link=document.createElement('a');link.href=item.href;link.textContent=item.label;link.className='underline';row.appendChild(link);
+   const meta=document.createElement('span');meta.textContent=item.meta;row.appendChild(meta);
+   for(const [key,label] of [...(root.dataset.ordered==='true'?[['up','↑'],['down','↓']]:[]),['remove','Unlink / 解除关联']]){
+    const b=document.createElement('button');b.type='button';b.dataset[key]='';b.textContent=label;b.setAttribute('aria-label',`${label}: ${item.label}`);row.appendChild(b);
+   }
+   selected.appendChild(row);input.value='';request.cancel();close();status.textContent='Added. Save associations to apply / 已添加，请保存关联';input.focus();
+  };
+  const search=async()=>{
+   const q=input.value.trim();if(!q){close();status.textContent='';return;}
+   retry.hidden=true;status.textContent='Loading... / 搜索中…';close();
+   const url=new URL(root.dataset.endpoint!,location.origin);url.searchParams.set('q',q);url.searchParams.set('exclude',ids().join(','));
+   await request.run(async signal=>{const response=await fetch(url,{signal});if(!response.ok)throw new Error();return await response.json() as {items:Item[]};},data=>{
+    results=data.items.filter(i=>!ids().includes(i.id));options.replaceChildren();
+    results.forEach((item,index)=>{const li=document.createElement('li');li.role='option';li.id=`${input.id}-option-${index}`;li.textContent=`${item.label} · ${item.meta}`;li.className='p-3 cursor-pointer';li.setAttribute('aria-selected','false');li.addEventListener('mousedown',e=>e.preventDefault());li.addEventListener('click',()=>add(item));options.appendChild(li);});
+    status.textContent=results.length?'':root.dataset.empty!;options.hidden=!results.length;input.setAttribute('aria-expanded',String(!!results.length));
+   },()=>{status.textContent='Search failed / 搜索失败';retry.hidden=false;});
+  };
+  input.addEventListener('input',()=>{clearTimeout(timer);request.cancel();close();status.textContent='';timer=setTimeout(search,300);});
+  input.addEventListener('keydown',e=>{
+   if(e.key==='Escape'){clearTimeout(timer);request.cancel();close();return;}
+   if(e.key==='Enter')e.preventDefault();
+   if(options.hidden)return;
+   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();active=active===-1?(e.key==='ArrowDown'?0:results.length-1):(active+(e.key==='ArrowDown'?1:-1)+results.length)%results.length;Array.from(options.children).forEach((node,i)=>{node.setAttribute('aria-selected',String(i===active));(node as HTMLElement).style.background=i===active?'var(--color-line)':'';});input.setAttribute('aria-activedescendant',`${input.id}-option-${active}`);}
+   if(e.key==='Enter'){e.preventDefault();if(active>=0)add(results[active]);}
+  });
+  document.addEventListener('click',e=>{if(!root.contains(e.target as Node)){clearTimeout(timer);request.cancel();close();}});
+  retry.addEventListener('click',search);
+  selected.addEventListener('click',e=>{const b=(e.target as Element).closest('button');const row=b?.closest('[data-id]');if(!b||!row)return;
+   if(b.hasAttribute('data-remove'))row.remove();
+   if(b.hasAttribute('data-up')&&row.previousElementSibling){selected.insertBefore(row,row.previousElementSibling);b.focus();}
+   if(b.hasAttribute('data-down')&&row.nextElementSibling){selected.insertBefore(row.nextElementSibling,row);b.focus();}
+   request.cancel();close();status.textContent='Save associations to apply / 请保存关联';
+  });
+  const dialog=root.querySelector<HTMLDialogElement>('dialog');
+  root.querySelector('[data-create]')?.addEventListener('click',()=>dialog?.showModal());
+  root.querySelector('[data-create-cancel]')?.addEventListener('click',()=>dialog?.close());
+  root.querySelector('[data-create-save]')?.addEventListener('click',async e=>{
+   const button=e.currentTarget as HTMLButtonElement;button.disabled=true;
+   const error=root.querySelector<HTMLElement>('[data-create-error]')!;error.textContent='';
+   const form=new FormData();root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('[data-field]').forEach(f=>form.set(f.dataset.field!,f.value));form.set('enabled','on');
+   try{const response=await fetch('/api/admin/faqs',{method:'POST',body:form});const data=await response.json() as {error?:string;item:Item};if(!response.ok)throw new Error(data.error);dialog?.close();add(data.item);root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('input[data-field],textarea[data-field]').forEach(f=>f.value='');}
+   catch(err){error.textContent=err instanceof Error?err.message:'Unable to create FAQ / 创建失败';}finally{button.disabled=false;}
+  });
+ });
+</script>
