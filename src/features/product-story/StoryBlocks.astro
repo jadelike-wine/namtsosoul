@@ -1,0 +1,34 @@
+---
+import type { Block } from './db';
+import { renderMarkdown } from '../pages/markdown';
+import { mediaUrl } from '../media/url';
+interface Props { blocks: Block[]; baseUrl?: string; zh?: boolean }
+const {blocks, baseUrl='', zh=false}=Astro.props;
+const text=(b: Record<string, any>, key:string) => (zh && b[`${key}_zh`]?.trim()) || b[key] || '';
+---
+{blocks.length > 0 && <div class="story-library">
+  {blocks.map(b => <section class="narrative" data-layout={b.layout} data-image={!!b.image_key}>
+    {b.image_key && <figure><img src={mediaUrl(b.image_key,baseUrl)} alt={text(b,'image_alt')} loading="lazy" decoding="async" width="1200" height="900" /></figure>}
+    <div class="copy">
+      {text(b,'eyebrow') && <p class="eyebrow">{text(b,'eyebrow')}</p>}
+      <h2>{text(b,'title')}</h2>
+      <div class="markdown-content body" set:html={renderMarkdown(text(b,'body_markdown'),{baseUrl})}/>
+      {b.cards.length > 0 && <dl>{b.cards.map(c => <div><dt>{text(c,'title')}</dt><dd>{text(c,'description')}</dd></div>)}</dl>}
+    </div>
+  </section>)}
+</div>}
+<style>
+ .story-library{color:var(--color-ink,#f6f0e6);background:var(--color-paper,#282828);margin-top:clamp(2rem,5vw,4.5rem);border-top:1px solid var(--color-line,#453e34)}
+ .narrative{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(2rem,4vw,4rem);padding-block:clamp(2rem,5vw,4rem)}
+ .narrative+.narrative{border-top:1px solid var(--color-line,#453e34)}.narrative[data-layout=right] figure{order:2}
+ .narrative[data-layout=full],.narrative[data-image=false]{grid-template-columns:minmax(0,1fr)}
+ figure{margin:0;min-width:0}img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
+ .narrative[data-layout=full] img{aspect-ratio:2/1}.copy{min-width:0}.narrative[data-image=false] .copy,.narrative[data-layout=full] .copy{max-width:56rem}
+ .eyebrow{color:var(--color-brand,#d2a668);font-size:.7rem;letter-spacing:.2em;margin:0 0 1rem}
+ h2{font-family:var(--font-sans,sans-serif);font-weight:500;font-size:clamp(1.65rem,3vw,2.6rem);line-height:1.2;letter-spacing:.07em;text-transform:uppercase;margin:0}
+ .body{margin-top:1.5rem;font-size:1.0625rem;line-height:1.8;color:inherit}.body :global(a){color:var(--color-brand,#d2a668)}
+ dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:1.5rem;margin:2rem 0 0}
+ dl>div{border:1px solid var(--color-line,#453e34);padding:1.25rem;min-width:0}
+ dt{color:var(--color-brand,#d2a668);font-size:.95rem}dd{margin:.5rem 0 0;font-size:.875rem;line-height:1.6}
+ @media(max-width:767px){.narrative{grid-template-columns:minmax(0,1fr);gap:1.5rem}.narrative[data-layout=right] figure{order:0}.narrative[data-layout=full] img{aspect-ratio:4/3}.body{font-size:.95rem}}
+</style>

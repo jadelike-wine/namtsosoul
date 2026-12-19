@@ -1,0 +1,45 @@
+---
+import { env } from 'cloudflare:workers';
+import { blocks } from './db';
+import { mediaUrl } from '../media/url';
+import { getConfig } from '../../config';
+interface Props { product: {id:number;public_id:string|null} }
+const {product}=Astro.props;
+const library=await blocks(env.DB);
+const {results}=await env.DB.prepare('SELECT block_id FROM product_story_block_assignments WHERE product_id=? ORDER BY position,block_id').bind(product.id).all<{block_id:number}>();
+const selected=results.map(r=>library.find(b=>b.id===r.block_id)!).filter(Boolean);
+---
+<section id="story-blocks" class="mt-12 border-t border-line pt-8" data-assignment-editor>
+ <h2 class="mb-4 text-xl">Product Story Blocks / 商品故事模块</h2>
+ <form method="POST" action="/api/admin/story-assignments">
+  <input type="hidden" name="product" value={product.public_id}/>
+  <ul data-assigned>{selected.map(b=><li data-assigned-row class="my-3 flex items-center gap-3">
+   <input type="hidden" name="story_id" value={b.id}/>
+   {b.image_key && <img src={mediaUrl(b.image_key,getConfig().images.baseUrl)} alt="" width="56" height="42"/>}
+   <a href={`/admin/story-blocks?id=${b.id}`}>{b.name}{!b.enabled && ' (Disabled / 已禁用)'}</a>
+   <button type="button" data-move="up">↑</button><button type="button" data-move="down">↓</button><button type="button" data-remove>Remove / 移除</button>
+  </li>)}</ul>
+  <select data-story-choice aria-label="Story / 故事" class="border border-line p-2">{library.map(b=><option value={b.id} data-name={b.name} data-image={b.image_key ? mediaUrl(b.image_key,getConfig().images.baseUrl):''}>{b.name}</option>)}</select>
+  <button type="button" data-add-story class="m-2 border border-line p-2">Add / 添加</button>
+  <button class="rounded-md bg-brand px-4 py-2 text-on-brand">Save stories / 保存故事关联</button>
+ </form>
+ <a href="/admin/story-blocks" class="mt-3 block underline">Manage library / 管理故事库</a>
+</section>
+<script>
+ document.querySelectorAll('[data-assignment-editor]').forEach(root=>{
+  const list=root.querySelector('[data-assigned]')!;
+  root.addEventListener('click',e=>{const button=(e.target as Element).closest('button');if(!button)return;
+   const row=button.closest('[data-assigned-row]');
+   if(button.hasAttribute('data-remove'))row?.remove();
+   if(button.dataset.move==='up'&&row?.previousElementSibling)list.insertBefore(row,row.previousElementSibling);
+   if(button.dataset.move==='down'&&row?.nextElementSibling)list.insertBefore(row.nextElementSibling,row);
+   if(button.hasAttribute('data-add-story')){const select=root.querySelector('select')!;const option=select.selectedOptions[0];if(!option||list.querySelector(`input[value="${option.value}"]`))return;
+    const item=document.createElement('li');item.dataset.assignedRow='';item.className='my-3 flex items-center gap-3';
+    const input=document.createElement('input');input.type='hidden';input.name='story_id';input.value=option.value;item.appendChild(input);
+    if(option.dataset.image){const img=document.createElement('img');img.src=option.dataset.image;img.alt='';img.width=56;item.appendChild(img);}
+    const link=document.createElement('a');link.href=`/admin/story-blocks?id=${option.value}`;link.textContent=option.textContent;item.appendChild(link);
+    for(const [key,label] of [['up','↑'],['down','↓'],['remove','Remove / 移除']]){const b=document.createElement('button');b.type='button';b.textContent=label;if(key==='remove')b.dataset.remove='';else b.dataset.move=key;item.appendChild(b);}list.appendChild(item);
+   }
+  });
+ });
+</script>

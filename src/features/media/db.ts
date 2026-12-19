@@ -125,6 +125,8 @@ export async function deleteMediaRecord(
     .prepare(
       `DELETE FROM media
         WHERE id = ?1
+          AND NOT EXISTS (SELECT 1 FROM product_story_blocks b WHERE b.image_key = media.image_key)
+          AND NOT EXISTS (SELECT 1 FROM product_story_block_media r WHERE r.image_key = media.image_key)
           AND NOT EXISTS (
             SELECT 1 FROM product_images WHERE product_images.image_key = media.image_key
           )

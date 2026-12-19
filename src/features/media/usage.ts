@@ -6,6 +6,7 @@ export interface MediaUsage {
   products: Array<{ id: number; public_id: string | null; name: string }>;
   pages: Array<{ id: number; public_id: string | null; title: string }>;
   categories: Array<{ id: number; public_id: string | null; name: string }>;
+  blocks?: Array<{id: number; name: string}>;
   logo: boolean;
   /** Used by a store-wide product-page story block. */
   story: boolean;
@@ -20,6 +21,7 @@ export function isUnused(usage: MediaUsage): boolean {
     usage.products.length === 0 &&
     usage.pages.length === 0 &&
     usage.categories.length === 0 &&
+    !(usage.blocks?.length) &&
     !usage.logo &&
     !usage.story
   );
@@ -146,6 +148,10 @@ export async function mediaUsageForIds(
     }
   }
 
+  const refs = await db.prepare(`SELECT DISTINCT m.id AS media_id,b.id,b.name FROM media m JOIN product_story_blocks b
+    ON b.image_key=m.image_key OR EXISTS (SELECT 1 FROM product_story_block_media r WHERE r.block_id=b.id AND r.image_key=m.image_key)
+    WHERE m.id IN (${placeholders})`).bind(...ids).all<{media_id:number;id:number;name:string}>();
+  for (const row of refs.results ?? []) { const entry=usage.get(row.media_id); if(entry) (entry.blocks ??= []).push({id:row.id,name:row.name}); }
   return usage;
 }
 
@@ -171,6 +177,7 @@ export interface UsageLink {
  */
 export function usageLinks(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'): UsageLink[] {
   return [
+    ...(usage.blocks ?? []).map(b => ({href:`/admin/story-blocks?id=${b.id}`,label:b.name,kind:"story" as const,title:b.name})),
     ...usage.products.map((p) => ({
       href: `/admin/products/${p.public_id}/edit`,
       label: p.name,
@@ -220,7 +227,7 @@ export function usageLinks(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'): Us
 /** Human-readable "why can't I delete this" message. */
 export function describeUsage(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'): string {
   if (locale === 'zh-CN') {
-    const parts: string[] = [];
+    const parts: string[] = (usage.blocks ?? []).map(b => b.name);
     if (usage.products.length) parts.push(`${usage.products.length} 个商品（${usage.products.map(p => p.name).join('、')}）`);
     if (usage.pages.length) parts.push(`${usage.pages.length} 个页面（${usage.pages.map(p => p.title).join('、')}）`);
     if (usage.categories.length) parts.push(`${usage.categories.length} 个分类（${usage.categories.map(c => c.name).join('、')}）`);
@@ -228,7 +235,7 @@ export function describeUsage(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'):
     if (usage.story) parts.push('商品故事');
     return parts.join('和');
   }
-  const parts: string[] = [];
+  const parts: string[] = (usage.blocks ?? []).map(b => b.name);
   if (usage.products.length > 0) {
     parts.push(
       `${usage.products.length} product${usage.products.length === 1 ? '' : 's'} (${usage.products

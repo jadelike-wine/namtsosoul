@@ -37,3 +37,11 @@ describe('getStoreSettings — logo', () => {
     expect(settings.logoImageKey).toBe('media/logo.webp');
   });
 });
+
+describe('product story display switch',()=>{
+ it('defaults off and accepts only the explicit enabled value',async()=>{
+  expect((await getStoreSettings(fakeDb([]))).productStoryBlocksEnabled).toBe(false);
+  expect((await getStoreSettings(fakeDb([{key:'product_story_blocks_enabled',value:'1'}]))).productStoryBlocksEnabled).toBe(true);
+  expect((await getStoreSettings(fakeDb([{key:'product_story_blocks_enabled',value:'0'}]))).productStoryBlocksEnabled).toBe(false);
+ });
+});

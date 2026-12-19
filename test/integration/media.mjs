@@ -1,3 +1,5 @@
+import {saveBlock,assign,blocks} from '../../src/features/product-story/db.ts';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import {
@@ -151,6 +153,34 @@ try {
       size_bytes: 10,
     });
 
+  for (const file of ['0005_product_story_blocks.sql','0006_product_story_media.sql']) {
+    for (const sql of readFileSync(new URL('../../migrations/'+file,import.meta.url),'utf8').split(';').filter(s=>s.trim())) await db.prepare(sql).run();
+  }
+  await check('story CRUD, cards, independent product order, disabling and media guards', async()=>{
+    await db.prepare("INSERT INTO products (id,name) VALUES (898,'Story A'),(899,'Story B')").run();
+    const a=await db.prepare("INSERT INTO product_story_blocks(name,title) VALUES ('A','A') RETURNING id").first();
+    const b=await db.prepare("INSERT INTO product_story_blocks(name,title) VALUES ('B','B') RETURNING id").first();
+    const image=await newMedia('media/story-check.png');
+    const model={name:'A',eyebrow:'',eyebrow_zh:'',title:'Updated',title_zh:'',body_markdown:'![Image](/images/media/story-check.png)',body_markdown_zh:'',image_key:image.image_key,image_alt:'Image',image_alt_zh:'',layout:'right',enabled:1,cards:[{title:'Second',title_zh:'',description:'2',description_zh:''},{title:'First',title_zh:'',description:'1',description_zh:''}]};
+    await saveBlock(db,a.id,model,[898,899]);
+    assert.equal(await deleteMediaRecord(db,image.id),null);
+    assert.equal(isUnused(await mediaUsage(db,image.id)),false);
+    await assign(db,898,[a.id,b.id]);await assign(db,899,[b.id,a.id]);
+    assert.deepEqual((await blocks(db,898)).map(r=>r.id),[a.id,b.id]);
+    assert.deepEqual((await blocks(db,899)).map(r=>r.id),[b.id,a.id]);
+    assert.deepEqual((await blocks(db,898))[0].cards.map(c=>c.title),['Second','First']);
+    await assert.rejects(()=>assign(db,898,[a.id,a.id]));
+    await saveBlock(db,a.id,{...model,enabled:0,cards:[]});
+    assert.deepEqual((await blocks(db,898)).map(r=>r.id),[b.id]);
+    await assert.rejects(()=>saveBlock(db,a.id,{...model,image_key:'missing.png'}));
+    assert.equal((await db.prepare('SELECT enabled FROM product_story_blocks WHERE id=?').bind(a.id).first()).enabled,0,'failed save must roll back');
+    await assign(db,898,[]);assert.deepEqual(await blocks(db,898),[]);
+    assert.ok((await blocks(db)).some(r=>r.id===a.id),'unlink must preserve block');
+    await db.prepare('DELETE FROM product_story_blocks WHERE id IN (?,?)').bind(a.id,b.id).run();
+    assert.deepEqual(await blocks(db,899),[]);
+    assert.equal(await deleteMediaRecord(db,image.id),image.image_key);
+    await db.prepare('DELETE FROM products WHERE id IN (898,899)').run();
+  });
   console.log('\nupload lifecycle');
 
   await check('upload records pixel dimensions from the image header', async () => {

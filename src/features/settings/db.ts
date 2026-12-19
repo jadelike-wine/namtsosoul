@@ -31,6 +31,7 @@ export type SettingKey =
   | 'image_optimize' // overrides config.images.optimizeOnUpload
   | 'image_delivery' // 'cloudflare' = responsive on-demand transforms; absent = originals
   | 'shipping_config' // the merchant-managed shipping document (JSON; see features/shipping/settings.ts)
+  | 'product_story_blocks_enabled'
   | 'product_story' // store-wide product-page story blocks (JSON; see features/settings/productStory.ts)
   | 'product_assurance' // store-wide trust cards + FAQ (JSON; see features/settings/productAssurance.ts)
   | 'weight_unit' // 'g' | 'kg' | 'oz' | 'lb' — Admin input/display unit; storage is always grams
@@ -116,6 +117,7 @@ export interface StoreSettings {
   shippingConfig: ParsedRuntimeShippingConfig;
   /** Store-wide product-page story blocks. Absent/invalid = section hidden. */
   productStory: ParsedProductStory;
+  productStoryBlocksEnabled: boolean;
   /** Store-wide product-page trust cards + FAQ. Absent/invalid = hidden. */
   productAssurance: ParsedProductAssurance;
   /** Unit the Admin forms read and write. Storage is always integer grams. */
@@ -216,6 +218,7 @@ export function parseStoreSettings(
     // never has to decide what a malformed document means on its own.
     shippingConfig: parseRuntimeShippingConfig(map.get('shipping_config')),
     productStory: parseProductStory(map.get('product_story')),
+    productStoryBlocksEnabled: map.get('product_story_blocks_enabled') === '1',
     productAssurance: parseProductAssurance(map.get('product_assurance')),
     weightUnit: isWeightUnit(map.get('weight_unit'))
       ? (map.get('weight_unit') as WeightUnit)
