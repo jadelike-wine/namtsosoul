@@ -431,6 +431,21 @@ describe('the store-owned footer', () => {
     expect(html.indexOf('data-language-selector')).toBeLessThan(html.indexOf('</footer>'));
   });
 
+  it('hosts utility controls in the footer baseline row, beside the language picker', async () => {
+    const container = await AstroContainer.create();
+    const html = await container.renderToString(Footer, {
+      props: { model: buildShellModel(input()) },
+      slots: { default: '<button type="button" data-test-utility>Cookie settings</button>' },
+    });
+    const footer = footerOf(html);
+    const utilityAt = footer.indexOf('data-test-utility');
+    const languageAt = footer.indexOf('data-language-selector');
+
+    expect(utilityAt).toBeGreaterThan(footer.indexOf('border-t border-line pt-6'));
+    expect(utilityAt).toBeLessThan(languageAt);
+    expect(languageAt).toBeLessThan(html.indexOf('</footer>'));
+  });
+
   it('shows the current year, store name and copyright without inventing policy links', async () => {
     const year = new Date().getFullYear();
     const html = await render(Footer, buildShellModel(input()));

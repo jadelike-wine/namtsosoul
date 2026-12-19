@@ -181,8 +181,9 @@ const shell = buildShellModel({
       <slot />
     </main>
 
-    <StoreFooter model={shell} />
-    <Analytics measurementId={env.GA_MEASUREMENT_ID} locale={locale} path={Astro.url.pathname} />
+    <StoreFooter model={shell}>
+      <Analytics measurementId={env.GA_MEASUREMENT_ID} locale={locale} path={Astro.url.pathname} />
+    </StoreFooter>
 
     {/* Slide-out cart drawer. Progressive enhancement: hidden + inert until JS
         opens it; the /cart page and plain form posts are the no-JS baseline. */}

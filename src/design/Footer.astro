@@ -260,7 +260,12 @@ const configuredSocialLinks = [
       <p class="text-xs tracking-wide text-faint">
         &copy; {year} {model.storeName}{zh ? '。保留所有权利。' : '. All rights reserved.'}
       </p>
-      <StoreLanguageSelector locale={model.locale} returnTo={model.returnTo} />
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2 sm:justify-end">
+        {/* Storefront utility controls (e.g. analytics consent) sit in the
+            footer's baseline row instead of adding a second row below it. */}
+        <slot />
+        <StoreLanguageSelector locale={model.locale} returnTo={model.returnTo} />
+      </div>
     </div>
   </div>
 </footer>

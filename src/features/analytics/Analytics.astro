@@ -14,7 +14,7 @@ const zh = locale === 'zh-CN';
 ---
 
 {enabled && (
-  <div data-analytics-id={measurementId}>
+  <div data-analytics-id={measurementId} class="contents">
     <aside data-analytics-consent hidden class="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-xl rounded-lg border border-line bg-paper p-5 text-ink shadow-xl" aria-label={zh ? '分析 Cookie 设置' : 'Analytics cookie preferences'}>
       <p class="text-sm">{zh ? '我们希望使用 Google Analytics 了解网站的使用情况。您可以选择是否允许分析 Cookie。' : 'We use Google Analytics to understand how our site is used. You can choose whether to allow analytics cookies.'} <a class="underline" href="/pages/privacy-policy">{zh ? '隐私政策' : 'Privacy policy'}</a></p>
       <div class="mt-4 flex flex-wrap gap-3">
@@ -22,7 +22,14 @@ const zh = locale === 'zh-CN';
         <button type="button" data-analytics-reject class="rounded border border-ink px-4 py-2 text-sm">{zh ? '拒绝' : 'Decline'}</button>
       </div>
     </aside>
-    <button type="button" data-analytics-settings hidden class="mx-auto mb-4 text-xs underline">{zh ? '分析 Cookie 设置' : 'Analytics cookie settings'}</button>
+    <button
+      type="button"
+      data-analytics-settings
+      hidden
+      class="inline-flex min-h-11 items-center rounded-md px-1 text-xs text-muted underline-offset-4 transition-colors hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+    >
+      {zh ? 'Cookie 设置' : 'Cookie settings'}
+    </button>
     <script is:inline>
       (() => {
         const root = document.querySelector('[data-analytics-id]');
