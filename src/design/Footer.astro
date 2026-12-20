@@ -109,7 +109,7 @@ const configuredSocialLinks = [
     <div
       class="grid gap-10 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr] lg:gap-12"
     >
-      <div class="min-w-0">
+      <div class="order-2 min-w-0 md:order-none">
         <a
           href="/"
           aria-label={model.storeName}
@@ -191,11 +191,19 @@ const configuredSocialLinks = [
 
       {
         localizedHelpLinks.length > 0 && (
-          <nav aria-label={helpNavLabel} class="min-w-0">
-            <h2 class="text-xs font-medium uppercase tracking-[0.18em] text-faint">
+          <nav aria-label={helpNavLabel} class="order-1 min-w-0 md:order-none">
+            <details class="footer-disclosure md:hidden">
+              <summary>{helpHeading}<span aria-hidden="true" class="footer-disclosure-icon"></span></summary>
+              <ul class="mt-2">
+                {localizedHelpLinks.map((link) => (
+                  <li><a href={link.href} class="inline-flex min-h-11 items-center text-sm text-muted transition-colors hover:text-brand">{link.text}</a></li>
+                ))}
+              </ul>
+            </details>
+            <h2 class="hidden text-xs font-medium uppercase tracking-[0.18em] text-faint md:block">
               {helpHeading}
             </h2>
-            <ul class="mt-2">
+            <ul class="mt-2 hidden md:block">
               {localizedHelpLinks.map((link) => (
                 <li>
                   <a
@@ -213,11 +221,19 @@ const configuredSocialLinks = [
 
       {
         localizedInfoLinks.length > 0 && (
-          <nav aria-label={infoNavLabel} class="min-w-0">
-            <h2 class="text-xs font-medium uppercase tracking-[0.18em] text-faint">
+          <nav aria-label={infoNavLabel} class="order-3 min-w-0 md:order-none">
+            <details class="footer-disclosure md:hidden">
+              <summary>{infoHeading}<span aria-hidden="true" class="footer-disclosure-icon"></span></summary>
+              <ul class="mt-2">
+                {localizedInfoLinks.map((link) => (
+                  <li><a href={link.href} class="inline-flex min-h-11 items-center text-sm text-muted transition-colors hover:text-brand">{link.text}</a></li>
+                ))}
+              </ul>
+            </details>
+            <h2 class="hidden text-xs font-medium uppercase tracking-[0.18em] text-faint md:block">
               {infoHeading}
             </h2>
-            <ul class="mt-2">
+            <ul class="mt-2 hidden md:block">
               {localizedInfoLinks.map((link) => (
                 <li>
                   <a
@@ -233,7 +249,7 @@ const configuredSocialLinks = [
         )
       }
 
-      <div class="min-w-0">
+      <div class="order-4 min-w-0 md:order-none">
         <h2 class="text-xs font-medium uppercase tracking-[0.18em] text-faint">
           {contactHeading}
         </h2>
@@ -269,3 +285,12 @@ const configuredSocialLinks = [
     </div>
   </div>
 </footer>
+
+<style>
+  .footer-disclosure { border-top: 1px solid var(--color-line); }
+  .footer-disclosure summary { display: flex; min-height: 3.5rem; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; font-size: .8rem; font-weight: 600; letter-spacing: .12em; }
+  .footer-disclosure summary::-webkit-details-marker { display: none; }
+  .footer-disclosure summary:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
+  .footer-disclosure-icon::before { content: '+'; font-size: 1.25rem; font-weight: 400; }
+  .footer-disclosure[open] .footer-disclosure-icon::before { content: '−'; }
+</style>

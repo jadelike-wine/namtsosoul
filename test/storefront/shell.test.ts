@@ -579,13 +579,33 @@ describe('the store-owned footer', () => {
       '/pages/shipping-payment',
       '/pages/terms-of-service',
       '/pages/privacy-policy',
+      '/pages/return-warranty',
+      '/pages/shipping-payment',
+      '/pages/terms-of-service',
+      '/pages/privacy-policy',
     ]);
     expect(hrefsIn(infoNav)).toEqual([
       '/pages/track-order',
       '/pages/wholesale',
       '/pages/about',
       '/pages/contact',
+      '/pages/track-order',
+      '/pages/wholesale',
+      '/pages/about',
+      '/pages/contact',
     ]);
+  });
+
+  it('provides closed native disclosures on mobile and visible desktop links without JavaScript', async () => {
+    const html = await render(Footer, buildShellModel(input({ footerItems: allFooterPages })));
+    const help = navByLabel(html, 'Help and policies navigation');
+    const info = navByLabel(html, 'Information navigation');
+    for (const nav of [help, info]) {
+      expect(nav).toMatch(/<details class="footer-disclosure md:hidden"/);
+      expect(nav).not.toMatch(/<details[^>]*\sopen(?:\s|>)/);
+      expect(nav).toContain('<summary');
+      expect(nav).toContain('hidden md:block');
+    }
   });
 
   it('omits an empty HELP column without dropping INFORMATION', async () => {
@@ -657,7 +677,7 @@ describe('the store-owned footer', () => {
 
     const withoutLogo = footerOf(await render(Footer, buildShellModel(input())));
     expect(withoutLogo).not.toContain('<img');
-    expect(withoutLogo).toContain('<span class="block">My Shop</span>');
+    expect(withoutLogo).toMatch(/<span class="block"[^>]*>My Shop<\/span>/);
   });
 
   it('omits social links until brand profiles are configured', async () => {
