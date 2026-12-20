@@ -1,6 +1,7 @@
 ---
 import type { HomeModel } from '../features/storefront/models';
 import ProductCard from './ProductCard.astro';
+import NewDrops from './NewDrops.astro';
 import Localized from '../features/storefront/controls/Localized.astro';
 import StoreImage from '../features/storefront/controls/StoreImage.astro';
 import OrnamentBand from './OrnamentBand.astro';
@@ -141,7 +142,7 @@ const collectionLabel =
               <Localized en="Selected pieces" zh="精选之作" />
             </p>
             <h2 id="home-featured-title" class="section-title">
-              <Localized en="Featured" zh="精选" />
+              <Localized en="New drops" zh="新品上架" />
             </h2>
           </div>
           <a href="/products" class="featured-all">
@@ -149,11 +150,15 @@ const collectionLabel =
             <span aria-hidden="true">→</span>
           </a>
         </div>
-        <ul class="featured-grid" role="list">
-          {products.map((card, i) => (
-            <ProductCard card={card} index={i} headingLevel="h3" />
-          ))}
-        </ul>
+        {products.length > 1 ? (
+          <NewDrops products={products} />
+        ) : (
+          <ul class="featured-grid" role="list">
+            {products.map((card, i) => (
+              <ProductCard card={card} index={i} headingLevel="h3" />
+            ))}
+          </ul>
+        )}
       </section>
     )
   }

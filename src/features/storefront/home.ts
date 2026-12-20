@@ -17,7 +17,7 @@ import type { HomeCollectionModel, HomeHeroModel, HomeModel } from './models';
 
 /** Matches the card slot in the shared two/three-column featured grid. */
 const CARD_SIZES =
-  '(min-width: 1200px) 352px, (min-width: 1024px) calc(32vw - 16px), calc(50vw - 32px)';
+  '(min-width: 900px) 60vw, 75vw';
 /** The only featured card's centred 17rem slot when the hero already shows it. */
 const COMPACT_CARD_SIZES = '272px';
 /** The split hero paints one portrait frame beside its copy (~45% of the row). */
@@ -25,7 +25,7 @@ const HERO_SPLIT_SIZES =
   '(min-width: 1200px) 462px, (min-width: 1024px) calc(42.5vw - 22px), calc(100vw - 48px)';
 /** A full-bleed banner covers the viewport edge to edge. */
 const HERO_BANNER_SIZES = '100vw';
-const FEATURED_COUNT = 3;
+const FEATURED_COUNT = 6;
 const MAX_COLLECTIONS = 4;
 
 /**

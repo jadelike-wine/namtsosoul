@@ -1,0 +1,106 @@
+---
+import type { ProductCardModel } from '../features/storefront/models';
+import StoreImage from '../features/storefront/controls/StoreImage.astro';
+interface Props { products: ProductCardModel[] }
+const { products } = Astro.props;
+---
+
+<div class="drops" data-drops>
+  <div class="drops-panels">
+    {products.map((product) => (
+      <article class="drops-panel" data-panel>
+        <a class="drops-hero" href={product.href} aria-label={product.name}>
+          <StoreImage image={product.image} />
+        </a>
+        <a class="drops-small" href={product.href} tabindex="-1" aria-hidden="true">
+          <StoreImage image={product.image} />
+        </a>
+        <a class="drops-info" href={product.href}>
+          <h3>{product.name}</h3>
+          <p>{product.formattedPrice}</p>
+        </a>
+      </article>
+    ))}
+  </div>
+  <div class="drops-choices" aria-label="Choose a product">
+    {products.map((product, index) => (
+      <a class="drops-choice" href={product.href} data-choice aria-label={product.name} aria-current={index === 0 ? 'true' : undefined}>
+        <StoreImage image={product.image} />
+      </a>
+    ))}
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-drops]').forEach((root) => {
+    const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-panel]'));
+    const choices = Array.from(root.querySelectorAll<HTMLAnchorElement>('[data-choice]'));
+    if (panels.length < 2 || panels.length !== choices.length) return;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let index = 0;
+    let visible = false;
+    let hovered = false;
+    let interacted = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const select = (next: number) => {
+      index = next;
+      panels.forEach((panel, i) => { panel.hidden = i !== index; });
+      choices.forEach((choice, i) => {
+        if (i === index) choice.setAttribute('aria-current', 'true');
+        else choice.removeAttribute('aria-current');
+      });
+    };
+    const update = () => {
+      clearInterval(timer);
+      if (visible && !hovered && !interacted && !document.hidden && !motion.matches) {
+        timer = setInterval(() => select((index + 1) % panels.length), 3000);
+      }
+    };
+    choices.forEach((choice, i) => choice.addEventListener('click', (event) => {
+      event.preventDefault();
+      interacted = true;
+      select(i);
+      update();
+    }));
+    root.addEventListener('mouseenter', () => { hovered = true; update(); });
+    root.addEventListener('mouseleave', () => { hovered = false; update(); });
+    root.addEventListener('focusin', () => { interacted = true; update(); });
+    document.addEventListener('visibilitychange', update);
+    motion.addEventListener('change', update);
+    const observer = new IntersectionObserver((entries) => { visible = entries[0].isIntersecting; update(); }, { threshold: 0.1 });
+    select(0);
+    root.dataset.enhanced = '';
+    observer.observe(root);
+  });
+</script>
+
+<style>
+  .drops { container-type: inline-size; }
+  .drops-panels { display: grid; gap: 1rem; }
+  .drops-panel { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; }
+  .drops-panel[hidden] { display: none; }
+  .drops-hero { grid-column: 1 / -1; aspect-ratio: 3 / 2; }
+  .drops-small { aspect-ratio: 1; }
+  .drops-hero, .drops-small, .drops-choice { overflow: hidden; background: var(--color-surface); }
+  .drops :global(img) { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .5s ease; }
+  .drops-hero:hover :global(img), .drops-small:hover :global(img), .drops-choice:hover :global(img) { transform: scale(1.03); }
+  .drops-info { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .75rem; text-align: center; padding: .5rem; }
+  .drops-info h3 { font-size: clamp(.9rem, 2.1vw, 1.8rem); line-height: 1.2; }
+  .drops-info p { font-size: clamp(.9rem, 1.8vw, 1.5rem); }
+  .drops-choices { display: none; }
+  .drops[data-enhanced] { display: grid; grid-template-columns: 3fr 2fr; gap: 1rem; }
+  .drops[data-enhanced] .drops-choices { display: grid; grid-template-columns: repeat(2, 1fr); grid-auto-rows: min-content; align-content: start; gap: 1rem; }
+  .drops-choice { display: block; aspect-ratio: 1; position: relative; }
+  .drops-choice[aria-current]::after { content: ''; position: absolute; inset: 0; border: 2px solid currentColor; pointer-events: none; }
+  .drops-choice:focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; }
+  @media (max-width: 899px) {
+    .drops[data-enhanced] { grid-template-columns: 3fr 1fr; gap: .75rem; }
+    .drops-panel { gap: .75rem; }
+    .drops-hero { aspect-ratio: 3 / 4; }
+    .drops[data-enhanced] .drops-choices { grid-template-columns: 1fr; gap: .75rem; max-height: calc(125cqw + 3rem); overflow-y: auto; }
+    .drops-info { gap: .25rem; }
+    .drops-info h3 { font-size: .875rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .drops-info p { font-size: .875rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .drops :global(img) { transition: none; } }
+</style>
