@@ -17,7 +17,7 @@ import { catalogPath } from '../settings/home';
 import { formatMoney, toMajorUnits, currencyDecimals } from '../../money';
 import { requirePublicId } from '../catalog/serialize';
 import { loadProductCards } from './productCard';
-import { buildProductAssurance } from './productAssurance';
+import { buildBrandValues } from './brandValues';
 import { buildProductStory } from './productStory';
 import type {
   ProductDetailModel,
@@ -276,11 +276,8 @@ export async function loadProductDetail(
         imageBaseUrl: options.imageBaseUrl,
         delivery: options.delivery,
       }),
-      // Store-wide trust cards and FAQ, shown after the story and before the
-      // recommendations. Independent switches; null when nothing is visible.
-      assurance: buildProductAssurance(options.settings?.productAssurance, {
-        imageBaseUrl: options.imageBaseUrl,
-      }),
+      // One store-wide brand block, never derived from product fields.
+      brandValues: buildBrandValues(options.settings?.brandValues),
       formattedPrice: formatMoney(displayPriceCents, options.currency),
       priceCents: product.price_cents,
       currency: options.currency,

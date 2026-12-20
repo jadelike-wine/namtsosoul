@@ -1,428 +1,52 @@
 ---
-/**
- * Store-wide product-page reassurance (Admin → Product assurance & FAQ).
- *
- * ONE JSON document (features/settings/productAssurance.ts) edited as fixed
- * rows: four trust cards and eight questions. Fixed rows are deliberate — a
- * drag-and-drop builder is a much larger surface for the same result, and clear
- * rows are the delete path that works with JavaScript disabled.
- */
 import { formError, localeFromCookie as adminLocaleFromCookie } from '../../features/i18n/locale';
-const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
-
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../layouts/AdminLayout.astro';
-import {
-  DEFAULT_TRUST_ICON,
-  FAQ_SLOTS,
-  PRODUCT_ASSURANCE_LIMITS,
-  TRUST_ICONS,
-  TRUST_SLOTS,
-  blankProductAssurance,
-  readProductAssuranceForm,
-  saveProductAssurance,
-  type ProductAssuranceDocument,
-  type ProductAssuranceValidationError,
-  type TrustIcon,
-} from '../../features/settings/productAssurance';
+import { BRAND_VALUE_ICONS, BRAND_VALUE_SLOTS, BRAND_VALUES_LIMITS, blankBrandValues, readBrandValuesForm, saveBrandValues, type BrandValueIcon, type BrandValuesDocument, type BrandValuesValidationError } from '../../features/settings/brandValues';
 import { CACHE_TAG } from '../../features/cache/tags';
 import { invalidateCacheTags } from '../../features/cache/purge';
 import { cacheWarningCodes, withAdminWarnings } from '../../features/admin/notices';
 
 export const prerender = false;
-
-const settings = Astro.locals.settings;
-const parsed = settings?.productAssurance ?? { status: 'absent' as const };
-
-let errors: ProductAssuranceValidationError[] = [];
+const zh = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+const parsed = Astro.locals.settings?.brandValues ?? { status: 'valid' as const, config: blankBrandValues() };
+let model: BrandValuesDocument = parsed.status === 'valid' ? parsed.config : blankBrandValues();
+let errors: BrandValuesValidationError[] = [];
 let notice: string | null = null;
-let saved = Astro.url.searchParams.get('saved') === '1';
-
-function documentFromParsed(): ProductAssuranceDocument {
-  if (parsed.status === 'valid') return parsed.config;
-  // Absent is a blank canvas. An INVALID stored row is also a blank canvas —
-  // saving validates and replaces it wholesale, so the merchant is never stuck
-  // with a corrupt document they cannot edit.
-  return blankProductAssurance();
-}
-
-let model = documentFromParsed();
+const saved = Astro.url.searchParams.get('saved') === '1';
 
 if (Astro.request.method === 'POST') {
-  saved = false;
   const form = await Astro.request.formData();
-  // Do NOT truncate here: a request that bypasses the browser's maxlength must
-  // receive a validation error, not a silently shortened save.
-  const get = (name: string) => {
-    const value = form.get(name);
-    return typeof value === 'string' ? value : null;
-  };
-
-  const result = readProductAssuranceForm(get);
+  const result = readBrandValuesForm((name) => { const value = form.get(name); return typeof value === 'string' ? value : null; });
   model = result.document;
   errors = result.errors;
-
-  if (errors.length === 0) {
-    const write = await saveProductAssurance(env.DB, model);
-    if (write.ok) {
-      // Both sections are part of every cached product page. The write is
-      // committed, so a purge failure must be reported as "saved, cache not
-      // cleared" — never hidden behind a plain success.
+  if (!errors.length) {
+    try {
+      await saveBrandValues(env.DB, model);
       const cache = await invalidateCacheTags([CACHE_TAG.shell, CACHE_TAG.catalog]);
-      return Astro.redirect(
-        withAdminWarnings('/admin/product-assurance?saved=1', cacheWarningCodes(cache.status)),
-        303,
-      );
-    }
-    if (write.reason === 'too_large') {
-      notice = adminChinese
-        ? '内容过长，无法保存。请精简说明或答案后再试。'
-        : 'That content is too large to store. Shorten the descriptions or answers and try again.';
-    } else {
-      errors = write.errors ?? [];
-    }
+      return Astro.redirect(withAdminWarnings('/admin/product-assurance?saved=1', cacheWarningCodes(cache.status)), 303);
+    } catch (error) { notice = error instanceof Error ? error.message : 'Unable to save brand values.'; }
   }
 }
 
-const zh = adminChinese;
-
-const documentErrors = errors.filter((error) => error.index == null);
-
-const rowErrors = (scope: 'trust' | 'faq', index: number) =>
-  errors.filter((error) => error.scope === scope && error.index === index);
-
-const fieldClass =
-  'mt-1 w-full rounded-md border border-line px-3 py-2 text-sm focus:border-brand focus:outline-none';
-
-const iconLabel = (icon: TrustIcon): string =>
-  icon === 'shipping'
-    ? zh
-      ? '配送'
-      : 'Shipping'
-    : icon === 'packaging'
-      ? zh
-        ? '包装'
-        : 'Packaging'
-      : icon === 'service'
-        ? zh
-          ? '服务与沟通'
-          : 'Service'
-        : icon === 'care'
-          ? zh
-            ? '保养与说明'
-            : 'Care'
-          : zh
-            ? '通用'
-            : 'General';
-
-/** Human label for one trust slot, so the four rows cannot drift apart. */
-const trustLegend = (index: number) => (zh ? `第 ${index + 1} 条` : `Item ${index + 1}`);
-const faqLegend = (index: number) => (zh ? `第 ${index + 1} 个问题` : `Question ${index + 1}`);
-
-const scopeLabel = (scope: ProductAssuranceValidationError['scope']) =>
-  scope === 'trust'
-    ? zh
-      ? '信任信息'
-      : 'Trust'
-    : scope === 'faq'
-      ? zh
-        ? '常见问题'
-        : 'FAQ'
-      : zh
-        ? '表单'
-        : 'Form';
+const fieldClass = 'mt-1 w-full rounded-md border border-line px-3 py-2 text-sm focus:border-brand focus:outline-none';
+const iconLabel = (icon: BrandValueIcon) => icon.replaceAll('-', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+const rowErrors = (index: number) => errors.filter((error) => error.scope === 'item' && error.index === index);
 ---
-
-<AdminLayout title={zh ? '商品信任与常见问题' : 'Product assurance & FAQ'} active="product-assurance">
-  <h1 class="mb-2 font-serif text-3xl tracking-tight">
-    {zh ? '商品信任与常见问题' : 'Product assurance & FAQ'}
-  </h1>
-  <p class="mb-6 max-w-2xl text-sm text-gray-500">
-    {
-      zh
-        ? '显示在每件商品详情页的下半部分（品牌故事之后、推荐商品之前）。这是全店共用内容：每件商品自己的规格、描述和设计故事仍在商品编辑页维护。信任信息与常见问题可分别开关；内容为空时，前台对应区域不显示。'
-        : 'Shown on every product page below the brand story and above the recommendations. This content is shared by the whole store; per-product specs, descriptions, and design stories stay in the product editor. The trust section and the FAQ switch on and off independently, and a section with no content is hidden on the storefront.'
-    }
-  </p>
-  <p class="mb-6 max-w-2xl rounded-md border border-line bg-white/60 px-4 py-3 text-sm text-gray-600">
-    {
-      zh
-        ? '请只填写店铺真实提供的服务与政策。这里不会自动填入任何配送、退换、保修或材质承诺。商品页面右侧已经有“尺寸指南”“保证”“运输与退货”产品信息抽屉，常见问题若重复同样主题会显得重复，建议只补充它们没有覆盖的问题。'
-        : 'Enter only services and policies your store actually offers. Nothing here pre-fills delivery, return, warranty, or material claims. The product page already has “Size guide”, “Guarantee”, and “Shipping & returns” product-information drawers, so repeating the same topics in the FAQ reads as duplication — prefer questions those drawers do not cover.'
-    }
-  </p>
-
-  {parsed.status === 'invalid' && (
-    <p class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-      {
-        zh
-          ? `已保存的信任信息无法读取（${parsed.error}），因此前台暂不显示。保存下面的表单会替换它。`
-          : `The saved assurance content could not be read (${parsed.error}), so the storefront is hiding it. Saving this form replaces it.`
-      }
-    </p>
-  )}
-
-  {saved && (
-    <p data-flash class="mb-6 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
-      {zh ? '信任信息与常见问题已保存。' : 'Product assurance and FAQ saved.'}
-    </p>
-  )}
-  {notice && (
-    <p class="mb-6 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{notice}</p>
-  )}
-  {documentErrors.length > 0 && (
-    <ul class="mb-6 list-disc rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-      {documentErrors.map((error) => (
-        <li>
-          {scopeLabel(error.scope)}
-          {'：'}
-          {formError(zh ? 'zh-CN' : 'en', error.message)}
-        </li>
-      ))}
-    </ul>
-  )}
-
+<AdminLayout title="WHY KAILASH ORIGIN" active="product-assurance">
+  <h1 class="mb-2 font-serif text-3xl tracking-tight">WHY KAILASH ORIGIN</h1>
+  <p class="mb-6 max-w-2xl text-sm text-gray-500">{zh ? '全店商品详情页共用的品牌价值模块。这里的内容不读取商品名称、材质、尺寸或商品故事。' : 'One shared brand-values block for every product page. It never reads product names, materials, sizes, or product stories.'}</p>
+  {parsed.status === 'invalid' && <p class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">{parsed.error}</p>}
+  {saved && <p data-flash class="mb-6 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">{zh ? '品牌价值模块已保存。' : 'Brand values saved.'}</p>}
+  {notice && <p class="mb-6 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{notice}</p>}
+  {errors.filter((error) => error.index == null).length > 0 && <ul class="mb-6 list-disc rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{errors.filter((error) => error.index == null).map((error) => <li>{formError(zh ? 'zh-CN' : 'en', error.message)}</li>)}</ul>}
   <form method="POST" class="space-y-6">
-    <input type="hidden" name="_action" value="save" />
-
     <fieldset class="rounded-lg border border-gray-200 bg-white p-4">
-      <legend class="px-1 text-sm font-bold">{zh ? '信任信息' : 'Trust cards'}</legend>
-      <p class="mt-1 mb-4 text-xs text-gray-500">
-        {
-          zh
-            ? '最多 4 条，按本页顺序显示。整行留空即可删除该条；需要调整顺序时，把内容移动到目标行。只有图标、没有标题的行不会显示。'
-            : 'Up to four cards, shown in this page’s order. Clear a whole row to delete it; to reorder, move the text into the target row. A row with only an icon and no title is not shown.'
-        }
-      </p>
-
-      <label class="flex items-start gap-3 rounded-md border border-line bg-white/60 p-3">
-        <input type="checkbox" name="trustEnabled" checked={model.trustEnabled} class="mt-1 h-4 w-4 accent-brand" />
-        <span>
-          <span class="block font-medium">{zh ? '在商品页显示信任信息' : 'Show the trust cards on product pages'}</span>
-          <span class="block text-xs text-gray-500">
-            {zh ? '关闭后保留内容，但前台不显示。' : 'Turning this off keeps the content but hides it on the storefront.'}
-          </span>
-        </span>
-      </label>
-
-      <div class="mt-4">
-        <label class="block text-sm font-medium" for="trustTitle">
-          {zh ? '区域标题（可选）' : 'Section title (optional)'}
-        </label>
-        <input
-          id="trustTitle"
-          name="trustTitle"
-          type="text"
-          maxlength={PRODUCT_ASSURANCE_LIMITS.sectionTitle}
-          value={model.trustTitle}
-          placeholder={zh ? '例如：购物须知' : 'e.g. What to expect'}
-          class={fieldClass}
-        />
-        <p class="mt-1 text-xs text-gray-500">
-          {zh ? '留空时只显示条目，不显示标题。' : 'Leave it blank to show the cards without a heading.'}
-        </p>
-      </div>
-
-      <div class="mt-4 space-y-4">
-        {
-          model.trustItems.map((item, index) => {
-            const blockErrors = rowErrors('trust', index);
-            const hasContent = Boolean(item.title.trim() || item.body.trim());
-            return (
-              <div class="rounded-md border border-gray-200 p-3">
-                <div class="flex items-center justify-between gap-3">
-                  <p class="text-sm font-semibold">{trustLegend(index)}</p>
-                  <p class="text-xs text-gray-400">
-                    {hasContent
-                      ? zh
-                        ? '清空整行并保存可删除'
-                        : 'Clear the whole row and save to delete'
-                      : zh
-                        ? '留空则不显示'
-                        : 'Leave blank to hide'}
-                  </p>
-                </div>
-
-                {blockErrors.length > 0 && (
-                  <ul class="mt-2 list-disc rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
-                    {blockErrors.map((error) => (
-                      <li>{formError(zh ? 'zh-CN' : 'en', error.message)}</li>
-                    ))}
-                  </ul>
-                )}
-
-                <div class="mt-3 grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label class="block text-sm font-medium" for={`trust${index}_icon`}>
-                      {zh ? '图标' : 'Icon'}
-                    </label>
-                    <select id={`trust${index}_icon`} name={`trust${index}_icon`} class={fieldClass}>
-                      {TRUST_ICONS.map((icon) => (
-                        <option value={icon} selected={(item.icon || DEFAULT_TRUST_ICON) === icon}>
-                          {iconLabel(icon)}
-                        </option>
-                      ))}
-                    </select>
-                    <p class="mt-1 text-xs text-gray-500">
-                      {zh ? '图标仅作装饰，不构成服务承诺。' : 'Decorative only — the icon makes no promise.'}
-                    </p>
-                  </div>
-                  <div>
-                    <label class="block text-sm font-medium" for={`trust${index}_title`}>
-                      {zh ? '标题' : 'Title'}
-                    </label>
-                    <input
-                      id={`trust${index}_title`}
-                      name={`trust${index}_title`}
-                      type="text"
-                      maxlength={PRODUCT_ASSURANCE_LIMITS.trustTitle}
-                      value={item.title}
-                      placeholder={zh ? '例如：填写你的实际配送政策' : 'e.g. Describe your actual delivery policy'}
-                      class={fieldClass}
-                    />
-                  </div>
-                </div>
-
-                <div class="mt-3">
-                  <label class="block text-sm font-medium" for={`trust${index}_body`}>
-                    {zh ? '说明（可选）' : 'Description (optional)'}
-                  </label>
-                  <textarea
-                    id={`trust${index}_body`}
-                    name={`trust${index}_body`}
-                    rows="2"
-                    maxlength={PRODUCT_ASSURANCE_LIMITS.trustBody}
-                    placeholder={zh ? '用一到两句说明实际情况；没有把握的承诺请留空。' : 'One or two plain sentences about what you actually offer; leave blank if unsure.'}
-                    class={fieldClass}
-                  >{item.body}</textarea>
-                </div>
-              </div>
-            );
-          })
-        }
-      </div>
+      <legend class="px-1 text-sm font-bold">{zh ? '模块设置' : 'Module settings'}</legend>
+      <label class="flex items-start gap-3 rounded-md border border-line bg-white/60 p-3"><input type="checkbox" name="enabled" checked={model.enabled} class="mt-1 h-4 w-4 accent-brand" /><span><span class="block font-medium">{zh ? '在商品详情页显示' : 'Show on product pages'}</span><span class="block text-xs text-gray-500">{zh ? '关闭后保留内容，但前台隐藏整个模块。' : 'Hide the complete module while keeping its content.'}</span></span></label>
+      <div class="mt-4 grid gap-4 sm:grid-cols-2"><label class="block text-sm font-medium" for="eyebrow">{zh ? '顶部小标题' : 'Eyebrow'}<input id="eyebrow" name="eyebrow" value={model.eyebrow} maxlength={BRAND_VALUES_LIMITS.eyebrow} class={fieldClass} /></label><label class="block text-sm font-medium" for="title">{zh ? '主标题' : 'Main title'}<input id="title" name="title" value={model.title} maxlength={BRAND_VALUES_LIMITS.title} class={fieldClass} /></label></div>
     </fieldset>
-
-    <fieldset class="rounded-lg border border-gray-200 bg-white p-4">
-      <legend class="px-1 text-sm font-bold">{zh ? '常见问题（FAQ）' : 'FAQ'}</legend>
-      <p class="mt-1 mb-4 text-xs text-gray-500">
-        {
-          zh
-            ? '最多 8 个问题，按本页顺序显示。问题与答案必须同时填写；只填一半时保存会报错。整行留空即可删除该条。答案支持 Markdown，原始 HTML 会以文字显示。'
-            : 'Up to eight questions, shown in this page’s order. A question and its answer must both be filled in; a half-filled row is refused. Clear a whole row to delete it. Answers support Markdown; raw HTML is displayed as text.'
-        }
-      </p>
-
-      <label class="flex items-start gap-3 rounded-md border border-line bg-white/60 p-3">
-        <input type="checkbox" name="faqEnabled" checked={model.faqEnabled} class="mt-1 h-4 w-4 accent-brand" />
-        <span>
-          <span class="block font-medium">{zh ? '在商品页显示常见问题' : 'Show the FAQ on product pages'}</span>
-          <span class="block text-xs text-gray-500">
-            {zh ? '关闭后保留内容，但前台不显示。' : 'Turning this off keeps the content but hides it on the storefront.'}
-          </span>
-        </span>
-      </label>
-
-      <div class="mt-4">
-        <label class="block text-sm font-medium" for="faqTitle">
-          {zh ? '区域标题（可选）' : 'Section title (optional)'}
-        </label>
-        <input
-          id="faqTitle"
-          name="faqTitle"
-          type="text"
-          maxlength={PRODUCT_ASSURANCE_LIMITS.sectionTitle}
-          value={model.faqTitle}
-          placeholder={zh ? '例如：常见问题' : 'e.g. Frequently asked questions'}
-          class={fieldClass}
-        />
-        <p class="mt-1 text-xs text-gray-500">
-          {zh ? '留空时问题列表上方不显示标题。' : 'Leave it blank to show the questions without a heading.'}
-        </p>
-      </div>
-
-      <div class="mt-4 space-y-4">
-        {
-          model.faqItems.map((item, index) => {
-            const blockErrors = rowErrors('faq', index);
-            const hasContent = Boolean(item.question.trim() || item.answer.trim());
-            return (
-              <div class="rounded-md border border-gray-200 p-3">
-                <div class="flex items-center justify-between gap-3">
-                  <p class="text-sm font-semibold">{faqLegend(index)}</p>
-                  <p class="text-xs text-gray-400">
-                    {hasContent
-                      ? zh
-                        ? '清空整行并保存可删除'
-                        : 'Clear the whole row and save to delete'
-                      : zh
-                        ? '留空则不显示'
-                        : 'Leave blank to hide'}
-                  </p>
-                </div>
-
-                {blockErrors.length > 0 && (
-                  <ul class="mt-2 list-disc rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
-                    {blockErrors.map((error) => (
-                      <li>{formError(zh ? 'zh-CN' : 'en', error.message)}</li>
-                    ))}
-                  </ul>
-                )}
-
-                <div class="mt-3">
-                  <label class="block text-sm font-medium" for={`faq${index}_question`}>
-                    {zh ? '问题' : 'Question'}
-                  </label>
-                  <input
-                    id={`faq${index}_question`}
-                    name={`faq${index}_question`}
-                    type="text"
-                    maxlength={PRODUCT_ASSURANCE_LIMITS.faqQuestion}
-                    value={item.question}
-                    placeholder={zh ? '填写顾客常问的问题' : 'Write a question customers actually ask'}
-                    class={fieldClass}
-                  />
-                </div>
-
-                <div class="mt-3">
-                  <label class="block text-sm font-medium" for={`faq${index}_answer`}>
-                    {zh ? '答案（Markdown）' : 'Answer (Markdown)'}
-                  </label>
-                  <textarea
-                    id={`faq${index}_answer`}
-                    name={`faq${index}_answer`}
-                    rows="3"
-                    maxlength={PRODUCT_ASSURANCE_LIMITS.faqAnswer}
-                    placeholder={
-                      zh
-                        ? '只写你确实能兑现的答复；不确定的内容请留空或先不发布。'
-                        : 'Answer only what you can actually commit to; leave it blank or unpublished if unsure.'
-                    }
-                    class={fieldClass}
-                  >{item.answer}</textarea>
-                </div>
-              </div>
-            );
-          })
-        }
-      </div>
-    </fieldset>
-
-    <div class="flex flex-wrap items-center gap-3">
-      <button type="submit" class="rounded-md bg-brand px-5 py-2 font-medium text-on-brand hover:bg-brand-hover">
-        {zh ? '保存' : 'Save'}
-      </button>
-      <a href="/admin/product-story" class="rounded-md border border-line px-5 py-2 hover:bg-surface">
-        {zh ? '编辑商品故事' : 'Edit product story'}
-      </a>
-      <a href="/admin/settings" class="rounded-md border border-line px-5 py-2 hover:bg-surface">
-        {zh ? '返回设置' : 'Back to settings'}
-      </a>
-      <span class="text-xs text-gray-400">
-        {zh
-          ? `标题 ${PRODUCT_ASSURANCE_LIMITS.sectionTitle} 字以内；条目标题 ${PRODUCT_ASSURANCE_LIMITS.trustTitle} 字、说明 ${PRODUCT_ASSURANCE_LIMITS.trustBody} 字；问题 ${PRODUCT_ASSURANCE_LIMITS.faqQuestion} 字、答案 ${PRODUCT_ASSURANCE_LIMITS.faqAnswer} 字。共 ${TRUST_SLOTS} 条信任信息、${FAQ_SLOTS} 个问题的位置。`
-          : `Titles up to ${PRODUCT_ASSURANCE_LIMITS.sectionTitle} characters; card titles ${PRODUCT_ASSURANCE_LIMITS.trustTitle}, descriptions ${PRODUCT_ASSURANCE_LIMITS.trustBody}; questions ${PRODUCT_ASSURANCE_LIMITS.faqQuestion}, answers ${PRODUCT_ASSURANCE_LIMITS.faqAnswer}. There are ${TRUST_SLOTS} card slots and ${FAQ_SLOTS} question slots.`}
-      </span>
-    </div>
+    <fieldset class="rounded-lg border border-gray-200 bg-white p-4"><legend class="px-1 text-sm font-bold">{zh ? '四个品牌核心价值' : 'Four brand values'}</legend><p class="mt-1 mb-4 text-xs text-gray-500">{zh ? '按本页顺序显示。移动内容到另一行即可调整排序。图标为本地原创 SVG。' : 'Shown in this order. Move content to another row to reorder. Icons are local original SVG drawings.'}</p><div class="space-y-4">{model.items.slice(0, BRAND_VALUE_SLOTS).map((item, index) => <div class="rounded-md border border-gray-200 p-3"><div class="mb-2 flex items-center justify-between"><p class="text-sm font-semibold">{zh ? `第 ${index + 1} 项` : `Item ${index + 1}`}</p>{rowErrors(index).length > 0 && <span class="text-xs text-red-600">{rowErrors(index).map((error) => formError(zh ? 'zh-CN' : 'en', error.message)).join(' ')}</span>}</div><div class="grid gap-4 sm:grid-cols-2"><label class="block text-sm font-medium">{zh ? '图标' : 'Icon'}<select name={`item${index}_icon`} class={fieldClass}>{BRAND_VALUE_ICONS.map((icon) => <option value={icon} selected={item.icon === icon}>{iconLabel(icon)}</option>)}</select></label><label class="block text-sm font-medium">{zh ? '标题' : 'Title'}<input name={`item${index}_title`} value={item.title} maxlength={BRAND_VALUES_LIMITS.itemTitle} class={fieldClass} /></label></div><label class="mt-3 block text-sm font-medium">{zh ? '描述' : 'Description'}<textarea name={`item${index}_body`} rows="2" maxlength={BRAND_VALUES_LIMITS.itemBody} class={fieldClass}>{item.body}</textarea></label></div>)}</div></fieldset>
+    <div class="flex flex-wrap items-center gap-3"><button type="submit" class="rounded-md bg-brand px-5 py-2 font-medium text-on-brand hover:bg-brand-hover">{zh ? '保存' : 'Save'}</button><a href="/admin/settings" class="rounded-md border border-line px-5 py-2 hover:bg-surface">{zh ? '返回设置' : 'Back to settings'}</a></div>
   </form>
 </AdminLayout>

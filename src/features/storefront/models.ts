@@ -18,7 +18,7 @@ import type { Locale } from '../i18n/locale';
 
 /** Re-exported so a template/control can name an icon without importing the
  *  settings layer (which owns the validation enum as its single source). */
-export type TrustIcon = import('../settings/productAssurance').TrustIcon;
+export type BrandValueIcon = import('../settings/brandValues').BrandValueIcon;
 
 /**
  * A fully resolved image. Never an image key and never an unresolved delivery
@@ -287,44 +287,20 @@ export interface ProductStoryBlockModel {
 
 /** One "what to expect" card. `icon` is always one of the validated keys; the
  *  template maps it to a local SVG, never to merchant-supplied markup. */
-export interface ProductTrustItemModel {
-  icon: TrustIcon;
+export interface BrandValueItemModel {
+  icon: BrandValueIcon;
   title: string;
   /** Short plain-text explanation, or null. */
-  body: string | null;
+  body: string;
 }
 
-/** The store-wide trust section, or null when it is off / has no cards. */
-export interface ProductTrustModel {
-  /** Merchant-authored heading, or null to render the cards without one. */
-  title: string | null;
-  items: ProductTrustItemModel[];
-}
-
-/** One expandable question. `answerHtml` is already rendered + sanitized from
- *  Markdown (the same trust boundary as pages and product descriptions). */
-export interface ProductFaqItemModel {
-  question: string;
-  answerHtml: string;
+export interface BrandValuesModel {
+  eyebrow: string;
+  title: string;
+  items: BrandValueItemModel[];
 }
 
 /** The store-wide FAQ section, or null when it is off / has no complete pairs. */
-export interface ProductFaqModel {
-  title: string | null;
-  items: ProductFaqItemModel[];
-}
-
-/**
- * The store-wide reassurance content of the product page: trust cards and FAQ.
- *
- * Both sections are independent (either may be null), and the whole object is
- * absent when neither has anything a shopper could see.
- */
-export interface ProductAssuranceModel {
-  trust: ProductTrustModel | null;
-  faq: ProductFaqModel | null;
-}
-
 /** Metadata the ROUTE emits. Never handed to a template: escaping and canonical
  *  correctness are not presentation decisions. */
 export interface ProductSeoModel {
@@ -365,7 +341,7 @@ export interface ProductDetailModel {
   story?: ProductStoryBlockModel[];
   /** Store-wide trust cards and FAQ shown after the story, before the
    *  recommendations. Absent = nothing configured, switched off, or blank. */
-  assurance?: ProductAssuranceModel | null;
+  brandValues?: BrandValuesModel | null;
   /** Lowest variant price when they differ, else the product price. */
   formattedPrice: string;
   /** Raw minor units for the live price script; display-only. */

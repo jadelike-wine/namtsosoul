@@ -1,0 +1,53 @@
+---
+interface Props {
+  variant: 'lotus' | 'weave' | 'medallion' | 'loop';
+}
+const { variant } = Astro.props;
+---
+
+<svg
+  viewBox="0 0 64 64"
+  width="76"
+  height="76"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.1"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+  focusable="false"
+>
+  {variant === 'lotus' && <>
+    <path d="M12 40a24 24 0 1 1 40 0" />
+    <circle cx="32" cy="21" r="6" />
+    <path d="M32 11v-2m0 24v-2m10-10h2m-24 0h2m17-7 2-2m-18 18 2-2m0-14-2-2m18 18-2-2" />
+    <path d="M32 55c-9-6-12-13 0-23 12 10 9 17 0 23Z" />
+    <path d="M30 53c-12 0-18-8-17-16 9 0 15 5 17 16Zm4 0c12 0 18-8 17-16-9 0-15 5-17 16Z" />
+    <path d="M16 56c9 4 23 4 32 0" />
+  </>}
+  {variant === 'weave' && <>
+    <path d="M13 45a24 24 0 1 1 38 0" />
+    <path d="M21 12c-12 11 28 27 16 39M31 10c-12 11 28 27 16 39" />
+    <path d="M43 12c12 11-28 27-16 39M33 10c12 11-28 27-16 39" />
+    <path d="m23 49-3 8m9-5-1 7m13-10 3 8m-9-5 1 7" />
+  </>}
+  {variant === 'medallion' && <>
+    <path d="M12 45a24 24 0 1 1 40 0" />
+    <circle cx="32" cy="28" r="15" />
+    <circle cx="32" cy="28" r="11.5" />
+    <circle cx="32" cy="28" r="3" />
+    <path d="M32 25c-8-3-6-11 0-8 6-3 8 5 0 8Zm3 2c-1-8 7-10 8-4 5 4-1 10-8 4Zm-1 4c7 5 3 12-2 8-6 1-7-8 2-8Zm-5 0c-8 3-12-4-6-7 2-6 10-3 6 7Z" />
+    <path d="M25 43v5m7-4v8m7-9v5" />
+    <path d="M25 48c-5 3-4 7 0 9 4-2 5-6 0-9Zm7 4c-5 3-4 7 0 9 4-2 5-6 0-9Zm7-4c-5 3-4 7 0 9 4-2 5-6 0-9Z" />
+  </>}
+  {variant === 'loop' && <>
+    <path d="M21 48C4 37 11 11 32 11s28 26 11 37" />
+    <path d="M23 44C10 35 16 16 32 16s22 19 9 28" />
+    <path d="m25 43 14 5m-16 1 14 5" />
+    <rect x="25" y="44" width="14" height="8" rx="3" transform="rotate(18 32 48)" />
+    <path d="m29 51-5 8m11-6 4 6" />
+    <circle cx="23" cy="60" r="1.5" />
+    <circle cx="40" cy="60" r="1.5" />
+    <path d="M29 6h6m-3-3v6" />
+  </>}
+</svg>

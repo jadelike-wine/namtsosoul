@@ -2,18 +2,25 @@
 import type { Block } from './db';
 import { renderMarkdown } from '../pages/markdown';
 import { mediaUrl } from '../media/url';
+import StoryFeatureIcon from './StoryFeatureIcon.astro';
 interface Props { blocks: Block[]; baseUrl?: string; zh?: boolean }
 const {blocks, baseUrl='', zh=false}=Astro.props;
+// WHY KAILASH ORIGIN is now the dedicated store-wide brand module below the
+// product story. Do not render the former product-story block with the same
+// identity, which could otherwise duplicate product-specific copy.
+const visibleBlocks = blocks.filter((block) => block.title.trim().toUpperCase() !== 'WHY KAILASH ORIGIN');
 const text=(b: Record<string, any>, key:string) => (zh && b[`${key}_zh`]?.trim()) || b[key] || '';
+const hasFeatureCards = (block: Block) => !block.image_key && block.cards.length === 4;
+const symbols = ['lotus', 'weave', 'medallion', 'loop'] as const;
 ---
-{blocks.length > 0 && <div class="story-library">
-  {blocks.map(b => <section class="narrative" data-layout={b.layout} data-image={!!b.image_key}>
+{visibleBlocks.length > 0 && <div class="story-library">
+  {visibleBlocks.map(b => <section class="narrative" data-layout={b.layout} data-image={!!b.image_key} data-feature-cards={hasFeatureCards(b)}>
     {b.image_key && <figure><img src={mediaUrl(b.image_key,baseUrl)} alt={text(b,'image_alt')} loading="lazy" decoding="async" width="1200" height="900" /></figure>}
     <div class="copy">
       {text(b,'eyebrow') && <p class="eyebrow">{text(b,'eyebrow')}</p>}
       <h2>{text(b,'title')}</h2>
       <div class="markdown-content body" set:html={renderMarkdown(text(b,'body_markdown'),{baseUrl})}/>
-      {b.cards.length > 0 && <dl>{b.cards.map(c => <div><dt>{text(c,'title')}</dt><dd>{text(c,'description')}</dd></div>)}</dl>}
+      {b.cards.length > 0 && <dl>{b.cards.map((c,index) => <div><dt>{hasFeatureCards(b) && <StoryFeatureIcon variant={symbols[index % symbols.length]} />}{text(c,'title')}</dt><dd>{text(c,'description')}</dd></div>)}</dl>}
     </div>
   </section>)}
 </div>}
@@ -30,5 +37,46 @@ const text=(b: Record<string, any>, key:string) => (zh && b[`${key}_zh`]?.trim()
  dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:1.5rem;margin:2rem 0 0}
  dl>div{border:1px solid var(--color-line,#453e34);padding:1.25rem;min-width:0}
  dt{color:var(--color-brand,#d2a668);font-size:.95rem}dd{margin:.5rem 0 0;font-size:.875rem;line-height:1.6}
+ .narrative[data-layout=full] .copy,
+ .narrative[data-feature-cards=true] .copy {
+   width:100%;
+   max-width:64rem;
+   margin-inline:auto;
+   text-align:center;
+ }
+ .narrative[data-layout=full] .body,
+ .narrative[data-feature-cards=true] .body {
+   max-width:52rem;
+   margin-inline:auto;
+ }
+ .narrative[data-feature-cards=true] dl {
+   grid-template-columns:repeat(4,minmax(0,1fr));
+   gap:clamp(1rem,2.5vw,2rem);
+   margin-top:2.5rem;
+ }
+ .narrative[data-feature-cards=true] dl>div {
+   border:0;
+   background:color-mix(in srgb,var(--color-paper,#282828),#000 12%);
+   padding:clamp(1.25rem,2.5vw,2rem) 1rem;
+ }
+ .narrative[data-feature-cards=true] dt {
+   display:flex;
+   flex-direction:column;
+   align-items:center;
+   gap:1.25rem;
+   color:inherit;
+   font-size:.85rem;
+   line-height:1.5;
+   letter-spacing:.04em;
+   text-transform:uppercase;
+ }
+ .narrative[data-feature-cards=true] dd {
+   margin-top:.8rem;
+   color:var(--color-muted,#c8b79f);
+   line-height:1.65;
+ }
+ @media(max-width:767px) {
+   .narrative[data-feature-cards=true] dl { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ }
  @media(max-width:767px){.narrative{grid-template-columns:minmax(0,1fr);gap:1.5rem}.narrative[data-layout=right] figure{order:0}.narrative[data-layout=full] img{aspect-ratio:4/3}.body{font-size:.95rem}}
 </style>

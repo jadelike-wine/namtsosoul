@@ -1,6 +1,6 @@
 ---
 import Localized from '../features/storefront/controls/Localized.astro';
-import AssuranceIcon from '../features/storefront/controls/AssuranceIcon.astro';
+import BrandValueIcon from '../features/storefront/controls/BrandValueIcon.astro';
 import type { ProductDetailModel, ProductPurchaseModel } from '../features/storefront/models';
 import ProductCard from './ProductCard.astro';
 import ProductGallery from '../features/storefront/controls/ProductGallery.astro';
@@ -376,59 +376,20 @@ const shippingFaq: InfoFaq[] = [
       </section>
     )}
 
-    {/* Store-wide reassurance (Admin → Product assurance & FAQ). ONE document
-        shared by every product page, rendered after the brand story and before
-        the recommendations. Each section disappears independently when it is
-        switched off or has no complete item, so an unconfigured store sees no
-        empty heading or card shell. */}
-    {(model.assurance?.trust || model.assurance?.faq) && (
-      <div class="product-assurance">
-        {model.assurance?.trust && (
-          <section
-            class="product-trust"
-            aria-label={model.assurance.trust.title ?? (zh ? '购物说明' : 'What to expect')}
-          >
-            {model.assurance.trust.title && (
-              <h2 class="assurance-heading">{model.assurance.trust.title}</h2>
-            )}
-            <ul class="trust-grid" role="list">
-              {model.assurance.trust.items.map((item) => (
-                <li class="trust-card">
-                  <span class="trust-icon"><AssuranceIcon icon={item.icon} /></span>
-                  <h3 class="trust-title">{item.title}</h3>
-                  {item.body && <p class="trust-body">{item.body}</p>}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {model.assurance?.faq && (
-          <section
-            class="product-faq"
-            aria-label={model.assurance.faq.title ?? (zh ? '常见问题' : 'Frequently asked questions')}
-          >
-            {model.assurance.faq.title && (
-              <h2 class="assurance-heading">{model.assurance.faq.title}</h2>
-            )}
-            <div class="faq-list">
-              {model.assurance.faq.items.map((item, index) => (
-                // Native disclosure: works without JavaScript, is keyboard
-                // operable, and lets several answers stay open at once. The
-                // first opens by default so the section does not read as a row
-                // of closed labels (the reference page opens its first too).
-                <details class="faq-item" open={index === 0}>
-                  <summary>
-                    <span class="faq-question">{item.question}</span>
-                    <span class="faq-toggle" aria-hidden="true">+</span>
-                  </summary>
-                  <div class="faq-answer markdown-content" set:html={item.answerHtml} />
-                </details>
-              ))}
-            </div>
-          </section>
-        )}
-      </div>
+    {model.brandValues && (
+      <section class="brand-values" aria-labelledby="brand-values-title">
+        <p class="brand-values__eyebrow">{model.brandValues.eyebrow}</p>
+        <h2 id="brand-values-title" class="brand-values__title">{model.brandValues.title}</h2>
+        <ul class="brand-values__grid" role="list">
+          {model.brandValues.items.map((item) => (
+            <li class="brand-values__card">
+              <span class="brand-values__icon"><BrandValueIcon icon={item.icon} /></span>
+              <h3>{item.title}</h3>
+              <p>{item.body}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
     )}
 
     <slot name="product-faqs" />
@@ -737,40 +698,14 @@ const shippingFaq: InfoFaq[] = [
   .story-action { margin: 1.75rem 0 0; }
   .story-link { display: inline-flex; align-items: center; gap: .6rem; padding: .75rem 1.25rem; border: 1px solid var(--gold); color: #e7c08a; font-size: .7rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
   .story-link:hover { background: var(--gold); color: #211c16; }
-  /* Store-wide trust cards + FAQ.
-     Reference rhythm (Kailash at 1440, from the rendered page): a centered
-     section heading, a row of four short icon-led items, then a centered FAQ
-     heading above full-width question rows separated by hairlines. The cards
-     here are our own composition: local SVG icons, merchant text, no outer
-     card frame (the section rule above is the only separator), so the block
-     blends into the same dark canvas as the story instead of adding a box. */
-  .product-assurance { margin-top: 4rem; }
-  .product-trust, .product-faq { padding-top: 2.5rem; border-top: 1px solid var(--rule); }
-  .product-faq { margin-top: 3.5rem; }
-  .assurance-heading { margin: 0 0 clamp(1.75rem, 3vw, 2.5rem); font-family: var(--font-sans); font-size: clamp(1.35rem, 2.2vw, 1.9rem); font-weight: 600; line-height: 1.25; letter-spacing: .06em; text-align: center; text-transform: uppercase; }
-  .trust-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); gap: clamp(1.75rem, 3vw, 2.75rem); margin: 0; padding: 0; list-style: none; }
-  .trust-card { display: flex; flex-direction: column; align-items: center; max-width: 24rem; margin-inline: auto; text-align: center; }
-  .trust-icon :global(.assurance-icon) { display: block; width: 2rem; height: 2rem; color: var(--gold); }
-  .trust-title { margin: 1.1rem 0 0; font-family: var(--font-sans); font-size: .82rem; font-weight: 600; letter-spacing: .14em; line-height: 1.4; text-transform: uppercase; }
-  .trust-body { margin: .7rem 0 0; color: #cdc0ae; font-size: .9rem; line-height: 1.7; overflow-wrap: anywhere; }
-  /* FAQ: one hairline per question, a gold +/− indicator that rotates on open,
-     and an answer that inherits the dark-canvas prose overrides (the shared
-     .markdown-content rules are light-paper). Measure stays readable rather
-     than spanning the 84rem product column. */
-  .faq-list { max-width: 54rem; margin-inline: auto; border-top: 1px solid var(--rule); }
-  .faq-item { border-bottom: 1px solid var(--rule); }
-  .faq-item summary { display: flex; align-items: flex-start; justify-content: space-between; gap: 1.25rem; padding: 1.15rem 0; list-style: none; cursor: pointer; }
-  .faq-item summary::-webkit-details-marker { display: none; }
-  .faq-item summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
-  .faq-question { color: #f2ebdf; font-size: .98rem; font-weight: 500; line-height: 1.55; overflow-wrap: anywhere; }
-  .faq-toggle { flex: none; margin-top: -.1em; color: var(--gold); font-size: 1.35rem; font-weight: 400; line-height: 1; transition: transform .18s ease; }
-  .faq-item[open] .faq-toggle { transform: rotate(45deg); }
-  .faq-answer { padding: 0 0 1.35rem; color: #d8ccbb; font-size: .95rem; line-height: 1.75; overflow-wrap: anywhere; }
-  .faq-answer :global(p + p) { margin-top: .7rem; }
-  .faq-answer :global(a) { color: #e7c08a; text-decoration: underline; text-underline-offset: 2px; }
-  .faq-answer :global(ul), .faq-answer :global(ol) { margin: .6rem 0 0 1.2rem; }
-  .faq-answer :global(code) { background: #1f1e1c; color: #e9dcc4; }
-  .faq-answer :global(img) { border-radius: 0; }
+  .brand-values { margin-top: 4rem; padding: 2.6rem clamp(1rem, 2.8vw, 2.5rem) 2.4rem; background: #171614; border-top: 1px solid var(--rule); }
+  .brand-values__eyebrow { margin: 0; color: var(--gold); font-size: .68rem; letter-spacing: .24em; line-height: 1.5; text-align: center; }
+  .brand-values__title { margin: .7rem 0 2rem; color: #f4ede2; font-family: var(--font-sans); font-size: clamp(1.45rem, 2.4vw, 2rem); font-weight: 500; letter-spacing: .15em; line-height: 1.2; text-align: center; }
+  .brand-values__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; margin: 0; padding: 0; list-style: none; }
+  .brand-values__card { min-height: 11.2rem; padding: 1.35rem 1rem 1.15rem; background: #211f1c; border: 1px solid rgba(210, 166, 104, .16); text-align: center; }
+  .brand-values__icon :global(.brand-value-icon) { display: block; width: 2.75rem; height: 2.75rem; margin: 0 auto; color: #f5eee2; }
+  .brand-values__card h3 { margin: 1rem 0 0; color: #f3ecdf; font-size: .76rem; font-weight: 600; letter-spacing: .11em; line-height: 1.45; }
+  .brand-values__card p { margin: .65rem auto 0; max-width: 15rem; color: #cfc1ae; font-size: .82rem; line-height: 1.6; }
   .product-related { margin-top: 4rem; padding-top: 2.5rem; border-top: 1px solid var(--rule); }
   .product-related h2 { font-family: var(--font-serif); font-size: 2rem; font-weight: 400; }
   .product-related ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.5rem; }
@@ -832,11 +767,11 @@ const shippingFaq: InfoFaq[] = [
     /* Phones: one card per row, and the FAQ measure is the screen. Only the
        open FAQ's first item keeps its default state; nothing here changes the
        gallery or the purchase controls. */
-    .product-assurance { margin-top: 3rem; }
-    .product-trust, .product-faq { padding-top: 2rem; }
-    .product-faq { margin-top: 2.75rem; }
-    .trust-grid { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
-    .faq-question { font-size: .95rem; }
+    .brand-values { margin-top: 3rem; padding: 2.2rem .75rem 1.8rem; }
+    .brand-values__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+    .brand-values__card { min-height: 10.8rem; padding: 1.1rem .7rem .9rem; }
+    .brand-values__card h3 { font-size: .68rem; letter-spacing: .08em; }
+    .brand-values__card p { font-size: .78rem; }
   }
   /* Anchor jumps inside the track (the no-JS dot fallback) and the dot's colour
      fade only animate when the shopper has not asked for reduced motion. The

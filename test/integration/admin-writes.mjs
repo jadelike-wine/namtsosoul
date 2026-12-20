@@ -505,127 +505,30 @@ try {
     );
   });
 
-  await step('cache off: store-wide trust cards and FAQ save and render on a product page', async () => {
-    const res = await postForm(off.origin, '/admin/product-assurance', cookie, [
-      ['trustEnabled', 'on'],
-      ['trustTitle', 'Integration assurance'],
-      ['trust0_icon', 'shipping'],
-      ['trust0_title', 'Integration trust A'],
-      ['trust0_body', 'A delivery note the merchant wrote.'],
-      ['trust1_icon', 'care'],
-      ['trust1_title', 'Integration trust B'],
-      ['trust1_body', 'A care note the merchant wrote.'],
-      ['faqEnabled', 'on'],
-      ['faqTitle', 'Integration FAQ'],
-      ['faq0_question', 'Integration question A?'],
-      ['faq0_answer', 'Shared **answer** text.'],
-      ['faq1_question', 'Integration question B?'],
-      ['faq1_answer', 'Second answer.'],
-    ]);
-    assert.equal(res.status, 303, `assurance save answered ${res.status}, expected 303`);
-    assert.equal(warnCodes(res.location, off.origin).length, 0, `assurance save warned: ${res.location}`);
-    const target = new URL(res.location, off.origin);
-    assert.equal(target.pathname, '/admin/product-assurance', `redirected to ${res.location}`);
-    assert.equal(target.searchParams.get('saved'), '1', 'the redirect is missing saved=1');
-
+  await step('cache off: WHY KAILASH ORIGIN saves and renders the four shared values', async () => {
+    const fields = [
+      ['enabled', 'on'], ['eyebrow', 'INTEGRATION EYEBROW'], ['title', 'Integration brand values'],
+      ['item0_icon', 'sacred-heritage'], ['item0_title', 'Integration heritage'], ['item0_body', 'Heritage copy.'],
+      ['item1_icon', 'handcrafted-soul'], ['item1_title', 'Integration craft'], ['item1_body', 'Craft copy.'],
+      ['item2_icon', 'honest-materials'], ['item2_title', 'Integration materials'], ['item2_body', 'Materials copy.'],
+      ['item3_icon', 'timeless-meaning'], ['item3_title', 'Integration meaning'], ['item3_body', 'Meaning copy.'],
+    ];
+    const res = await postForm(off.origin, '/admin/product-assurance', cookie, fields);
+    assert.equal(res.status, 303, `brand values save answered ${res.status}, expected 303`);
     const storefront = await request(off.origin, `/products/${offRow.slug}`);
     assert.equal(storefront.status, 200, `storefront answered ${storefront.status}`);
-    assert.ok(storefront.text.includes('Integration assurance'), 'the trust heading did not render');
-    assert.ok(storefront.text.includes('Integration trust A'), 'the first trust card did not render');
-    assert.ok(storefront.text.includes('Integration trust B'), 'the second trust card did not render');
-    assert.ok(
-      storefront.text.indexOf('Integration trust A') < storefront.text.indexOf('Integration trust B'),
-      'the trust cards did not keep their saved order',
-    );
-    assert.ok(storefront.text.includes('Integration question A?'), 'the first FAQ question did not render');
-    assert.ok(storefront.text.includes('Integration question B?'), 'the second FAQ question did not render');
-    assert.ok(
-      storefront.text.indexOf('Integration question A?') < storefront.text.indexOf('Integration question B?'),
-      'the FAQ did not keep its saved order',
-    );
-    // Markdown renders inside the sanitized boundary.
-    assert.ok(storefront.text.includes('<strong>answer</strong>'), 'the FAQ markdown answer did not render');
-    // Native disclosure, first item open, no scripted accordion. Scope the
-    // "no aria-expanded" check to the FAQ itself: the shared header now carries
-    // an enhanced search disclosure (and its inline script mentions the
-    // attribute), which says nothing about how the FAQ toggles.
-    assert.ok(/<details class="faq-item" open/.test(storefront.text), 'the first FAQ item is not open by default');
-    const faqStart = storefront.text.indexOf('class="product-faq"');
-    const faqEnd = faqStart === -1 ? -1 : storefront.text.indexOf('</section>', faqStart);
-    const faqHtml = faqStart === -1 || faqEnd === -1 ? '' : storefront.text.slice(faqStart, faqEnd);
-    assert.ok(faqHtml.length > 0, 'the FAQ section did not render');
-    assert.ok(!faqHtml.includes('aria-expanded'), 'the FAQ relies on a scripted accordion state');
-    // Order: trust cards before the FAQ, both after the purchase area.
-    assert.ok(
-      storefront.text.indexOf('class="product-trust"') < storefront.text.indexOf('class="product-faq"'),
-      'the trust section is not before the FAQ',
-    );
+    assert.ok(storefront.text.includes('Integration brand values'), 'the brand heading did not render');
+    for (const title of ['Integration heritage', 'Integration craft', 'Integration materials', 'Integration meaning']) {
+      assert.ok(storefront.text.includes(title), `${title} did not render`);
+    }
+    assert.equal((storefront.text.match(/class="brand-value-icon"/g) ?? []).length, 4, 'four local SVG icons did not render');
   });
 
-  await step('cache off: reopening the editor keeps the content and its order', async () => {
+  await step('cache off: reopening the brand values editor keeps content and order', async () => {
     const page = await request(off.origin, '/admin/product-assurance', { headers: { cookie } });
-    assert.equal(page.status, 200, `assurance editor answered ${page.status}`);
-    assert.ok(page.text.includes('value="Integration assurance"'), 'the trust title was not prefilled');
-    assert.ok(page.text.includes('value="Integration trust A"'), 'the first trust card was not prefilled');
-    assert.ok(
-      page.text.indexOf('value="Integration trust A"') < page.text.indexOf('value="Integration trust B"'),
-      'the prefilled trust cards lost their order',
-    );
-    assert.ok(page.text.includes('Integration question A?'), 'the first FAQ question was not prefilled');
-    assert.ok(page.text.includes('Shared **answer** text.'), 'the FAQ answer source was not prefilled');
-  });
-
-  await step('cache off: the two sections switch off independently', async () => {
-    // Keep the trust cards, blank every FAQ row and clear the FAQ switch.
-    const res = await postForm(off.origin, '/admin/product-assurance', cookie, [
-      ['trustEnabled', 'on'],
-      ['trustTitle', 'Integration assurance'],
-      ['trust0_icon', 'shipping'],
-      ['trust0_title', 'Integration trust A'],
-      ['trust0_body', 'A delivery note the merchant wrote.'],
-      ['trust1_icon', 'care'],
-      ['trust1_title', 'Integration trust B'],
-      ['trust1_body', 'A care note the merchant wrote.'],
-    ]);
-    assert.equal(res.status, 303, `trust-only save answered ${res.status}, expected 303`);
-
-    const storefront = await request(off.origin, `/products/${offRow.slug}`);
-    assert.ok(storefront.text.includes('class="product-trust"'), 'the trust cards disappeared');
-    assert.ok(storefront.text.includes('Integration trust A'), 'the trust card text disappeared');
-    assert.ok(!storefront.text.includes('class="product-faq"'), 'the disabled FAQ still rendered');
-    assert.ok(!storefront.text.includes('Integration question A?'), 'the cleared FAQ question still rendered');
-  });
-
-  await step('cache off: clearing every row hides both sections', async () => {
-    const res = await postForm(off.origin, '/admin/product-assurance', cookie, {
-      _action: 'save',
-    });
-    assert.equal(res.status, 303, `blank save answered ${res.status}, expected 303`);
-
-    const storefront = await request(off.origin, `/products/${offRow.slug}`);
-    assert.ok(!storefront.text.includes('class="product-trust"'), 'the cleared trust section still rendered');
-    assert.ok(!storefront.text.includes('class="product-faq"'), 'the cleared FAQ still rendered');
-    assert.ok(!storefront.text.includes('Integration assurance'), 'the cleared heading still rendered');
-  });
-
-  await step('cache off: a half-filled FAQ row is refused and does not replace the saved config', async () => {
-    const res = await postForm(off.origin, '/admin/product-assurance', cookie, [
-      ['trustEnabled', 'on'],
-      ['trustTitle', 'Refused save'],
-      ['trust0_icon', 'shipping'],
-      ['trust0_title', 'Refused trust card'],
-      ['faqEnabled', 'on'],
-      ['faq0_question', 'A question with no answer'],
-    ]);
-    assert.equal(res.status, 200, `invalid assurance save answered ${res.status}, expected the form back`);
-    assert.ok(
-      res.text.includes('Add an answer to this question, or clear the whole row.'),
-      'the invalid row was not explained',
-    );
-
-    const storefront = await request(off.origin, `/products/${offRow.slug}`);
-    assert.ok(!storefront.text.includes('Refused trust card'), 'an invalid save reached the storefront');
-    assert.ok(!storefront.text.includes('class="product-trust"'), 'an invalid save created a trust section');
+    assert.equal(page.status, 200, `brand values editor answered ${page.status}`);
+    assert.ok(page.text.includes('value="Integration brand values"'), 'the main title was not prefilled');
+    assert.ok(page.text.indexOf('value="Integration heritage"') < page.text.indexOf('value="Integration craft"'), 'saved order was not kept');
   });
 
   await step('cache off: delete → 303 with no warn and the product is gone', async () => {
@@ -704,16 +607,13 @@ try {
     );
   });
 
-  await step('cache on: saving the assurance warns that the cache was not cleared, and still commits', async () => {
+  await step('cache on: saving WHY KAILASH ORIGIN warns that the cache was not cleared, and still commits', async () => {
     const res = await postForm(on.origin, '/admin/product-assurance', cookie, [
-      ['trustEnabled', 'on'],
-      ['trustTitle', 'Cache-on assurance'],
-      ['trust0_icon', 'service'],
-      ['trust0_title', 'Cache-on trust card'],
-      ['faqEnabled', 'on'],
-      ['faqTitle', 'Cache-on FAQ'],
-      ['faq0_question', 'Is this cached?'],
-      ['faq0_answer', 'The DB write commits; only the purge failed.'],
+      ['enabled', 'on'], ['eyebrow', 'CACHE EYEBROW'], ['title', 'Cache-on brand values'],
+      ['item0_icon', 'sacred-heritage'], ['item0_title', 'Cache-on heritage'], ['item0_body', 'Heritage.'],
+      ['item1_icon', 'handcrafted-soul'], ['item1_title', 'Cache-on craft'], ['item1_body', 'Craft.'],
+      ['item2_icon', 'honest-materials'], ['item2_title', 'Cache-on materials'], ['item2_body', 'Materials.'],
+      ['item3_icon', 'timeless-meaning'], ['item3_title', 'Cache-on meaning'], ['item3_body', 'Meaning.'],
     ]);
     assert.equal(res.status, 303, `assurance save answered ${res.status}, expected 303`);
     assert.deepEqual(
@@ -726,8 +626,8 @@ try {
     // it, and the merchant was warned about the cached copy instead of a 500.
     const storefront = await request(on.origin, `/products/${onRow.slug}`);
     assert.equal(storefront.status, 200, `storefront answered ${storefront.status}`);
-    assert.ok(storefront.text.includes('Cache-on trust card'), 'the committed trust card is not on the page');
-    assert.ok(storefront.text.includes('Is this cached?'), 'the committed FAQ is not on the page');
+    assert.ok(storefront.text.includes('Cache-on brand values'), 'the committed brand heading is not on the page');
+    assert.ok(storefront.text.includes('Cache-on meaning'), 'the committed brand value is not on the page');
   });
 
   await step('cache on: the redirect target explains the cache was not cleared', async () => {

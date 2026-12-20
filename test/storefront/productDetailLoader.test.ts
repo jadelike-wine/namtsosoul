@@ -64,7 +64,6 @@ vi.mock('../../src/features/payments', () => ({
 }));
 
 const { loadProductDetail } = await import('../../src/features/storefront/productDetail');
-const { parseProductAssurance } = await import('../../src/features/settings/productAssurance');
 
 type DetailSettings = Parameters<typeof loadProductDetail>[1]['settings'];
 
@@ -84,14 +83,6 @@ const load = (
     ...options,
   });
 
-/** A minimal settings overlay: only the store-wide documents are read by this
- *  loader beyond the purchase toggles, which are mocked at module level. */
-const settingsWith = (rawAssurance: string): DetailSettings =>
-  ({
-    productAssurance: parseProductAssurance(rawAssurance),
-    productStory: { status: 'absent' },
-  }) as unknown as DetailSettings;
-
 const variant = (overrides: Record<string, unknown> = {}) => ({
   id: 7,
   public_id: 'var_aaaaaaaaaa',
@@ -104,7 +95,6 @@ const variant = (overrides: Record<string, unknown> = {}) => ({
   image_id: null,
   ...overrides,
 });
-
 const extra = (overrides: Record<string, unknown> = {}) => ({
   id: 9,
   public_id: 'xtra_cccccccccc',
@@ -358,48 +348,5 @@ describe('loadProductDetail intent categories', () => {
     if (loaded.status !== 'ok') throw new Error('expected ok');
 
     expect(loaded.model.intentCategories).toEqual([]);
-  });
-});
-
-describe('loadProductDetail store-wide assurance', () => {
-  const raw = JSON.stringify({
-    schema: 1,
-    trustEnabled: true,
-    trustTitle: 'What to expect',
-    trustItems: [
-      { icon: 'shipping', title: 'Sent from the studio', body: 'Two to three working days.' },
-      { icon: 'care', title: '', body: '' },
-      { icon: 'packaging', title: '', body: '' },
-      { icon: 'service', title: '', body: '' },
-    ],
-    faqEnabled: true,
-    faqTitle: 'Questions',
-    faqItems: [{ question: 'Can I combine orders?', answer: 'Yes — **when placed together**.' }],
-  });
-
-  it('is absent for a store that never configured it', async () => {
-    const loaded = await load();
-    if (loaded.status !== 'ok') throw new Error('expected ok');
-    expect(loaded.model.assurance).toBeNull();
-  });
-
-  it('builds both sections from the one store-wide document', async () => {
-    const loaded = await load(settingsWith(raw));
-    if (loaded.status !== 'ok') throw new Error('expected ok');
-    expect(loaded.model.assurance?.trust?.title).toBe('What to expect');
-    expect(loaded.model.assurance?.trust?.items).toHaveLength(1);
-    expect(loaded.model.assurance?.faq?.items[0]?.question).toBe('Can I combine orders?');
-    // The same sanitized Markdown boundary as the description/design story.
-    expect(loaded.model.assurance?.faq?.items[0]?.answerHtml).toContain(
-      '<strong>when placed together</strong>',
-    );
-    // The product's own narrative is untouched by the store-wide document.
-    expect(loaded.model.descriptionHtml).toContain('A shirt.');
-  });
-
-  it('degrades a corrupt document to no sections instead of failing the page', async () => {
-    const loaded = await load(settingsWith('{not json'));
-    if (loaded.status !== 'ok') throw new Error('expected ok');
-    expect(loaded.model.assurance).toBeNull();
   });
 });

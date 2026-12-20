@@ -5,7 +5,7 @@ import {
   type ParsedRuntimeShippingConfig,
 } from '../shipping/settings';
 import { defaultWeightUnit, isWeightUnit, type WeightUnit } from '../shipping/weight';
-import { parseProductAssurance, type ParsedProductAssurance } from './productAssurance';
+import { parseBrandValues, type ParsedBrandValues } from './brandValues';
 import { parseProductStory, type ParsedProductStory } from './productStory';
 
 /**
@@ -33,7 +33,7 @@ export type SettingKey =
   | 'shipping_config' // the merchant-managed shipping document (JSON; see features/shipping/settings.ts)
   | 'product_story_blocks_enabled'
   | 'product_story' // store-wide product-page story blocks (JSON; see features/settings/productStory.ts)
-  | 'product_assurance' // store-wide trust cards + FAQ (JSON; see features/settings/productAssurance.ts)
+  | 'product_assurance' // store-wide WHY KAILASH ORIGIN values (JSON; see features/settings/brandValues.ts)
   | 'weight_unit' // 'g' | 'kg' | 'oz' | 'lb' — Admin input/display unit; storage is always grams
   | 'ship_from' // JSON ShipFrom — the store's return address for label purchase (read at label time, not in locals)
   | 'parcel_default' // JSON {length,width,height} — remembered box dimensions for label purchase
@@ -119,7 +119,7 @@ export interface StoreSettings {
   productStory: ParsedProductStory;
   productStoryBlocksEnabled: boolean;
   /** Store-wide product-page trust cards + FAQ. Absent/invalid = hidden. */
-  productAssurance: ParsedProductAssurance;
+  brandValues: ParsedBrandValues;
   /** Unit the Admin forms read and write. Storage is always integer grams. */
   weightUnit: WeightUnit;
   /** Turnstile bot challenge on (admin login + customer sign-in). Default off. */
@@ -219,7 +219,7 @@ export function parseStoreSettings(
     shippingConfig: parseRuntimeShippingConfig(map.get('shipping_config')),
     productStory: parseProductStory(map.get('product_story')),
     productStoryBlocksEnabled: map.get('product_story_blocks_enabled') === '1',
-    productAssurance: parseProductAssurance(map.get('product_assurance')),
+    brandValues: parseBrandValues(map.get('product_assurance')),
     weightUnit: isWeightUnit(map.get('weight_unit'))
       ? (map.get('weight_unit') as WeightUnit)
       : defaultWeightUnit(normalizeTimeZone(map.get('time_zone'))),

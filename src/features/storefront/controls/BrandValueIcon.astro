@@ -1,0 +1,28 @@
+---
+import type { BrandValueIcon as IconName } from '../models';
+
+interface Props { icon: IconName; }
+const { icon } = Astro.props;
+---
+<svg class="brand-value-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  <circle cx="24" cy="24" r="20" opacity=".42" />
+  {icon === 'sacred-heritage' && <>
+    <circle cx="34" cy="13" r="3.2" />
+    <path d="M9 34 19 18l5 7 5-11 10 20" />
+    <path d="M9 34h30M15 29h18" opacity=".6" />
+  </>}
+  {icon === 'handcrafted-soul' && <>
+    <path d="M12 15c7 0 7 18 14 18s7-18 14-18" />
+    <path d="M12 24c7 0 7-18 14-18s7 18 14 18" />
+    <path d="M12 33c7 0 7-18 14-18s7 18 14 18" />
+  </>}
+  {icon === 'honest-materials' && <>
+    <path d="m24 10 9 9-5 17H20l-5-17 9-9Z" />
+    <path d="m24 10 4 9-4 17-4-17 4-9Zm-9 9h18" />
+  </>}
+  {icon === 'timeless-meaning' && <>
+    <circle cx="24" cy="24" r="9" />
+    <path d="M24 15c-4 5-7 8-7 12a7 7 0 0 0 14 0c0-4-3-7-7-12Z" />
+    <path d="M24 21v12M18 27h12" opacity=".62" />
+  </>}
+</svg>
