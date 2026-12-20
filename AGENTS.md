@@ -83,6 +83,19 @@ version `0.0.1`, so use it for working loops, not as the basis of a test gate.
 
 ## Customizing a cloned shop
 
+### AI product listing: NEW DROPS imagery
+
+When adding a product, choose a clear image showing the complete product as the
+gallery's primary image. This is used for the NEW DROPS small image and
+thumbnail. If the supplied gallery includes an appropriate worn or lifestyle
+photo, attach it to that product and choose **Use for NEW DROPS** in the product
+editor's Images section; it becomes the large image. If there is no suitable
+photo, leave the choice unset and the large image falls back to the primary.
+Select based on the actual images, not filename guesses; do not invent a scene
+or change the primary solely to influence the large image. These actions are
+available after creating the product, and each saves immediately. Removing the
+selected gallery image clears the choice and restores the fallback.
+
 Use the narrowest customization surface that fits the change:
 
 1. **Admin → Settings** for runtime settings: store identity, time zone,

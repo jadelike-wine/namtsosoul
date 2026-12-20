@@ -295,6 +295,30 @@ try {
     );
   });
 
+  await step('NEW DROPS uses the selected gallery image and can return to the cover', async () => {
+    const [first, second] = multiImages;
+    const target = `/api/admin/products/${multiRow.publicId}/images`;
+    const choose = async (imageId) => postForm(off.origin, target, cookie, [
+      ['_action', 'new_drops'], ['image_id', imageId],
+    ]);
+    const featuredImages = async () => {
+      const page = await request(off.origin, '/');
+      const panel = [...page.text.matchAll(/<article class="drops-panel"[\s\S]*?<\/article>/g)]
+        .map((match) => match[0]).find((html) => html.includes(`/products/${multiRow.slug}`));
+      assert.ok(panel, 'product missing from NEW DROPS');
+      const urls = [...panel.matchAll(/<img\s+src="([^"]+)"/g)].map((match) => imageKey(match[1]));
+      return urls.slice(0, 2);
+    };
+    // Previous step made the second photo the cover.
+    assert.deepEqual(await featuredImages(), [imageKey(second.src), imageKey(second.src)]);
+    assert.equal((await choose(first.id)).status, 303);
+    assert.deepEqual(await featuredImages(), [imageKey(first.src), imageKey(second.src)]);
+    const cleared = await postForm(off.origin, target, cookie, [['_action', 'clear_new_drops']]);
+    assert.equal(cleared.status, 303);
+    assert.deepEqual(await featuredImages(), [imageKey(second.src), imageKey(second.src)]);
+    assert.equal((await choose(second.id)).status, 303);
+  });
+
   await step('cache off: make primary, delete, and re-attach keep the library intact', async () => {
     const [first, second] = multiImages; // current display order: [second, first]
 
@@ -313,6 +337,7 @@ try {
       'make-primary did not move the chosen photo to the front',
     );
     assert.equal(imageKey(primaryImage(edit.text)), imageKey(first.src));
+    assert.match(edit.text, /NEW DROPS image ✓/, 'selected NEW DROPS image was lost on reorder');
 
     // Delete the second association. The FILE must stay in the media library.
     const deleted = await postForm(off.origin, `/api/admin/products/${multiRow.publicId}/images`, cookie, [
@@ -329,6 +354,7 @@ try {
       'the deleted photo is still in the gallery',
     );
     assert.equal(imageKey(primaryImage(edit.text)), imageKey(first.src));
+    assert.doesNotMatch(edit.text, /NEW DROPS image ✓/, 'deleting the selected image did not clear it');
 
     const key = imageKey(second.src);
     const library = await mediaLibrary(off.origin, cookie);

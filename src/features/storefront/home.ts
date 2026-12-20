@@ -1,5 +1,5 @@
 import type { D1Database } from '@cloudflare/workers-types';
-import { listProducts } from '../products/db';
+import { listProducts, listNewDropsImages } from '../products/db';
 import { categoriesWithProducts, listCategories, childrenOf } from '../categories/db';
 import { getPublishedPageBySlug } from '../pages/db';
 import type { ImageDelivery } from '../products/image';
@@ -97,6 +97,19 @@ export async function loadHomeModel(
     priorityCount: hero ? 0 : 1,
     categoryTree: categories,
   });
+  const dropsImages = await listNewDropsImages(db, products.map((product) => product.id));
+  const homeProducts = cards.map((card, index) => {
+    const image = dropsImages.get(products[index].id);
+    return image ? {
+      ...card,
+      dropsImage: buildStorefrontImage(image.image_key, image.alt?.trim() || card.name, {
+        baseUrl: options.imageBaseUrl,
+        delivery: options.delivery,
+        sizes: CARD_SIZES,
+        priority: card.image.priority,
+      }),
+    } : card;
+  });
 
   const topLevel = childrenOf(categoriesWithProducts(categories), null).slice(0, MAX_COLLECTIONS);
   const imageCount = topLevel.filter((category) => category.image_key?.trim()).length;
@@ -117,7 +130,7 @@ export async function loadHomeModel(
   return {
     hero,
     collections,
-    products: cards,
+    products: homeProducts,
     brandLink: brandPage ? { text: brandPage.title, href: `/pages/${brandPage.slug}` } : null,
   };
 }

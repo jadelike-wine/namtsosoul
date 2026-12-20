@@ -192,7 +192,7 @@ export interface HomeModel {
   /** Resolved hero, or null when there is no usable banner or product photo. */
   hero: HomeHeroModel | null;
   collections: HomeCollectionModel[];
-  products: ProductCardModel[];
+  products: (ProductCardModel & { dropsImage?: StorefrontImage })[];
   /** Published brand/about page link, or null when none is available. */
   brandLink?: StorefrontLink | null;
 }

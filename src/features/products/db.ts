@@ -257,6 +257,33 @@ export async function listProductImages(
   return results ?? [];
 }
 
+/** The selected NEW DROPS images, read in one query for a bounded product list. */
+export async function listNewDropsImages(db: D1Database, productIds: number[]): Promise<Map<number, ProductImageRow>> {
+  if (productIds.length === 0) return new Map();
+  const placeholders = productIds.map(() => '?').join(', ');
+  const { results } = await db.prepare(
+    `SELECT pi.* FROM product_new_drops_images nd
+     JOIN product_images pi ON pi.id = nd.image_id AND pi.product_id = nd.product_id
+     WHERE nd.product_id IN (${placeholders})`,
+  ).bind(...productIds).all<ProductImageRow>();
+  return new Map((results ?? []).map((image) => [image.product_id, image]));
+}
+
+/** Only an image still belonging to this product may be selected. */
+export async function setNewDropsImage(db: D1Database, productId: number, imageId: number): Promise<boolean> {
+  const row = await db.prepare(
+    `INSERT INTO product_new_drops_images (product_id, image_id)
+     SELECT product_id, id FROM product_images WHERE product_id = ?1 AND id = ?2
+     ON CONFLICT(product_id) DO UPDATE SET image_id = excluded.image_id
+     RETURNING image_id`,
+  ).bind(productId, imageId).first<{ image_id: number }>();
+  return row !== null;
+}
+
+export async function clearNewDropsImage(db: D1Database, productId: number): Promise<void> {
+  await db.prepare('DELETE FROM product_new_drops_images WHERE product_id = ?').bind(productId).run();
+}
+
 /** Append an image to a product's gallery (next position). */
 export async function addProductImage(
   db: D1Database,

@@ -9,6 +9,8 @@ import {
   reorderProductImages,
   makeImagePrimary,
   syncPrimaryImage,
+  setNewDropsImage,
+  clearNewDropsImage,
 } from '../../../../../features/products/db';
 import { clearVariantImage } from '../../../../../features/products/variants';
 import { validateImage } from '../../../../../features/products/image';
@@ -98,6 +100,12 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
     return back();
   }
 
+  if (action === 'clear_new_drops') {
+    await clearNewDropsImage(env.DB, id);
+    await purgeProduct();
+    return back();
+  }
+
   // The remaining actions address this product's own gallery rows by pimg_
   // public ID; resolve them to row ids here — the writes stay integer.
   const gallery = await listProductImages(env.DB, id);
@@ -120,6 +128,14 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
   const img = imagePublicId ? byPublicId.get(imagePublicId) : undefined;
   if (!img) return back(tr('Image not found.', '未找到该图片。'));
   const imageId = img.id;
+
+  if (action === 'new_drops') {
+    if (!(await setNewDropsImage(env.DB, id, imageId))) {
+      return back(tr('Image not found.', '未找到该图片。'));
+    }
+    await purgeProduct();
+    return back();
+  }
 
   if (action === 'alt') {
     await setProductImageAlt(env.DB, imageId, String(form.get('alt') ?? ''));

@@ -8,6 +8,7 @@ import type { HomeModel } from '../../src/features/storefront/models';
 
 const mocks = vi.hoisted(() => ({
   listProducts: vi.fn(),
+  listNewDropsImages: vi.fn(),
   listCategories: vi.fn(),
   categoriesForProducts: vi.fn(),
   getPublishedPageBySlug: vi.fn(),
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../src/features/products/db', () => ({
   listProducts: mocks.listProducts,
+  listNewDropsImages: mocks.listNewDropsImages,
 }));
 vi.mock('../../src/features/categories/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/features/categories/db')>();
@@ -91,6 +93,8 @@ const homeModel = (overrides: Partial<HomeModel> = {}): HomeModel => ({
 describe('loadHomeModel', () => {
   beforeEach(() => {
     mocks.listProducts.mockReset();
+    mocks.listNewDropsImages.mockReset();
+    mocks.listNewDropsImages.mockResolvedValue(new Map());
     mocks.listCategories.mockReset();
     mocks.categoriesForProducts.mockReset();
     mocks.getPublishedPageBySlug.mockReset();
@@ -100,6 +104,20 @@ describe('loadHomeModel', () => {
   });
 
   const options = { imageBaseUrl: '', currency: 'usd' };
+
+  it('uses a selected lifestyle image only for NEW DROPS and falls back to the cover', async () => {
+    mocks.listProducts.mockResolvedValue([product(1), product(2)]);
+    mocks.listNewDropsImages.mockResolvedValue(new Map([[1, {
+      product_id: 1, image_key: 'media/worn.jpg', alt: 'Worn bracelet',
+    }]]));
+    const model = await loadHomeModel({} as D1Database, options);
+    expect(model.products[0].image.src).toBe('/images/media/home-1.jpg');
+    expect(model.products[0].dropsImage).toMatchObject({ src: '/images/media/worn.jpg', alt: 'Worn bracelet' });
+    expect(model.products[1].dropsImage).toBeUndefined();
+    const html = await renderHome(model);
+    expect(html).toMatch(/class="drops-hero"[^>]*>[\s\S]*?src="\/images\/media\/worn.jpg"/);
+    expect(html).toMatch(/class="drops-small"[^>]*>[\s\S]*?src="\/images\/media\/home-1.jpg"/);
+  });
 
   it('uses the first real product photo as a split hero when there is no banner', async () => {
     const first = product(1, { image_key: null });

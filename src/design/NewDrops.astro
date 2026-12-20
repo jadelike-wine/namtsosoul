@@ -1,7 +1,7 @@
 ---
-import type { ProductCardModel } from '../features/storefront/models';
+import type { HomeModel } from '../features/storefront/models';
 import StoreImage from '../features/storefront/controls/StoreImage.astro';
-interface Props { products: ProductCardModel[] }
+interface Props { products: HomeModel['products'] }
 const { products } = Astro.props;
 ---
 
@@ -10,7 +10,7 @@ const { products } = Astro.props;
     {products.map((product) => (
       <article class="drops-panel" data-panel>
         <a class="drops-hero" href={product.href} aria-label={product.name}>
-          <StoreImage image={product.image} />
+          <StoreImage image={product.dropsImage ?? product.image} />
         </a>
         <a class="drops-small" href={product.href} tabindex="-1" aria-hidden="true">
           <StoreImage image={product.image} />

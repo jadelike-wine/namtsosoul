@@ -8,7 +8,7 @@ import MediaPicker from '../../../../features/media/MediaPicker.astro';
 import StoryAssignments from '../../../../features/product-story/Assignments.astro';
 import FaqAssignments from '../../../../features/product-faq/Assignments.astro';
 import ProductForm from '../../../../features/products/ProductForm.astro';
-import { getProductByPublicId, listProductImages } from '../../../../features/products/db';
+import { getProductByPublicId, listProductImages, listNewDropsImages } from '../../../../features/products/db';
 import { parsePublicId } from '../../../../features/ids/publicId';
 import { listVariants, listExtras } from '../../../../features/products/variants';
 import {
@@ -34,6 +34,7 @@ if (!product) {
 const categoryOptions = flattenTree(buildTree(await listCategories(env.DB)));
 const selectedCategoryIds = (await categoriesForProduct(env.DB, product.id)).map((c) => c.id);
 const images = await listProductImages(env.DB, product.id);
+const newDropsImage = (await listNewDropsImages(env.DB, [product.id])).get(product.id);
 const error = Astro.url.searchParams.get('error');
 
 // Variants + extras (show all, including any inactive, so the admin sees everything).
@@ -98,6 +99,15 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
       <h2 class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '图片' : 'Images'}</h2>
       <span class="text-xs text-gray-400">{adminChinese ? '此处的更改会自动保存' : 'Changes here save automatically'}</span>
     </div>
+    <p class="mb-4 text-sm text-gray-500">{adminChinese
+      ? 'NEW DROPS 大图可选择一张佩戴或场景图；未选择时使用商品封面。左下小图和右侧缩略图始终使用商品封面。'
+      : 'Choose a worn or lifestyle image for the NEW DROPS large image. If none is chosen, the product cover is used. The small images always use the cover.'}</p>
+    {newDropsImage && (
+      <form method="POST" action={`/api/admin/products/${product.public_id}/images`} class="mb-4">
+        <input type="hidden" name="_action" value="clear_new_drops" />
+        <button type="submit" class="text-sm text-accent hover:underline">{adminChinese ? '取消场景图，使用商品封面' : 'Clear lifestyle image and use cover'}</button>
+      </form>
+    )}
 
     <form
       method="POST"
@@ -141,7 +151,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
       images.length > 0 && (
         <ul data-gallery data-action={`/api/admin/products/${product.public_id}/images`} class="mb-6">
           {imageViews.map((img) => (
-            <li data-image-id={img.public_id} class="flex items-center gap-4 py-3">
+            <li data-image-id={img.public_id} class="flex flex-wrap items-center gap-4 py-3">
               {/* Drag handle — the grip icon + grab cursor signal the row is draggable. */}
               <span
                 data-handle
@@ -202,7 +212,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 data-js-action="alt"
                 method="POST"
                 action={`/api/admin/products/${product.public_id}/images`}
-                class="flex flex-1 items-center gap-2"
+                class="flex min-w-32 flex-1 items-center gap-2"
               >
                 <input type="hidden" name="_action" value="alt" />
                 <input type="hidden" name="image_id" value={img.public_id} />
@@ -222,7 +232,14 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 </button>
               </form>
 
-              <div class="flex shrink-0 items-center gap-3 text-xs uppercase tracking-widest">
+              <div class="flex flex-wrap items-center gap-3 text-xs uppercase tracking-widest">
+                <form method="POST" action={`/api/admin/products/${product.public_id}/images`}>
+                  <input type="hidden" name="_action" value="new_drops" />
+                  <input type="hidden" name="image_id" value={img.public_id} />
+                  <button type="submit" class="text-accent hover:underline">
+                    {img.id === newDropsImage?.id ? (adminChinese ? 'NEW DROPS 场景图 ✓' : 'NEW DROPS image ✓') : (adminChinese ? '设为 NEW DROPS 场景图' : 'Use for NEW DROPS')}
+                  </button>
+                </form>
                 <form data-js-action="primary" method="POST" action={`/api/admin/products/${product.public_id}/images`}>
                   <input type="hidden" name="_action" value="primary" />
                   <input type="hidden" name="image_id" value={img.public_id} />
