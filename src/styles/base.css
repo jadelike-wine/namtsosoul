@@ -285,7 +285,7 @@
   border-color: transparent;
 }
 /* The Primary badge only shows on the first row. */
-[data-gallery] > li:not(:first-child) [data-primary-badge] {
+[data-gallery] > li:nth-child(n+2 of :not([data-gallery-video])) [data-primary-badge] {
   display: none;
 }
 /* Hidden controls keep their slot (visibility, not display) so the ↑/↓ stack
@@ -293,7 +293,7 @@
    row — which keeps every alt-text field the same size. */
 [data-gallery] > li:first-child [data-up],
 [data-gallery] > li:last-child [data-down],
-[data-gallery] > li:first-child [data-make-primary] {
+[data-gallery] > li:nth-child(1 of :not([data-gallery-video])) [data-make-primary] {
   visibility: hidden;
 }
 

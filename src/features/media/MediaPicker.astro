@@ -169,7 +169,7 @@ const {
       grid.innerHTML = `<p class="col-span-full py-8 text-center text-sm text-muted">${zh ? '正在加载…' : 'Loading…'}</p>`;
       let payload: PickerPage;
       try {
-        const res = await fetch(`/api/admin/media?limit=${PAGE_SIZE}&offset=${offset}`, {
+        const res = await fetch(`/api/admin/media?limit=${PAGE_SIZE}&offset=${offset}&photos=1`, {
           headers: { accept: 'application/json' },
         });
         if (!res.ok) throw new Error(zh ? `媒体列表加载失败（${res.status}）` : `Media list failed (${res.status})`);

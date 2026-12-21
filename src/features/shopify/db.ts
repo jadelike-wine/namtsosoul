@@ -159,7 +159,7 @@ export async function listProductSnapshots(
       db,
       (ph) =>
         `SELECT id, product_id, image_key, position, alt, public_id
-           FROM product_images WHERE product_id IN (${ph}) ORDER BY position, id`,
+           FROM product_images WHERE product_id IN (${ph}) AND image_key NOT LIKE 'media/%.mp4' ORDER BY position, id`,
       ids,
       (r) => r as unknown as ProductImageRow,
     ),

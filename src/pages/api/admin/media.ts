@@ -53,8 +53,8 @@ export interface MediaListItem {
  * `paginate()` can clamp an out-of-range `?page=` to the last real page rather
  * than rendering an empty grid.
  */
-export async function loadMediaPage(limit: number, offset: number) {
-  const items = await listMedia(env.DB, limit, offset);
+export async function loadMediaPage(limit: number, offset: number, photosOnly = false) {
+  const items = await listMedia(env.DB, limit, offset, photosOnly);
   // One bulk resolve for the whole page — never one usage query per row.
   const usage = await mediaUsageForIds(
     env.DB,
@@ -79,8 +79,9 @@ function serialize(media: Media, inUse: boolean, baseUrl: string): MediaListItem
 // GET /api/admin/media — paginated library JSON for the picker.
 export const GET: APIRoute = async ({ url }) => {
   const { limit, offset } = parseMediaListQuery(url.searchParams);
-  const total = await countMedia(env.DB);
-  const { items, usage, baseUrl } = await loadMediaPage(limit, offset);
+  const photosOnly = url.searchParams.get('photos') === '1';
+  const total = await countMedia(env.DB, photosOnly);
+  const { items, usage, baseUrl } = await loadMediaPage(limit, offset, photosOnly);
 
   return new Response(
     JSON.stringify({

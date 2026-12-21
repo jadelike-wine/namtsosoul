@@ -4,6 +4,7 @@ const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) =
 
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../../layouts/AdminLayout.astro';
+import { isProductVideoKey } from '../../../../features/media/url';
 import MediaPicker from '../../../../features/media/MediaPicker.astro';
 import StoryAssignments from '../../../../features/product-story/Assignments.astro';
 import FaqAssignments from '../../../../features/product-faq/Assignments.astro';
@@ -53,6 +54,7 @@ const thumbnailSources = (imageKey: string | null, sizes = '64px') =>
   });
 const imageViews = images.map((image) => ({
   ...image,
+  video: isProductVideoKey(image.image_key),
   sources: thumbnailSources(image.image_key, '56px'),
 }));
 // Look up a gallery image by id (to render a variant's currently-chosen photo).
@@ -119,7 +121,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
       <input
         type="file"
         name="images"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp,image/gif,video/mp4"
         multiple
         class="block w-full text-sm text-gray-600 file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-white hover:file:bg-brand-hover sm:w-auto"
       />
@@ -127,7 +129,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
         type="submit"
         class="rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
       >
-        {adminChinese ? '添加图片' : 'Add images'}
+        {adminChinese ? '添加图片或 MP4' : 'Add images or MP4'}
       </button>
     </form>
 
@@ -151,7 +153,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
       images.length > 0 && (
         <ul data-gallery data-action={`/api/admin/products/${product.public_id}/images`} class="mb-6">
           {imageViews.map((img) => (
-            <li data-image-id={img.public_id} class="flex flex-wrap items-center gap-4 py-3">
+            <li data-image-id={img.public_id} data-gallery-video={img.video ? '' : undefined} class="flex flex-wrap items-center gap-4 py-3">
               {/* Drag handle — the grip icon + grab cursor signal the row is draggable. */}
               <span
                 data-handle
@@ -192,20 +194,22 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
               {/* Thumbnail with the Primary badge overlaid, so the badge never shifts
                   the alt fields out of horizontal alignment. */}
               <div class="relative shrink-0">
-                <img
+                {img.video ? (
+                  <span class="grid h-14 w-14 place-items-center rounded border border-line text-xs">MP4</span>
+                ) : <img
                   src={img.sources.src}
                   srcset={img.sources.srcset}
                   sizes={img.sources.sizes}
                   alt={img.alt ?? ''}
                   class="h-14 w-14 rounded object-cover"
-                />
-                <span
+                />}
+                {!img.video && <span
                   data-primary-badge
                   title={adminChinese ? '封面图' : 'Primary image'}
                   class="absolute -left-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-[11px] text-white ring-2 ring-paper"
                 >
                   ★
-                </span>
+                </span>}
               </div>
 
               <form
@@ -233,7 +237,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
               </form>
 
               <div class="flex flex-wrap items-center gap-3 text-xs uppercase tracking-widest">
-                <form method="POST" action={`/api/admin/products/${product.public_id}/images`}>
+                {!img.video && <><form method="POST" action={`/api/admin/products/${product.public_id}/images`}>
                   <input type="hidden" name="_action" value="new_drops" />
                   <input type="hidden" name="image_id" value={img.public_id} />
                   <button type="submit" class="text-accent hover:underline">
@@ -247,6 +251,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                     {adminChinese ? '设为封面' : 'Make primary'}
                   </button>
                 </form>
+                </>}
                 <form data-js-action="delete" method="POST" action={`/api/admin/products/${product.public_id}/images`}>
                   <input type="hidden" name="_action" value="delete" />
                   <input type="hidden" name="image_id" value={img.public_id} />
@@ -357,7 +362,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                         ) : null}
                         <span class="absolute inset-0 flex items-center justify-center bg-white/60">{adminChinese ? '主图' : 'Main'}</span>
                       </button>
-                      {imageViews.map((img, idx) => (
+                      {imageViews.filter((img) => !img.video).map((img, idx) => (
                         <button
                           type="button"
                           data-thumb={img.public_id}

@@ -1,3 +1,4 @@
+import { isProductVideoKey } from '../media/url';
 import type { D1Database } from '@cloudflare/workers-types';
 import type { StoreSettings } from '../settings/db';
 import { getProductBySlug, listProductImages, type Product } from '../products/db';
@@ -184,13 +185,15 @@ export async function loadProductDetail(
   const gallerySizes = gallery.length > 1 ? GALLERY_GRID_SIZES : GALLERY_SINGLE_SIZES;
 
   const images: StorefrontGalleryImage[] = gallery.map((image, index) => {
-    const hero = productImageSources(image.image_key, {
+    const video = isProductVideoKey(image.image_key);
+    const photoKey = video ? product.image_key : image.image_key;
+    const hero = productImageSources(photoKey, {
       baseUrl: options.imageBaseUrl,
       delivery: options.delivery,
       usage: 'detail',
       sizes: gallerySizes,
     });
-    const thumbnail = productImageSources(image.image_key, {
+    const thumbnail = productImageSources(photoKey, {
       baseUrl: options.imageBaseUrl,
       delivery: options.delivery,
       usage: 'thumbnail',
@@ -202,7 +205,10 @@ export async function loadProductDetail(
       // page's LCP candidate. Saying so on the model keeps the rendered
       // attributes and the fade decision from drifting apart.
       hero: { ...hero, alt: image.alt || product.name, priority: index === 0 },
-      full: fullImage(image.image_key, image.alt || product.name, options),
+      full: photoKey
+        ? fullImage(photoKey, image.alt || product.name, options)
+        : { ...hero, alt: image.alt || product.name, priority: false },
+      ...(video ? { videoSrc: productImageUrl(image.image_key, options.imageBaseUrl) } : {}),
       thumbnail: { ...thumbnail, alt: '', priority: false },
     };
   });

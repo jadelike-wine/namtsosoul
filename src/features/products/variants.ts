@@ -1,4 +1,5 @@
 import type { D1Database } from '@cloudflare/workers-types';
+import { isProductVideoKey } from '../media/url';
 import { listProductImages } from './db';
 import { toMinorUnits } from '../../money';
 import { toGrams, type WeightUnit } from '../shipping/weight';
@@ -412,7 +413,7 @@ export async function applyVariantForm(
   await setVariantLabel(db, productId, String(form.get('variant_group_label') ?? '').trim() || null);
 
   // Only allow image links to THIS product's gallery images.
-  const galleryIds = new Set((await listProductImages(db, productId)).map((i) => i.id));
+  const galleryIds = new Set((await listProductImages(db, productId)).filter((image) => !isProductVideoKey(image.image_key)).map((image) => image.id));
   const pickImage = (s: string): number | null => {
     const n = Number(String(s).trim());
     return Number.isInteger(n) && galleryIds.has(n) ? n : null;

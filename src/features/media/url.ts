@@ -9,3 +9,8 @@
 export function mediaUrl(imageKey: string, baseUrl = ''): string {
   return baseUrl ? `${baseUrl}/${imageKey}` : `/images/${imageKey}`;
 }
+
+/** MP4 keys are allocated by the product gallery uploader. */
+export function isProductVideoKey(key: string): boolean {
+  return key.startsWith('media/') && key.endsWith('.mp4');
+}

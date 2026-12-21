@@ -73,7 +73,7 @@ const {
   nextLabel = 'Next image',
   positionLabel = 'Image {current} of {total}',
 } = Astro.props;
-const hasGallery = images.length > 1;
+const hasGallery = images.length > 1 || images.some((entry) => entry.videoSrc);
 const isCarousel = carousel && hasGallery;
 // The single branch always paints `hero`, so its zoom offer follows the image
 // actually shown rather than the gallery-row count: a legacy product can carry
@@ -83,10 +83,11 @@ const isCarousel = carousel && hasGallery;
 const PLACEHOLDER_IMAGE_SRC = '/placeholder.png';
 const hasHeroPhoto = hero.src !== PLACEHOLDER_IMAGE_SRC;
 const lightboxImages: StorefrontImage[] = hasGallery
-  ? images.map((image) => image.full)
+  ? images.filter((image) => !image.videoSrc).map((image) => image.full)
   : images.length <= 1 && hasHeroPhoto
     ? [heroFull ?? hero]
     : [];
+const photoIndexes = new Map(lightboxImages.map((image, index) => [image, index]));
 const hasLightbox = lightboxImages.length > 0;
 const zoomLabelFor = (index: number) =>
   lightboxImages.length > 1 ? `${zoomLabel} ${index + 1} / ${lightboxImages.length}` : zoomLabel;
@@ -118,36 +119,51 @@ const zoomLabelFor = (index: number) =>
             aria-roledescription={isCarousel ? 'slide' : undefined}
             aria-label={isCarousel ? `${index + 1} / ${images.length}` : undefined}
           >
-            <img
-              id={`pi-${image.anchor}`}
-              src={image.hero.src}
-              srcset={image.hero.srcset}
-              sizes={image.hero.sizes}
-              alt={image.hero.alt}
-              width="800"
-              height="800"
-              loading={image.hero.priority ? 'eager' : 'lazy'}
-              fetchpriority={image.hero.priority ? 'high' : 'auto'}
-              decoding="async"
-              {...(image.hero.priority ? {} : { 'data-image-fade': '' })}
-              class={`aspect-square w-full bg-surface object-cover${soldOut ? ' opacity-60' : ''}`}
-            />
-            <button
-              type="button"
-              class="gallery-zoom"
-              data-gallery-zoom
-              data-gallery-index={index}
-              aria-label={zoomLabelFor(index)}
-              aria-haspopup="dialog"
-              hidden
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M14 4h6v6" />
-                <path d="m20 4-6 6" />
-                <path d="M10 20H4v-6" />
-                <path d="m4 20 6-6" />
-              </svg>
-            </button>
+            {image.videoSrc ? (
+              <video
+                id={`pi-${image.anchor}`}
+                src={image.videoSrc}
+                poster={image.hero.src === PLACEHOLDER_IMAGE_SRC ? undefined : image.hero.src}
+                aria-label={image.hero.alt}
+                controls
+                playsinline
+                preload="none"
+                class="gallery-video w-full bg-surface object-contain"
+              ></video>
+            ) : (
+              <>
+                <img
+                  id={`pi-${image.anchor}`}
+                  src={image.hero.src}
+                  srcset={image.hero.srcset}
+                  sizes={image.hero.sizes}
+                  alt={image.hero.alt}
+                  width="800"
+                  height="800"
+                  loading={image.hero.priority ? 'eager' : 'lazy'}
+                  fetchpriority={image.hero.priority ? 'high' : 'auto'}
+                  decoding="async"
+                  {...(image.hero.priority ? {} : { 'data-image-fade': '' })}
+                  class={`aspect-square w-full bg-surface object-cover${soldOut ? ' opacity-60' : ''}`}
+                />
+                <button
+                  type="button"
+                  class="gallery-zoom"
+                  data-gallery-zoom
+                  data-gallery-index={photoIndexes.get(image.full)}
+                  aria-label={zoomLabelFor(photoIndexes.get(image.full) ?? 0)}
+                  aria-haspopup="dialog"
+                  hidden
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 4h6v6" />
+                    <path d="m20 4-6 6" />
+                    <path d="M10 20H4v-6" />
+                    <path d="m4 20 6-6" />
+                  </svg>
+                </button>
+              </>
+            )}
           </div>
         ))}
         {soldOut && (
@@ -230,6 +246,8 @@ const zoomLabelFor = (index: number) =>
 }
 
 <style>
+  .gallery-video { display: block; aspect-ratio: 3 / 4; }
+  .gallery-slide:only-child { grid-column: 1 / -1; }
   /* Root-absolute inside the slide (multi) or single-photo wrapper. The
      server renders the button with `hidden`; only the lightbox script removes
      that attribute, so without JavaScript there is no visible dead control.

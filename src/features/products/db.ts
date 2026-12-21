@@ -1,3 +1,4 @@
+import { isProductVideoKey } from '../media/url.ts';
 import type { D1Database } from '@cloudflare/workers-types';
 import { withPublicId } from '../ids/publicId.ts';
 
@@ -384,11 +385,11 @@ export async function setPrimaryImage(
 
 /**
  * Keep `products.image_key` in sync with the gallery: the PRIMARY is always the
- * first image (lowest position). Call after any gallery mutation.
+ * first photo (lowest position among photos). Call after any gallery mutation.
  */
 export async function syncPrimaryImage(db: D1Database, productId: number): Promise<void> {
   const imgs = await listProductImages(db, productId);
-  await setPrimaryImage(db, productId, imgs[0]?.image_key ?? null);
+  await setPrimaryImage(db, productId, imgs.find((image) => !isProductVideoKey(image.image_key))?.image_key ?? null);
 }
 
 /** Move an image to the front of the gallery (→ becomes the primary). */

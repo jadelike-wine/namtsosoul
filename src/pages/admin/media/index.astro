@@ -93,13 +93,15 @@ function formatSize(bytes: number | null): string | null {
           return (
             <li class="flex flex-col gap-2">
               <div class="aspect-square overflow-hidden rounded-md border border-line bg-gray-50">
-                <img
+                {m.mime_type === 'video/mp4' ? (
+                  <video src={url} controls playsinline preload="none" aria-label={m.original_name} class="h-full w-full object-contain"></video>
+                ) : <img
                   src={url}
                   alt={m.original_name}
                   loading="lazy"
                   decoding="async"
                   class="h-full w-full object-contain"
-                />
+                />}
               </div>
               <p class="truncate text-sm" title={m.original_name}>
                 {m.original_name}

@@ -5,6 +5,17 @@ import type { StorageProvider } from '../storage';
 import { createMediaRecord, type Media } from './db.ts';
 import { readImageDimensions } from './dimensions.ts';
 
+export const PRODUCT_VIDEO_MIME = 'video/mp4';
+const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
+
+export async function validateProductVideo(file: File): Promise<string | null> {
+  if (file.size > MAX_VIDEO_BYTES) return 'Video must be 25 MB or smaller.';
+  const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  return header.length === 12 && String.fromCharCode(...header.slice(4, 8)) === 'ftyp'
+    ? null
+    : 'Choose a valid MP4 video.';
+}
+
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 
 /**
@@ -51,7 +62,7 @@ export function validateUpload(file: File): string | null {
  * fix is never retroactive.
  */
 export function mediaKeyFor(file: File): string {
-  const ext = ALLOWED.get(file.type) ?? 'bin';
+  const ext = file.type === PRODUCT_VIDEO_MIME ? 'mp4' : (ALLOWED.get(file.type) ?? 'bin');
   const id = crypto.getRandomValues(new Uint8Array(10));
   return `media/${[...id].map((b) => b.toString(16).padStart(2, '0')).join('')}.${ext}`;
 }

@@ -36,16 +36,17 @@ export async function listMedia(
   db: D1Database,
   limit: number,
   offset: number,
+  photosOnly = false,
 ): Promise<Media[]> {
   const { results } = await db
-    .prepare('SELECT * FROM media ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?')
-    .bind(limit, offset)
+    .prepare("SELECT * FROM media WHERE NOT ?3 OR mime_type IS NOT 'video/mp4' ORDER BY created_at DESC, id DESC LIMIT ?1 OFFSET ?2")
+    .bind(limit, offset, Number(photosOnly))
     .all<Media>();
   return results ?? [];
 }
 
-export async function countMedia(db: D1Database): Promise<number> {
-  const row = await db.prepare('SELECT COUNT(*) AS c FROM media').first<{ c: number }>();
+export async function countMedia(db: D1Database, photosOnly = false): Promise<number> {
+  const row = await db.prepare("SELECT COUNT(*) AS c FROM media WHERE NOT ? OR mime_type IS NOT 'video/mp4'").bind(Number(photosOnly)).first<{ c: number }>();
   return row?.c ?? 0;
 }
 

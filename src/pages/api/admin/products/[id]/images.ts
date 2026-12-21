@@ -15,7 +15,8 @@ import {
 import { clearVariantImage } from '../../../../../features/products/variants';
 import { validateImage } from '../../../../../features/products/image';
 import { optimizeUpload } from '../../../../../features/products/imageOptimize';
-import { uploadMedia } from '../../../../../features/media/upload';
+import { isProductVideoKey } from '../../../../../features/media/url';
+import { PRODUCT_VIDEO_MIME, uploadMedia, validateProductVideo } from '../../../../../features/media/upload';
 import { attachMediaToProduct, getMediaByPublicId } from '../../../../../features/media/db';
 import { getStorage } from '../../../../../features/storage';
 import { parsePublicId } from '../../../../../features/ids/publicId';
@@ -73,11 +74,11 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
   if (action === 'add') {
     const files = form.getAll('images').filter((f): f is File => f instanceof File && f.size > 0);
     for (const file of files) {
-      const imgErr = validateImage(file);
+      const imgErr = file.type === PRODUCT_VIDEO_MIME ? await validateProductVideo(file) : validateImage(file);
       if (imgErr) return back(imgErr);
     }
     for (const file of files) {
-      const media = await uploadMedia(env.DB, storage, await optimizeUpload(file), file.name);
+      const media = await uploadMedia(env.DB, storage, file.type === PRODUCT_VIDEO_MIME ? file : await optimizeUpload(file), file.name);
       const attached = await attachMediaToProduct(env.DB, id, media.id);
       if (!attached.ok) return back(attached.error);
     }
@@ -128,6 +129,10 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
   const img = imagePublicId ? byPublicId.get(imagePublicId) : undefined;
   if (!img) return back(tr('Image not found.', '未找到该图片。'));
   const imageId = img.id;
+
+  if (isProductVideoKey(img.image_key) && (action === 'new_drops' || action === 'primary')) {
+    return back(tr('Choose a photo for this position.', '请选择照片。'));
+  }
 
   if (action === 'new_drops') {
     if (!(await setNewDropsImage(env.DB, id, imageId))) {

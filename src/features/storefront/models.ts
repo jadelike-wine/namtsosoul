@@ -204,6 +204,7 @@ export interface HomeModel {
  */
 export interface StorefrontGalleryImage {
   anchor: string;
+  videoSrc?: string;
   hero: StorefrontImage;
   /** Full-resolution rendition for the zoom viewer, never cropped or
    *  downscaled. The inline hero stays on the responsive delivery ladder. */
