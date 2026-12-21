@@ -1132,7 +1132,8 @@ try {
     await d1Runtime?.dispose();
   } finally {
     await stopWorker();
-    if (stateDir) await rm(stateDir, { recursive: true, force: true });
+    // Windows may briefly retain the cache directory after workerd exits.
+    if (stateDir) await rm(stateDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
   reportTiming('Close local D1 and Worker and remove state', cleanupStarted);
   console.log(`[item-notes] D1 fixture and verification operations: ${d1Timing.calls} in ${seconds(d1Timing.ms)}`);
