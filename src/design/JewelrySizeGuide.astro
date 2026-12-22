@@ -1,0 +1,74 @@
+---
+import Localized from '../features/storefront/controls/Localized.astro';
+import type { StorefrontVariant } from '../features/storefront/models';
+
+interface Props { variants: StorefrontVariant[]; zh: boolean }
+const { variants, zh } = Astro.props;
+const sizes = variants.filter((variant) => variant.sizeLabels);
+const custom = variants.some((variant) => variant.customSize);
+// General US ring reference, not a claim that this product uses US sizing.
+const rings = [[4,46.8],[4.5,48],[5,49.3],[5.5,50.5],[6,52],[6.5,53.2],[7,54.4],[7.5,55.6],[8,57],[8.5,58.2],[9,59.5],[9.5,60.8],[10,62],[10.5,63.4],[11,64.8],[11.5,66],[12,67.3],[12.5,68.6],[13,69.8]];
+const necklaceLengths = [14, 16, 18, 20, 22, 24, 30];
+---
+
+<div class="jewelry-guide">
+  <p class="guide-intro"><Localized en="Find a comfortable fit for bracelets, rings and necklaces. Measurements are a guide; check the individual product details for available sizes." zh="手链、戒指和项链的测量参考。具体可选尺寸请以商品详情和选项为准。" /></p>
+  <section class="guide-section">
+    <p class="guide-kicker">01 / BRACELET</p>
+    <h4><Localized en="Bracelet size guide" zh="手链尺寸指南" /></h4>
+    <figure><img src="/images/product-info/bracelet-fit.jpg" width="1100" height="619" loading="lazy" alt={zh ? '三条不同松紧佩戴效果的手工编绳手链示意图' : 'Illustration of three woven bracelets with different fits'} /><figcaption><Localized en="Fit is a personal choice. Illustration only; bracelets shown are not product options." zh="松紧可以按个人喜好选择。图片仅示意，不代表当前商品款式。" /></figcaption></figure>
+    {sizes.length > 0 ? <>
+      <h5><Localized en="Size options for this bracelet" zh="这款手链的尺寸选项" /></h5>
+      <p><Localized en="Compare your wrist measurement with the ranges below; check the product options for availability." zh="测量手围后对照下方区间，实际库存请查看商品选项。" /></p>
+      <div class="guide-table-wrap"><table><thead><tr><th scope="col"><Localized en="Wrist · inches" zh="手围 · 英寸" /></th><th scope="col"><Localized en="Wrist · cm" zh="手围 · 厘米" /></th></tr></thead><tbody>
+        {sizes.map((item) => <tr><td>{item.sizeLabels?.inch}</td><td>{item.sizeLabels?.cm}</td></tr>)}
+        {custom && <tr><td colspan="2"><Localized en="Custom size: enter your measurement when selecting this option." zh="自定义尺寸：选择该选项后填写实际手围。" /></td></tr>}
+      </tbody></table></div>
+    </> : <>
+      <h5><Localized en="Wrist measurement conversion" zh="手围单位换算" /></h5>
+      <p><Localized en="A unit conversion reference, not a list of available sizes." zh="以下仅为单位换算参考，不代表商品可选尺寸。" /></p>
+      <div class="guide-table-wrap"><table><thead><tr><th scope="col"><Localized en="Inches" zh="英寸" /></th><th scope="col"><Localized en="Centimeters" zh="厘米" /></th></tr></thead><tbody>{[6,7,8,9,10,11].map((inch) => <tr><td>{inch} in</td><td>{(inch * 2.54).toFixed(1)} cm</td></tr>)}</tbody></table></div>
+    </>}
+    <h5><Localized en="How to measure your wrist" zh="如何测量手围" /></h5>
+    <figure><img src="/images/product-info/wrist-measurement.jpg" width="1100" height="733" loading="lazy" alt={zh ? '用软带环绕手腕测量手围的示意图' : 'Illustration of measuring a wrist with a flexible tape'} /></figure>
+    <ol><li><Localized en="Wrap a soft tape around your wrist where you plan to wear the bracelet, snug but not tight." zh="用软尺绕住计划佩戴的位置，贴合皮肤但不要勒紧。" /></li><li><Localized en="Read your wrist circumference. If using paper or string, mark the overlap and measure it with a ruler." zh="读取手腕周长；也可以用纸条或细线标记重合处，再用直尺测量。" /></li><li><Localized en="Compare your measurement with the product's size options. Between sizes? Consider the larger option or contact us." zh="对照商品的尺寸选项；若介于两个尺寸之间，可考虑较大尺寸或联系我们。" /></li></ol>
+  </section>
+  <section class="guide-section">
+    <p class="guide-kicker">02 / RING</p>
+    <h4><Localized en="Ring size guide" zh="戒指尺寸指南" /></h4>
+    <figure><img src="/images/product-info/ring-measurement.jpg" width="1100" height="733" loading="lazy" alt={zh ? '用纸条测量手指周长的四步示意图' : 'Four illustrated steps for measuring a finger with a strip of paper'} /><figcaption><Localized en="Wrap, mark and measure at the base of the finger." zh="在手指根部绕一圈、标记重合处，再用尺测量。" /></figcaption></figure>
+    <p><Localized en="The paper should be snug without squeezing. Check that the ring can pass comfortably over your knuckle." zh="纸条应贴合但不要勒紧，并考虑戒指是否能舒适地通过指关节。" /></p>
+    <h5><Localized en="Approximate US ring size reference" zh="美码戒指尺寸参考（约值）" /></h5>
+    <p><Localized en="Sizing systems vary. This is a general reference, not a guarantee that the product's numbered options use US sizing; contact us if unsure." zh="不同尺码体系可能有差异。此表为通用参考，不代表商品数字选项一定使用美码；不确定时请联系我们。" /></p>
+    <div class="guide-table-wrap"><table><thead><tr><th scope="col"><Localized en="US size" zh="美码" /></th><th scope="col"><Localized en="Finger circumference · mm" zh="手指周长 · 毫米" /></th><th scope="col"><Localized en="Inches" zh="英寸" /></th></tr></thead><tbody>{rings.map(([size, mm]) => <tr><td>{size}</td><td>{mm.toFixed(1)}</td><td>{(mm / 25.4).toFixed(2)}</td></tr>)}</tbody></table></div>
+  </section>
+  <section class="guide-section">
+    <p class="guide-kicker">03 / NECKLACE</p>
+    <h4><Localized en="Necklace length guide" zh="项链长度指南" /></h4>
+    <figure><img src="/images/product-info/necklace-lengths.jpg" width="850" height="1133" loading="lazy" alt={zh ? '不同长度的项链叠戴示意图' : 'Illustration of necklaces layered at different lengths'} /><figcaption><Localized en="Illustration only. Where a necklace falls varies with your proportions and its design." zh="图片仅展示不同长度的佩戴层次；实际位置因身形和款式而异。" /></figcaption></figure>
+    <h5><Localized en="Length conversion" zh="项链长度换算" /></h5>
+    <p><Localized en="Use a string to preview a length, then compare it with the measurements in the product details. The lengths below are examples, not available options." zh="可用细线比量喜欢的长度，再对照商品详情中的尺寸。下表仅为换算示例，不代表可选规格。" /></p>
+    <div class="guide-table-wrap"><table><thead><tr><th scope="col"><Localized en="Inches" zh="英寸" /></th><th scope="col"><Localized en="Centimeters" zh="厘米" /></th></tr></thead><tbody>{necklaceLengths.map((inch) => <tr><td>{inch} in</td><td>{(inch * 2.54).toFixed(1)} cm</td></tr>)}</tbody></table></div>
+  </section>
+  <p class="guide-contact"><Localized en="Need help choosing a size? Contact us before ordering." zh="不知道如何选择尺寸？欢迎在下单前联系我们。" /> <a href="mailto:service@kailashorigin.com">service@kailashorigin.com</a></p>
+</div>
+
+<style>
+  .jewelry-guide { line-height: 1.75; }
+  .jewelry-guide p { margin: 0 0 1rem; }
+  .guide-intro { font-size: .9rem; }
+  .guide-section { margin: 2rem 0 2.6rem; padding-top: 1.5rem; border-top: 1px solid #d9d1c4; }
+  .guide-section .guide-kicker { margin: 0 0 .35rem; color: #a77c43; font-size: .68rem; letter-spacing: .15em; font-weight: 700; }
+  .guide-section h4 { margin: 0 0 1.1rem; font-size: 1.25rem; font-weight: 600; }
+  .guide-section h5 { margin: 1.5rem 0 .45rem; font-size: 1rem; font-weight: 600; }
+  .guide-section figure { margin: 0 0 1.35rem; }
+  .guide-section img { display: block; width: 100%; height: auto; }
+  .guide-section figcaption { margin-top: .5rem; font-size: .78rem; opacity: .8; }
+  .guide-section ol { list-style: decimal; margin: 0 0 1rem; padding-left: 1.4rem; }
+  .guide-section li { margin-bottom: .5rem; padding-left: .2rem; }
+  .guide-table-wrap { overflow-x: auto; margin: 1rem 0 1.5rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; text-align: center; }
+  th, td { border: 1px solid #c8bdae; padding: .65rem .45rem; }
+  th { background: #eae4db; color: #302a24; font-weight: 600; }
+  .guide-contact a { text-decoration: underline; overflow-wrap: anywhere; }
+</style>

@@ -1,4 +1,5 @@
 import type { DeepPartial, SiteConfig } from './config';
+import { storeShipping } from './features/shipping/storePolicy';
 
 /**
  * YOUR store's settings — the one config file you edit. List ONLY what you
@@ -17,6 +18,7 @@ const STORE_NAME = 'kailashorigin';
 
 export const storeOverrides: DeepPartial<SiteConfig> = {
   storeName: STORE_NAME,
+  shipping: storeShipping,
   // Admin → Settings → Email can override the sender display name at runtime;
   // keep the build-time fallback aligned with the store name.
   email: { fromName: STORE_NAME },

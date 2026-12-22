@@ -6,6 +6,7 @@ import ProductCard from './ProductCard.astro';
 import ProductGallery from '../features/storefront/controls/ProductGallery.astro';
 import ProductPurchaseForm from '../features/storefront/controls/ProductPurchaseForm.astro';
 import StoreImage from '../features/storefront/controls/StoreImage.astro';
+import JewelrySizeGuide from './JewelrySizeGuide.astro';
 
 interface Props {
   model: ProductDetailModel;
@@ -14,78 +15,71 @@ interface Props {
 
 const { model, purchase } = Astro.props;
 const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
-const isBracelet = !model.digitalDelivery && (/bracelet|手链|手串/i.test(model.name) || purchase.variants.some((v) => v.sizeLabels || v.customSize));
-// The route's policy links cover both topics; split them so each disclosure
-// points at the pages that answer it: return/warranty pages under Guarantee,
-// the rest (shipping, payment) under Shipping & returns.
+const hasJewelrySizeGuide = !model.digitalDelivery && (/\b(?:bracelets?|necklaces?|pendants?|rings?)\b|手链|手串|项链|吊坠|戒指/i.test([model.name, ...model.categories.map((category) => `${category.text} ${category.href}`)].join(' ')) || purchase.variants.some((v) => v.sizeLabels || v.customSize));
+// Guarantee links to warranty policies; Shipping & returns collects all policy
+// links into one section, including tracking and returns.
 const isReturnPolicy = (link: { text: string; href: string }) =>
   /return|refund|warranty|退换|退货|退款|保修/i.test(`${link.text} ${link.href}`);
 const returnLinks = (model.policyLinks ?? []).filter(isReturnPolicy);
 const shippingLinks = (model.policyLinks ?? []).filter((link) => !isReturnPolicy(link));
+const allPolicyLinks = [...new Map([...returnLinks, ...shippingLinks].map((link) => [link.href, link])).values()];
 
-// The product-info drawer's copy. Every figure here comes from this store's
-// published policy pages rather than the reference shop's terms.
+// The product-info drawer's copy follows this store's delivery and warranty terms.
 interface InfoFaq {
   question: string;
   questionZh: string;
   answer: string;
   answerZh: string;
+  list?: Array<{ en: string; zh: string }>;
 }
-
-const sizeFaq: InfoFaq[] = [
-  {
-    question: 'How do I measure my wrist?',
-    questionZh: '如何测量手围？',
-    answer: 'Wrap a soft measuring tape around the wrist where you will wear the bracelet. Keep the tape snug but not tight, then choose the size range that covers your measurement.',
-    answerZh: '用软尺绕在计划佩戴手链的位置测量手腕周长。尺带贴合但不要勒紧，再选择能覆盖该尺寸的规格。',
-  },
-  {
-    question: 'What if I am between sizes?',
-    questionZh: '正好在两个尺寸之间怎么办？',
-    answer: 'Choose the next size up. If you select the custom-size option, a wrist-size field appears below the product options; enter your measurement there.',
-    answerZh: '建议选大一码。若选择“自定义”规格，商品选项下方会显示手围尺寸输入框，请按实际测量结果填写。',
-  },
-];
 
 const guaranteeFaq: InfoFaq[] = [
   {
-    question: 'How long do I have to request a return or exchange?',
-    questionZh: '退换货期限是多久？',
-    answer: 'You may request a return or exchange within 30 days of delivery. Items should be unused and in the same condition as received, with their original packaging, tags, accessories, and documentation. Some products may not be eligible once opened or used for hygiene, safety, or customization reasons; where this applies, we will indicate it on the product page or before your order is confirmed.',
-    answerZh: '签收后 30 天内可申请退换。商品应保持未使用、与收到时相同的状态，并保留原包装、标签、配件和相关文件。部分商品因卫生、安全或定制原因，在拆封或使用后可能不符合退换条件；如适用，我们会在商品页或确认订单前说明。',
+    question: 'What if there is a problem with my jewelry?',
+    questionZh: '饰品出现问题怎么办？',
+    answer: 'If you notice a quality issue, please contact us with your order number and clear photos. Examples of issues under normal use include:',
+    answerZh: '如果发现质量问题，请联系我们并提供订单号及清晰照片。正常使用下的质量问题包括但不限于：',
+    list: [{ en: 'A broken chain', zh: '链条断裂' }, { en: 'A damaged clasp', zh: '搭扣损坏' }, { en: 'A detached stone', zh: '石头脱落' }],
   },
   {
     question: 'What does the limited warranty cover?',
     questionZh: '有限保修覆盖哪些问题？',
-    answer: 'Every piece is covered against manufacturing defects in materials and workmanship under normal use. The warranty does not cover normal wear and tear, accidental damage, misuse, neglect, or unauthorized repairs. Warranty periods can vary by product; the product page or our support team will confirm the period that applies.',
-    answerZh: '每件商品均享有针对正常使用下材料和工艺制造缺陷的保修。保修不涵盖正常磨损、意外损坏、误用、疏忽或未经授权的维修。保修期限可能因商品而异，具体期限以商品页或客服确认为准。',
+    answer: 'For a verified manufacturing defect reported within 30 days of delivery, we offer a free repair or replacement and cover repair and reshipment costs. Ordinary wear, accidental damage, misuse, neglect, and unauthorized repairs are not covered. Your rights under applicable consumer law remain unaffected.',
+    answerZh: '签收后 30 天内报告并经核实的制造缺陷，我们提供免费维修或更换，并承担维修和重新寄送费用。正常磨损、意外损坏、误用、疏忽或未经授权的维修不在保修范围内。适用消费者法律赋予的权利不受影响。',
   },
   {
-    question: 'How do I start a return, exchange, or warranty claim?',
-    questionZh: '如何申请退换或保修？',
-    answer: 'Contact our support team with your order number, the item, and a short description of the reason. For damaged or defective items, include clear photos. We will confirm whether the item is eligible and send the next steps, including the return address. Please do not send an item before receiving our authorization.',
-    answerZh: '请联系客服，并提供订单号、商品名称及简短的原因说明。如商品破损或有缺陷，请附上清晰照片。我们会确认是否符合条件，并告知寄回地址及后续步骤；在收到我们的授权前，请勿先行寄回商品。',
+    question: 'How do I request warranty assistance?',
+    questionZh: '如何申请保修帮助？',
+    answer: 'Send our support team your order number, the item name, a description of the issue and clear photos. We will review the details and explain the next steps. Please wait for our instructions before sending anything back.',
+    answerZh: '请联系客服，提供订单号、商品名称、问题说明及清晰照片。我们会核实情况并告知后续步骤；请在收到指引后再寄回商品。',
   },
 ];
 
 const shippingFaq: InfoFaq[] = [
   {
+    question: 'Where can you ship?',
+    questionZh: '可以配送到哪些地区？',
+    answer: 'We cannot currently deliver to the following destinations. For other locations, payment and shipping options are shown at checkout.',
+    answerZh: '目前无法配送至以下地区。其他目的地的可用配送和支付方式以结账页面为准。',
+    list: [{ en: 'Philippines', zh: '菲律宾' }, { en: 'Indonesia', zh: '印度尼西亚' }, { en: 'Cuba', zh: '古巴' }, { en: 'Iran', zh: '伊朗' }, { en: 'Sudan', zh: '苏丹' }, { en: 'Syria', zh: '叙利亚' }],
+  },
+  {
     question: 'When will my order be dispatched?',
     questionZh: '订单多久发出？',
-    answer: 'Most orders are prepared for dispatch within 1–3 business days, Monday to Friday, excluding public holidays. Orders placed on weekends or public holidays are usually processed on the next business day. Busy periods, product launches, or adverse weather can add time; if there is a significant delay, we will contact you using the email address provided at checkout.',
-    answerZh: '大多数订单会在 1–3 个工作日内备货发出（周一至周五，公共假日除外）。周末或假日下的订单通常会在下一个工作日处理。旺季、新品发售或恶劣天气可能需要更长时间；如遇明显延误，我们会通过结账时提供的邮箱联系你。',
+    answer: 'Orders are generally prepared within 2–5 business days, excluding weekends and public holidays. Busy periods or unforeseen disruptions may add time.',
+    answerZh: '订单通常在 2–5 个工作日内完成处理，周末和公共假日除外。繁忙时期或不可预见的情况可能需要更长时间。',
   },
   {
     question: 'How long will delivery take?',
     questionZh: '多久能送达？',
-    answer: 'After dispatch, delivery to most destinations is estimated at 7–15 business days. Remote areas, customs inspection, or peak periods may take longer. These are estimates, not guarantees; actual timing depends on your address, the carrier, customs clearance, weather, and local holidays.',
-    answerZh: '发货后，多数目的地预计需要 7–15 个工作日送达。偏远地区、海关查验或高峰期可能需要更长时间。这些是预估时间，不是保证；实际时效取决于你的地址、承运商、清关、天气及当地节假日。',
+    answer: 'Allow 2–5 business days for processing and an estimated 10–20 business days in transit after dispatch. Customs, holidays and unforeseen delays are not included. Deliveries to South America or Russia may take more than one month.',
+    answerZh: '订单处理预计需要 2–5 个工作日，发货后的标准运输预计需要 10–20 个工作日。以上时间不包含海关、节假日及不可预见的延误；南美洲和俄罗斯的配送可能超过一个月。',
   },
   {
     question: 'How much does shipping cost?',
     questionZh: '运费如何计算？',
-    answer: 'Shipping options and costs are calculated at checkout based on your delivery address and the method you choose. The available services and their prices are shown before you complete your order. We may offer free-shipping promotions from time to time; qualifying orders receive the discount automatically at checkout.',
-    answerZh: '配送方式及运费会根据你的收货地址和所选服务在结账时计算。可用服务及价格会在完成订单前显示。我们也会不时推出免运费活动，符合条件的订单会在结账时自动享受优惠。',
+    answer: 'Standard shipping is $15 for merchandise subtotals under $150. Orders of $150 or more qualify for free standard shipping. Additional promotions may be offered from time to time; the final shipping charge appears at checkout.',
+    answerZh: '商品小计低于 150 美元时，标准运费为 15 美元；商品小计满 150 美元可享免费标准配送。我们也可能不时推出其他优惠，最终运费以结账页面为准。',
   },
   {
     question: 'Who pays import duties and taxes?',
@@ -96,8 +90,14 @@ const shippingFaq: InfoFaq[] = [
   {
     question: 'How do I track my order?',
     questionZh: '如何追踪我的订单？',
-    answer: 'Once your order is dispatched, we send a shipping confirmation email to the address provided at checkout. Where available, it includes the carrier, tracking number, and a link to follow the parcel. Tracking can take 24–48 hours to update after dispatch. If your dispatch email does not include a tracking number, contact us and we will check how your order was sent.',
-    answerZh: '订单发货后，我们会向结账时提供的邮箱发送发货确认邮件；在可提供追踪信息的情况下，邮件会包含承运商、追踪号及查询链接。发货后追踪信息可能需要 24–48 小时才会更新。如果发货邮件没有追踪号，请联系我们查询订单的寄送方式。',
+    answer: 'We send an email for each delivery stage, with tracking details where available. Follow the carrier link in the email; tracking updates may take 1–2 business days. If no tracking details are provided, contact us for help.',
+    answerZh: '两个配送阶段各会发送一封邮件，并在有追踪信息时一并提供。请使用邮件中的承运商链接查询；物流更新可能需要 1–2 个工作日。如未收到追踪信息，请联系我们。',
+  },
+  {
+    question: 'What if my parcel has not arrived?',
+    questionZh: '包裹迟迟没有送达怎么办？',
+    answer: 'If your order has not arrived 30 days after dispatch, please contact us with your order details. We will help arrange a replacement or a full refund.',
+    answerZh: '如果发货后 30 天仍未收到订单，请联系我们并提供订单信息，我们会协助安排补发或全额退款。',
   },
 ];
 ---
@@ -171,9 +171,9 @@ const shippingFaq: InfoFaq[] = [
             Return): an icon row in the buy column. With script each opens a
             right-hand modal drawer. The anchors still target server-rendered
             inline disclosures, which remain the no-JS fallback. Size guide is
-            bracelet-only, and shipping is hidden for digital downloads. */}
+            for jewelry, and shipping is hidden for digital downloads. */}
         <nav class="product-info-tabs" aria-label={zh ? '商品信息' : 'Product information'}>
-          {isBracelet && (
+          {hasJewelrySizeGuide && (
             <a href="#size-guide" data-info-drawer-trigger="size-guide" aria-haspopup="dialog" aria-controls="product-info-drawer">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="m3 16 13-13 5 5L8 21 3 16Z" />
@@ -203,39 +203,33 @@ const shippingFaq: InfoFaq[] = [
         </nav>
 
         <div class="product-disclosures">
-          {isBracelet && (
+          {hasJewelrySizeGuide && (
             <details id="size-guide" data-info-fallback="size-guide">
               <summary><Localized en="Size guide" zh="尺寸指南" /><span aria-hidden="true">+</span></summary>
               <div class="disclosure-body" data-info-source="size-guide">
-                <div class="info-qa">
-                  {sizeFaq.map((item) => (
-                    <div class="info-qa__item">
-                      <h4 class="info-qa__question"><Localized en={item.question} zh={item.questionZh} /></h4>
-                      <p class="info-qa__answer"><Localized en={item.answer} zh={item.answerZh} /></p>
-                    </div>
-                  ))}
-                </div>
+                <JewelrySizeGuide variants={purchase.variants} zh={zh} />
               </div>
             </details>
           )}
           <details id="guarantee" data-info-fallback="guarantee">
             <summary><Localized en="Guarantee" zh="保证" /><span aria-hidden="true">+</span></summary>
             <div class="disclosure-body" data-info-source="guarantee">
+              <figure class="info-visual info-visual--care"><img src="/images/product-info/care-and-delivery.jpg" width="1100" height="619" loading="lazy" alt="" /><figcaption><Localized en="Here to help with your piece" zh="为你的饰品提供售后帮助" /></figcaption></figure>
               <div class="info-qa">
                 {guaranteeFaq.map((item) => (
                   <div class="info-qa__item">
                     <h4 class="info-qa__question"><Localized en={item.question} zh={item.questionZh} /></h4>
                     <p class="info-qa__answer"><Localized en={item.answer} zh={item.answerZh} /></p>
+                    {item.list && <ul class="info-qa__list">{item.list.map((entry) => <li><Localized en={entry.en} zh={entry.zh} /></li>)}</ul>}
                   </div>
                 ))}
               </div>
+              <p class="info-qa__contact"><Localized en="Questions? Contact us:" zh="如有疑问，请联系我们：" /> <a href="mailto:service@kailashorigin.com">service@kailashorigin.com</a></p>
               {returnLinks.length > 0 && (
-                <p class="info-qa__policies">
-                  <Localized en="Read the full policy:" zh="查看完整政策：" />
-                  {returnLinks.map((link, index) => (
-                    <>{index > 0 && <span aria-hidden="true"> · </span>}<a href={link.href}>{link.text} ↗</a></>
-                  ))}
-                </p>
+                <div class="info-qa__policies">
+                  <p><Localized en="Read the full policy:" zh="查看完整政策：" /></p>
+                  <ul>{returnLinks.map((link) => <li><a href={link.href}>{link.text} ↗</a></li>)}</ul>
+                </div>
               )}
             </div>
           </details>
@@ -243,21 +237,30 @@ const shippingFaq: InfoFaq[] = [
             <details id="shipping-returns" data-info-fallback="shipping-returns">
               <summary><Localized en="Shipping & returns" zh="运输与退货" /><span aria-hidden="true">+</span></summary>
               <div class="disclosure-body" data-info-source="shipping-returns">
+                <figure class="info-visual info-visual--shipping"><img src="/images/product-info/care-and-delivery.jpg" width="1100" height="619" loading="lazy" alt="" /><figcaption><Localized en="From dispatch to delivery" zh="从发货到送达" /></figcaption></figure>
+                <section class="delivery-journey">
+                  <h4><Localized en="Your two-stage delivery" zh="两阶段物流配送" /></h4>
+                  <ol>
+                    <li><strong><Localized en="Tibet → Hangzhou" zh="西藏 → 杭州" /></strong><span><Localized en="Your order travels to our monitoring center for the necessary quality checks." zh="订单发往杭州监控中心，进行必要的质量检查。" /></span></li>
+                    <li><strong><Localized en="Hangzhou → Your destination" zh="杭州 → 目的地" /></strong><span><Localized en="The parcel continues to you while we monitor its progress." zh="包裹从杭州继续送往目的地，我们会关注运输进度。" /></span></li>
+                  </ol>
+                  <p><Localized en="You will receive an email for each of the two delivery stages." zh="两个配送阶段各会发送一封邮件通知您。" /></p>
+                </section>
                 <div class="info-qa">
                   {shippingFaq.map((item) => (
                     <div class="info-qa__item">
                       <h4 class="info-qa__question"><Localized en={item.question} zh={item.questionZh} /></h4>
                       <p class="info-qa__answer"><Localized en={item.answer} zh={item.answerZh} /></p>
+                      {item.list && <ul class="info-qa__list">{item.list.map((entry) => <li><Localized en={entry.en} zh={entry.zh} /></li>)}</ul>}
                     </div>
                   ))}
                 </div>
-                {shippingLinks.length > 0 && (
-                  <p class="info-qa__policies">
-                    <Localized en="Read the full policy:" zh="查看完整政策：" />
-                    {shippingLinks.map((link, index) => (
-                      <>{index > 0 && <span aria-hidden="true"> · </span>}<a href={link.href}>{link.text} ↗</a></>
-                    ))}
-                  </p>
+                <p class="info-qa__contact"><Localized en="Questions? Contact us:" zh="如有疑问，请联系我们：" /> <a href="mailto:service@kailashorigin.com">service@kailashorigin.com</a></p>
+                {allPolicyLinks.length > 0 && (
+                  <div class="info-qa__policies">
+                    <p><Localized en="Read the full policy:" zh="查看完整政策：" /></p>
+                    <ul>{allPolicyLinks.map((link) => <li><a href={link.href}>{link.text} ↗</a></li>)}</ul>
+                  </div>
                 )}
               </div>
             </details>
@@ -314,8 +317,13 @@ const shippingFaq: InfoFaq[] = [
               </svg>
             </button>
           </header>
+          <nav class="info-drawer__nav" aria-label={zh ? '产品信息分类' : 'Product information sections'}>
+            {hasJewelrySizeGuide && <button type="button" data-info-switch="size-guide"><Localized en="Size guide" zh="尺寸指南" /></button>}
+            <button type="button" data-info-switch="guarantee"><Localized en="Guarantee" zh="保证" /></button>
+            {!model.digitalDelivery && <button type="button" data-info-switch="shipping-returns"><Localized en="Shipping & returns" zh="运输与退货" /></button>}
+          </nav>
           <div class="product-info-drawer__body">
-            {isBracelet && (
+            {hasJewelrySizeGuide && (
               <section class="info-drawer__panel" data-info-panel="size-guide" hidden>
                 <h3><Localized en="Size guide" zh="尺寸指南" /></h3>
                 <div data-info-slot />
@@ -613,9 +621,26 @@ const shippingFaq: InfoFaq[] = [
   .info-qa__question { margin: 0 0 .35rem; font-family: var(--font-sans); font-size: .95rem; font-weight: 600; line-height: 1.55; color: #f2ebdf; overflow-wrap: anywhere; }
   .info-qa__question::before { counter-increment: info-question; content: counter(info-question) '. '; color: #c8b79f; font-weight: 500; }
   .info-qa__answer { margin: 0; overflow-wrap: anywhere; }
+  .info-qa__list { list-style: disc; padding-left: 1.3rem; margin: .55rem 0 0; }
+  .info-qa__contact { margin: 1.5rem 0 0; overflow-wrap: anywhere; }
+  .info-qa__contact a { text-decoration: underline; text-underline-offset: 3px; }
   .info-qa__policies { margin: 1.25rem 0 0; color: #c8b79f; font-size: .82rem; line-height: 1.8; overflow-wrap: anywhere; }
-  .info-qa__policies a { margin-left: .2rem; color: #e7c08a; text-decoration: underline; text-underline-offset: 2px; }
+  .info-qa__policies p { margin: 0; }
+  .info-qa__policies ul { display: grid; gap: .35rem; list-style: none; margin: .55rem 0 0; padding: 0; }
+  .info-qa__policies a { display: inline-block; color: #e7c08a; text-decoration: underline; text-underline-offset: 2px; }
   .info-qa__policies a:hover { color: #f6d7a9; }
+  .info-visual { margin: 0 0 1.5rem; }
+  .info-visual img { display: block; width: 100%; height: auto; }
+  .info-visual--care img, .info-visual--shipping img { height: 13rem; object-fit: cover; }
+  .info-visual--care img { object-position: left center; }
+  .info-visual--shipping img { object-position: right center; }
+  .info-visual figcaption { padding-top: .65rem; font-size: .78rem; letter-spacing: .04em; }
+  .delivery-journey { margin: 0 0 1.8rem; padding: 1.15rem; border: 1px solid #766958; }
+  .delivery-journey h4 { margin: 0 0 .8rem; font-size: 1rem; font-weight: 600; }
+  .delivery-journey ol { list-style: decimal; padding-left: 1.25rem; margin: 0; }
+  .delivery-journey li { padding-left: .2rem; margin-bottom: .7rem; }
+  .delivery-journey li strong, .delivery-journey li span { display: block; }
+  .delivery-journey p { margin: .8rem 0 0; font-size: .85rem; }
 
   /* Right-hand product information drawer. Native <dialog>.showModal supplies
      the top layer, dimmed backdrop, Escape handling and focus containment;
@@ -646,15 +671,21 @@ const shippingFaq: InfoFaq[] = [
   .product-info-drawer__close:hover { background: rgba(255, 255, 255, .1); color: #fff; }
   .product-info-drawer__close:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
   .product-info-drawer__close svg { width: 1.5rem; height: 1.5rem; }
+  .info-drawer__nav { display: flex; flex: none; border-bottom: 1px solid #ddd5c9; background: #f2eee8; }
+  .info-drawer__nav button { flex: 1; min-width: 0; padding: 1rem .5rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #60584e; font-size: .75rem; font-weight: 600; cursor: pointer; }
+  .info-drawer__nav button[aria-pressed="true"] { color: #392d20; background: #fbfaf7; border-bottom-color: #9b6b32; }
+  .info-drawer__nav button:focus-visible { outline: 2px solid #8a5a16; outline-offset: -3px; }
   .product-info-drawer__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2.15rem 2rem 3rem; background: #fbfaf7; color: #2b2721; scrollbar-width: thin; scrollbar-color: #b9ad9e transparent; }
   .info-drawer__panel[hidden] { display: none; }
   .info-drawer__panel > h3 { margin: 0 0 1.5rem; font-family: var(--font-sans); font-size: 1.35rem; font-weight: 600; line-height: 1.3; letter-spacing: .04em; color: #1f1d19; }
   .info-drawer__panel .info-qa { gap: 1.65rem; }
+  .info-drawer__panel .delivery-journey { background: #f2eee7; border-color: #ded3c4; color: #41372d; }
   .info-drawer__panel .info-qa__question { margin: 0 0 .5rem; font-size: 1.02rem; color: #211e19; }
   .info-drawer__panel .info-qa__question::before { color: #847a6c; }
   .info-drawer__panel .info-qa__answer { color: #464039; font-size: .95rem; line-height: 1.78; }
   .info-drawer__panel .info-qa__policies { margin-top: 1.8rem; padding-top: 1.25rem; border-top: 1px solid #e2dcd2; color: #756d62; }
   .info-drawer__panel .info-qa__policies a { color: #855719; font-weight: 600; text-underline-offset: 3px; }
+  .info-drawer__panel .info-qa__contact a { color: #855719; }
   .info-drawer__panel .info-qa__policies a:hover { color: #5f3c0c; }
   .info-drawer__panel .info-qa__question a:focus-visible,
   .info-drawer__panel .info-qa__policies a:focus-visible { outline: 2px solid #8a5a16; outline-offset: 2px; }

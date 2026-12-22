@@ -1026,6 +1026,9 @@ describe('the product info drawer', () => {
 
     const shippingLinkAt = html.indexOf('href="/pages/shipping-payment"');
     expect(shippingLinkAt).toBeGreaterThan(shippingAt);
+    const shippingSection = html.slice(shippingAt, html.indexOf('id="product-info-drawer"'));
+    expect(shippingSection).toContain('href="/pages/return-warranty"');
+    expect(shippingSection.match(/class="info-qa__policies"/g)).toHaveLength(1);
   });
 
   it('hides the size tab for products without a size guide', async () => {
@@ -1070,9 +1073,37 @@ describe('the product info drawer', () => {
       expect(details, id).toContain(`data-info-fallback="${id}"`);
       expect(details, id).not.toMatch(/\bopen\b/);
     }
-    expect(html).toContain('What if I am between sizes?');
+    expect(html).toContain('How to measure your wrist');
+    expect(html).toContain('Ring size guide');
+    expect(html).toContain('Necklace length guide');
     expect(html).toContain('What does the limited warranty cover?');
     expect(html).toContain('Who pays import duties and taxes?');
+  });
+
+  it('offers a support email link in every product information section', async () => {
+    const html = await render(ProductDetail, { model: braceletDetail(), purchase: purchase() });
+    const size = html.indexOf('data-info-source="size-guide"');
+    const guarantee = html.indexOf('data-info-source="guarantee"');
+    const shipping = html.indexOf('data-info-source="shipping-returns"');
+    const after = html.indexOf('id="product-info-drawer"');
+    for (const section of [html.slice(size, guarantee), html.slice(guarantee, shipping), html.slice(shipping, after)]) {
+      expect(section).toContain('href="mailto:service@kailashorigin.com"');
+    }
+  });
+
+  it('shows jewelry guides for rings and necklaces and uses the current bracelet sizes', async () => {
+    for (const name of ['Turquoise ring', 'Agate necklace']) {
+      const html = await render(ProductDetail, { model: detail({ name }), purchase: purchase() });
+      expect(html).toContain('data-info-drawer-trigger="size-guide"');
+      expect(html).toContain('ring-measurement.jpg');
+      expect(html).toContain('necklace-lengths.jpg');
+    }
+    const variant = { ...withOptions().variants[0], label: 'S 7-8 in', sizeLabels: { inch: 'S 7-8 in', cm: 'S 17.8-20.3 cm' } };
+    const html = await render(ProductDetail, { model: braceletDetail(), purchase: purchase({ variants: [variant] }) });
+    expect(html).toContain('S 7-8 in');
+    expect(html).toContain('S 17.8-20.3 cm');
+    expect(html).toContain('Size options for this bracelet');
+    expect(html).not.toContain('A unit conversion reference, not a list of available sizes.');
   });
 
   it('describes our own policy terms in the drawer copy instead of copying reference claims', async () => {
@@ -1084,11 +1115,20 @@ describe('the product info drawer', () => {
     // These match this store's published Return & Warranty, Shipping & Payment,
     // and Track Your Package pages. Keeping assertions on facts that belong to
     // our policies stops a restyle from importing another store's numbers.
+    expect(html).toContain('What if there is a problem with my jewelry?');
     expect(html).toContain('within 30 days of delivery');
-    expect(html).toContain('manufacturing defects in materials and workmanship');
-    expect(html).toContain('within 1–3 business days');
-    expect(html).toContain('estimated at 7–15 business days');
-    expect(html).toContain('Tracking can take 24–48 hours to update');
+    expect(html).toContain('free repair or replacement');
+    expect(html).toContain('2–5 business days');
+    expect(html).toContain('10–20 business days');
+    expect(html).toContain('1–2 business days');
+    for (const country of ['Philippines', 'Indonesia', 'Cuba', 'Iran', 'Sudan', 'Syria']) {
+      expect(html).toMatch(new RegExp(`<li[^>]*>${country}</li>`));
+    }
+    expect(html).toContain('$15 for merchandise subtotals under $150');
+    expect(html).not.toContain('change of mind');
+    expect(html).toContain('Tibet → Hangzhou');
+    expect(html).toContain('Hangzhou → Your destination');
+    expect(html).toContain('an email for each of the two delivery stages');
     expect(html).not.toContain('kailashenergy');
     expect(html).not.toContain('track123');
     expect(html).not.toContain('$18');
