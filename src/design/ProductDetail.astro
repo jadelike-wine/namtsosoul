@@ -1,6 +1,5 @@
 ---
 import Localized from '../features/storefront/controls/Localized.astro';
-import BrandValueIcon from '../features/storefront/controls/BrandValueIcon.astro';
 import type { ProductDetailModel, ProductPurchaseModel } from '../features/storefront/models';
 import ProductCard from './ProductCard.astro';
 import ProductGallery from '../features/storefront/controls/ProductGallery.astro';
@@ -14,6 +13,12 @@ interface Props {
 
 const { model, purchase } = Astro.props;
 const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
+const brandValueLabels = {
+  'sacred-heritage': { en: 'SACRED HERITAGE', zh: '神圣传承' },
+  'handcrafted-soul': { en: 'CRAFTED WITH SOUL', zh: '匠心手作' },
+  'honest-materials': { en: "NATURE'S PURITY", zh: '自然纯净' },
+  'timeless-meaning': { en: 'TIMELESS MEANING', zh: '永恒寓意' },
+} as const;
 const isBracelet = !model.digitalDelivery && (/bracelet|手链|手串/i.test(model.name) || purchase.variants.some((v) => v.sizeLabels || v.customSize));
 // The route's policy links cover both topics; split them so each disclosure
 // points at the pages that answer it: return/warranty pages under Guarantee,
@@ -378,14 +383,14 @@ const shippingFaq: InfoFaq[] = [
 
     {model.brandValues && (
       <section class="brand-values" aria-labelledby="brand-values-title">
-        <p class="brand-values__eyebrow">{model.brandValues.eyebrow}</p>
-        <h2 id="brand-values-title" class="brand-values__title">{model.brandValues.title}</h2>
+        <h2 id="brand-values-title" class="brand-values__title">WHY KAILASH ORIGIN</h2>
         <ul class="brand-values__grid" role="list">
           {model.brandValues.items.map((item) => (
             <li class="brand-values__card">
-              <span class="brand-values__icon"><BrandValueIcon icon={item.icon} /></span>
-              <h3>{item.title}</h3>
-              <p>{item.body}</p>
+              <div class="brand-values__image">
+                <img src={`/brand/${item.icon}.png`} alt="" width="440" height="440" loading="lazy" />
+                <span class="brand-values__label">{brandValueLabels[item.icon][zh ? 'zh' : 'en']}</span>
+              </div>
             </li>
           ))}
         </ul>
@@ -698,14 +703,12 @@ const shippingFaq: InfoFaq[] = [
   .story-action { margin: 1.75rem 0 0; }
   .story-link { display: inline-flex; align-items: center; gap: .6rem; padding: .75rem 1.25rem; border: 1px solid var(--gold); color: #e7c08a; font-size: .7rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
   .story-link:hover { background: var(--gold); color: #211c16; }
-  .brand-values { margin-top: 4rem; padding: 2.6rem clamp(1rem, 2.8vw, 2.5rem) 2.4rem; background: #171614; border-top: 1px solid var(--rule); }
-  .brand-values__eyebrow { margin: 0; color: var(--gold); font-size: .68rem; letter-spacing: .24em; line-height: 1.5; text-align: center; }
-  .brand-values__title { margin: .7rem 0 2rem; color: #f4ede2; font-family: var(--font-sans); font-size: clamp(1.45rem, 2.4vw, 2rem); font-weight: 500; letter-spacing: .15em; line-height: 1.2; text-align: center; }
-  .brand-values__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; margin: 0; padding: 0; list-style: none; }
-  .brand-values__card { min-height: 11.2rem; padding: 1.35rem 1rem 1.15rem; background: #211f1c; border: 1px solid rgba(210, 166, 104, .16); text-align: center; }
-  .brand-values__icon :global(.brand-value-icon) { display: block; width: 2.75rem; height: 2.75rem; margin: 0 auto; color: #f5eee2; }
-  .brand-values__card h3 { margin: 1rem 0 0; color: #f3ecdf; font-size: .76rem; font-weight: 600; letter-spacing: .11em; line-height: 1.45; }
-  .brand-values__card p { margin: .65rem auto 0; max-width: 15rem; color: #cfc1ae; font-size: .82rem; line-height: 1.6; }
+  .brand-values { margin-top: 4rem; padding: 2.6rem clamp(1rem, 2.8vw, 2.5rem); background: #242424; }
+  .brand-values__title { margin: 0 0 2.2rem; color: #fff; font-family: var(--font-sans); font-size: clamp(1.45rem, 2.4vw, 2rem); font-weight: 500; line-height: 1.2; }
+  .brand-values__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(.7rem, 2vw, 1.8rem); margin: 0; padding: 0; list-style: none; }
+  .brand-values__image { container-type: inline-size; width: 100%; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: #1a1a1a; }
+  .brand-values__image img { display: block; width: 58%; height: auto; aspect-ratio: 1; object-fit: contain; }
+  .brand-values__label { color: #fff; font-family: var(--font-sans); font-size: clamp(.55rem, 7cqw, 1.2rem); line-height: 1.2; text-align: center; white-space: nowrap; }
   .product-related { margin-top: 4rem; padding-top: 2.5rem; border-top: 1px solid var(--rule); }
   .product-related h2 { font-family: var(--font-serif); font-size: 2rem; font-weight: 400; }
   .product-related ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.5rem; }
@@ -769,9 +772,6 @@ const shippingFaq: InfoFaq[] = [
        gallery or the purchase controls. */
     .brand-values { margin-top: 3rem; padding: 2.2rem .75rem 1.8rem; }
     .brand-values__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
-    .brand-values__card { min-height: 10.8rem; padding: 1.1rem .7rem .9rem; }
-    .brand-values__card h3 { font-size: .68rem; letter-spacing: .08em; }
-    .brand-values__card p { font-size: .78rem; }
   }
   /* Anchor jumps inside the track (the no-JS dot fallback) and the dot's colour
      fade only animate when the shopper has not asked for reduced motion. The
