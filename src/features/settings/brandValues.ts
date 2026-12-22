@@ -53,10 +53,10 @@ export const DEFAULT_BRAND_VALUES: BrandValuesDocument = {
   eyebrow: 'ROOTED IN TRADITION · MADE WITH MEANING',
   title: 'WHY KAILASH ORIGIN',
   items: [
-    { icon: 'sacred-heritage', title: '01 — SACRED HERITAGE', body: 'Inspired by the spiritual traditions and enduring wisdom of Tibet.' },
-    { icon: 'handcrafted-soul', title: '02 — HANDCRAFTED SOUL', body: 'Celebrating the patience, care and individuality of traditional craftsmanship.' },
-    { icon: 'honest-materials', title: '03 — HONEST MATERIALS', body: 'Thoughtfully chosen materials, textures and details with character.' },
-    { icon: 'timeless-meaning', title: '04 — TIMELESS MEANING', body: 'More than adornment — a personal reminder of intention, balance and connection.' },
+    { icon: 'sacred-heritage', title: 'SACRED HERITAGE', body: 'Inspired by the spiritual traditions and enduring wisdom of Tibet.' },
+    { icon: 'handcrafted-soul', title: 'CRAFTED WITH SOUL', body: 'Celebrating the patience, care and individuality of traditional craftsmanship.' },
+    { icon: 'honest-materials', title: 'NATURE\'S PURITY', body: 'Thoughtfully chosen materials, textures and details with character.' },
+    { icon: 'timeless-meaning', title: 'TIMELESS MEANING', body: 'More than adornment — a personal reminder of intention, balance and connection.' },
   ],
 };
 

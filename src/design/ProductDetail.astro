@@ -1,5 +1,6 @@
 ---
 import Localized from '../features/storefront/controls/Localized.astro';
+import { brandValueTitle } from './brandValueTitle';
 import type { ProductDetailModel, ProductPurchaseModel } from '../features/storefront/models';
 import ProductCard from './ProductCard.astro';
 import ProductGallery from '../features/storefront/controls/ProductGallery.astro';
@@ -13,12 +14,6 @@ interface Props {
 
 const { model, purchase } = Astro.props;
 const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
-const brandValueLabels = {
-  'sacred-heritage': { en: 'SACRED HERITAGE', zh: '神圣传承' },
-  'handcrafted-soul': { en: 'CRAFTED WITH SOUL', zh: '匠心手作' },
-  'honest-materials': { en: "NATURE'S PURITY", zh: '自然纯净' },
-  'timeless-meaning': { en: 'TIMELESS MEANING', zh: '永恒寓意' },
-} as const;
 const isBracelet = !model.digitalDelivery && (/bracelet|手链|手串/i.test(model.name) || purchase.variants.some((v) => v.sizeLabels || v.customSize));
 // The route's policy links cover both topics; split them so each disclosure
 // points at the pages that answer it: return/warranty pages under Guarantee,
@@ -383,13 +378,13 @@ const shippingFaq: InfoFaq[] = [
 
     {model.brandValues && (
       <section class="brand-values" aria-labelledby="brand-values-title">
-        <h2 id="brand-values-title" class="brand-values__title">WHY KAILASH ORIGIN</h2>
+        <h2 id="brand-values-title" class="brand-values__title">{model.brandValues.title}</h2>
         <ul class="brand-values__grid" role="list">
           {model.brandValues.items.map((item) => (
             <li class="brand-values__card">
               <div class="brand-values__image">
                 <img src={`/brand/${item.icon}.png`} alt="" width="440" height="440" loading="lazy" />
-                <span class="brand-values__label">{brandValueLabels[item.icon][zh ? 'zh' : 'en']}</span>
+                <span class="brand-values__label">{brandValueTitle(item.title, zh)}</span>
               </div>
             </li>
           ))}
@@ -708,7 +703,7 @@ const shippingFaq: InfoFaq[] = [
   .brand-values__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(.7rem, 2vw, 1.8rem); margin: 0; padding: 0; list-style: none; }
   .brand-values__image { container-type: inline-size; width: 100%; aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: #1a1a1a; }
   .brand-values__image img { display: block; width: 58%; height: auto; aspect-ratio: 1; object-fit: contain; }
-  .brand-values__label { color: #fff; font-family: var(--font-sans); font-size: clamp(.55rem, 7cqw, 1.2rem); line-height: 1.2; text-align: center; white-space: nowrap; }
+  .brand-values__label { color: #fff; font-family: var(--font-sans); font-size: clamp(.55rem, 7cqw, 1.2rem); line-height: 1.2; text-align: center; max-width: 94%; overflow-wrap: anywhere; }
   .product-related { margin-top: 4rem; padding-top: 2.5rem; border-top: 1px solid var(--rule); }
   .product-related h2 { font-family: var(--font-serif); font-size: 2rem; font-weight: 400; }
   .product-related ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.5rem; }

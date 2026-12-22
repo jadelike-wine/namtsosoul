@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BRAND_VALUES, blankBrandValues, parseBrandValues, readBrandValuesForm, validateBrandValues } from './brandValues';
 import { buildBrandValues } from '../storefront/brandValues';
+import { brandValueTitle } from '../../design/brandValueTitle';
 
 describe('WHY KAILASH ORIGIN brand values', () => {
   it('uses the requested enabled default when settings are absent', () => {
     const parsed = parseBrandValues(null);
     expect(parsed).toEqual({ status: 'valid', config: DEFAULT_BRAND_VALUES });
     expect(buildBrandValues(parsed)?.items.map((item) => item.title)).toHaveLength(4);
+  });
+
+  it('localizes built-in and legacy labels without replacing custom titles', () => {
+    expect(brandValueTitle('02 — HANDCRAFTED SOUL', false)).toBe('CRAFTED WITH SOUL');
+    expect(brandValueTitle('02 — HANDCRAFTED SOUL', true)).toBe('匠心手作');
+    expect(brandValueTitle("NATURE'S PURITY", true)).toBe('自然纯净');
+    expect(brandValueTitle('Integration craft', true)).toBe('Integration craft');
   });
 
   it('fails closed for legacy documents', () => {

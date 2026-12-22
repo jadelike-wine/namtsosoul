@@ -547,7 +547,9 @@ try {
     for (const title of ['Integration heritage', 'Integration craft', 'Integration materials', 'Integration meaning']) {
       assert.ok(storefront.text.includes(title), `${title} did not render`);
     }
-    assert.equal((storefront.text.match(/class="brand-value-icon"/g) ?? []).length, 4, 'four local SVG icons did not render');
+    for (const icon of ['sacred-heritage', 'handcrafted-soul', 'honest-materials', 'timeless-meaning']) {
+      assert.ok(storefront.text.includes(`/brand/${icon}.png`), `${icon} image did not render`);
+    }
   });
 
   await step('cache off: reopening the brand values editor keeps content and order', async () => {
