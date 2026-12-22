@@ -569,8 +569,8 @@ const shippingFaq: InfoFaq[] = [
   .product-commerce :global(button[type='submit']:focus-visible) { outline: 2px solid var(--color-ink); outline-offset: 3px; }
   /* The buttons stay the last row of the form; the quantity and the note sit
      above them in the same square, light-bordered language as the size buttons. */
-  .product-commerce :global(form[data-purchase-form] > div:last-child) { display: flex; flex-wrap: nowrap; }
-  .product-commerce :global(form[data-purchase-form] > div:last-child button) { flex: 1; }
+  .product-commerce :global(form[data-purchase-form] > div:last-child) { display: flex; flex-direction: column; }
+  .product-commerce :global(form[data-purchase-form] > div:last-child button) { width: 100%; }
   .product-commerce :global(.qty-field) { margin-bottom: .65rem; }
   .product-commerce :global(.qty-label) { color: #fff; font-family: Arial, sans-serif; font-size: .8125rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
   .product-commerce :global(.qty-stepper) { border-color: #d1d1d1; border-radius: 0; }
