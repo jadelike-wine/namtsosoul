@@ -627,6 +627,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                                 <form
                                   method="POST"
                                   action="/api/admin/navigation"
+                                  data-confirm={adminChinese ? `确定移除下拉项 ${child.text || '该项目'}？` : `Remove the dropdown item ${child.text || 'this item'}?`}
                                   onsubmit={
                                     adminChinese
                                       ? `return confirm('确定移除下拉项 ${(child.text || '该项目').replace(/'/g, "\\'")}？')`
@@ -691,6 +692,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                       <form
                         method="POST"
                         action="/api/admin/navigation"
+                        data-confirm={adminChinese ? `确定从“${loc.title}”菜单中移除 ${item.text || '该项目'}？` : `Remove ${item.text || 'this item'} from the ${loc.title.toLowerCase()} menu?`}
                         onsubmit={
                           adminChinese
                             ? `return confirm('确定从“${loc.title}”菜单中移除 ${(item.text || '该项目').replace(/'/g, "\\'")}？')`

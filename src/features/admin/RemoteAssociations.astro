@@ -15,7 +15,7 @@ const {id,endpoint,name,selected,placeholder,ordered=false,quickCreate=false}=As
   <button type="button" data-remove>Unlink / 解除关联</button>
  </li>)}</ul>
  {quickCreate&&<><button type="button" data-create class="border border-line p-2">Create New FAQ / 新建 FAQ</button>
- <dialog data-quick-dialog class="bg-paper text-ink border border-line p-6 max-w-xl w-full">
+ <dialog data-quick-dialog class="admin-dialog admin-quick-dialog p-6 max-w-xl w-full">
   <h3 class="text-xl mb-4">Create New FAQ</h3>
   <label class="block">Internal name / 内部名称<input data-field="name" class="block w-full border border-line p-2 mb-3" maxlength="500"/></label>
   <label class="block">Question / 问题<input data-field="question" class="block w-full border border-line p-2 mb-3" maxlength="500"/></label>

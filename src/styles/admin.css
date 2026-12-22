@@ -50,3 +50,66 @@
 :root {
   --minshop-css-entry: admin;
 }
+
+/* Shared admin controls: compact, clear hierarchy inspired by Element Plus. */
+.admin-dialog {
+  width: min(56rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  color: #303133;
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  box-shadow: 0 16px 48px rgb(0 0 0 / 18%);
+}
+.admin-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.admin-dialog-title { margin: 0; color: #303133; font: 600 18px/1.5 var(--font-sans); }
+.admin-dialog-close {
+  display: inline-grid; place-items: center; width: 32px; height: 32px;
+  border: 0; border-radius: 4px; color: #909399; background: transparent;
+  font-size: 24px; line-height: 1; cursor: pointer;
+}
+.admin-dialog-close:hover { color: #409eff; background: #ecf5ff; }
+.admin-dialog :focus-visible, .admin-upload-bar :focus-visible {
+  outline: 2px solid #409eff; outline-offset: 2px;
+}
+.admin-upload-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  padding: 16px 20px; border: 1px dashed #c0c4cc; border-radius: 6px;
+  background: #fafcff;
+}
+.admin-media-dialog .admin-upload-bar { margin: 16px 20px 0; }
+.admin-upload-bar input[type='file'], [data-picker-file] {
+  max-width: 100%; color: #606266; font-size: 13px;
+}
+.admin-upload-bar input[type='file']::file-selector-button, [data-picker-file]::file-selector-button {
+  margin-right: 12px; padding: 8px 15px; border: 1px solid #dcdfe6;
+  border-radius: 4px; color: #606266; background: #fff; font: 500 13px var(--font-sans); cursor: pointer;
+}
+.admin-upload-bar input[type='file']::file-selector-button:hover, [data-picker-file]::file-selector-button:hover {
+  color: #409eff; border-color: #a0cfff; background: #ecf5ff;
+}
+.admin-upload-bar button[type='submit'], .admin-upload-bar [data-picker-upload] {
+  padding: 8px 15px; border: 1px solid #409eff; border-radius: 4px;
+  color: #fff; background: #409eff; font: 500 13px var(--font-sans); cursor: pointer;
+}
+.admin-upload-bar button:hover { filter: brightness(1.08); }
+.admin-upload-bar button:disabled { opacity: .55; cursor: wait; }
+.admin-media-tile { border: 1px solid #e4e7ed; border-radius: 6px; background: white; transition: border-color .16s, box-shadow .16s; }
+.admin-media-tile:hover { border-color: #409eff; box-shadow: 0 2px 10px rgb(64 158 255 / 15%); }
+.admin-alert { padding: 12px 16px; border-radius: 4px; font-size: 14px; line-height: 1.6; }
+.admin-alert-warning { color: #a66b17; background: #fdf6ec; }
+.admin-alert-error { margin: 12px 20px 0; color: #c45656; background: #fef0f0; }
+.admin-alert[hidden], .admin-alert.hidden { display: none; }
+.admin-confirm { width: min(420px, calc(100vw - 2rem)); }
+.admin-confirm-header { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px 0; }
+.admin-confirm-body { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 22px; color: #606266; font-size: 14px; line-height: 1.6; }
+.admin-confirm-icon { display: inline-grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: white; background: #e6a23c; font-weight: 700; }
+.admin-confirm-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 0 20px 18px; }
+.admin-button { padding: 8px 15px; border: 1px solid #dcdfe6; border-radius: 4px; color: #606266; background: white; font-size: 14px; cursor: pointer; }
+.admin-button:hover { color: #409eff; border-color: #a0cfff; background: #ecf5ff; }
+.admin-button-danger { border-color: #f56c6c; color: #fff; background: #f56c6c; }
+.admin-button-danger:hover { border-color: #f89898; color: #fff; background: #f89898; }
+.admin-quick-dialog { padding: 24px; }

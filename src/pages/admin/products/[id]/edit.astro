@@ -115,7 +115,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
       method="POST"
       action={`/api/admin/products/${product.public_id}/images`}
       enctype="multipart/form-data"
-      class="mb-6 flex flex-wrap items-center gap-3"
+      class="admin-upload-bar mb-6"
     >
       <input type="hidden" name="_action" value="add" />
       <input
@@ -563,6 +563,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
       auto-update as rows reorder. */}
   <script>
     // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
+    import { confirmAdmin } from '../../../../features/admin/confirm';
     // The layout sets <html lang>, so the script reads the active interface
     // language from there instead of serialising a second copy into the markup.
     const zh = document.documentElement.lang === 'zh-CN';
@@ -625,7 +626,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
           list.insertBefore(li, list.firstElementChild);
           await persistOrder();
         } else if (type === 'delete') {
-          if (!confirm(zh ? '删除这张图片？' : 'Delete this image?')) return;
+          if (!(await confirmAdmin(zh ? '确定从商品图集中移除此图片或视频？文件仍保留在媒体库。' : 'Remove this image or video from the product gallery? The file will remain in the media library.'))) return;
           await send({ _action: 'delete', image_id: li.dataset.imageId });
           li.remove();
         } else if (type === 'alt') {

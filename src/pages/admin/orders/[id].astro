@@ -663,7 +663,8 @@ const willEmailCustomer =
         <form
           method="POST"
           action={`/api/admin/orders/${order.public_id}`}
-          onsubmit={`return confirm('${adminChinese ? `向 ${order.email} 发送新的订单链接？此前分享的该订单所有链接将立即失效。` : `Email ${order.email} a fresh order link? Every previously shared link for this order stops working immediately.`}')`}
+          data-confirm={adminChinese ? `向 ${order.email} 发送新的订单链接？此前分享的该订单所有链接将立即失效。` : `Email ${order.email} a fresh order link? Every previously shared link for this order stops working immediately.`}
+                  onsubmit={`return confirm('${adminChinese ? `向 ${order.email} 发送新的订单链接？此前分享的该订单所有链接将立即失效。` : `Email ${order.email} a fresh order link? Every previously shared link for this order stops working immediately.`}')`}
         >
           <input type="hidden" name="_action" value="reissue_link" />
           <button

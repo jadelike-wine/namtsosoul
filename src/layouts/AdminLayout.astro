@@ -177,7 +177,7 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? translate(local
         }
         {
           Astro.locals.settings && paymentsInDemoMode(Astro.locals.settings) && (
-            <div class="mb-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <div class="admin-alert admin-alert-warning mb-6">
               {locale === 'zh-CN' ? (
                 <span><strong class="font-semibold">尚未配置真实支付方式。</strong>目前只能使用演示结账，订单会标记为 <code class="rounded bg-amber-100 px-1 text-xs">demo</code>。配置密钥前，顾客会看到银行卡和闪电网络的设置链接。配置真实支付后，演示结账仍可使用。</span>
               ) : (
@@ -219,7 +219,7 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? translate(local
             <div
               role="alert"
               data-admin-warnings
-              class="mb-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+              class="admin-alert admin-alert-warning mb-6"
             >
               {warnings.map((warning) => (
                 <div class="mb-3 last:mb-0">
@@ -237,5 +237,44 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? translate(local
         <slot />
       </main>
     </div>
+    <dialog data-admin-confirm class="admin-dialog admin-confirm" aria-labelledby="admin-confirm-title" aria-describedby="admin-confirm-message">
+      <div class="admin-confirm-header">
+        <h2 id="admin-confirm-title" class="admin-dialog-title">{locale === 'zh-CN' ? '请确认' : 'Confirm action'}</h2>
+        <button type="button" data-confirm-cancel class="admin-dialog-close" aria-label={locale === 'zh-CN' ? '关闭' : 'Close'}>&times;</button>
+      </div>
+      <div class="admin-confirm-body">
+        <span class="admin-confirm-icon" aria-hidden="true">!</span>
+        <p id="admin-confirm-message" data-confirm-message></p>
+      </div>
+      <div class="admin-confirm-footer">
+        <button type="button" data-confirm-cancel class="admin-button">{locale === 'zh-CN' ? '取消' : 'Cancel'}</button>
+        <button type="button" data-confirm-accept class="admin-button admin-button-danger">{locale === 'zh-CN' ? '确认' : 'Confirm'}</button>
+      </div>
+    </dialog>
+    <script>
+      import { confirmAdmin } from '../features/admin/confirm';
+      const dialog = document.querySelector<HTMLDialogElement>('[data-admin-confirm]');
+      if (dialog && typeof dialog.showModal === 'function') {
+        document.querySelectorAll<HTMLFormElement>('form[data-confirm]').forEach((form) => {
+          // Keep the original browser confirmation if the enhancement cannot start.
+          form.removeAttribute('onsubmit');
+          let approved = false;
+          let pending = false;
+          form.addEventListener('submit', async (event) => {
+            if (approved) { approved = false; return; }
+            event.preventDefault();
+            if (pending) return;
+            pending = true;
+            const submitter = (event as SubmitEvent).submitter;
+            const accepted = await confirmAdmin(form.dataset.confirm || '');
+            pending = false;
+            if (!accepted) return;
+            approved = true;
+            form.requestSubmit(submitter instanceof HTMLElement ? submitter : undefined);
+            approved = false;
+          });
+        });
+      }
+    </script>
   </body>
 </html>

@@ -181,6 +181,7 @@ const dollars = (cents: number) => (cents / 100).toFixed(2);
                 <form
                   method="POST"
                   action={`/api/admin/orders/${order.public_id}`}
+                  data-confirm={tr('Void this recorded refund? This corrects minshop’s records only and moves no money.', '作废这条退款记录？此操作只更正 minshop 的记录，不会移动任何资金。')}
                   onsubmit={`return confirm('${tr('Void this recorded refund? This corrects minshop’s records only and moves no money.', '作废这条退款记录？此操作只更正 minshop 的记录，不会移动任何资金。')}')`}
                 >
                   <input type="hidden" name="_action" value="void_refund" />
@@ -208,7 +209,8 @@ const dollars = (cents: number) => (cents / 100).toFixed(2);
           <form
             method="POST"
             action={`/api/admin/orders/${order.public_id}`}
-            onsubmit={`return confirm('${tr(`Refund ${formatPrice(remaining, order.currency)} through the payment provider? This sends money back to the customer.`, `通过支付服务商退款 ${formatPrice(remaining, order.currency)}？这会把资金退回给顾客。`)}')`}
+            data-confirm={tr(`Refund ${formatPrice(remaining, order.currency)} through the payment provider? This sends money back to the customer.`, `通过支付服务商退款 ${formatPrice(remaining, order.currency)}？这会把资金退回给顾客。`)}
+                  onsubmit={`return confirm('${tr(`Refund ${formatPrice(remaining, order.currency)} through the payment provider? This sends money back to the customer.`, `通过支付服务商退款 ${formatPrice(remaining, order.currency)}？这会把资金退回给顾客。`)}')`}
           >
             <input type="hidden" name="_action" value="refund" />
             {/* `remaining`, not the order total: the provider refunds only what

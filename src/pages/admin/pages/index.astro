@@ -101,7 +101,16 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
                     <form
                       method="POST"
                       action={`/api/admin/pages/${page.public_id}`}
-                      onsubmit={`return confirm('${
+                      data-confirm={
+                        adminChinese
+                          ? menuRefs.has(page.id)
+                            ? '此页面已被导航引用。删除后店铺前台的该链接会被隐藏。是否继续？'
+                            : '删除此页面？'
+                          : menuRefs.has(page.id)
+                            ? 'This page is linked from your navigation. Deleting it hides that link on the storefront. Continue?'
+                            : 'Delete this page?'
+                      }
+                  onsubmit={`return confirm('${
                         adminChinese
                           ? menuRefs.has(page.id)
                             ? '此页面已被导航引用。删除后店铺前台的该链接会被隐藏。是否继续？'

@@ -64,6 +64,15 @@ const menuRefs = await menuReferencesFor(env.DB, 'category', rows.map((r) => r.i
                 <form
                   method="POST"
                   action={`/api/admin/categories/${c.public_id}`}
+                  data-confirm={
+                    adminChinese
+                      ? menuRefs.has(c.id)
+                        ? '此分类已被导航引用。删除后店铺前台的该链接会被隐藏。子分类将上移到其父分类。是否继续？'
+                        : '删除此分类？子分类将上移到其父分类。'
+                      : menuRefs.has(c.id)
+                        ? 'This category is linked from your navigation. Deleting it hides that link on the storefront. Sub-categories move up to its parent. Continue?'
+                        : 'Delete this category? Sub-categories move up to its parent.'
+                  }
                   onsubmit={`return confirm('${
                     adminChinese
                       ? menuRefs.has(c.id)
