@@ -60,6 +60,7 @@ const labels={name:'Internal name / 内部名称',question:'Question / 问题',q
  {model?<>
  <form method="POST" class="mt-6">
   {Object.entries(labels).map(([key,label])=><label class="block mb-4">{label}{key.startsWith('answer_')?<textarea name={key} rows="7" maxlength="30000" required={key==='answer_markdown'} class="block mt-2 w-full border border-line p-3">{model![key as keyof Faq]}</textarea>:<input name={key} value={model![key as keyof Faq]} maxlength="500" required={key==='name'||key==='question'} class="block mt-2 w-full border border-line p-3"/>}</label>)}
+  <p class="mb-4 text-sm">Saving updates both answers wherever the English or Chinese question matches (ignoring case and surrounding spaces), including linked matches. / 保存后，相同英文或中文问题（忽略大小写和首尾空格）及其关联的同名问题，中英文答案会一并更新。</p>
   <p class="mb-4 text-sm">Chinese content falls back to English unless both question and answer are provided. / 中文问题与答案未完整填写时使用英文。</p>
   <label class="block mb-4">Category / 分类<select name="category" class="block border border-line p-3">{Object.entries(CATEGORIES).map(([key,label])=><option value={key} selected={model!.category===key}>{label}</option>)}</select></label>
   <label class="block mb-6"><input type="checkbox" name="enabled" checked={!!model.enabled}/> Enabled / 启用</label>

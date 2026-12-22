@@ -17,9 +17,12 @@ const {id,endpoint,name,selected,placeholder,ordered=false,quickCreate=false}=As
  {quickCreate&&<><button type="button" data-create class="border border-line p-2">Create New FAQ / 新建 FAQ</button>
  <dialog data-quick-dialog class="admin-dialog admin-quick-dialog p-6 max-w-xl w-full">
   <h3 class="text-xl mb-4">Create New FAQ</h3>
+  <p class="mb-4 text-sm">Matching questions share both answers across products. Saving replaces both, including clearing a blank Chinese answer. / 相同问题在所有商品共用中英文答案，保存会同时替换；中文答案留空会清除已有中文答案。</p>
   <label class="block">Internal name / 内部名称<input data-field="name" class="block w-full border border-line p-2 mb-3" maxlength="500"/></label>
   <label class="block">Question / 问题<input data-field="question" class="block w-full border border-line p-2 mb-3" maxlength="500"/></label>
+  <label class="block">Question · 中文<input data-field="question_zh" class="block w-full border border-line p-2 mb-3" maxlength="500"/></label>
   <label class="block">Answer · Markdown / 答案<textarea data-field="answer_markdown" rows="6" class="block w-full border border-line p-2 mb-3" maxlength="30000"/></label>
+  <label class="block">Answer · 中文 Markdown<textarea data-field="answer_markdown_zh" rows="6" class="block w-full border border-line p-2 mb-3" maxlength="30000"/></label>
   <label class="block">Category / 分类<select data-field="category" class="block w-full border border-line p-2 mb-3">{Object.entries((await import('../product-faq/model')).CATEGORIES).map(([key,label])=><option value={key}>{label}</option>)}</select></label>
   <p data-create-error role="alert"/>
   <button type="button" data-create-save class="bg-brand text-on-brand p-2">Create and add / 创建并添加</button>
@@ -83,7 +86,7 @@ const {id,endpoint,name,selected,placeholder,ordered=false,quickCreate=false}=As
    const button=e.currentTarget as HTMLButtonElement;button.disabled=true;
    const error=root.querySelector<HTMLElement>('[data-create-error]')!;error.textContent='';
    const form=new FormData();root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('[data-field]').forEach(f=>form.set(f.dataset.field!,f.value));form.set('enabled','on');
-   try{const response=await fetch('/api/admin/faqs',{method:'POST',body:form});const data=await response.json() as {error?:string;item:Item};if(!response.ok)throw new Error(data.error);dialog?.close();add(data.item);root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('input[data-field],textarea[data-field]').forEach(f=>f.value='');}
+   try{const response=await fetch('/api/admin/faqs',{method:'POST',body:form});const data=await response.json() as {error?:string;item:Item;cacheStatus?:string};if(!response.ok)throw new Error(data.error);dialog?.close();add(data.item);if(data.cacheStatus==='failed')status.textContent='FAQ saved, but storefront cache was not refreshed. Do not create it again. / FAQ 已保存，但前台缓存未刷新，请勿重复创建。';root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('input[data-field],textarea[data-field]').forEach(f=>f.value='');}
    catch(err){error.textContent=err instanceof Error?err.message:'Unable to create FAQ / 创建失败';}finally{button.disabled=false;}
   });
  });

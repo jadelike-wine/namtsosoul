@@ -24,6 +24,32 @@ try{
  await assert.rejects(db.prepare('INSERT INTO product_faq_assignments VALUES (1,?,0)').bind(first.id).run());
  await assert.rejects(db.batch(assignmentStatements(db,2,[999999])));assert.equal((await productFaqs(db,2)).length,2);
  await assert.rejects(saveFaq(db,first.id,{...first,question:'Must roll back'},[999999]));assert.equal((await productFaqs(db,1))[0].question,'Edited');
+ // A shared question keeps the same answers and image usages across records.
+ await db.prepare("INSERT INTO media(image_key) VALUES ('faq-shared.png')").run();
+ const shared={...first,name:'Shared A',question:'Shared question?',answer_markdown:'Initial',answer_markdown_zh:'初始'};
+ const sharedA=await saveFaq(db,null,shared,[1]);
+ const sharedB=await saveFaq(db,null,{...shared,name:'Shared B',question:' shared QUESTION? ',answer_markdown:'![Shared](/images/faq-shared.png)',answer_markdown_zh:'统一'},[2]);
+ let twins=(await db.prepare('SELECT * FROM product_faqs WHERE id IN (?,?) ORDER BY id').bind(sharedA,sharedB).all()).results;
+ assert.deepEqual(twins.map(f=>f.answer_markdown),['![Shared](/images/faq-shared.png)','![Shared](/images/faq-shared.png)']);
+ assert.deepEqual(twins.map(f=>f.answer_markdown_zh),['统一','统一']);
+ assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM product_faq_media WHERE faq_id IN (?,?)').bind(sharedA,sharedB).first()).n,2);
+ const sharedC=await saveFaq(db,null,{...shared,name:'Shared C',question:'Another question?',question_zh:'共同问题？',answer_markdown:'Third'},[2]);
+ await saveFaq(db,sharedB,{...shared,name:'Shared B',question:'Shared question?',question_zh:'共同问题？',answer_markdown:'Transitive',answer_markdown_zh:'共同'});
+ let group=(await db.prepare('SELECT answer_markdown,answer_markdown_zh FROM product_faqs WHERE id IN (?,?,?)').bind(sharedA,sharedB,sharedC).all()).results;
+ assert.ok(group.every(f=>f.answer_markdown==='Transitive'&&f.answer_markdown_zh==='共同'));
+ await saveFaq(db,sharedA,{...shared,answer_markdown:'![Shared](/images/faq-shared.png)',answer_markdown_zh:'统一'},[1]);
+ await assert.rejects(saveFaq(db,sharedA,{...shared,answer_markdown:'Bad image ![x](/images/missing.png)'},[1]));
+ twins=(await db.prepare('SELECT * FROM product_faqs WHERE id IN (?,?) ORDER BY id').bind(sharedA,sharedB).all()).results;
+ assert.ok(twins.every(f=>f.answer_markdown==='![Shared](/images/faq-shared.png)'));
+ await saveFaq(db,sharedA,{...shared,answer_markdown:'Updated',answer_markdown_zh:'更新'},[1]);
+ twins=(await db.prepare('SELECT * FROM product_faqs WHERE id IN (?,?) ORDER BY id').bind(sharedA,sharedB).all()).results;
+ assert.ok(twins.every(f=>f.answer_markdown==='Updated'&&f.answer_markdown_zh==='更新'));
+ // A stale edit after its FAQ was deleted must not overwrite other records.
+ await saveFaq(db,999999,{...shared,answer_markdown:'Stale edit'},[]);
+ twins=(await db.prepare('SELECT * FROM product_faqs WHERE id IN (?,?) ORDER BY id').bind(sharedA,sharedB).all()).results;
+ assert.ok(twins.every(f=>f.answer_markdown==='Updated'));
+ assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM product_faq_media WHERE faq_id IN (?,?)').bind(sharedA,sharedB).first()).n,0);
+ await db.prepare('DELETE FROM product_faqs WHERE id IN (?,?,?)').bind(sharedA,sharedB,sharedC).run();
  const search=async(q,extra={})=>searchFaqs(db,{q,enabled:'1',...extra});
  assert.equal((await search('冷珐琅')).items.length,1);assert.ok((await search('Cultural Symbolism')).items.length>0);assert.ok((await search('Sacred Protection')).items.length>0);
  assert.equal((await search('no such question')).total,0);assert.equal((await search('Edited',{exclude:[first.id]})).total,0);
