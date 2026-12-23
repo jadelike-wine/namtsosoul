@@ -34,6 +34,14 @@ const symbols = ['lotus', 'weave', 'medallion', 'loop'] as const;
  .eyebrow{color:var(--color-brand,#d2a668);font-size:.7rem;letter-spacing:.2em;margin:0 0 1rem}
  h2{font-family:var(--font-sans,sans-serif);font-weight:500;font-size:clamp(1.65rem,3vw,2.6rem);line-height:1.2;letter-spacing:.07em;text-transform:uppercase;margin:0}
  .body{margin-top:1.5rem;font-size:1.0625rem;line-height:1.8;color:inherit}.body :global(a){color:var(--color-brand,#d2a668)}
+ /* Image lists in a full-width story are an editorial gallery. Ordinary
+    Markdown lists and image lists in the existing split layouts stay intact. */
+ .narrative[data-layout=full][data-image=false] .copy:has(.body :global(ul > li > img)) { max-width:none; text-align:left }
+ .narrative[data-layout=full][data-image=false] .body:has(:global(ul > li > img)) { max-width:none }
+ .narrative[data-layout=full][data-image=false] .body :global(ul:has(> li > img)) { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(.65rem,1.1vw,1.25rem); padding:0; margin:2rem 0; list-style:none }
+ .narrative[data-layout=full][data-image=false] .body :global(ul:has(> li:nth-child(5) > img)) { grid-template-columns:repeat(5,minmax(0,1fr)) }
+ .narrative[data-layout=full][data-image=false] .body :global(ul:has(> li > img) > li) { min-width:0; text-align:center; font-size:.85rem; line-height:1.4; letter-spacing:.05em; text-transform:uppercase }
+ .narrative[data-layout=full][data-image=false] .body :global(ul:has(> li > img) > li > img) { aspect-ratio:3/4; object-fit:cover; margin-bottom:.75rem }
  dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:1.5rem;margin:2rem 0 0}
  dl>div{border:1px solid var(--color-line,#453e34);padding:1.25rem;min-width:0}
  dt{color:var(--color-brand,#d2a668);font-size:.95rem}dd{margin:.5rem 0 0;font-size:.875rem;line-height:1.6}
@@ -77,6 +85,7 @@ const symbols = ['lotus', 'weave', 'medallion', 'loop'] as const;
  }
  @media(max-width:767px) {
    .narrative[data-feature-cards=true] dl { grid-template-columns:repeat(2,minmax(0,1fr)); }
+   .narrative[data-layout=full][data-image=false] .body :global(ul:has(> li > img)), .narrative[data-layout=full][data-image=false] .body :global(ul:has(> li:nth-child(5) > img)) { grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem .65rem }
  }
  @media(max-width:767px){.narrative{grid-template-columns:minmax(0,1fr);gap:1.5rem}.narrative[data-layout=right] figure{order:0}.narrative[data-layout=full] img{aspect-ratio:4/3}.body{font-size:.95rem}}
 </style>
