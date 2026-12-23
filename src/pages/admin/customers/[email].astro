@@ -1,5 +1,5 @@
 ---
-import { localeFromCookie as adminLocaleFromCookie } from '../../../features/i18n/locale';
+import { orderStatus, localeFromCookie as adminLocaleFromCookie } from '../../../features/i18n/locale';
 const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 
 import { env } from 'cloudflare:workers';
@@ -35,11 +35,13 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
     href="/admin/customers"
     class="text-xs uppercase tracking-widest text-gray-400 hover:text-brand"
   >
-    &larr; Back to customers
+    &larr; {adminChinese ? '返回客户列表' : 'Back to customers'}
   </a>
   <h1 class="mt-4 mb-2 font-serif text-3xl tracking-tight break-all">{email}</h1>
   <p class="mb-8 text-sm text-gray-500">
-    {summary.orders} order{summary.orders === 1 ? '' : 's'} · {formatPrice(summary.lifetime_cents)} lifetime
+    {adminChinese
+      ? `${summary.orders} 个订单 · 累计消费 ${formatPrice(summary.lifetime_cents)}`
+      : `${summary.orders} order${summary.orders === 1 ? '' : 's'} · ${formatPrice(summary.lifetime_cents)} lifetime`}
   </p>
 
   <table class="admin-table w-full text-left text-sm">
@@ -64,7 +66,7 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
               </a>
             </td>
             <td data-label={adminChinese ? '总计' : 'Total'} class="py-3 pr-4 tabular-nums">{formatPrice(o.amount_total_cents, o.currency)}</td>
-            <td data-label={adminChinese ? '状态' : 'Status'} class="py-3 pr-4">{o.status}</td>
+            <td data-label={adminChinese ? '状态' : 'Status'} class="py-3 pr-4">{orderStatus(adminChinese ? 'zh-CN' : 'en', o.status)}</td>
             <td data-label={adminChinese ? '时间' : 'When'} class="py-3 text-gray-500">{formatDate(o.created_at, undefined, timeZone)}</td>
           </tr>
         ))

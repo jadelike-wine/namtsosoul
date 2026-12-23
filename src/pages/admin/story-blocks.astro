@@ -10,7 +10,9 @@ import {getConfig} from '../../config';
 import {invalidateCacheTags} from '../../features/cache/purge';
 import {CACHE_TAG} from '../../features/cache/tags';
 import {cacheWarningCodes,withAdminWarnings} from '../../features/admin/notices';
-const zh=Astro.cookies.get('locale')?.value==='zh-CN';
+import {formError,localeFromCookie} from '../../features/i18n/locale';
+const locale=localeFromCookie(Astro.cookies.get('locale')?.value);
+const zh=locale==='zh-CN';
 const base=getConfig().images.baseUrl;
 const library=await blocks(env.DB);
 const id=Number(Astro.url.searchParams.get('id'));
@@ -19,6 +21,7 @@ let error='';let preview=false;
 const {results:products}=await env.DB.prepare('SELECT id,public_id,name FROM products ORDER BY name').all<{id:number;public_id:string;name:string}>();
 const {results:links}=await env.DB.prepare('SELECT product_id,block_id FROM product_story_block_assignments').all<{product_id:number;block_id:number}>();
 let selected=links.filter(a=>a.block_id===id).map(a=>a.product_id);
+const assignedCount=links.filter(a=>a.block_id===id).length;
 if(Astro.request.method==='POST'){
  const form=await Astro.request.formData();const action=String(form.get('_action'));
  try {
@@ -28,69 +31,85 @@ if(Astro.request.method==='POST'){
    return Astro.redirect(withAdminWarnings('/admin/story-blocks?saved=1',cacheWarningCodes(cache.status)),303);
   }
   if(action==='create'){
-   const row=await env.DB.prepare("INSERT INTO product_story_blocks(name,title,enabled) VALUES ('Untitled story / 新故事','Untitled story',0) RETURNING id").first<{id:number}>();
+   const defaultName=zh?'新故事':'Untitled story';
+   const row=await env.DB.prepare('INSERT INTO product_story_blocks(name,title,enabled) VALUES (?,?,0) RETURNING id').bind(defaultName,defaultName).first<{id:number}>();
    return Astro.redirect(`/admin/story-blocks?id=${row!.id}`,303);
   }
-  if(!model)throw new Error('Story not found / 未找到故事');
+  if(!model)throw new Error('Story not found.');
   if(action==='save'||action==='preview'){
    const value=parseBlock(form);model={...value,id};
    selected=form.getAll('product_id').map(Number);
-   if(selected.some(n=>!products.some(p=>p.id===n)))throw new Error('Invalid products / 商品无效');
+   if(selected.some(n=>!products.some(p=>p.id===n)))throw new Error('Invalid products.');
    if(action==='preview')preview=true;
    else await saveBlock(env.DB,id,value,selected,base);
   }else if(action==='toggle')await env.DB.prepare('UPDATE product_story_blocks SET enabled=1-enabled,updated_at=datetime(\'now\') WHERE id=?').bind(id).run();
   else if(action==='delete'){
-   if(form.get('confirm')!=='yes')throw new Error('Confirm deletion / 请确认删除');
+   if(form.get('confirm')!=='yes')throw new Error('Confirm deletion.');
    const result=await env.DB.prepare('DELETE FROM product_story_blocks WHERE id=? AND (SELECT COUNT(*) FROM product_story_block_assignments WHERE block_id=?)=?').bind(id,id,Number(form.get('count'))).run();
-   if(!result.meta.changes)throw new Error('Assignments changed. Reload and confirm again. / 关联已变化，请刷新后重新确认。');
-  }else throw new Error('Invalid action');
+   if(!result.meta.changes)throw new Error('Assignments changed. Reload and confirm again.');
+  }else throw new Error('Invalid action.');
   if(!preview){const cache=await invalidateCacheTags([CACHE_TAG.catalog]);return Astro.redirect(withAdminWarnings(action==='delete'?'/admin/story-blocks':`/admin/story-blocks?id=${id}&saved=1`,cacheWarningCodes(cache.status)),303);}
- }catch(e){error=e instanceof Error && !e.message.includes('D1_') ? e.message : 'Unable to save: an image or product may have been removed. Reload and try again. / 保存失败，图片或商品可能已被移除，请刷新后重试。';}
+ }catch(e){
+  const message=e instanceof Error?e.message:'';
+  error=formError(locale,message&&!message.includes('D1_')?message:'Unable to save: an image or product may have been removed. Reload and try again.');
+ }
 }
 const q=(Astro.url.searchParams.get('q')??'').toLocaleLowerCase();
-const labels:Record<string,string>={name:'Internal name / 内部名称',eyebrow:'Eyebrow / 小标题',eyebrow_zh:'Eyebrow · 中文',title:'Title / 主标题',title_zh:'Title · 中文',body_markdown:'Body · Markdown / 正文',body_markdown_zh:'Body · 中文 Markdown',image_alt:'Image alt / 图片替代文本',image_alt_zh:'Image alt · 中文'};
+const filtered=library.filter(b=>b.name.toLocaleLowerCase().includes(q));
+const labels:Record<string,string>=zh?{
+ name:'内部名称',eyebrow:'小标题',eyebrow_zh:'中文小标题',title:'主标题',title_zh:'中文标题',
+ body_markdown:'正文（Markdown）',body_markdown_zh:'中文正文（Markdown）',image_alt:'图片替代文本',image_alt_zh:'中文图片替代文本',
+}:{
+ name:'Internal name',eyebrow:'Eyebrow',eyebrow_zh:'Eyebrow · Chinese',title:'Title',title_zh:'Title · Chinese',
+ body_markdown:'Body · Markdown',body_markdown_zh:'Body · Chinese Markdown',image_alt:'Image alt',image_alt_zh:'Image alt · Chinese',
+};
+const cardLabels:Record<string,string>=zh?{title:'卡片标题',title_zh:'中文卡片标题',description:'描述',description_zh:'中文描述'}:{title:'Card title',title_zh:'Card title · Chinese',description:'Description',description_zh:'Description · Chinese'};
+const layouts:[string,string][]=zh?[['left','图片在左'],['right','图片在右'],['full','通栏图片']]:[['left','Image left'],['right','Image right'],['full','Full width']];
 const field='mt-1 mb-4 w-full rounded-md border border-line px-3 py-2';
 ---
-<AdminLayout title="Product Story Blocks" active="story-blocks">
+<AdminLayout title={zh?'商品故事模块库':'Product Story Blocks'} active="story-blocks">
  <h1 class="mb-6 text-3xl">{zh?'商品故事模块库':'Product Story Blocks'}</h1>
  {error&&<p role="alert" class="mb-4 text-red-700">{error}</p>}
- {Astro.url.searchParams.has('saved')&&<p class="mb-4 text-green-700">Saved / 已保存</p>}
+ {Astro.url.searchParams.has('saved')&&<p role="status" class="mb-4 text-green-700">{zh?'已保存。':'Saved.'}</p>}
  <form method="POST" class="mb-6 rounded-md border border-line p-4">
   <input type="hidden" name="_action" value="visibility"/>
   <label class="flex items-center gap-3"><input type="checkbox" name="story_blocks_enabled" checked={Astro.locals.settings?.productStoryBlocksEnabled}/> {zh?'在商品页展示商品专属故事':'Show product story blocks on product pages'}</label>
   <p class="my-2 text-sm">{zh?'默认关闭。开启后，仅展示已关联且启用的故事；关闭会保留故事和关联。':'Off by default. When enabled, only assigned, enabled stories appear. Turning off preserves content and assignments.'}</p>
   <button class="border border-line px-4 py-2">{zh?'保存展示设置':'Save display setting'}</button>
  </form>
- <a href="/admin/story-blocks" class="underline">Library / 故事库</a>
+ <a href="/admin/story-blocks" class="underline">{zh?'故事库':'Story library'}</a>
  {model ? <>
  <form method="POST" class="mt-6" data-block-editor>
   {textFields.map(key=><label class="block">{labels[key]}{key.startsWith('body_')?<textarea name={key} rows="7" class={field}>{model![key]}</textarea>:<input name={key} value={model![key]} required={key==='name'||key==='title'} class={field}/>}</label>)}
-  <label class="block mb-4"><input name="enabled" type="checkbox" checked={!!model.enabled}/> Enabled / 启用</label>
-  <label>Image layout / 图片布局<select name="layout" class={field}>{[['left','Image left / 图片在左'],['right','Image right / 图片在右'],['full','Full width / 通栏图片']].map(([key,label])=><option value={key} selected={model!.layout===key}>{label}</option>)}</select></label>
+  <label class="block mb-4"><input name="enabled" type="checkbox" checked={!!model.enabled}/> {zh?'启用':'Enabled'}</label>
+  <label>{zh?'图片布局':'Image layout'}<select name="layout" class={field}>{layouts.map(([key,label])=><option value={key} selected={model!.layout===key}>{label}</option>)}</select></label>
   <input name="image_key" type="hidden" value={model.image_key??''}/>
-  <div data-image-preview>{model.image_key?<img src={mediaUrl(model.image_key,base)} alt="" width="160"/>:<p>Pending image upload / 待上传图片</p>}</div>
-  <MediaPicker id="block-image"/><label class="m-3"><input type="checkbox" name="remove_image"/> Remove image / 移除图片</label>
-  <h2 class="mt-6 mb-3 text-xl">Feature cards / 特征卡片</h2>
-  <div data-cards>{model.cards.map(c=><fieldset data-card class="my-4 border border-line p-4">{['title','title_zh','description','description_zh'].map(key=><label class="block">{{title:'Card title / 卡片标题',title_zh:'Card title · 中文',description:'Description / 描述',description_zh:'Description · 中文'}[key]}<input name={`card_${key}`} value={c[key as keyof typeof c]} class={field}/></label>)}<button type="button" data-up>↑</button> <button type="button" data-down>↓</button> <button type="button" data-remove>Remove / 删除</button></fieldset>)}</div>
-  <button type="button" data-add-card class="border border-line p-2">Add card / 新增卡片</button>
-  <template data-card-template><fieldset data-card class="my-4 border border-line p-4">{['title','title_zh','description','description_zh'].map(key=><label class="block">{key}<input name={`card_${key}`} class={field}/></label>)}<button type="button" data-up>↑</button> <button type="button" data-down>↓</button> <button type="button" data-remove>Remove / 删除</button></fieldset></template>
-  <h2 class="mt-6 mb-3 text-xl">Associated products / 关联商品</h2>
-  <p class="mb-3 text-sm">New associations appear last. Adjust order in each product editor. / 新关联追加到末尾，可在商品编辑页排序。</p>
+  <div data-image-preview>{model.image_key?<img src={mediaUrl(model.image_key,base)} alt={zh?'当前图片':'Current image'} width="160"/>:<p>{zh?'待上传图片':'No image yet'}</p>}</div>
+  <MediaPicker id="block-image"/><label class="m-3"><input type="checkbox" name="remove_image"/> {zh?'移除图片':'Remove image'}</label>
+  <h2 class="mt-6 mb-3 text-xl">{zh?'特征卡片':'Feature cards'}</h2>
+  <div data-cards>{model.cards.map(c=><fieldset data-card class="my-4 border border-line p-4">{['title','title_zh','description','description_zh'].map(key=><label class="block">{cardLabels[key]}<input name={`card_${key}`} value={c[key as keyof typeof c]} class={field}/></label>)}<button type="button" data-up aria-label={zh?'上移卡片':'Move card up'}>↑</button> <button type="button" data-down aria-label={zh?'下移卡片':'Move card down'}>↓</button> <button type="button" data-remove>{zh?'删除':'Remove'}</button></fieldset>)}</div>
+  <button type="button" data-add-card class="border border-line p-2">{zh?'新增卡片':'Add card'}</button>
+  <template data-card-template><fieldset data-card class="my-4 border border-line p-4">{['title','title_zh','description','description_zh'].map(key=><label class="block">{cardLabels[key]}<input name={`card_${key}`} class={field}/></label>)}<button type="button" data-up aria-label={zh?'上移卡片':'Move card up'}>↑</button> <button type="button" data-down aria-label={zh?'下移卡片':'Move card down'}>↓</button> <button type="button" data-remove>{zh?'删除':'Remove'}</button></fieldset></template>
+  <h2 class="mt-6 mb-3 text-xl">{zh?'关联商品':'Associated products'}</h2>
+  <p class="mb-3 text-sm">{zh?'新关联追加到末尾，可在商品编辑页调整顺序。':'New associations appear last. Adjust order in each product editor.'}</p>
   {products.map(p=><label class="block py-1"><input type="checkbox" name="product_id" value={p.id} checked={selected.includes(p.id)}/> <a href={`/admin/products/${p.public_id}/edit#story-blocks`}>{p.name}</a></label>)}
-  <div class="my-6 flex gap-4"><button name="_action" value="save" class="bg-brand px-5 py-2 text-on-brand">Save / 保存</button><button name="_action" value="preview" class="border border-line px-5 py-2">Preview / 预览</button></div>
+  <div class="my-6 flex gap-4"><button name="_action" value="save" class="bg-brand px-5 py-2 text-on-brand">{zh?'保存':'Save'}</button><button name="_action" value="preview" class="border border-line px-5 py-2">{zh?'预览':'Preview'}</button></div>
  </form>
  {preview&&<StoryBlocks blocks={[model]} baseUrl={base} zh={zh}/>}
- <form method="POST" class="mt-8 border-t border-line pt-6"><input type="hidden" name="_action" value="delete"/><input type="hidden" name="count" value={links.filter(a=>a.block_id===id).length}/><p>Deleting this story removes its associations with {links.filter(a=>a.block_id===id).length} products. / 删除此故事及其商品关联，不删除商品或媒体。</p><label class="block my-3"><input type="checkbox" name="confirm" value="yes" required/> Confirm permanent deletion / 确认永久删除</label><button class="border border-red-700 p-2 text-red-700">Delete story / 删除故事</button></form>
+ <form method="POST" class="mt-8 border-t border-line pt-6"><input type="hidden" name="_action" value="delete"/><input type="hidden" name="count" value={assignedCount}/><p>{zh?`删除此故事会移除其与 ${assignedCount} 件商品的关联，但不会删除商品或媒体。`:`Deleting this story removes its associations with ${assignedCount} ${assignedCount===1?'product':'products'}.`}</p><label class="block my-3"><input type="checkbox" name="confirm" value="yes" required/> {zh?'确认永久删除':'Confirm permanent deletion'}</label><button class="border border-red-700 p-2 text-red-700">{zh?'删除故事':'Delete story'}</button></form>
  </> : <>
- <form method="POST" class="my-4"><button name="_action" value="create" class="bg-brand px-4 py-2 text-on-brand">New story / 新建故事</button></form>
- <form method="GET" class="my-4"><input name="q" value={Astro.url.searchParams.get('q')??''} placeholder="Search names / 搜索名称" class="border border-line p-2"/><button class="p-2">Search / 搜索</button></form>
- <ul>{library.filter(b=>b.name.toLocaleLowerCase().includes(q)).map(b=><li class="border-b border-line py-5">
-  <div class="flex items-center gap-4">{b.image_key?<img src={mediaUrl(b.image_key,base)} alt="" width="80" loading="lazy"/>:<span>待上传图片 / Pending image</span>}<a class="underline" href={`/admin/story-blocks?id=${b.id}`}>{b.name}</a><span>{b.enabled?'Enabled / 已启用':'Disabled / 已禁用'}</span><form method="POST" action={`/admin/story-blocks?id=${b.id}`}><button name="_action" value="toggle" class="border border-line p-2">Toggle / 切换状态</button></form></div>
-  <details class="mt-3"><summary>{links.filter(a=>a.block_id===b.id).length} products / 关联商品</summary><ul>{links.filter(a=>a.block_id===b.id).map(a=>{const p=products.find(p=>p.id===a.product_id);return p&&<li><a href={`/admin/products/${p.public_id}/edit#story-blocks`}>{p.name}</a></li>})}</ul></details>
- </li>)}</ul>
+ <form method="POST" class="my-4"><button name="_action" value="create" class="bg-brand px-4 py-2 text-on-brand">{zh?'新建故事':'New story'}</button></form>
+ <form method="GET" class="my-4" role="search"><input name="q" value={Astro.url.searchParams.get('q')??''} placeholder={zh?'搜索名称':'Search names'} aria-label={zh?'搜索故事名称':'Search story names'} class="border border-line p-2"/><button class="p-2">{zh?'搜索':'Search'}</button></form>
+ {filtered.length===0
+  ? <p class="text-sm text-gray-500">{library.length===0?(zh?'还没有故事。点击“新建故事”创建第一个故事。':'No stories yet. Use “New story” to create your first one.'):(zh?`没有名称包含“${Astro.url.searchParams.get('q')??''}”的故事。`:`No stories match “${Astro.url.searchParams.get('q')??''}”.`)}</p>
+  : <ul>{filtered.map(b=><li class="border-b border-line py-5">
+   <div class="flex items-center gap-4">{b.image_key?<img src={mediaUrl(b.image_key,base)} alt="" width="80" loading="lazy"/>:<span>{zh?'待上传图片':'No image yet'}</span>}<a class="underline" href={`/admin/story-blocks?id=${b.id}`}>{b.name}</a><span>{b.enabled?(zh?'已启用':'Enabled'):(zh?'已禁用':'Disabled')}</span><form method="POST" action={`/admin/story-blocks?id=${b.id}`}><button name="_action" value="toggle" class="border border-line p-2">{zh?'切换状态':'Toggle'}</button></form></div>
+   <details class="mt-3"><summary>{zh?`关联商品（${links.filter(a=>a.block_id===b.id).length}）`:`Assigned products (${links.filter(a=>a.block_id===b.id).length})`}</summary><ul>{links.filter(a=>a.block_id===b.id).map(a=>{const p=products.find(p=>p.id===a.product_id);return p&&<li><a href={`/admin/products/${p.public_id}/edit#story-blocks`}>{p.name}</a></li>})}</ul></details>
+  </li>)}</ul>}
  </>}
 </AdminLayout>
 <script>
+ const currentImageAlt=()=>document.documentElement.lang==='zh-CN'?'当前图片':'Current image';
  const editor=document.querySelector('[data-block-editor]');
  editor?.addEventListener('click',e=>{const b=(e.target as Element).closest('button');if(!b)return;const row=b.closest('[data-card]');const list=editor.querySelector('[data-cards]')!;
   if(b.hasAttribute('data-add-card')&&list.children.length<24)list.appendChild((editor.querySelector('template') as HTMLTemplateElement).content.cloneNode(true));
@@ -100,7 +119,7 @@ const field='mt-1 mb-4 w-full rounded-md border border-line px-3 py-2';
  });
  document.querySelector('[data-media-picker="block-image"] dialog')?.addEventListener('media:selected',((e:CustomEvent)=>{
   const input=editor?.querySelector<HTMLInputElement>('[name=image_key]');if(input)input.value=e.detail.imageKey;
-  const frame=editor?.querySelector('[data-image-preview]');if(frame){const img=document.createElement('img');img.src=e.detail.url;img.alt='';img.width=160;frame.replaceChildren(img);}
+  const frame=editor?.querySelector('[data-image-preview]');if(frame){const img=document.createElement('img');img.src=e.detail.url;img.alt=currentImageAlt();img.width=160;frame.replaceChildren(img);}
   const remove=editor?.querySelector<HTMLInputElement>('[name=remove_image]');if(remove)remove.checked=false;
  }) as EventListener);
 </script>

@@ -4,25 +4,30 @@ import AdminLayout from '../../layouts/AdminLayout.astro';
 import RemoteAssociations from '../../features/admin/RemoteAssociations.astro';
 import Faqs from '../../features/product-faq/Faqs.astro';
 import {saveFaq,searchFaqs} from '../../features/product-faq/db';
-import {CATEGORIES,parseFaq,validIds,type Faq} from '../../features/product-faq/model';
+import {CATEGORIES,categoryLabel,parseFaq,validIds,type Faq} from '../../features/product-faq/model';
 import {invalidateCacheTags} from '../../features/cache/purge';
 import {CACHE_TAG} from '../../features/cache/tags';
 import {cacheWarningCodes,withAdminWarnings} from '../../features/admin/notices';
 import {getConfig} from '../../config';
-const zh=Astro.cookies.get('locale')?.value==='zh-CN';
+import {formError,localeFromCookie,localized} from '../../features/i18n/locale';
+const locale=localeFromCookie(Astro.cookies.get('locale')?.value);
+const zh=locale==='zh-CN';
+const t=(en:string,zhText:string)=>localized(locale,en,zhText);
+const colon=zh?'：':': ';
+const categoryKeys=Object.keys(CATEGORIES);
 const rawId=Astro.url.searchParams.get('id');
 const id=rawId==='new'?null:Number(rawId);
-if(rawId&&rawId!=='new'&&(!Number.isSafeInteger(id)||!id||id<1))return new Response('Not found',{status:404});
+if(rawId&&rawId!=='new'&&(!Number.isSafeInteger(id)||!id||id<1))return new Response(t('Not found','未找到'),{status:404});
 let model=rawId==='new'?{id:0,name:'',question:'',question_zh:'',answer_markdown:'',answer_markdown_zh:'',category:'general',enabled:1} as Faq:
  rawId?await env.DB.prepare('SELECT * FROM product_faqs WHERE id=?').bind(id).first<Faq>():null;
-if(rawId&&!model)return new Response('Not found',{status:404});
+if(rawId&&!model)return new Response(t('Not found','未找到'),{status:404});
 type Product={id:number;name:string;public_id:string;faq_id?:number};
 let products=model&&id?(await env.DB.prepare('SELECT p.id,p.name,p.public_id FROM products p JOIN product_faq_assignments a ON a.product_id=p.id WHERE a.faq_id=? ORDER BY p.name,p.id').bind(id).all<Product>()).results:[];
 let error='';let preview=false;
 if(Astro.request.method==='POST'){
  const f=await Astro.request.formData();
  try{
-  if(!model)throw new Error('FAQ not found');
+  if(!model)throw new Error('FAQ not found.');
   const action=String(f.get('_action'));
   if(action==='save'||action==='preview'){
    model={...model,...parseFaq(f)};const productIds=validIds(f.getAll('product_id'));
@@ -36,12 +41,12 @@ if(Astro.request.method==='POST'){
    }
   }else if(action==='toggle'&&id){await env.DB.prepare("UPDATE product_faqs SET enabled=1-enabled,updated_at=datetime('now') WHERE id=?").bind(id).run();}
   else if(action==='delete'&&id){
-   if(f.get('confirm')!=='yes')throw new Error('Confirm deletion / 请确认删除');
+   if(f.get('confirm')!=='yes')throw new Error('Confirm deletion.');
    const result=await env.DB.prepare('DELETE FROM product_faqs WHERE id=? AND (SELECT COUNT(*) FROM product_faq_assignments WHERE faq_id=?)=?').bind(id,id,Number(f.get('count'))).run();
-   if(!result.meta.changes)throw new Error('Assignments changed. Reload and confirm again. / 关联已变化，请刷新后重新确认。');
-  }else throw new Error('Invalid action');
+   if(!result.meta.changes)throw new Error('Assignments changed. Reload and confirm again.');
+  }else throw new Error('Invalid action.');
   if(!preview){const cache=await invalidateCacheTags([CACHE_TAG.catalog]);return Astro.redirect(withAdminWarnings('/admin/product-faqs',cacheWarningCodes(cache.status)),303);}
- }catch(e){error=e instanceof Error&&!e.message.includes('D1_')?e.message:'Unable to save. A product may have been removed. Reload and try again. / 保存失败，请刷新后重试。';}
+ }catch(e){error=formError(locale,e instanceof Error&&!e.message.includes('D1_')?e.message:'Unable to save. A product may have been removed. Reload and try again.');}
 }
 const q=(Astro.url.searchParams.get('q')??'').slice(0,200);
 const category=Astro.url.searchParams.get('category')??'';
@@ -50,46 +55,47 @@ const page=Math.floor(Math.max(1,Math.min(100000,Number(Astro.url.searchParams.g
 const library=model?{items:[],total:0}:await searchFaqs(env.DB,{q,category,enabled,page});
 const links=library.items.length?(await env.DB.prepare('SELECT p.id,p.public_id,p.name,a.faq_id FROM product_faq_assignments a JOIN products p ON p.id=a.product_id WHERE a.faq_id IN (SELECT value FROM json_each(?)) ORDER BY p.name').bind(JSON.stringify(library.items.map(f=>f.id))).all<Product>()).results:[];
 const pageUrl=(n:number)=>`/admin/product-faqs?${new URLSearchParams({q,category,enabled,page:String(n)})}`;
-const labels={name:'Internal name / 内部名称',question:'Question / 问题',question_zh:'Question · 中文',answer_markdown:'Answer · Markdown / 答案',answer_markdown_zh:'Answer · 中文 Markdown'};
+const labels=zh?{name:'内部名称',question:'问题',question_zh:'问题 · 中文',answer_markdown:'答案 · Markdown',answer_markdown_zh:'答案 · 中文 Markdown'}:
+ {name:'Internal name',question:'Question',question_zh:'Question · 中文',answer_markdown:'Answer · Markdown',answer_markdown_zh:'Answer · 中文 Markdown'};
 ---
-<AdminLayout title="Product FAQs" active="product-faqs">
- <h1 class="text-3xl mb-6">{zh?'商品 FAQ 模块库':'Product FAQs'}</h1>
+<AdminLayout title={t('Product FAQs','商品 FAQ 模块库')} active="product-faqs">
+ <h1 class="text-3xl mb-6">{t('Product FAQs','商品 FAQ 模块库')}</h1>
  {error&&<p role="alert" class="my-4">{error}</p>}
- {Astro.url.searchParams.has('saved')&&<p role="status">Saved / 已保存</p>}
- <a href="/admin/product-faqs" class="underline mr-6">FAQ library / FAQ 库</a><a href="/admin/product-faqs?id=new" class="underline">New FAQ / 新建 FAQ</a>
+ {Astro.url.searchParams.has('saved')&&<p role="status">{t('Saved','已保存')}</p>}
+ <a href="/admin/product-faqs" class="underline mr-6">{t('FAQ library','FAQ 库')}</a><a href="/admin/product-faqs?id=new" class="underline">{t('New FAQ','新建 FAQ')}</a>
  {model?<>
  <form method="POST" class="mt-6">
   {Object.entries(labels).map(([key,label])=><label class="block mb-4">{label}{key.startsWith('answer_')?<textarea name={key} rows="7" maxlength="30000" required={key==='answer_markdown'} class="block mt-2 w-full border border-line p-3">{model![key as keyof Faq]}</textarea>:<input name={key} value={model![key as keyof Faq]} maxlength="500" required={key==='name'||key==='question'} class="block mt-2 w-full border border-line p-3"/>}</label>)}
-  <p class="mb-4 text-sm">Saving updates both answers wherever the English or Chinese question matches (ignoring case and surrounding spaces), including linked matches. / 保存后，相同英文或中文问题（忽略大小写和首尾空格）及其关联的同名问题，中英文答案会一并更新。</p>
-  <p class="mb-4 text-sm">Chinese content falls back to English unless both question and answer are provided. / 中文问题与答案未完整填写时使用英文。</p>
-  <label class="block mb-4">Category / 分类<select name="category" class="block border border-line p-3">{Object.entries(CATEGORIES).map(([key,label])=><option value={key} selected={model!.category===key}>{label}</option>)}</select></label>
-  <label class="block mb-6"><input type="checkbox" name="enabled" checked={!!model.enabled}/> Enabled / 启用</label>
-  <h2 class="text-xl my-4">Associated products / 关联商品 ({products.length})</h2>
-  <p class="mb-3">New associations appear last; change order in the product editor. / 新关联追加到末尾，可在商品编辑页排序。</p>
-  <RemoteAssociations id="product-search" endpoint="/api/admin/faq-products" name="product_id" placeholder="Search existing products..." selected={products.map(p=>({id:p.id,label:p.name,meta:'Product / 商品',href:`/admin/products/${p.public_id}/edit#product-faqs`}))}/>
-  <div class="my-6 flex gap-4"><button name="_action" value="save" class="bg-brand text-on-brand px-5 py-2">Save / 保存</button><button name="_action" value="preview" class="border border-line px-5 py-2">Preview Markdown / 预览 Markdown</button></div>
+  <p class="mb-4 text-sm">{t('Saving updates both answers wherever the English or Chinese question matches (ignoring case and surrounding spaces), including linked matches.','保存后，相同英文或中文问题（忽略大小写和首尾空格）及其关联的同名问题，中英文答案会一并更新。')}</p>
+  <p class="mb-4 text-sm">{t('Chinese content falls back to English unless both question and answer are provided.','中文问题与答案未完整填写时使用英文。')}</p>
+  <label class="block mb-4">{t('Category','分类')}<select name="category" class="block border border-line p-3">{categoryKeys.map(key=><option value={key} selected={model!.category===key}>{categoryLabel(locale,key)}</option>)}</select></label>
+  <label class="block mb-6"><input type="checkbox" name="enabled" checked={!!model.enabled}/> {t('Enabled','启用')}</label>
+  <h2 class="text-xl my-4">{t('Associated products','关联商品')} ({products.length})</h2>
+  <p class="mb-3">{t('New associations appear last; change order in the product editor.','新关联追加到末尾，可在商品编辑页排序。')}</p>
+  <RemoteAssociations id="product-search" endpoint="/api/admin/faq-products" name="product_id" placeholder={t('Search existing products...','搜索已有商品...')} locale={locale} selected={products.map(p=>({id:p.id,label:p.name,meta:t('Product','商品'),href:`/admin/products/${p.public_id}/edit#product-faqs`}))}/>
+  <div class="my-6 flex gap-4"><button name="_action" value="save" class="bg-brand text-on-brand px-5 py-2">{t('Save','保存')}</button><button name="_action" value="preview" class="border border-line px-5 py-2">{t('Preview Markdown','预览 Markdown')}</button></div>
  </form>
- {preview&&<><p class="mt-8">Preview / 预览 · {zh?'中文':'English'}</p><Faqs faqs={[model]} zh={zh} baseUrl={getConfig().images.baseUrl}/></>}
+ {preview&&<><p class="mt-8">{t('Preview · English','预览 · 中文')}</p><Faqs faqs={[model]} zh={zh} baseUrl={getConfig().images.baseUrl}/></>}
  {id&&<>
- <p class="text-sm">Created / 创建：{model.created_at} · Updated / 更新：{model.updated_at}</p>
+ <p class="text-sm">{t('Created','创建')}{colon}{model.created_at} · {t('Updated','更新')}{colon}{model.updated_at}</p>
  <form method="POST" class="mt-8 border-t border-line pt-6"><input type="hidden" name="_action" value="delete"/><input type="hidden" name="count" value={products.length}/>
- <p>Deleting this FAQ removes its associations with {products.length} products. / 删除此 FAQ 将解除与 {products.length} 个商品的关联。</p>
- <label class="block my-4"><input type="checkbox" name="confirm" value="yes" required/> Confirm permanent deletion / 确认永久删除</label><button class="border border-line p-3">Delete FAQ / 删除 FAQ</button></form>
+ <p>{t(`Deleting this FAQ removes its associations with ${products.length} product${products.length===1?'':'s'}.`,`删除此 FAQ 将解除与 ${products.length} 个商品的关联。`)}</p>
+ <label class="block my-4"><input type="checkbox" name="confirm" value="yes" required/> {t('Confirm permanent deletion','确认永久删除')}</label><button class="border border-line p-3">{t('Delete FAQ','删除 FAQ')}</button></form>
  </>}
  </>:<>
  <form method="GET" class="flex flex-wrap gap-3 my-6">
-  <input name="q" value={q} placeholder="Search name or question / 搜索名称或问题" aria-label="Search FAQs" class="border border-line p-3"/>
-  <select name="category" aria-label="Category" class="border border-line p-3"><option value="">All categories / 全部分类</option>{Object.entries(CATEGORIES).map(([key,label])=><option value={key} selected={category===key}>{label}</option>)}</select>
-  <select name="enabled" aria-label="Status" class="border border-line p-3"><option value="">All statuses / 全部状态</option><option value="1" selected={enabled==='1'}>Enabled / 启用</option><option value="0" selected={enabled==='0'}>Disabled / 禁用</option></select>
-  <button class="border border-line p-3">Search / 搜索</button>
+  <input name="q" value={q} placeholder={t('Search name or question','搜索名称或问题')} aria-label={t('Search FAQs','搜索 FAQ')} class="border border-line p-3"/>
+  <select name="category" aria-label={t('Category','分类')} class="border border-line p-3"><option value="">{t('All categories','全部分类')}</option>{categoryKeys.map(key=><option value={key} selected={category===key}>{categoryLabel(locale,key)}</option>)}</select>
+  <select name="enabled" aria-label={t('Status','状态')} class="border border-line p-3"><option value="">{t('All statuses','全部状态')}</option><option value="1" selected={enabled==='1'}>{t('Enabled','启用')}</option><option value="0" selected={enabled==='0'}>{t('Disabled','禁用')}</option></select>
+  <button class="border border-line p-3">{t('Search','搜索')}</button>
  </form>
- <p>{library.total} FAQs · Page {page}</p>
+ <p>{t(`${library.total} FAQ${library.total===1?'':'s'}`,`${library.total} 个 FAQ`)} · {t(`Page ${page}`,`第 ${page} 页`)}</p>
  <ul>{library.items.map(f=><li class="border-b border-line py-5">
-  <a class="underline" href={`/admin/product-faqs?id=${f.id}`}>{f.name} · {f.question}</a><p class="my-2">{CATEGORIES[f.category]} · {f.enabled?'Enabled / 启用':'Disabled / 禁用'}</p>
-  <form method="POST" action={`/admin/product-faqs?id=${f.id}`}><button name="_action" value="toggle" class="border border-line p-2">{f.enabled?'Disable / 禁用':'Enable / 启用'}</button></form>
-  <details class="mt-3"><summary>{f.product_count} products / 关联商品</summary><ul>{links.filter(p=>p.faq_id===f.id).map(p=><li><a class="underline" href={`/admin/products/${p.public_id}/edit#product-faqs`}>{p.name}</a></li>)}</ul></details>
+  <a class="underline" href={`/admin/product-faqs?id=${f.id}`}>{f.name} · {f.question}</a><p class="my-2">{categoryLabel(locale,f.category)} · {f.enabled?t('Enabled','启用'):t('Disabled','禁用')}</p>
+  <form method="POST" action={`/admin/product-faqs?id=${f.id}`}><button name="_action" value="toggle" class="border border-line p-2">{f.enabled?t('Disable','禁用'):t('Enable','启用')}</button></form>
+  <details class="mt-3"><summary>{t(`${f.product_count} product${f.product_count===1?'':'s'}`,`${f.product_count} 个关联商品`)}</summary><ul>{links.filter(p=>p.faq_id===f.id).map(p=><li><a class="underline" href={`/admin/products/${p.public_id}/edit#product-faqs`}>{p.name}</a></li>)}</ul></details>
  </li>)}</ul>
- {library.total===0&&<p class="my-6">No matching FAQs / 无匹配结果</p>}
- <nav aria-label="Pagination" class="flex gap-6 mt-6">{page>1&&<a href={pageUrl(page-1)}>Previous / 上一页</a>}{library.total>page*20&&<a href={pageUrl(page+1)}>Next / 下一页</a>}</nav>
+ {library.total===0&&<p class="my-6">{t('No matching FAQs','无匹配结果')}</p>}
+ <nav aria-label={t('Pagination','分页')} class="flex gap-6 mt-6">{page>1&&<a href={pageUrl(page-1)}>{t('Previous','上一页')}</a>}{library.total>page*20&&<a href={pageUrl(page+1)}>{t('Next','下一页')}</a>}</nav>
  </>}
 </AdminLayout>

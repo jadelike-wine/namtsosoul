@@ -1,0 +1,11 @@
+---
+// Stand-in for the media picker: keeps the trigger label the host page passes
+// so the page's own localization can still be observed.
+interface Props {
+  id: string;
+  label?: string;
+  buttonClass?: string;
+}
+const { label } = Astro.props;
+---
+<span data-stub="media-picker">{label}</span>

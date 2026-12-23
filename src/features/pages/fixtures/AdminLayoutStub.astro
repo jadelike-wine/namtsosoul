@@ -1,0 +1,16 @@
+---
+// Stand-in for AdminLayout in the admin render tests: it keeps the parts the
+// page templates observe (document language, title, a slot) without pulling in
+// the real layout's D1 reads and stylesheet.
+interface Props {
+  title?: string;
+  active?: string;
+}
+const { title } = Astro.props;
+const locale = Astro.cookies.get('locale')?.value === 'zh-CN' ? 'zh-CN' : 'en';
+---
+<!doctype html>
+<html lang={locale}>
+  <head><title>{title}</title></head>
+  <body><main><slot /></main></body>
+</html>

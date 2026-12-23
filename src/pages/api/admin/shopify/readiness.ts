@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
+import { localeFromCookie } from '../../../../features/i18n/locale';
 import {
   listProductSnapshots,
   listCustomersAfterId,
@@ -21,7 +22,7 @@ export const prerender = false;
  * not a constant. The admin auth gate in src/middleware.ts already protects
  * this route (every /api/admin/* is behind the admin session / Access JWT).
  */
-export const GET: APIRoute = async () => {
+export const GET: APIRoute = async ({ cookies }) => {
   const products = await pageAll(async (after, limit) =>
     listProductSnapshots(env.DB, after, limit),
   );
@@ -46,6 +47,7 @@ export const GET: APIRoute = async () => {
     aliases,
     categoryCount: categories.length,
     metafields,
+    locale: localeFromCookie(cookies.get('locale')?.value),
   });
 
   // Add counts the check engine doesn't compute (the admin UI needs them).

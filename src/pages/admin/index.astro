@@ -119,7 +119,7 @@ const cards = [
                 </td>
                 <td class="py-2 text-right tabular-nums">
                   <span class={0 >= p.stock ? 'text-red-600' : 'text-amber-700'}>
-                    {p.stock} left
+                    {adminChinese ? `剩 ${p.stock} 件` : `${p.stock} left`}
                   </span>
                 </td>
               </tr>

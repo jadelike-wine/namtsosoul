@@ -530,7 +530,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
               data-remove-row
               class="hidden pb-1.5 text-xs uppercase tracking-widest text-red-600 hover:underline"
             >
-              Remove
+              {adminChinese ? '移除' : 'Remove'}
             </button>
           </div>
         ))

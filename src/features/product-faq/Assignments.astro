@@ -2,18 +2,21 @@
 import {env} from 'cloudflare:workers';
 import RemoteAssociations from '../admin/RemoteAssociations.astro';
 import {productFaqs} from './db';
-import {CATEGORIES} from './model';
-interface Props {product:{id:number;public_id:string|null}}
+import {categoryLabel} from './model';
+import {localeFromCookie,localized,type Locale} from '../i18n/locale';
+interface Props {product:{id:number;public_id:string|null};locale?:Locale}
 const {product}=Astro.props;
+const locale=Astro.props.locale??localeFromCookie(Astro.cookies.get('locale')?.value);
+const t=(en:string,zh:string)=>localized(locale,en,zh);
 const selected=await productFaqs(env.DB,product.id,true);
 ---
 <section id="product-faqs" class="mt-12 border-t border-line pt-8">
- <h2 class="text-xl mb-4">Product FAQs / 商品常见问题</h2>
- <p class="mb-4">Add, unlink or reorder, then save FAQs. / 添加、移除或排序后请保存 FAQ 关联。</p>
+ <h2 class="text-xl mb-4">{t('Product FAQs','商品常见问题')}</h2>
+ <p class="mb-4">{t('Add, unlink or reorder, then save FAQs.','添加、移除或排序后请保存 FAQ 关联。')}</p>
  <form method="POST" action="/api/admin/faq-assignments">
   <input type="hidden" name="product" value={product.public_id}/>
-  <RemoteAssociations id="faq-search" endpoint="/api/admin/faqs" name="faq_id" placeholder="Search existing FAQs..." ordered quickCreate selected={selected.map(f=>({id:f.id,label:f.question,meta:`${CATEGORIES[f.category]} · ${f.enabled?'Enabled / 启用':'Disabled / 禁用'}`,href:`/admin/product-faqs?id=${f.id}`}))}/>
-  <button class="bg-brand text-on-brand px-4 py-2 mt-4">Save FAQs / 保存 FAQ 关联</button>
+  <RemoteAssociations id="faq-search" endpoint="/api/admin/faqs" name="faq_id" placeholder={t('Search existing FAQs...','搜索已有 FAQ...')} ordered quickCreate locale={locale} selected={selected.map(f=>({id:f.id,label:f.question,meta:`${categoryLabel(locale,f.category)} · ${f.enabled?t('Enabled','启用'):t('Disabled','禁用')}`,href:`/admin/product-faqs?id=${f.id}`}))}/>
+  <button class="bg-brand text-on-brand px-4 py-2 mt-4">{t('Save FAQs','保存 FAQ 关联')}</button>
  </form>
- <a href="/admin/product-faqs" class="block mt-4 underline">Manage FAQ library / 管理 FAQ 库</a>
+ <a href="/admin/product-faqs" class="block mt-4 underline">{t('Manage FAQ library','管理 FAQ 库')}</a>
 </section>

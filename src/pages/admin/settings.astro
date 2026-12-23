@@ -740,8 +740,9 @@ const sections = [
       {
         homeChoiceMissing && (
           <p class="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            The page or product this was set to is no longer published or active, so the home
-            page is showing the product list. Pick a new one to update the setting.
+            {adminChinese
+              ? '原设置的页面或商品已不再发布或启用，首页目前显示商品列表。请重新选择一个条目以更新设置。'
+              : 'The page or product this was set to is no longer published or active, so the home page is showing the product list. Pick a new one to update the setting.'}
           </p>
         )
       }
@@ -883,7 +884,7 @@ const sections = [
       </p>
       <form method="POST" class="mt-3 space-y-3">
         <input type="hidden" name="_action" value="save_shippo" />
-        <SecretField name="shippo_api_key" label={adminChinese ? 'API 令牌' : 'API token'} hint="shippo_live_… or shippo_test_…" storedInD1={inD1('shippo_api_key')} vault={vault} />
+        <SecretField name="shippo_api_key" label={adminChinese ? 'API 令牌' : 'API token'} hint={adminChinese ? 'shippo_live_… 或 shippo_test_…' : 'shippo_live_… or shippo_test_…'} storedInD1={inD1('shippo_api_key')} vault={vault} />
         {vault && (
           <button type="submit" class="mt-1 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover">
             {adminChinese ? '保存' : 'Save'}
@@ -1108,7 +1109,7 @@ const sections = [
         </div>
         <form method="POST" class="space-y-3 border-t border-gray-100 pt-3">
           <input type="hidden" name="_action" value="save_stripe" />
-          <SecretField name="stripe_secret_key" label={adminChinese ? '密钥（Secret key）' : 'Secret key'} hint="sk_live_… or sk_test_…" storedInD1={inD1('stripe_secret_key')} vault={vault} />
+          <SecretField name="stripe_secret_key" label={adminChinese ? '密钥（Secret key）' : 'Secret key'} hint={adminChinese ? 'sk_live_… 或 sk_test_…' : 'sk_live_… or sk_test_…'} storedInD1={inD1('stripe_secret_key')} vault={vault} />
           <SecretField name="stripe_webhook_secret" label={adminChinese ? 'Webhook 签名密钥' : 'Webhook signing secret'} hint="whsec_…" storedInD1={inD1('stripe_webhook_secret')} vault={vault} />
           {vault && (
             <button type="submit" class="mt-1 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover">
@@ -1148,7 +1149,7 @@ const sections = [
               {adminChinese ? 'LNbits 地址' : 'LNbits URL'}
               <input type="url" name="lnbits_url" value={payments.lnbitsUrl} required={payments.lightningBackend === 'lnbits'} data-lightning-required-when="lnbits" placeholder="https://lnbits.example.com" class="w-64 max-w-full rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none" />
             </label>
-            <SecretField name="lnbits_api_key" label={adminChinese ? 'LNbits 发票/读取密钥' : 'LNbits invoice/read key'} hint="invoice/read key (not admin)" storedInD1={inD1('lnbits_api_key')} vault={vault} required={payments.lightningBackend === 'lnbits'} requiredWhen="lnbits" />
+            <SecretField name="lnbits_api_key" label={adminChinese ? 'LNbits 发票/读取密钥' : 'LNbits invoice/read key'} hint={adminChinese ? '发票/读取权限密钥（非管理员密钥）' : 'invoice/read key (not admin)'} storedInD1={inD1('lnbits_api_key')} vault={vault} required={payments.lightningBackend === 'lnbits'} requiredWhen="lnbits" />
           </div>
 
           <div
@@ -1160,7 +1161,7 @@ const sections = [
               {adminChinese ? 'phoenixd 地址' : 'phoenixd URL'}
               <input type="url" name="phoenixd_url" value={payments.phoenixdUrl} required={payments.lightningBackend === 'phoenixd'} data-lightning-required-when="phoenixd" placeholder="https://ln.example.com" class="w-64 max-w-full rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none" />
             </label>
-            <SecretField name="phoenixd_password" label={adminChinese ? 'phoenixd 密码' : 'phoenixd password'} hint="http-password-limited-access" storedInD1={inD1('phoenixd_password')} vault={vault} required={payments.lightningBackend === 'phoenixd'} requiredWhen="phoenixd" />
+            <SecretField name="phoenixd_password" label={adminChinese ? 'phoenixd 密码' : 'phoenixd password'} hint={adminChinese ? 'HTTP 访问密码（受限权限）' : 'http-password-limited-access'} storedInD1={inD1('phoenixd_password')} vault={vault} required={payments.lightningBackend === 'phoenixd'} requiredWhen="phoenixd" />
           </div>
           {vault && (
             <button type="submit" class="mt-1 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover">
@@ -1187,7 +1188,7 @@ const sections = [
             {adminChinese ? 'API 地址' : 'API URL'}
             <input type="url" name="opennode_api_url" value={payments.opennodeApiUrl} placeholder={adminChinese ? '（留空 = 生产环境）' : '(blank = live)'} class="w-64 max-w-full rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none" />
           </label>
-          <SecretField name="opennode_api_key" label={adminChinese ? 'API 密钥' : 'API key'} hint="from the OpenNode dashboard" storedInD1={inD1('opennode_api_key')} vault={vault} />
+          <SecretField name="opennode_api_key" label={adminChinese ? 'API 密钥' : 'API key'} hint={adminChinese ? '在 OpenNode 后台获取' : 'from the OpenNode dashboard'} storedInD1={inD1('opennode_api_key')} vault={vault} />
           <button type="submit" class="mt-1 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover">
             {adminChinese ? '保存' : 'Save'}
           </button>
@@ -1302,7 +1303,7 @@ const sections = [
       {/* Resend API key — shown only for the Resend provider. JS toggles it live as
           the dropdown changes; the SSR `hidden` reflects the saved provider. */}
       <div data-email-when="resend" hidden={email.provider !== 'resend'}>
-        <SecretField name="resend_api_key" label="Resend API key" hint="re_…" storedInD1={resendStoredInD1} vault={vault} />
+        <SecretField name="resend_api_key" label={adminChinese ? 'Resend API 密钥' : 'Resend API key'} hint="re_…" storedInD1={resendStoredInD1} vault={vault} />
       </div>
 
       {/* Cloudflare note — paid-plan requirement (+ binding warning if not wired). */}

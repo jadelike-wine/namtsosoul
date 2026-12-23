@@ -77,27 +77,6 @@ const counts: Array<{ label: string; value: number }> = [
   { label: adminChinese ? '元字段' : 'Metafields', value: metafields.length },
 ];
 
-// Group findings by severity for the review list.
-// Readiness check names come from the pure checks module, so they are mapped
-// here by their English label; an unknown check keeps its own wording.
-const CHECK_NAMES_ZH: Record<string, string> = {
-  'Product handles unique + valid': '商品 URL 句柄唯一且有效',
-  'All products have titles': '所有商品均有标题',
-  'All prices valid': '所有价格有效',
-  'Variant counts within limits': '变体数量在限制内',
-  'Variant group labels set': '已设置变体分组名称',
-  'Tag counts within limits': '标签数量在限制内',
-  'Products have images': '商品已上传图片',
-  'Image alt text within limits': '图片替代文本在长度限制内',
-  'SKUs unique': 'SKU 唯一',
-  'Customer emails valid + unique': '客户邮箱有效且唯一',
-  'Order amounts consistent': '订单金额一致',
-  'Order country codes valid': '订单国家/地区代码有效',
-  'Order currencies supported': '订单币种受支持',
-  'Redirects valid + no loops': '重定向有效且无循环',
-};
-const checkName = (name: string) => CHECK_NAMES_ZH[name] ?? name;
-
 const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> = {
   error: report.findings.filter((f) => f.severity === 'error'),
   warning: report.findings.filter((f) => f.severity === 'warning'),
@@ -149,7 +128,7 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
       target="_blank"
       rel="noreferrer"
     >
-      Admin GraphQL API ↗
+      {adminChinese ? 'Admin GraphQL API 文档 ↗' : 'Admin GraphQL API ↗'}
     </a>
   </div>
 
@@ -178,7 +157,7 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
               {c.passed ? '✓' : '!'}
             </span>
             <span class={c.passed ? 'text-gray-600' : 'font-medium text-red-700'}>
-              {adminChinese ? checkName(c.name) : c.name}
+              {c.name}
             </span>
           </li>
         ))
@@ -266,7 +245,7 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
                         : 'bg-gray-100 text-gray-600'
                   }`}
                 >
-                  {j.status}
+                  {j.status === 'done' ? (adminChinese ? '已完成' : 'done') : j.status === 'failed' ? (adminChinese ? '失败' : 'failed') : j.status}
                 </span>
               </td>
               <td class="py-2 pr-4">{j.file_count ?? '—'}</td>

@@ -125,6 +125,39 @@ export function formError(locale: Locale, message: string): string {
     'Enabled must be true or false.': '启用状态必须为 true 或 false。',
     'Blocks must be a list.': '区块必须是列表。',
     'Malformed story block.': '故事区块格式错误。',
+    // Product FAQ library and its association editor.
+    'FAQ not found.': '未找到该 FAQ。',
+    'Name, question and answer are required.': '名称、问题及答案必填。',
+    'Text is too long.': '文案过长。',
+    'Invalid category.': '分类无效。',
+    'Invalid or duplicate associations.': '关联无效或重复。',
+    'Invalid FAQs. Reload and try again.': 'FAQ 无效，请重新加载后重试。',
+    'Invalid action.': '无效操作。',
+    'Confirm deletion.': '请确认删除。',
+    'Assignments changed. Reload and confirm again.': '关联已变化，请刷新后重新确认。',
+    'Use up to 12 media images per FAQ.': '每个 FAQ 最多引用 12 张图片。',
+    'Unable to save. A product may have been removed. Reload and try again.': '保存失败，商品可能已被移除，请刷新后重试。',
+    // Product story library and its association editor.
+    'Story not found.': '未找到该故事。',
+    'Invalid products.': '商品无效。',
+    'Name and title are required.': '名称和标题必填。',
+    'Use up to 24 complete cards.': '最多 24 张卡片，标题必填。',
+    'Invalid layout.': '布局无效。',
+    'Image alt is required.': '图片替代文本（alt）必填。',
+    'Use up to 12 media images per story.': '每个故事最多引用 12 张图片。',
+    'Invalid or duplicate stories.': '故事无效或重复。',
+    'Unable to save: an image or product may have been removed. Reload and try again.': '保存失败：图片或商品可能已被移除，请刷新后重试。',
+    // Store-wide brand-values editor (the WHY KAILASH ORIGIN module).
+    'Exactly 4 brand value items are required.': '需要填写 4 个品牌价值条目。',
+    'Malformed brand value item.': '品牌价值条目格式错误。',
+    'Choose a valid brand value icon.': '请选择有效的品牌价值图标。',
+    'Brand value title is required.': '请输入品牌价值标题。',
+    'Brand value description is required.': '请输入品牌价值描述。',
+    'The stored brand values configuration is too large.': '保存的品牌价值配置过大。',
+    'The stored brand values configuration is not valid JSON.': '保存的品牌价值配置不是有效的 JSON。',
+    'The stored brand values configuration is malformed.': '保存的品牌价值配置格式错误。',
+    'The brand values configuration is too large.': '品牌价值配置过大。',
+    'Unable to save brand values.': '无法保存品牌价值模块。',
   };
   if (locale !== 'zh-CN') return message;
   const variant = /^Variant (\d+): (weight cannot be negative\.|weight is too heavy for parcel shipping\.|weight must be a number\.|weight has too many decimal places for (g|kg|oz|lb)\.)$/.exec(message);
@@ -143,6 +176,14 @@ export function formError(locale: Locale, message: string): string {
   if (title) return `标题不能超过 ${title[1]} 个字符。`;
   const titleZh = /^Chinese title must be (\d+) characters or fewer\.$/.exec(message);
   if (titleZh) return `中文标题不能超过 ${titleZh[1]} 个字符。`;
+  const brandTitle = /^Brand value title must be (\d+) characters or fewer\.$/.exec(message);
+  if (brandTitle) return `品牌价值标题不能超过 ${brandTitle[1]} 个字符。`;
+  const brandBody = /^Brand value description must be (\d+) characters or fewer\.$/.exec(message);
+  if (brandBody) return `品牌价值描述不能超过 ${brandBody[1]} 个字符。`;
+  const brandCount = /^Exactly (\d+) brand value items are required\.$/.exec(message);
+  if (brandCount) return `需要填写 ${brandCount[1]} 个品牌价值条目。`;
+  const brandSchema = /^Unsupported brand values schema version (.+)\.$/.exec(message);
+  if (brandSchema) return `不支持的品牌价值配置架构版本：${brandSchema[1]}。`;
   const body = /^Page content must be ([\d,]+) characters or fewer\.$/.exec(message);
   if (body) return `页面内容不能超过 ${body[1]} 个字符。`;
   const bodyZh = /^Chinese page content must be ([\d,]+) characters or fewer\.$/.exec(message);

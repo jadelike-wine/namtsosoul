@@ -8,6 +8,7 @@
  * a generic page builder would be a much larger surface for the same result.
  */
 import { formError, localeFromCookie as adminLocaleFromCookie } from '../../features/i18n/locale';
+import { storyAdminError } from '../../features/product-story/errors';
 const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 
 import { env } from 'cloudflare:workers';
@@ -178,8 +179,8 @@ const blockCopy = (index: number) =>
     <p class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
       {
         zh
-          ? `已保存的故事内容无法读取（${parsed.error}），因此前台暂不显示。保存下面的表单会替换它。`
-          : `The saved story content could not be read (${parsed.error}), so the storefront is hiding it. Saving this form replaces it.`
+          ? `已保存的故事内容无法读取（${storyAdminError('zh-CN', parsed.error)}），因此前台暂不显示。保存下面的表单会替换它。`
+          : `The saved story content could not be read (${storyAdminError('en', parsed.error)}), so the storefront is hiding it. Saving this form replaces it.`
       }
     </p>
   )}

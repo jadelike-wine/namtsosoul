@@ -1,0 +1,9 @@
+---
+// Stand-in for the refunds panel in admin render tests. The panel is covered by
+// its own feature; these tests are about the order/customer page copy around it.
+interface Props {
+  order: unknown;
+  timeZone?: string;
+}
+---
+<span data-stub="refund-panel"></span>

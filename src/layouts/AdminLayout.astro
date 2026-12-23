@@ -45,7 +45,13 @@ const showSetupNudge =
 // Show "Log out" only when a password-login session cookie is present. Under
 // Cloudflare Access or local dev there's no minshop session to clear.
 const showLogout = !!Astro.cookies.get('admin_session')?.value;
-const pageTitle = title ? `${title} — ${storeName} admin` : `${storeName} admin`;
+const pageTitle = title
+  ? locale === 'zh-CN'
+    ? `${title} — ${storeName} 管理后台`
+    : `${title} — ${storeName} admin`
+  : locale === 'zh-CN'
+    ? `${storeName} 管理后台`
+    : `${storeName} admin`;
 // Configuration that fails closed blocks checkout for physical orders, and the only
 // other signal is a Worker log nobody is watching. Surface it on EVERY admin page,
 // not just the shipping one — the merchant should not have to go looking to find

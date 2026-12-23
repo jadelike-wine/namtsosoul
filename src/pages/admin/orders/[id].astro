@@ -153,6 +153,35 @@ const willEmailCustomer =
   !!order.email &&
   order.payment_method !== 'demo' &&
   !!(await getEmailProvider(Astro.locals.settings ?? (await getStoreSettings(env.DB))));
+
+// Stored label-attempt outcomes are codes; show the merchant a label in their
+// interface language and keep an unknown future code visible as-is.
+const LABEL_OUTCOME_ZH: Record<string, string> = {
+  purchased: '已购买',
+  refunded: '已退款',
+  failed: '失败',
+  force_discarded: '已强制丢弃',
+};
+const labelOutcomeLabel = (outcome: string) =>
+  adminChinese
+    ? (LABEL_OUTCOME_ZH[outcome] ?? outcome)
+    : outcome === 'force_discarded'
+      ? 'Force-discarded'
+      : outcome.charAt(0).toUpperCase() + outcome.slice(1);
+// Errors persisted with a label attempt are shown again in the history, so
+// translate our own known diagnostics too; provider prose stays verbatim.
+const LABEL_ERROR_ZH: Record<string, string> = {
+  'Selected rate no longer offered.': '所选运费已不再提供。',
+  'Reconciled with Shippo: the attempt terminated in ERROR without purchasing.':
+    '已与 Shippo 核对：该尝试以 ERROR 状态结束，未购买运单。',
+};
+const labelError = (message: string) =>
+  adminChinese
+    ? (LABEL_ERROR_ZH[message] ?? shippingError('zh-CN', message))
+    : shippingError('en', message);
+// Carrier names are proper nouns except the catch-all "Other".
+const carrierLabel = (code: string | null) =>
+  adminChinese && code === 'other' ? '其他' : carrierName(code);
 ---
 
 <AdminLayout title={adminChinese ? `订单 #${num}` : `Order #${num}`} active="orders">
@@ -315,12 +344,12 @@ const willEmailCustomer =
             {adminChinese ? (
               <span>
                 此订单的运单购买未能顺利完成
-                {labelRecord.error && <>（{shippingError(adminChinese ? 'zh-CN' : 'en', labelRecord.error)}）</>} —— <strong>可能</strong>已经扣费（Shippo 订单参考号 <code class="text-xs">{order.public_id}</code>）。
+                {labelRecord.error && <>（{labelError(labelRecord.error)}）</>} —— <strong>可能</strong>已经扣费（Shippo 订单参考号 <code class="text-xs">{order.public_id}</code>）。
               </span>
             ) : (
               <span>
                 A label purchase for this order did not complete cleanly
-                {labelRecord.error && <> ({shippingError(adminChinese ? 'zh-CN' : 'en', labelRecord.error)})</>} — it <strong>may</strong> have been
+                {labelRecord.error && <> ({labelError(labelRecord.error)})</>} — it <strong>may</strong> have been
                 charged (Shippo order reference <code class="text-xs">{order.public_id}</code>).
               </span>
             )}
@@ -357,7 +386,7 @@ const willEmailCustomer =
           </p>
           {order.tracking_number && (
             <p>
-              {carrierName(order.tracking_carrier)} ·{' '}
+              {carrierLabel(order.tracking_carrier)} ·{' '}
               {trackUrl ? (
                 <a href={trackUrl} target="_blank" rel="noopener" class="text-accent hover:underline">
                   {order.tracking_number}
@@ -398,12 +427,12 @@ const willEmailCustomer =
                     {adminChinese ? (
                       <span>
                         此订单的运单购买未能顺利完成
-                        {labelRecord?.error && <>（{shippingError(adminChinese ? 'zh-CN' : 'en', labelRecord.error)}）</>} —— <strong>可能</strong>已经扣费。核对会直接向 Shippo 查询：查到运单就记录在此并完成履约；确认未购买则重新开放运费查询。
+                        {labelRecord?.error && <>（{labelError(labelRecord.error)}）</>} —— <strong>可能</strong>已经扣费。核对会直接向 Shippo 查询：查到运单就记录在此并完成履约；确认未购买则重新开放运费查询。
                       </span>
                     ) : (
                       <span>
                         A label purchase for this order did not complete cleanly
-                        {labelRecord?.error && <> ({shippingError(adminChinese ? 'zh-CN' : 'en', labelRecord.error)})</>} — it <strong>may</strong> have
+                        {labelRecord?.error && <> ({labelError(labelRecord.error)})</>} — it <strong>may</strong> have
                         been charged. Reconciling asks Shippo directly: a found label is recorded here
                         and the order fulfilled; a confirmed no-purchase reopens rate fetching.
                       </span>
@@ -418,10 +447,9 @@ const willEmailCustomer =
                   <details class="text-xs text-amber-900/80">
                     <summary class="cursor-pointer">{adminChinese ? '请求未到达 Shippo？（此操作存在风险）' : 'The request never reached Shippo? (risk-bearing override)'}</summary>
                     <p class="mt-2">
-                      Force-discarding abandons the single-purchase guarantee for this order: if the
-                      lost request did reach Shippo and completes later, that label will exist only
-                      in your Shippo dashboard and will not be recorded here. Reconcile first when
-                      in doubt.
+                      {adminChinese
+                        ? '强制丢弃会放弃此订单“只购买一次”的保证：如果丢失的请求确实到达了 Shippo 并稍后完成，该运单只会存在于你的 Shippo 后台，不会记录在此。有疑问时请先核对。'
+                        : 'Force-discarding abandons the single-purchase guarantee for this order: if the lost request did reach Shippo and completes later, that label will exist only in your Shippo dashboard and will not be recorded here. Reconcile first when in doubt.'}
                     </p>
                     <form method="POST" action={`/api/admin/orders/${order.public_id}`} class="mt-2">
                       <input type="hidden" name="_action" value="label_force_discard" />
@@ -458,9 +486,9 @@ const willEmailCustomer =
               ) : (
                 <Fragment>
               {labelRecord?.status === 'failed' && labelRecord.error && (
-                <p class="mb-3 text-red-700">{shippingError(adminChinese ? 'zh-CN' : 'en', labelRecord.error)}</p>
+                <p class="mb-3 text-red-700">{labelError(labelRecord.error)}</p>
               )}
-              {labelRatesError && <p class="mb-3 text-red-700">{shippingError(adminChinese ? 'zh-CN' : 'en', labelRatesError)}</p>}
+              {labelRatesError && <p class="mb-3 text-red-700">{labelError(labelRatesError)}</p>}
               {labelRates.length > 0 ? (
                 <form method="POST" action={`/api/admin/orders/${order.public_id}`} class="space-y-2">
                   <input type="hidden" name="_action" value="buy_label" />
@@ -579,7 +607,7 @@ const willEmailCustomer =
             <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '承运商' : 'Carrier'}</span>
             <select name="carrier" class="mt-1 rounded-md border border-line bg-paper px-3 py-2">
               {CARRIERS.map((c) => (
-                <option value={c.code}>{c.name}</option>
+                <option value={c.code}>{carrierLabel(c.code)}</option>
               ))}
             </select>
           </label>
@@ -612,9 +640,7 @@ const willEmailCustomer =
               <li class="rounded-md bg-paper px-3 py-2 text-xs text-gray-600">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
                   <span class="font-medium text-gray-800">
-                    {attempt.outcome === 'force_discarded'
-                      ? 'Force-discarded'
-                      : attempt.outcome.charAt(0).toUpperCase() + attempt.outcome.slice(1)}
+                    {labelOutcomeLabel(attempt.outcome)}
                   </span>
                   <time datetime={`${attempt.settled_at.replace(' ', 'T')}Z`}>
                     {formatDate(attempt.settled_at, undefined, timeZone)}
@@ -632,7 +658,9 @@ const willEmailCustomer =
                     {adminChinese ? '交易号' : 'Transaction'} <code>{attempt.transaction_id}</code>
                   </p>
                 )}
-                {attempt.error && <p class="mt-1">{attempt.error}</p>}
+                {attempt.error && (
+                  <p class="mt-1">{labelError(attempt.error)}</p>
+                )}
                 {attempt.label_url && (
                   <p class="mt-1">
                     <a
@@ -716,9 +744,9 @@ const willEmailCustomer =
                 </p>
               )}
             </td>
-            <td data-label="Unit price" class="py-3 pr-4 tabular-nums">{formatPrice(it.price_cents, order.currency)}</td>
-            <td data-label="Qty" class="py-3 pr-4 tabular-nums">{it.quantity}</td>
-            <td data-label="Line total" class="py-3 text-right tabular-nums">
+            <td data-label={adminChinese ? '单价' : 'Unit price'} class="py-3 pr-4 tabular-nums">{formatPrice(it.price_cents, order.currency)}</td>
+            <td data-label={adminChinese ? '数量' : 'Qty'} class="py-3 pr-4 tabular-nums">{it.quantity}</td>
+            <td data-label={adminChinese ? '小计' : 'Line total'} class="py-3 text-right tabular-nums">
               {formatPrice(it.price_cents * it.quantity, order.currency)}
             </td>
           </tr>

@@ -212,7 +212,7 @@ const tagLines = product ? materialTagList(product.tags) : [];
 
   <div class="grid grid-cols-2 gap-4">
     <div>
-      <label class="block text-sm font-medium" for="price">{storeChinese ? '价格（USD）' : 'Price (USD)'}</label>
+      <label class="block text-sm font-medium" for="price">{storeChinese ? `价格（${defaultCurrency.toUpperCase()}）` : `Price (${defaultCurrency.toUpperCase()})`}</label>
       <input id="price" name="price" type="number" step={priceStep} min="0" required value={price} class={inputClass} />
     </div>
     <div>

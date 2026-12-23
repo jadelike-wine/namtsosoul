@@ -47,7 +47,7 @@ if (rawQuery !== null) {
       const found = await getOrderByPublicId(env.DB, candidate);
       if (found) return Astro.redirect(`/admin/orders/${found.public_id}`, 302);
     }
-    lookupError = `No order matches “${query}”.`;
+    lookupError = adminChinese ? `没有匹配“${query}”的订单。` : `No order matches “${query}”.`;
   }
 }
 
@@ -98,21 +98,36 @@ const conflictOrders = new Map(
   ),
 );
 const listError = Astro.url.searchParams.get('error');
+// Stored refund-event diagnostics are codes. Show a translated label for the
+// ones our own sync writes; keep anything unfamiliar visible.
+const REFUND_ERROR_ZH: Record<string, string> = {
+  conflict: '冲突',
+  currency_mismatch: '币种不匹配',
+  exceeds_order_total: '超过订单总额',
+};
+const refundErrorLabel = (code: string) =>
+  adminChinese ? (REFUND_ERROR_ZH[code] ?? code.replace(/_/g, ' ')) : code.replace(/_/g, ' ');
 ---
 
 <AdminLayout title={adminChinese ? '订单' : 'Orders'} active="orders">
   {
     inventoryExceptions.length > 0 && (
       <section id="inventory-exceptions" class="mb-8 rounded-lg border border-red-300 bg-red-50 px-5 py-4">
-        <h2 class="text-sm font-medium text-red-900">{inventoryExceptions.length} inventory exception{inventoryExceptions.length === 1 ? '' : 's'} need attention</h2>
+        <h2 class="text-sm font-medium text-red-900">
+          {adminChinese
+            ? `${inventoryExceptions.length} 个库存异常需要处理`
+            : `${inventoryExceptions.length} inventory exception${inventoryExceptions.length === 1 ? '' : 's'} need${inventoryExceptions.length === 1 ? 's' : ''} attention`}
+        </h2>
         <p class="mt-1 text-xs text-red-800">{adminChinese ? '这些订单在库存预留结束后才收到付款。请逐个打开订单并核对超售数量。' : 'These paid orders arrived after their stock holds ended. Open each order to reconcile the oversold quantity.'}</p>
         <ul class="mt-3 space-y-2 text-sm text-red-900">
           {inventoryExceptions.map((entry) => (
             <li>
               <a class="font-medium underline" href={`/admin/orders/${entry.order_public_id}`}>
-                Order #{orderReference(entry.order_public_id)}
+                {adminChinese ? `订单 #${orderReference(entry.order_public_id)}` : `Order #${orderReference(entry.order_public_id)}`}
               </a>{' '}
-              — {entry.shortfall_qty} unit{entry.shortfall_qty === 1 ? '' : 's'} oversold
+              {adminChinese
+                ? `— 超售 ${entry.shortfall_qty} 件`
+                : `— ${entry.shortfall_qty} unit${entry.shortfall_qty === 1 ? '' : 's'} oversold`}
             </li>
           ))}
         </ul>
@@ -130,7 +145,9 @@ const listError = Astro.url.searchParams.get('error');
     unmatched.length > 0 && (
       <section class="mb-8 rounded-lg border border-amber-200 bg-amber-50 px-5 py-4">
         <h2 class="text-sm font-medium text-amber-900">
-          {unmatched.length} refund{unmatched.length === 1 ? '' : 's'} need{unmatched.length === 1 ? 's' : ''} attention
+          {adminChinese
+            ? `${unmatched.length} 笔退款需要处理`
+            : `${unmatched.length} refund${unmatched.length === 1 ? '' : 's'} need${unmatched.length === 1 ? 's' : ''} attention`}
         </h2>
         <p class="mt-1 text-xs text-amber-800">
           {adminChinese
@@ -152,14 +169,22 @@ const listError = Astro.url.searchParams.get('error');
               {e.order_id && conflictOrders.get(e.order_id) ? (
                 <Fragment>
                   <span>
-                    Conflicts with{' '}
+                    {adminChinese ? '与订单 ' : 'Conflicts with '}
                     <a
                       href={`/admin/orders/${conflictOrders.get(e.order_id)!.public_id}`}
                       class="underline"
                     >
-                      order #{orderReference(conflictOrders.get(e.order_id)!.public_id)}
+                      {adminChinese
+                        ? `#${orderReference(conflictOrders.get(e.order_id)!.public_id)}`
+                        : `order #${orderReference(conflictOrders.get(e.order_id)!.public_id)}`}
                     </a>
-                    {e.last_error ? ` — ${e.last_error.replace(/_/g, ' ')}` : ''}
+                    {adminChinese
+                      ? e.last_error
+                        ? `（${refundErrorLabel(e.last_error)}）`
+                        : ' 冲突'
+                      : e.last_error
+                        ? ` — ${refundErrorLabel(e.last_error)}`
+                        : ''}
                   </span>
                   <form method="POST" action="/api/admin/refunds">
                     <input type="hidden" name="_action" value="dismiss_refund_event" />
@@ -237,7 +262,7 @@ const listError = Astro.url.searchParams.get('error');
     action="/admin/orders"
     active={filtered}
     count={matchCount}
-    noun="order"
+    noun={adminChinese ? '条订单' : 'order'}
     hidden={{ sort: sort ?? undefined, dir: dir ?? undefined }}
     selects={[
       {

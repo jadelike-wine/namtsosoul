@@ -1,38 +1,60 @@
 ---
+import { localeFromCookie, localized, type Locale } from '../i18n/locale';
+import { CATEGORIES, categoryLabel } from '../product-faq/model';
 interface Item {id:number;label:string;meta:string;href:string}
-interface Props {id:string;endpoint:string;name:string;selected:Item[];placeholder:string;ordered?:boolean;quickCreate?:boolean}
+interface Props {id:string;endpoint:string;name:string;selected:Item[];placeholder:string;ordered?:boolean;quickCreate?:boolean;locale?:Locale}
 const {id,endpoint,name,selected,placeholder,ordered=false,quickCreate=false}=Astro.props;
+const locale=Astro.props.locale??localeFromCookie(Astro.cookies.get('locale')?.value);
+const zh=locale==='zh-CN';
+const t=(en:string,zhText:string)=>localized(locale,en,zhText);
+const colon=zh?'：':': ';
+// The client script cannot read server-side ternaries, so the dictionary for
+// everything it swaps at runtime travels with the component.
+const messages={
+ loading:t('Loading...','搜索中…'),
+ searchFailed:t('Search failed','搜索失败'),
+ added:t('Added. Save associations to apply','已添加，请保存关联'),
+ saved:t('Save associations to apply','请保存关联'),
+ unlink:t('Unlink','解除关联'),
+ moveUp:t('Move up','上移'),
+ moveDown:t('Move down','下移'),
+ separator:colon,
+ cacheWarning:t('FAQ saved, but storefront cache was not refreshed. Do not create it again.','FAQ 已保存，但前台缓存未刷新，请勿重复创建。'),
+ createFailed:t('Unable to create FAQ','创建失败'),
+};
 ---
-<div data-remote-associations data-endpoint={endpoint} data-name={name} data-ordered={ordered} data-empty={name==='faq_id'?'No matching FAQs / 无匹配 FAQ':'No matching products / 无匹配商品'}>
+<div data-remote-associations data-endpoint={endpoint} data-name={name} data-ordered={ordered} data-empty={name==='faq_id'?t('No matching FAQs','无匹配 FAQ'):t('No matching products','无匹配商品')} data-messages={JSON.stringify(messages)}>
  <label for={id} class="block mb-2">{placeholder}</label>
  <input id={id} role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls={`${id}-options`} autocomplete="off" placeholder={placeholder} class="w-full border border-line p-3"/>
  <p data-status role="status" class="my-2 text-sm"/>
- <button type="button" data-retry hidden>Retry / 重试</button>
+ <button type="button" data-retry hidden>{t('Retry','重试')}</button>
  <ul id={`${id}-options`} role="listbox" hidden class="border border-line bg-surface"/>
  <ul data-selected class="my-4">{selected.map(item=><li data-id={item.id} class="flex flex-wrap items-center gap-3 border-b border-line py-3">
   <input type="hidden" name={name} value={item.id}/><a class="underline" href={item.href}>{item.label}</a><span class="text-sm">{item.meta}</span>
-  {ordered&&<><button type="button" data-up aria-label={`Move up: ${item.label}`}>↑</button><button type="button" data-down aria-label={`Move down: ${item.label}`}>↓</button></>}
-  <button type="button" data-remove>Unlink / 解除关联</button>
+  {ordered&&<><button type="button" data-up aria-label={`${t('Move up','上移')}${colon}${item.label}`}>↑</button><button type="button" data-down aria-label={`${t('Move down','下移')}${colon}${item.label}`}>↓</button></>}
+  <button type="button" data-remove aria-label={`${t('Unlink','解除关联')}${colon}${item.label}`}>{t('Unlink','解除关联')}</button>
  </li>)}</ul>
- {quickCreate&&<><button type="button" data-create class="border border-line p-2">Create New FAQ / 新建 FAQ</button>
+ {quickCreate&&<><button type="button" data-create class="border border-line p-2">{t('Create New FAQ','新建 FAQ')}</button>
  <dialog data-quick-dialog class="admin-dialog admin-quick-dialog p-6 max-w-xl w-full">
-  <h3 class="text-xl mb-4">Create New FAQ</h3>
-  <p class="mb-4 text-sm">Matching questions share both answers across products. Saving replaces both, including clearing a blank Chinese answer. / 相同问题在所有商品共用中英文答案，保存会同时替换；中文答案留空会清除已有中文答案。</p>
-  <label class="block">Internal name / 内部名称<input data-field="name" class="block w-full border border-line p-2 mb-3" maxlength="500"/></label>
-  <label class="block">Question / 问题<input data-field="question" class="block w-full border border-line p-2 mb-3" maxlength="500"/></label>
-  <label class="block">Question · 中文<input data-field="question_zh" class="block w-full border border-line p-2 mb-3" maxlength="500"/></label>
-  <label class="block">Answer · Markdown / 答案<textarea data-field="answer_markdown" rows="6" class="block w-full border border-line p-2 mb-3" maxlength="30000"/></label>
-  <label class="block">Answer · 中文 Markdown<textarea data-field="answer_markdown_zh" rows="6" class="block w-full border border-line p-2 mb-3" maxlength="30000"/></label>
-  <label class="block">Category / 分类<select data-field="category" class="block w-full border border-line p-2 mb-3">{Object.entries((await import('../product-faq/model')).CATEGORIES).map(([key,label])=><option value={key}>{label}</option>)}</select></label>
+  <h3 class="text-xl mb-4">{t('Create New FAQ','新建 FAQ')}</h3>
+  <p class="mb-4 text-sm">{t('Matching questions share both answers across products. Saving replaces both, including clearing a blank Chinese answer.','相同问题在所有商品共用中英文答案，保存会同时替换；中文答案留空会清除已有中文答案。')}</p>
+  <label class="block">{t('Internal name','内部名称')}<input data-field="name" class="block w-full border border-line p-2 mb-3" maxlength="500"/></label>
+  <label class="block">{t('Question','问题')}<input data-field="question" class="block w-full border border-line p-2 mb-3" maxlength="500"/></label>
+  <label class="block">{t('Question · 中文','问题 · 中文')}<input data-field="question_zh" class="block w-full border border-line p-2 mb-3" maxlength="500"/></label>
+  <label class="block">{t('Answer · Markdown','答案 · Markdown')}<textarea data-field="answer_markdown" rows="6" class="block w-full border border-line p-2 mb-3" maxlength="30000"/></label>
+  <label class="block">{t('Answer · 中文 Markdown','答案 · 中文 Markdown')}<textarea data-field="answer_markdown_zh" rows="6" class="block w-full border border-line p-2 mb-3" maxlength="30000"/></label>
+  <label class="block">{t('Category','分类')}<select data-field="category" class="block w-full border border-line p-2 mb-3">{Object.keys(CATEGORIES).map(key=><option value={key}>{categoryLabel(locale,key)}</option>)}</select></label>
   <p data-create-error role="alert"/>
-  <button type="button" data-create-save class="bg-brand text-on-brand p-2">Create and add / 创建并添加</button>
-  <button type="button" data-create-cancel class="p-2">Cancel / 取消</button>
+  <button type="button" data-create-save class="bg-brand text-on-brand p-2">{t('Create and add','创建并添加')}</button>
+  <button type="button" data-create-cancel class="p-2">{t('Cancel','取消')}</button>
  </dialog></>}
 </div>
 <script>
  import {latestSearch} from './remoteSearch';
  interface Item {id:number;label:string;meta:string;href:string}
+ interface Messages {loading:string;searchFailed:string;added:string;saved:string;unlink:string;moveUp:string;moveDown:string;separator:string;cacheWarning:string;createFailed:string}
  document.querySelectorAll<HTMLElement>('[data-remote-associations]').forEach(root=>{
+  const msg=JSON.parse(root.dataset.messages??'{}') as Messages;
   const input=root.querySelector<HTMLInputElement>('[role=combobox]')!;
   const options=root.querySelector<HTMLUListElement>('[role=listbox]')!;
   const selected=root.querySelector<HTMLElement>('[data-selected]')!;
@@ -48,20 +70,21 @@ const {id,endpoint,name,selected,placeholder,ordered=false,quickCreate=false}=As
    const hidden=document.createElement('input');hidden.type='hidden';hidden.name=root.dataset.name!;hidden.value=String(item.id);row.appendChild(hidden);
    const link=document.createElement('a');link.href=item.href;link.textContent=item.label;link.className='underline';row.appendChild(link);
    const meta=document.createElement('span');meta.textContent=item.meta;row.appendChild(meta);
-   for(const [key,label] of [...(root.dataset.ordered==='true'?[['up','↑'],['down','↓']]:[]),['remove','Unlink / 解除关联']]){
-    const b=document.createElement('button');b.type='button';b.dataset[key]='';b.textContent=label;b.setAttribute('aria-label',`${label}: ${item.label}`);row.appendChild(b);
+   const orderButtons:[string,string,string][] = root.dataset.ordered==='true'?[['up','↑',msg.moveUp],['down','↓',msg.moveDown]]:[];
+   for(const [key,label,aria] of [...orderButtons,['remove',msg.unlink,msg.unlink]]){
+    const b=document.createElement('button');b.type='button';b.dataset[key]='';b.textContent=label;b.setAttribute('aria-label',`${aria}${msg.separator}${item.label}`);row.appendChild(b);
    }
-   selected.appendChild(row);input.value='';request.cancel();close();status.textContent='Added. Save associations to apply / 已添加，请保存关联';input.focus();
+   selected.appendChild(row);input.value='';request.cancel();close();status.textContent=msg.added;input.focus();
   };
   const search=async()=>{
    const q=input.value.trim();if(!q){close();status.textContent='';return;}
-   retry.hidden=true;status.textContent='Loading... / 搜索中…';close();
+   retry.hidden=true;status.textContent=msg.loading;close();
    const url=new URL(root.dataset.endpoint!,location.origin);url.searchParams.set('q',q);url.searchParams.set('exclude',ids().join(','));
    await request.run(async signal=>{const response=await fetch(url,{signal});if(!response.ok)throw new Error();return await response.json() as {items:Item[]};},data=>{
     results=data.items.filter(i=>!ids().includes(i.id));options.replaceChildren();
     results.forEach((item,index)=>{const li=document.createElement('li');li.role='option';li.id=`${input.id}-option-${index}`;li.textContent=`${item.label} · ${item.meta}`;li.className='p-3 cursor-pointer';li.setAttribute('aria-selected','false');li.addEventListener('mousedown',e=>e.preventDefault());li.addEventListener('click',()=>add(item));options.appendChild(li);});
     status.textContent=results.length?'':root.dataset.empty!;options.hidden=!results.length;input.setAttribute('aria-expanded',String(!!results.length));
-   },()=>{status.textContent='Search failed / 搜索失败';retry.hidden=false;});
+   },()=>{status.textContent=msg.searchFailed;retry.hidden=false;});
   };
   input.addEventListener('input',()=>{clearTimeout(timer);request.cancel();close();status.textContent='';timer=setTimeout(search,300);});
   input.addEventListener('keydown',e=>{
@@ -77,7 +100,7 @@ const {id,endpoint,name,selected,placeholder,ordered=false,quickCreate=false}=As
    if(b.hasAttribute('data-remove'))row.remove();
    if(b.hasAttribute('data-up')&&row.previousElementSibling){selected.insertBefore(row,row.previousElementSibling);b.focus();}
    if(b.hasAttribute('data-down')&&row.nextElementSibling){selected.insertBefore(row.nextElementSibling,row);b.focus();}
-   request.cancel();close();status.textContent='Save associations to apply / 请保存关联';
+   request.cancel();close();status.textContent=msg.saved;
   });
   const dialog=root.querySelector<HTMLDialogElement>('dialog');
   root.querySelector('[data-create]')?.addEventListener('click',()=>dialog?.showModal());
@@ -86,8 +109,8 @@ const {id,endpoint,name,selected,placeholder,ordered=false,quickCreate=false}=As
    const button=e.currentTarget as HTMLButtonElement;button.disabled=true;
    const error=root.querySelector<HTMLElement>('[data-create-error]')!;error.textContent='';
    const form=new FormData();root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('[data-field]').forEach(f=>form.set(f.dataset.field!,f.value));form.set('enabled','on');
-   try{const response=await fetch('/api/admin/faqs',{method:'POST',body:form});const data=await response.json() as {error?:string;item:Item;cacheStatus?:string};if(!response.ok)throw new Error(data.error);dialog?.close();add(data.item);if(data.cacheStatus==='failed')status.textContent='FAQ saved, but storefront cache was not refreshed. Do not create it again. / FAQ 已保存，但前台缓存未刷新，请勿重复创建。';root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('input[data-field],textarea[data-field]').forEach(f=>f.value='');}
-   catch(err){error.textContent=err instanceof Error?err.message:'Unable to create FAQ / 创建失败';}finally{button.disabled=false;}
+   try{const response=await fetch('/api/admin/faqs',{method:'POST',body:form});const data=await response.json().catch(()=>({})) as {error?:string;item?:Item;cacheStatus?:string};if(!response.ok||!data.item){error.textContent=data.error||msg.createFailed;return;}dialog?.close();add(data.item);if(data.cacheStatus==='failed')status.textContent=msg.cacheWarning;root.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('input[data-field],textarea[data-field]').forEach(f=>f.value='');}
+   catch{error.textContent=msg.createFailed;}finally{button.disabled=false;}
   });
  });
 </script>

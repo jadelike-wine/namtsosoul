@@ -13,13 +13,13 @@ export function parseBlock(form: FormData): Omit<Block, 'id'> {
   const fields = Object.fromEntries(textFields.map(k => [k, String(form.get(k) ?? '').trim()]));
   const titles = form.getAll('card_title');
   const cards = titles.map((_, i) => Object.fromEntries(['title','title_zh','description','description_zh'].map(k => [k, String(form.getAll(`card_${k}`)[i] ?? '').trim()])) as unknown as Card);
-  if (!fields.name || !fields.title) throw new Error('Name and title are required. / 名称和标题必填。');
-  for (const [key, value] of Object.entries(fields)) if (value.length > (key.startsWith('body_') ? 30000 : 500)) throw new Error('Text is too long. / 文案过长。');
-  if (cards.length > 24 || cards.some(c => !c.title || c.title.length > 200 || c.title_zh.length > 200 || c.description.length > 1000 || c.description_zh.length > 1000)) throw new Error('Use up to 24 complete cards. / 最多 24 张卡片，标题必填。');
+  if (!fields.name || !fields.title) throw new Error('Name and title are required.');
+  for (const [key, value] of Object.entries(fields)) if (value.length > (key.startsWith('body_') ? 30000 : 500)) throw new Error('Text is too long.');
+  if (cards.length > 24 || cards.some(c => !c.title || c.title.length > 200 || c.title_zh.length > 200 || c.description.length > 1000 || c.description_zh.length > 1000)) throw new Error('Use up to 24 complete cards.');
   const layout = String(form.get('layout'));
-  if (!['left','right','full'].includes(layout)) throw new Error('Invalid layout. / 布局无效。');
+  if (!['left','right','full'].includes(layout)) throw new Error('Invalid layout.');
   const image_key = form.get('remove_image') ? null : String(form.get('image_key') ?? '').trim() || null;
-  if (image_key && !fields.image_alt) throw new Error('Image alt is required. / 图片 Alt 必填。');
+  if (image_key && !fields.image_alt) throw new Error('Image alt is required.');
   return { ...fields, image_key, layout, enabled: form.has('enabled') ? 1 : 0, cards } as Omit<Block,'id'>;
 }
 
@@ -36,7 +36,7 @@ export async function blocks(db: D1Database, productId?: number): Promise<Block[
 /** All claims and content commit in one D1 transaction. FKs serialize deletion races. */
 export async function saveBlock(db: D1Database, id: number, block: Omit<Block,'id'>, productIds?: number[], baseUrl = '') {
   const keys = [...new Set([...(block.image_key ? [block.image_key] : []), ...extractMediaKeys(block.body_markdown,{baseUrl}), ...extractMediaKeys(block.body_markdown_zh,{baseUrl})])];
-  if(keys.length > 12) throw new Error('Use up to 12 media images per story. / 每个故事最多引用 12 张图片。');
+  if(keys.length > 12) throw new Error('Use up to 12 media images per story.');
   const fields = [...textFields, 'image_key','layout','enabled'] as const;
   await db.batch([
     db.prepare(`UPDATE product_story_blocks SET ${fields.map(k => `${k}=?`).join(',')}, updated_at=datetime('now') WHERE id=?`).bind(...fields.map(k => block[k]), id),
@@ -55,7 +55,7 @@ export async function saveBlock(db: D1Database, id: number, block: Omit<Block,'i
 }
 
 export async function assign(db: D1Database, productId: number, ids: number[]) {
-  if (ids.length > 24 || ids.some(id => !Number.isSafeInteger(id) || id < 1) || new Set(ids).size !== ids.length) throw new Error('Invalid or duplicate stories. / 故事无效或重复。');
+  if (ids.length > 24 || ids.some(id => !Number.isSafeInteger(id) || id < 1) || new Set(ids).size !== ids.length) throw new Error('Invalid or duplicate stories.');
   await db.batch([
     db.prepare('DELETE FROM product_story_block_assignments WHERE product_id=?').bind(productId),
     ...ids.map((id,i) => db.prepare('INSERT INTO product_story_block_assignments (product_id,block_id,position) VALUES (?,?,?)').bind(productId,id,i)),

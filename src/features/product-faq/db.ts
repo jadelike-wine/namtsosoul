@@ -1,5 +1,5 @@
 import type {D1Database} from '@cloudflare/workers-types';
-import {CATEGORIES,fields,validIds,type Faq} from './model.ts';
+import {categoryKeysMatching,fields,validIds,type Faq} from './model.ts';
 import {extractMediaKeys} from '../pages/markdown.ts';
 
 export async function productFaqs(db:D1Database,productId:number,all=false):Promise<Faq[]> {
@@ -8,7 +8,7 @@ export async function productFaqs(db:D1Database,productId:number,all=false):Prom
 export async function searchFaqs(db:D1Database,options:{q?:string;category?:string;enabled?:string;exclude?:number[];page?:number;limit?:number}) {
   const {q='',category='',enabled='',exclude=[],page=1,limit=20}=options;
   const pattern=`%${q.slice(0,200).replace(/[\\%_]/g,'\\$&')}%`;
-  const categoryKeys=Object.entries(CATEGORIES).filter(([,label])=>label.toLowerCase().includes(q.toLowerCase())).map(([key])=>key);
+  const categoryKeys=categoryKeysMatching(q);
   const where=`WHERE (f.name LIKE ?1 ESCAPE '\\' OR f.question LIKE ?1 ESCAPE '\\' OR f.question_zh LIKE ?1 ESCAPE '\\' OR f.category IN (SELECT value FROM json_each(?2)))
     AND (?3='' OR f.category=?3) AND (?4='' OR f.enabled=CAST(?4 AS INTEGER)) AND f.id NOT IN (SELECT value FROM json_each(?5))`;
   const args=[pattern,JSON.stringify(categoryKeys),category,enabled,JSON.stringify(exclude)];
@@ -27,7 +27,7 @@ export function assignmentStatements(db:D1Database,productId:number,values:numbe
 export async function saveFaq(db:D1Database,id:number|null,value:Omit<Faq,'id'>,productIds?:number[],baseUrl='') {
   if(productIds) validIds(productIds);
   const keys=[...new Set([...extractMediaKeys(value.answer_markdown,{baseUrl}),...extractMediaKeys(value.answer_markdown_zh,{baseUrl})])];
-  if(keys.length>12)throw new Error('Use up to 12 media images per FAQ / 每个 FAQ 最多引用 12 张图片');
+  if(keys.length>12)throw new Error('Use up to 12 media images per FAQ.');
   // Match either language transitively: two FAQs may share an English question,
   // while one of them also shares a Chinese question with a third FAQ.
   const group = `WITH RECURSIVE faq_group(id) AS (

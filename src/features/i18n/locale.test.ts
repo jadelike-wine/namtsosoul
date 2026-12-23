@@ -93,3 +93,23 @@ it('localizes variant-weight and gallery validation errors', async () => {
   expect(formError('zh-CN', 'Variant 2: weight cannot be negative.')).toBe('规格 2：重量不能为负数。');
   expect(formError('zh-CN', 'That image is already in this product’s gallery.')).toBe('该图片已在此商品的图片库中。');
 });
+
+it('localizes FAQ and story library validation errors without leaking mixed languages', async () => {
+  const { formError } = await import('./locale');
+  for (const [message, zh] of [
+    ['Name, question and answer are required.', '名称、问题及答案必填。'],
+    ['Invalid or duplicate associations.', '关联无效或重复。'],
+    ['Use up to 12 media images per FAQ.', '每个 FAQ 最多引用 12 张图片。'],
+    ['Assignments changed. Reload and confirm again.', '关联已变化，请刷新后重新确认。'],
+    ['Name and title are required.', '名称和标题必填。'],
+    ['Invalid or duplicate stories.', '故事无效或重复。'],
+    ['Use up to 12 media images per story.', '每个故事最多引用 12 张图片。'],
+    ['Invalid FAQs. Reload and try again.', 'FAQ 无效，请重新加载后重试。'],
+  ] as const) {
+    expect(formError('zh-CN', message)).toBe(zh);
+    expect(formError('en', message)).toBe(message);
+    // The English branch of the dictionary is the only source of truth: a
+    // translation must never be a pre-joined "English / 中文" string.
+    expect(formError('en', message)).not.toContain(' / ');
+  }
+});

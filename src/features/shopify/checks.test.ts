@@ -213,6 +213,18 @@ describe('runReadinessCheck — clean store', () => {
     expect(report.checks.every((c) => c.passed)).toBe(true);
   });
 
+  it('switches check names and finding copy with the interface language', () => {
+    const zh = runReadinessCheck(makeInput({ locale: 'zh-CN', products: [makeProduct({ images: [] })] }));
+    const en = runReadinessCheck(makeInput({ products: [makeProduct({ images: [] })] }));
+    expect(zh.checks.find((c) => c.id === 'products.images')?.name).toBe('商品有图片');
+    expect(en.checks.find((c) => c.id === 'products.images')?.name).toBe('Products have images');
+    expect(zh.findings[0]?.message).toContain('没有图片');
+    expect(zh.findings[0]?.message).not.toContain('has no images');
+    expect(en.findings[0]?.message).toContain('has no images');
+    expect(en.findings[0]?.message).not.toContain('没有图片');
+    expect(en.findings[0]?.message).not.toContain('商品有图片');
+  });
+
   it('counts what it was given, including variants and image rows', () => {
     const sized = runReadinessCheck(
       makeInput({
