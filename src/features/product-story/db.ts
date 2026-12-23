@@ -6,6 +6,7 @@ export interface Block {
   id: number; name: string; eyebrow: string; eyebrow_zh: string; title: string; title_zh: string;
   body_markdown: string; body_markdown_zh: string; image_key: string | null;
   image_alt: string; image_alt_zh: string; layout: 'left' | 'right' | 'full'; enabled: number;
+  image_width?: number | null; image_height?: number | null;
   cards: Card[];
 }
 export const textFields = ['name','eyebrow','eyebrow_zh','title','title_zh','body_markdown','body_markdown_zh','image_alt','image_alt_zh'] as const;
@@ -25,7 +26,7 @@ export function parseBlock(form: FormData): Omit<Block, 'id'> {
 
 export async function blocks(db: D1Database, productId?: number): Promise<Block[]> {
   const filter = productId == null ? '' : 'JOIN product_story_block_assignments a ON a.block_id=b.id WHERE a.product_id=? AND b.enabled=1';
-  const query = db.prepare(`SELECT b.* FROM product_story_blocks b ${filter} ORDER BY ${productId == null ? 'b.name, b.id' : 'a.position, b.id'}`);
+  const query = db.prepare(`SELECT b.*, m.width AS image_width, m.height AS image_height FROM product_story_blocks b LEFT JOIN media m ON m.image_key=b.image_key ${filter} ORDER BY ${productId == null ? 'b.name, b.id' : 'a.position, b.id'}`);
   const cardQuery = db.prepare(`SELECT c.* FROM product_story_block_cards c ${productId == null ? '' : 'JOIN product_story_block_assignments a ON a.block_id=c.block_id WHERE a.product_id=?'} ORDER BY c.position, c.id`);
   const [rows, cards] = await db.batch(productId == null ? [query, cardQuery] : [query.bind(productId), cardQuery.bind(productId)]);
   const grouped = new Map<number, Card[]>();

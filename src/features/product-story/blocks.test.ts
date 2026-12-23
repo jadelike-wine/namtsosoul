@@ -17,3 +17,13 @@ it('renders safely, handles no image/cards, uses translated fields and no empty 
  expect(html).toContain('中文标题');expect(html).not.toContain('<script>');expect(html).not.toContain('href="javascript:');expect(html).not.toContain('<img');expect(html).not.toContain('<dl');
  const empty=await c.renderToString(StoryBlocks,{props:{blocks:[]}});expect(empty).not.toContain('<section');
 });
+it('uses recorded image dimensions to identify portrait stories',async()=>{
+ const c=await AstroContainer.create();
+ const f=form();f.set('image_key','media/portrait.png');f.set('image_alt','Portrait');
+ const b={...parseBlock(f),id:1,image_width:1024,image_height:1536};
+ const html=await c.renderToString(StoryBlocks,{props:{blocks:[b]}});
+ expect(html).toContain('data-portrait="true"');
+ expect(html).toContain('width="1024" height="1536"');
+ const landscape=await c.renderToString(StoryBlocks,{props:{blocks:[{...b,image_width:1536,image_height:1024}]}});
+ expect(landscape).toContain('data-portrait="false"');
+});

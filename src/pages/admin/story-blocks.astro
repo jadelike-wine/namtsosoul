@@ -40,7 +40,13 @@ if(Astro.request.method==='POST'){
    const value=parseBlock(form);model={...value,id};
    selected=form.getAll('product_id').map(Number);
    if(selected.some(n=>!products.some(p=>p.id===n)))throw new Error('Invalid products.');
-   if(action==='preview')preview=true;
+   if(action==='preview'){
+    if(value.image_key){
+     const size=await env.DB.prepare('SELECT width,height FROM media WHERE image_key=?').bind(value.image_key).first<{width:number|null;height:number|null}>();
+     model={...model,image_width:size?.width,image_height:size?.height};
+    }
+    preview=true;
+   }
    else await saveBlock(env.DB,id,value,selected,base);
   }else if(action==='toggle')await env.DB.prepare('UPDATE product_story_blocks SET enabled=1-enabled,updated_at=datetime(\'now\') WHERE id=?').bind(id).run();
   else if(action==='delete'){

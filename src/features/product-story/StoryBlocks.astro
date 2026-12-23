@@ -14,8 +14,8 @@ const hasFeatureCards = (block: Block) => !block.image_key && block.cards.length
 const symbols = ['lotus', 'weave', 'medallion', 'loop'] as const;
 ---
 {visibleBlocks.length > 0 && <div class="story-library">
-  {visibleBlocks.map(b => <section class="narrative" data-layout={b.layout} data-image={!!b.image_key} data-feature-cards={hasFeatureCards(b)}>
-    {b.image_key && <figure><img src={mediaUrl(b.image_key,baseUrl)} alt={text(b,'image_alt')} loading="lazy" decoding="async" width="1200" height="900" /></figure>}
+  {visibleBlocks.map(b => <section class="narrative" data-layout={b.layout} data-image={!!b.image_key} data-portrait={!!(b.image_width && b.image_height && b.image_height > b.image_width)} data-feature-cards={hasFeatureCards(b)}>
+    {b.image_key && <figure><img src={mediaUrl(b.image_key,baseUrl)} alt={text(b,'image_alt')} loading="lazy" decoding="async" width={b.image_width || 1200} height={b.image_height || 900} /></figure>}
     <div class="copy">
       {text(b,'eyebrow') && <p class="eyebrow">{text(b,'eyebrow')}</p>}
       <h2>{text(b,'title')}</h2>
@@ -31,6 +31,7 @@ const symbols = ['lotus', 'weave', 'medallion', 'loop'] as const;
  .narrative[data-layout=full],.narrative[data-image=false]{grid-template-columns:minmax(0,1fr)}
  figure{margin:0;min-width:0}img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
  .narrative[data-layout=full] img{aspect-ratio:2/1}.copy{min-width:0}.narrative[data-image=false] .copy,.narrative[data-layout=full] .copy{max-width:56rem}
+ .narrative[data-portrait=true] > figure img { aspect-ratio:auto; object-fit:contain }
  .eyebrow{color:var(--color-brand,#d2a668);font-size:.7rem;letter-spacing:.2em;margin:0 0 1rem}
  h2{font-family:var(--font-sans,sans-serif);font-weight:500;font-size:clamp(1.65rem,3vw,2.6rem);line-height:1.2;letter-spacing:.07em;text-transform:uppercase;margin:0}
  .body{margin-top:1.5rem;font-size:1.0625rem;line-height:1.8;color:inherit}.body :global(a){color:var(--color-brand,#d2a668)}
