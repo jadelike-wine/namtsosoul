@@ -1031,13 +1031,15 @@ describe('the product info drawer', () => {
     expect(shippingSection.match(/class="info-qa__policies"/g)).toHaveLength(1);
   });
 
-  it('offers general sizing help for other physical products', async () => {
+  it('shows the full shared jewelry guide for other physical products', async () => {
     const html = await render(ProductDetail, { model: detail(), purchase: purchase() });
 
     expect(html).toContain('href="#size-guide"');
     expect(html).toContain('data-info-panel="size-guide"');
-    expect(html).toContain('Please check the product specifications for its dimensions.');
-    expect(html).not.toContain('Bracelet size guide');
+    expect(html).toContain('Bracelet size guide');
+    expect(html).toContain('Ring size guide');
+    expect(html).toContain('Necklace length guide');
+    expect(html).not.toContain('Please check the product specifications for its dimensions.');
     expect(html).toContain('href="#guarantee"');
     expect(html).toContain('data-info-drawer-trigger="guarantee"');
     expect(html).toContain('href="#shipping-returns"');

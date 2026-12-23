@@ -104,7 +104,9 @@ and **About the Design**. Complete the description, product-specific spec rows,
 and design story in the product editor; do not leave them empty. Use confirmed
 product facts and actual measurements only. If dimensions or materials are not
 known, do not invent them; obtain them or clearly report the missing information.
-The shared size guide may offer contact guidance until dimensions are known.
+Every physical product uses the same full, fixed jewelry size guide as bracelet
+pages, including the bracelet, ring, and necklace sections; do not replace it
+with a contact-only message for earrings or other products.
 After saving, reload the public product page, open each section, and verify its
 content is appropriate for that product and consistent with current store
 policies. If a required section is absent, fix its underlying cause rather than
