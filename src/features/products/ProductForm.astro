@@ -163,6 +163,20 @@ const tagLines = product ? materialTagList(product.tags) : [];
         would be indistinguishable from an old caller that never had the
         editor — which must keep its stored specs instead of clearing them. */}
     <input type="hidden" name="specs_editor" value="1" />
+    <input type="hidden" name="specs_requirements" value="1" />
+    <div class="mb-3 flex flex-wrap items-end gap-2">
+      <label class="text-xs" for="spec-template">{storeChinese ? '快捷模板' : 'Quick template'}
+        <select id="spec-template" data-spec-template class="mt-1 block rounded-md border border-line px-2 py-1.5 text-sm">
+          <option value="Bracelet">{storeChinese ? '手链' : 'Bracelet'}</option>
+          <option value="Necklace">{storeChinese ? '项链' : 'Necklace'}</option>
+          <option value="Ring">{storeChinese ? '戒指' : 'Ring'}</option>
+          <option value="Earrings">{storeChinese ? '耳环' : 'Earrings'}</option>
+          <option value="Charm">{storeChinese ? '挂饰' : 'Charm'}</option>
+        </select>
+      </label>
+      <button type="button" data-apply-spec-template data-packaging={getConfig().productPackaging} class="hidden rounded-md border border-line px-3 py-2 text-xs">{storeChinese ? '添加模板字段' : 'Add template fields'}</button>
+    </div>
+    <p class="mb-3 text-xs text-gray-500">{storeChinese ? '必填：Item Type、Material、The Package Includes。其他字段按实际情况填写；空内容不展示。模板只添加缺少的字段，不覆盖已有内容。' : 'Required: Item Type, Material, The Package Includes. Fill other fields as applicable; empty values are hidden. Templates add missing fields without replacing existing content.'}</p>
     <div data-spec-rows class="space-y-2">
       {
         [...specRows, null].map((s) => (
@@ -366,7 +380,7 @@ const tagLines = product ? materialTagList(product.tags) : [];
     if (blank instanceof HTMLElement) {
       blank.remove(); // with JS, rows are added by cloning; no-JS keeps it inline
       addBtn.classList.remove('hidden');
-      addBtn.addEventListener('click', () => {
+      const addRow = (name = '', value = '') => {
         const clone = blank.cloneNode(true);
         clone.removeAttribute('data-blank');
         for (const el of clone.querySelectorAll('input')) el.value = '';
@@ -374,8 +388,29 @@ const tagLines = product ? materialTagList(product.tags) : [];
           b.classList.remove('hidden');
         }
         rows.appendChild(clone);
+        clone.querySelector('input[name="spec_name"]').value = name;
+        clone.querySelector('input[name="spec_value"]').value = value;
+        return clone;
+      };
+      addBtn.addEventListener('click', () => {
+        const clone = addRow();
         clone.querySelector('input[name="spec_name"]')?.focus();
       });
+      const templateButton = document.querySelector('[data-apply-spec-template]');
+      const template = document.querySelector('[data-spec-template]');
+      if (templateButton && template) {
+        templateButton.classList.remove('hidden');
+        templateButton.addEventListener('click', () => {
+          const fields = ['Item Type', 'Material', 'Craft', 'Design', 'Closure', 'Dimensions', 'Meaning', 'Recommended For', 'Style', 'Place of Origin', 'Packaging', 'The Package Includes'];
+          const existing = new Set([...rows.querySelectorAll('input[name="spec_name"]')].map((input) => input.value.trim().toLowerCase()));
+          for (const field of fields) {
+            if (!existing.has(field.toLowerCase())) {
+              const value = field === 'Item Type' ? template.value : field === 'Packaging' ? templateButton.dataset.packaging : '';
+              addRow(field, value || '');
+            }
+          }
+        });
+      }
     }
     // Reveal the JS-only ↑/↓/✕ controls on the stored rows.
     for (const b of rows.querySelectorAll('[data-spec-up], [data-spec-down], [data-remove-spec]')) {

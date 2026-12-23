@@ -25,4 +25,5 @@ export const storeOverrides: DeepPartial<SiteConfig> = {
   // Product categories under this top-level category render as the product
   // page's separate "By intention" chip group.
   intentRoot: 'Blessings by Intention',
+  productPackaging: 'Individually packed in a Kailash Origin box with a drawstring pouch.',
 };

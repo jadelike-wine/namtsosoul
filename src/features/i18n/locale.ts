@@ -115,6 +115,9 @@ export function formError(locale: Locale, message: string): string {
     'Spec names must be 60 characters or fewer.': '规格名称不能超过 60 个字符。',
     'Spec values must be 300 characters or fewer.': '规格内容不能超过 300 个字符。',
     'Use 20 specs or fewer.': '规格条数不能超过 20 条。',
+    'Spec item type is required.': '请填写商品类型（Item Type）。',
+    'Spec material is required.': '请填写材质（Material）。',
+    'Spec the package includes is required.': '请填写包装内容（The Package Includes）。',
     // Store-wide product-story editor.
     'Choose an image from the media library.': '请从媒体库中选择图片。',
     'Image alt text is required with an image.': '有图片时必须填写图片替代文本。',

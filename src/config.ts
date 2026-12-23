@@ -33,6 +33,8 @@ export interface SiteConfig {
    * Empty string disables the grouping.
    */
   intentRoot: string;
+  /** Suggested packaging description in the product spec templates. */
+  productPackaging: string;
   features: {
     /**
      * Customer accounts (passwordless magic-link login + /account order history).
@@ -187,6 +189,7 @@ function defaultConfig(): SiteConfig {
     currency: 'usd', // store-wide currency (ISO 4217, lowercase)
     timeZone: env.TIME_ZONE ?? 'UTC', // setup/admin settings can override this at runtime
     intentRoot: '', // top-level category for the product page's intent group; '' = off
+    productPackaging: '',
     features: {
       accounts: false, // magic-link customer login; needs AUTH_SECRET + email
     },

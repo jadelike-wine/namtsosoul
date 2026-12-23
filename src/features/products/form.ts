@@ -78,8 +78,7 @@ export function materialTagList(raw: string | null | undefined): string[] {
 /**
  * Parse the stored specs JSON. Reads are TOLERANT — a hand-edited or
  * half-migrated value must degrade to "no specs", never crash the product
- * page. Entries that are not name/value strings or have no usable name are
- * dropped; everything else renders.
+ * page. Entries without a usable name and value are dropped.
  */
 export function parseSpecsJson(raw: string | null | undefined): ProductSpec[] {
   if (!raw) return [];
@@ -90,8 +89,8 @@ export function parseSpecsJson(raw: string | null | undefined): ProductSpec[] {
     for (const entry of parsed) {
       if (typeof entry !== 'object' || entry === null) continue;
       const { name, value } = entry as Record<string, unknown>;
-      if (typeof name !== 'string' || !name.trim()) continue;
-      specs.push({ name, value: typeof value === 'string' ? value : '' });
+      if (typeof name !== 'string' || !name.trim() || typeof value !== 'string' || !value.trim()) continue;
+      specs.push({ name, value });
     }
     return specs;
   } catch {
@@ -102,9 +101,8 @@ export function parseSpecsJson(raw: string | null | undefined): ProductSpec[] {
 /**
  * Parse the specs editor's positionally-aligned arrays. Every row submits one
  * `spec_name` and one `spec_value`, so index i pairs across the two. A row
- * that is blank on BOTH sides is skipped — that is the no-JavaScript way to
- * delete (clear the fields); a row blank on ONE side is a typo, and is
- * reported rather than silently half-saved.
+ * with an empty value is skipped, including unfilled template fields. A value
+ * without a name is reported rather than silently discarded.
  */
 export function parseSpecsForm(
   form: FormData,
@@ -118,14 +116,19 @@ export function parseSpecsForm(
   for (let i = 0; i < names.length; i++) {
     const name = names[i].trim();
     const value = values[i].trim();
-    if (!name && !value) continue;
+    if (!value) continue;
     if (!name) return { error: 'Spec name is required.' };
-    if (!value) return { error: 'Spec value is required.' };
     if (name.length > SPEC_NAME_MAX) return { error: 'Spec names must be 60 characters or fewer.' };
     if (value.length > SPEC_VALUE_MAX) return { error: 'Spec values must be 300 characters or fewer.' };
     specs.push({ name, value });
   }
   if (specs.length > SPECS_MAX) return { error: 'Use 20 specs or fewer.' };
+  if (form.has('specs_requirements')) {
+    const names = new Set(specs.map((spec) => spec.name.toLowerCase()));
+    for (const required of ['item type', 'material', 'the package includes']) {
+      if (!names.has(required)) return { error: `Spec ${required} is required.` };
+    }
+  }
   return { specs, specs_json: specs.length > 0 ? JSON.stringify(specs) : null };
 }
 

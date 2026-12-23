@@ -180,11 +180,11 @@ describe('parseProductForm', () => {
     expect(r.data.short_description).toHaveLength(350);
   });
 
-  it('reports the spec row that is only half filled', () => {
+  it('rejects values without a name and skips empty values', () => {
     const noName = parseProductForm(specForm([['', 'Bracelet']]));
     expect('error' in noName && noName.error).toMatch(/Spec name is required/);
     const noValue = parseProductForm(specForm([['Material', '']]));
-    expect('error' in noValue && noValue.error).toMatch(/Spec value is required/);
+    expect('data' in noValue && noValue.data.specs_json).toBeNull();
   });
 
   it('rejects over-long spec text and too many specs', () => {
@@ -354,11 +354,20 @@ describe('parseSpecsJson', () => {
     expect(parseSpecsJson('{"name":"a"}')).toEqual([]); // object, not array
     expect(parseSpecsJson('[1, "x", null]')).toEqual([]); // no usable rows
     expect(parseSpecsJson('[{"name":"", "value":"v"}]')).toEqual([]); // no label → no row
-    expect(parseSpecsJson('[{"name":"Size","value":42}]')).toEqual([{ name: 'Size', value: '' }]);
+    expect(parseSpecsJson('[{"name":"Size","value":42}]')).toEqual([]);
   });
 });
 
 describe('parseSpecsForm', () => {
+  it('requires the three standard fields when the editor opts in', () => {
+    const f = specForm([['Item Type', 'Earrings'], ['Material', 'Turquoise'], ['Craft', '']]);
+    f.set('specs_requirements', '1');
+    expect(parseSpecsForm(f)).toEqual({ error: 'Spec the package includes is required.' });
+    f.append('spec_name', 'The Package Includes');
+    f.append('spec_value', 'One pair of earrings');
+    const result = parseSpecsForm(f);
+    expect('specs' in result && result.specs.map((s) => s.name)).toEqual(['Item Type', 'Material', 'The Package Includes']);
+  });
   it('skips fully blank rows (the no-JS delete) and keeps the rest in order', () => {
     const r = parseSpecsForm(specForm([['Item Type', 'Bracelet'], ['', ''], ['Size', 'Adjustable']]));
     if ('error' in r) throw new Error(r.error);

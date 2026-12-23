@@ -13,6 +13,7 @@ export const storeOverrides: DeepPartial<SiteConfig> = {
   // currency: 'usd',                // ISO 4217, lowercase
   //
   // intentRoot: 'Blessings by Intention', // top-level category for the product page's intent chips
+  // productPackaging: 'Individually packed in a box with a drawstring pouch.', // suggested in product spec templates
   //
   // features: { accounts: false },  // magic-link customer login
   //
