@@ -15,7 +15,8 @@ interface Props {
 
 const { model, purchase } = Astro.props;
 const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
-const hasJewelrySizeGuide = !model.digitalDelivery && (/\b(?:bracelets?|necklaces?|pendants?|rings?)\b|手链|手串|项链|吊坠|戒指/i.test([model.name, ...model.categories.map((category) => `${category.text} ${category.href}`)].join(' ')) || purchase.variants.some((v) => v.sizeLabels || v.customSize));
+const hasJewelrySizeGuide = !model.digitalDelivery;
+const hasFittedJewelryGuide = /\b(?:bracelets?|necklaces?|pendants?|rings?)\b|手链|手串|项链|吊坠|戒指/i.test([model.name, ...model.categories.map((category) => `${category.text} ${category.href}`)].join(' ')) || purchase.variants.some((v) => v.sizeLabels || v.customSize);
 // Guarantee links to warranty policies; Shipping & returns collects all policy
 // links into one section, including tracking and returns.
 const isReturnPolicy = (link: { text: string; href: string }) =>
@@ -207,7 +208,9 @@ const shippingFaq: InfoFaq[] = [
             <details id="size-guide" data-info-fallback="size-guide">
               <summary><Localized en="Size guide" zh="尺寸指南" /><span aria-hidden="true">+</span></summary>
               <div class="disclosure-body" data-info-source="size-guide">
-                <JewelrySizeGuide variants={purchase.variants} zh={zh} />
+                {hasFittedJewelryGuide ? <JewelrySizeGuide variants={purchase.variants} zh={zh} /> : (
+                  <p><Localized en="Please check the product specifications for its dimensions. If measurements are not listed, contact us before ordering and we will help you find the right fit." zh="请查看商品规格中的尺寸信息。如果未列出尺寸，欢迎在下单前联系我们，帮助您了解是否合适。" /> <a href="mailto:service@kailashorigin.com">service@kailashorigin.com</a></p>
+                )}
               </div>
             </details>
           )}

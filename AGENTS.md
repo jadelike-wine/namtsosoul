@@ -96,6 +96,21 @@ or change the primary solely to influence the large image. These actions are
 available after creating the product, and each saves immediately. Removing the
 selected gallery image clears the choice and restores the fallback.
 
+### AI product listing: required product information
+
+Every physical product listing must display all six sections: **Size Guide**,
+**Guarantee**, **Shipping & Returns**, **Product Details & Story**, **Specs**,
+and **About the Design**. Complete the description, product-specific spec rows,
+and design story in the product editor; do not leave them empty. Use confirmed
+product facts and actual measurements only. If dimensions or materials are not
+known, do not invent them; obtain them or clearly report the missing information.
+The shared size guide may offer contact guidance until dimensions are known.
+After saving, reload the public product page, open each section, and verify its
+content is appropriate for that product and consistent with current store
+policies. If a required section is absent, fix its underlying cause rather than
+assuming the listing is complete. For digital products, resolve applicability
+with the merchant instead of presenting physical shipping or sizing claims.
+
 Use the narrowest customization surface that fits the change:
 
 1. **Admin → Settings** for runtime settings: store identity, time zone,
