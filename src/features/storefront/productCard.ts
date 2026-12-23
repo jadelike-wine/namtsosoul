@@ -66,6 +66,7 @@ export function buildStorefrontImage(
 }
 
 export interface ProductCardOptions extends StorefrontImageOptions {
+  locale?: 'en' | 'zh-CN';
   /**
    * Currency to format the price in. Required, not defaulted: a default would
    * either read the store config — making this builder binding-aware, which is
@@ -83,6 +84,7 @@ export interface ProductCardOptions extends StorefrontImageOptions {
 
 /** Options for a whole page's card grid, built from one bulk category read. */
 export interface ProductCardListOptions extends StorefrontImageOptions {
+  locale?: 'en' | 'zh-CN';
   currency: string;
   /** How many leading cards are the page's likely LCP image. Default 0. */
   priorityCount?: number;
@@ -125,7 +127,7 @@ export function buildProductCard(
 ): ProductCardModel {
   return {
     id: requirePublicId(product.public_id, product.id, 'product'),
-    name: product.name,
+    name: options.locale === 'zh-CN' ? product.name_zh?.trim() || product.name : product.name,
     href: `/products/${product.slug}`,
     image: buildStorefrontImage(product.image_key, product.name, options),
     // The store's currency, not the row's: a product row can carry a legacy
@@ -166,6 +168,7 @@ export async function loadProductCards(
   return products.map((product, index) =>
     buildProductCard(product, {
       baseUrl: options.baseUrl,
+      locale: options.locale,
       delivery: options.delivery,
       currency: options.currency,
       sizes: options.sizes,

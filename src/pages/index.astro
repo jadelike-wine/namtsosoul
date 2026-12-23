@@ -22,6 +22,7 @@ const config = getConfig();
 // first featured product's own resolved photo. Pass heroImageKey here when a
 // real banner association exists in media; never hardcode an R2 key here.
 const model = await loadHomeModel(env.DB, {
+  locale: Astro.cookies.get('locale')?.value === 'zh-CN' ? 'zh-CN' : 'en',
   imageBaseUrl: config.images.baseUrl,
   currency: config.currency,
   delivery: Astro.locals.settings?.imageDelivery,

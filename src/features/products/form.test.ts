@@ -5,6 +5,7 @@ import {
   parseProductForm,
   parseSpecsForm,
   parseSpecsJson,
+  localizedSpecs,
 } from './form';
 import { toGrams } from '../shipping/weight';
 import { validateVariantWeights } from './variants';
@@ -359,6 +360,19 @@ describe('parseSpecsJson', () => {
 });
 
 describe('parseSpecsForm', () => {
+  it('retains per-row Chinese translations when rows are reordered', () => {
+    const f = specForm([['Material', 'Turquoise'], ['Item Type', 'Earrings']]);
+    f.append('spec_name_zh', '材质');
+    f.append('spec_value_zh', '绿松石');
+    f.append('spec_name_zh', '商品类型');
+    f.append('spec_value_zh', '耳环');
+    const result = parseSpecsForm(f);
+    if ('error' in result) throw new Error(result.error);
+    expect(parseSpecsJson(result.specs_json)).toEqual([
+      { name: 'Material', value: 'Turquoise', name_zh: '材质', value_zh: '绿松石' },
+      { name: 'Item Type', value: 'Earrings', name_zh: '商品类型', value_zh: '耳环' },
+    ]);
+  });
   it('requires the three standard fields when the editor opts in', () => {
     const f = specForm([['Item Type', 'Earrings'], ['Material', 'Turquoise'], ['Craft', '']]);
     f.set('specs_requirements', '1');
@@ -388,6 +402,14 @@ describe('parseSpecsForm', () => {
     const f = specForm([['n', 'v']]);
     f.delete('spec_value');
     expect('error' in parseSpecsForm(f)).toBe(true);
+  });
+});
+
+describe('localizedSpecs', () => {
+  it('shows Chinese where present and otherwise falls back to the English source', () => {
+    const specs = [{ name: 'Material', value: 'Turquoise', name_zh: '材质', value_zh: '绿松石' }, { name: 'Care', value: 'Keep dry' }];
+    expect(localizedSpecs(specs, 'zh-CN')).toEqual([{ name: '材质', value: '绿松石' }, { name: 'Care', value: 'Keep dry' }]);
+    expect(localizedSpecs(specs, 'en')).toEqual([{ name: 'Material', value: 'Turquoise' }, { name: 'Care', value: 'Keep dry' }]);
   });
 });
 

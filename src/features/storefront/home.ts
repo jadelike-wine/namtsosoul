@@ -43,6 +43,7 @@ function collectionSizes(imageCount: number): string {
 }
 
 export interface HomeModelOptions {
+  locale?: 'en' | 'zh-CN';
   /** config.images.baseUrl. Empty string keeps original `/images/...` delivery. */
   imageBaseUrl: string;
   currency: string;
@@ -87,6 +88,7 @@ export async function loadHomeModel(
     };
   }
   const cards = await loadProductCards(db, products, {
+    locale: options.locale,
     baseUrl: options.imageBaseUrl,
     delivery: options.delivery,
     currency: options.currency,

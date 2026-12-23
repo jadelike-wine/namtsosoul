@@ -104,6 +104,7 @@ export function buildPaginationModel(
 }
 
 export interface CatalogPageOptions {
+  locale?: 'en' | 'zh-CN';
   /** The path currently rendering — sort and page links stay on it, so the
    *  catalog works at both `/` and `/products` without hardcoding either. */
   base: string;
@@ -138,6 +139,7 @@ export async function loadCatalogPage(
   );
   const products = await listProducts(db, PAGE_SIZE, offset, order);
   const cards = await loadProductCards(db, products, {
+    locale: options.locale,
     baseUrl: options.imageBaseUrl,
     delivery: options.delivery,
     currency: options.currency,

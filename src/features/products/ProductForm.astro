@@ -79,6 +79,10 @@ const tagLines = product ? materialTagList(product.tags) : [];
     <label class="block text-sm font-medium" for="name">{storeChinese ? '名称' : 'Name'}</label>
     <input id="name" name="name" type="text" required value={product?.name ?? ''} class={inputClass} />
   </div>
+  <div>
+    <label class="block text-sm font-medium" for="name_zh">{storeChinese ? '中文名称（可选）' : 'Chinese name (optional)'}</label>
+    <input id="name_zh" name="name_zh" type="text" value={product?.name_zh ?? ''} class={inputClass} />
+  </div>
 
   <div>
     <label class="block text-sm font-medium" for="slug">
@@ -180,7 +184,7 @@ const tagLines = product ? materialTagList(product.tags) : [];
     <div data-spec-rows class="space-y-2">
       {
         [...specRows, null].map((s) => (
-          <div data-spec-row data-blank={s ? undefined : ''} class="flex items-center gap-2">
+          <div data-spec-row data-blank={s ? undefined : ''} class="flex flex-wrap items-center gap-2">
             <span class="flex shrink-0 flex-col leading-none text-gray-400">
               <button type="button" data-spec-up aria-label={storeChinese ? '上移' : 'Move up'} class="hidden px-1 hover:text-brand">↑</button>
               <button type="button" data-spec-down aria-label={storeChinese ? '下移' : 'Move down'} class="hidden px-1 hover:text-brand">↓</button>
@@ -203,6 +207,8 @@ const tagLines = product ? materialTagList(product.tags) : [];
               aria-label={storeChinese ? '规格内容' : 'Spec value'}
               class="flex-1 min-w-0 rounded-md border border-line px-2 py-1.5 text-sm focus:border-brand focus:outline-none"
             />
+            <input name="spec_name_zh" type="text" value={s?.name_zh ?? ''} maxlength={SPEC_NAME_MAX} placeholder={storeChinese ? '中文名称' : 'Chinese label'} aria-label={storeChinese ? '中文规格名称' : 'Chinese spec name'} class="w-40 rounded-md border border-line px-2 py-1.5 text-sm" />
+            <input name="spec_value_zh" type="text" value={s?.value_zh ?? ''} maxlength={SPEC_VALUE_MAX} placeholder={storeChinese ? '中文内容' : 'Chinese value'} aria-label={storeChinese ? '中文规格内容' : 'Chinese spec value'} class="flex-1 min-w-0 rounded-md border border-line px-2 py-1.5 text-sm" />
             <button
               type="button"
               data-remove-spec

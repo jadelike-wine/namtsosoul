@@ -78,6 +78,7 @@ const heroImage = category.image_key
 // per-product category map and the tree in batches and reuses the categories
 // already read above.
 const cards = await loadProductCards(env.DB, products, {
+  locale: Astro.cookies.get('locale')?.value === 'zh-CN' ? 'zh-CN' : 'en',
   baseUrl: config.images.baseUrl,
   currency: config.currency,
   delivery: Astro.locals.settings?.imageDelivery,

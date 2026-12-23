@@ -13,6 +13,7 @@ import { addCacheTags, productCacheTags } from '../../features/cache/tags';
 import { EMPTY_MENUS, visibleItems } from '../../features/navigation/db';
 
 const loaded = await loadProductDetail(env.DB, {
+  locale: Astro.cookies.get('locale')?.value === 'zh-CN' ? 'zh-CN' : 'en',
   slug: Astro.params.slug,
   searchParams: Astro.url.searchParams,
   settings: Astro.locals.settings,

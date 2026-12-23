@@ -25,6 +25,7 @@ const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 const { eyebrow = zh ? '商店' : 'Shop', heading = zh ? '全部商品' : 'All products' } = Astro.props;
 
 const model = await loadCatalogPage(env.DB, {
+  locale: zh ? 'zh-CN' : 'en',
   base: Astro.url.pathname,
   searchParams: Astro.url.searchParams,
   responseHeaders: Astro.response.headers,

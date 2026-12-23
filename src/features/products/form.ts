@@ -17,6 +17,7 @@ export interface ProductFormOptions {
    * because removing every row submits no spec fields.
    */
   existing?: {
+    name_zh?: string | null;
     short_description: string | null;
     tags: string | null;
     specs_json: string | null;
@@ -32,6 +33,8 @@ export interface ProductFormOptions {
 export interface ProductSpec {
   name: string;
   value: string;
+  name_zh?: string;
+  value_zh?: string;
 }
 
 /** Limits for the per-product content fields the product page renders. */
@@ -88,14 +91,21 @@ export function parseSpecsJson(raw: string | null | undefined): ProductSpec[] {
     const specs: ProductSpec[] = [];
     for (const entry of parsed) {
       if (typeof entry !== 'object' || entry === null) continue;
-      const { name, value } = entry as Record<string, unknown>;
+      const { name, value, name_zh, value_zh } = entry as Record<string, unknown>;
       if (typeof name !== 'string' || !name.trim() || typeof value !== 'string' || !value.trim()) continue;
-      specs.push({ name, value });
+      specs.push({ name, value, ...(typeof name_zh === 'string' && name_zh.trim() ? { name_zh } : {}), ...(typeof value_zh === 'string' && value_zh.trim() ? { value_zh } : {}) });
     }
     return specs;
   } catch {
     return [];
   }
+}
+
+/** Use authored translations when available, keeping untranslated rows readable. */
+export function localizedSpecs(specs: ProductSpec[], locale: 'en' | 'zh-CN'): ProductSpec[] {
+  return specs.map((spec) => locale === 'zh-CN'
+    ? { name: spec.name_zh?.trim() || spec.name, value: spec.value_zh?.trim() || spec.value }
+    : { name: spec.name, value: spec.value });
 }
 
 /**
@@ -109,6 +119,9 @@ export function parseSpecsForm(
 ): { specs: ProductSpec[]; specs_json: string | null } | { error: string } {
   const names = form.getAll('spec_name').map((v) => String(v));
   const values = form.getAll('spec_value').map((v) => String(v));
+  const zhNames = form.getAll('spec_name_zh').map(String);
+  const zhValues = form.getAll('spec_value_zh').map(String);
+  if ((zhNames.length || zhValues.length) && (zhNames.length !== names.length || zhValues.length !== names.length)) return { error: 'The spec rows are inconsistent — reload the page and try again.' };
   if (names.length !== values.length) {
     return { error: 'The spec rows are inconsistent — reload the page and try again.' };
   }
@@ -120,7 +133,10 @@ export function parseSpecsForm(
     if (!name) return { error: 'Spec name is required.' };
     if (name.length > SPEC_NAME_MAX) return { error: 'Spec names must be 60 characters or fewer.' };
     if (value.length > SPEC_VALUE_MAX) return { error: 'Spec values must be 300 characters or fewer.' };
-    specs.push({ name, value });
+    const name_zh = zhNames[i]?.trim() ?? '';
+    const value_zh = zhValues[i]?.trim() ?? '';
+    if (name_zh.length > SPEC_NAME_MAX || value_zh.length > SPEC_VALUE_MAX) return { error: 'Spec translation is too long.' };
+    specs.push({ name, value, ...(name_zh ? { name_zh } : {}), ...(value_zh ? { value_zh } : {}) });
   }
   if (specs.length > SPECS_MAX) return { error: 'Use 20 specs or fewer.' };
   if (form.has('specs_requirements')) {
@@ -147,6 +163,7 @@ export function parseProductForm(
 
   const name = String(form.get('name') ?? '').trim();
   if (!name) return { error: 'Name is required.' };
+  const name_zh = form.has('name_zh') ? String(form.get('name_zh') ?? '').trim() || null : existing?.name_zh ?? null;
 
   const price = Number(String(form.get('price') ?? '').trim());
   if (!Number.isFinite(price) || price < 0) {
@@ -187,6 +204,13 @@ export function parseProductForm(
     const parsedSpecs = parseSpecsForm(form);
     if ('error' in parsedSpecs) return parsedSpecs;
     specs_json = parsedSpecs.specs_json;
+    // Older clients do not submit translation fields; retain translations for
+    // unchanged rows instead of erasing them during an unrelated edit.
+    if (!form.has('spec_name_zh') && !form.has('spec_value_zh') && existing?.specs_json) {
+      const previous = parseSpecsJson(existing.specs_json);
+      const merged = parsedSpecs.specs.map((spec) => previous.find((old) => old.name === spec.name && old.value === spec.value) ?? spec);
+      specs_json = merged.length ? JSON.stringify(merged) : null;
+    }
   } else {
     specs_json = existing?.specs_json ?? null;
   }
@@ -214,6 +238,7 @@ export function parseProductForm(
   return {
     data: {
       name,
+      name_zh,
       description,
       short_description: short_description_final,
       tags,

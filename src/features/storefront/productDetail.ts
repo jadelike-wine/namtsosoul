@@ -2,7 +2,7 @@ import { isProductVideoKey } from '../media/url';
 import type { D1Database } from '@cloudflare/workers-types';
 import type { StoreSettings } from '../settings/db';
 import { getProductBySlug, listProductImages, type Product } from '../products/db';
-import { materialTagList, parseSpecsJson } from '../products/form';
+import { localizedSpecs, materialTagList, parseSpecsJson } from '../products/form';
 import { listVariants, listExtras } from '../products/variants';
 import { categoriesForProduct, listCategories, relatedProducts } from '../categories/db';
 import { intentCategories } from '../categories/intent';
@@ -73,6 +73,7 @@ export type LoadedProductDetail =
     };
 
 export interface ProductDetailOptions {
+  locale?: 'en' | 'zh-CN';
   slug: string | undefined;
   searchParams: URLSearchParams;
   settings: StoreSettings | undefined;
@@ -257,7 +258,7 @@ export async function loadProductDetail(
     },
     model: {
       id: requirePublicId(product.public_id, product.id, 'product'),
-      name: product.name,
+      name: options.locale === 'zh-CN' ? product.name_zh?.trim() || product.name : product.name,
       // The authored short intro wins; otherwise the description excerpt the
       // page has always shown, so an old product keeps its intro.
       summary:
@@ -266,7 +267,7 @@ export async function loadProductDetail(
       materialTags: materialTagList(product.tags),
       // Tolerant read: a malformed specs_json degrades to "no specs", never a
       // 500 on the product page.
-      specs: parseSpecsJson(product.specs_json),
+      specs: localizedSpecs(parseSpecsJson(product.specs_json), options.locale ?? 'en'),
       description: product.description,
       descriptionHtml: product.description
         ? renderMarkdown(product.description, { baseUrl: options.imageBaseUrl })
@@ -310,6 +311,7 @@ export async function loadProductDetail(
         ? { heroFullImage: fullImage(product.image_key, product.name, options) }
         : {}),
       related: await loadProductCards(db, related, {
+        locale: options.locale,
         baseUrl: options.imageBaseUrl,
         delivery: options.delivery,
         currency: options.currency,

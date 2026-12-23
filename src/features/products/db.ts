@@ -6,6 +6,7 @@ export interface Product {
   id: number;
   public_id: string | null;
   name: string;
+  name_zh?: string | null;
   slug: string;
   description: string | null;
   /** Plain-text intro under the price; NULL = fall back to a description excerpt. */
@@ -40,6 +41,7 @@ export interface Product {
 /** Scalar fields parsed from the product form (image handled separately). */
 export interface ProductFields {
   name: string;
+  name_zh?: string | null;
   description: string | null;
   short_description: string | null;
   tags: string | null;
@@ -419,11 +421,11 @@ export async function createProduct(db: D1Database, p: ProductInput): Promise<nu
   return withPublicId('product', async (publicId) => {
     const row = await db
       .prepare(
-        `INSERT INTO products (name, slug, description, short_description, tags, specs_json, design_story, price_cents, currency, image_key, stock, active, weight_grams, requires_shipping, public_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO products (name, slug, description, short_description, tags, specs_json, design_story, price_cents, currency, image_key, stock, active, weight_grams, requires_shipping, public_id, name_zh)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          RETURNING id`,
       )
-      .bind(p.name, p.slug, p.description, p.short_description, p.tags, p.specs_json, p.design_story, p.price_cents, p.currency, p.image_key, p.stock, p.active, p.weight_grams, p.requires_shipping, publicId)
+      .bind(p.name, p.slug, p.description, p.short_description, p.tags, p.specs_json, p.design_story, p.price_cents, p.currency, p.image_key, p.stock, p.active, p.weight_grams, p.requires_shipping, publicId, p.name_zh ?? null)
       .first<{ id: number }>();
     return row!.id;
   });
@@ -435,10 +437,10 @@ export async function updateProduct(db: D1Database, id: number, p: ProductInput)
       `UPDATE products
          SET name = ?, slug = ?, description = ?, short_description = ?, tags = ?, specs_json = ?, design_story = ?,
              price_cents = ?, currency = ?, image_key = ?, stock = ?, active = ?,
-             weight_grams = ?, requires_shipping = ?
+             weight_grams = ?, requires_shipping = ?, name_zh = ?
        WHERE id = ?`,
     )
-    .bind(p.name, p.slug, p.description, p.short_description, p.tags, p.specs_json, p.design_story, p.price_cents, p.currency, p.image_key, p.stock, p.active, p.weight_grams, p.requires_shipping, id)
+    .bind(p.name, p.slug, p.description, p.short_description, p.tags, p.specs_json, p.design_story, p.price_cents, p.currency, p.image_key, p.stock, p.active, p.weight_grams, p.requires_shipping, p.name_zh ?? null, id)
     .run();
 }
 

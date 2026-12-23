@@ -481,6 +481,7 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
         if (!cur) return result(`No product with id ${id}.`);
         const input: ProductInput = {
           name: name ?? cur.name,
+          name_zh: cur.name_zh,
           slug: cur.slug,
           description: description !== undefined ? description : cur.description,
           short_description: short_description !== undefined ? (short_description?.trim() || null) : cur.short_description,
