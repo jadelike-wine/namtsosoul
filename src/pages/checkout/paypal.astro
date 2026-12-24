@@ -1,0 +1,233 @@
+---
+export const prerender = false;
+import { env } from 'cloudflare:workers';
+import Layout from '../../layouts/Layout.astro';
+import ProductImage from '../../features/products/ProductImage.astro';
+import { formatPrice } from '../../config';
+import { paypalConfig } from '../../features/payments/paypal/api';
+import {
+  loadCheckout, POSTAL_REQUIRED, readFields, REGION_REQUIRED, sessionId, setCheckoutSession,
+  type CheckoutSnapshot,
+} from '../../features/payments/paypal/checkout';
+import { checkoutForSession } from '../../features/payments/paypal/orders';
+
+Astro.response.headers.set('cache-control', 'private, no-store');
+Astro.response.headers.set('referrer-policy', 'no-referrer');
+if (!(Astro.locals.settings?.cartEnabled ?? true)) return Astro.redirect('/', 302);
+
+const config = paypalConfig(env, Astro.url.origin, Astro.locals.settings?.paypalCheckout);
+const checkout = await loadCheckout(env.DB, Astro.cookies, Astro.locals.settings);
+const session = config ? sessionId(Astro.cookies) : null;
+const existing = config && session ? await checkoutForSession(session, config) : null;
+if (config && !session) setCheckoutSession(Astro.cookies, Astro.url.protocol === 'https:');
+if (!checkout.lines.length && !existing) return Astro.redirect('/cart', 303);
+
+const saved = existing ? JSON.parse(existing.snapshot) as CheckoutSnapshot : null;
+const fields = saved?.fields ?? readFields(new FormData());
+const country = fields.country || (checkout.countries.some(({ code }) => code === 'US') ? 'US' : checkout.countries[0]?.code ?? '');
+const options = checkout.optionsFor(country);
+const choice = options.find((option) => option.label === fields.shipping) ?? options[0];
+const physical = saved ? Boolean(saved.address) : checkout.shipment.shippingRequired;
+const items = saved ? saved.items.map((item) => ({
+  name: item.name, image: checkout.lines.find((line) => line.product.id === item.productId)?.product.image_key ?? null,
+  details: [], quantity: item.quantity, note: item.note, total: item.priceCents * item.quantity,
+})) : checkout.lines.map((line) => ({
+  name: line.product.name, image: line.product.image_key,
+  details: [line.variant?.label, ...line.extras.map((extra) => extra.label), line.customSize && `Custom size ${line.customSize}`].filter(Boolean),
+  quantity: line.qty, note: line.note, total: line.lineTotalCents,
+}));
+const subtotal = saved?.subtotal ?? checkout.subtotalCents;
+const shipping = saved?.shipping ?? (physical ? choice?.amountCents : 0);
+const inputClass = 'checkout-field mt-1.5 w-full rounded-lg border px-3 py-2.5 focus-visible:outline-2 focus-visible:outline-brand';
+const shippingFields = [
+  { name: 'first', label: 'First name', autocomplete: 'shipping given-name', max: 60, required: true },
+  { name: 'last', label: 'Last name', autocomplete: 'shipping family-name', max: 60, required: true },
+  { name: 'line1', label: 'Street address', autocomplete: 'shipping address-line1', max: 100, required: true, wide: true },
+  { name: 'line2', label: 'Apartment, suite, etc. (optional)', autocomplete: 'shipping address-line2', max: 100, required: false, wide: true },
+  { name: 'city', label: 'City', autocomplete: 'shipping address-level2', max: 60, required: true },
+  { name: 'state', label: 'State / Province', autocomplete: 'shipping address-level1', max: 60, required: REGION_REQUIRED.includes(country) },
+  { name: 'postal', label: 'ZIP / Postal code', autocomplete: 'shipping postal-code', max: 20, required: POSTAL_REQUIRED.includes(country) },
+  { name: 'phone', label: 'Phone number', autocomplete: 'shipping tel', max: 32, required: true, type: 'tel', wide: true },
+] as const;
+const policies = [
+  ['Shipping Policy', '/pages/shipping-payment'],
+  ['Refund Policy', '/pages/return-warranty'],
+  ['Privacy Policy', '/pages/privacy-policy'],
+  ['Terms of Service', '/pages/terms-of-service'],
+];
+---
+
+<Layout title="Checkout" noindex>
+  <div class="checkout-sheet mx-auto max-w-6xl rounded-2xl px-4 py-5 sm:px-7 sm:py-7 lg:px-10">
+    <a href="/cart" class="checkout-muted text-sm hover:underline">&larr; Back to cart</a>
+    <h1 class="mt-2 mb-6 font-serif text-4xl tracking-tight">Checkout</h1>
+
+    <form id="paypal-checkout" method="post" action="/api/paypal/create-order"
+      data-client-id={config?.clientId}
+      data-sdk={config && (config.mode === 'sandbox' ? 'https://www.sandbox.paypal.com/web-sdk/v6/core' : 'https://www.paypal.com/web-sdk/v6/core')}
+      data-existing={existing?.status}
+      data-region-required={REGION_REQUIRED.join(',')}
+      data-postal-required={POSTAL_REQUIRED.join(',')}
+      class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.73fr)] lg:gap-10">
+      <div class="min-w-0 space-y-5">
+        <a href="#checkout-payment" class="checkout-payment-link flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm">
+          <span class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <img src="https://www.paypalobjects.com/paypal-ui/logos/svg/paypal-wordmark-color.svg"
+              alt="PayPal" width="75" height="20" class="h-5 w-auto" referrerpolicy="no-referrer" />
+            <span>{!config ? 'Review preview' : config.mode === 'sandbox' ? 'Sandbox checkout' : 'Secure payment'}</span>
+          </span>
+          <span aria-hidden="true">&darr;</span>
+        </a>
+        <section aria-labelledby="checkout-contact">
+          <h2 id="checkout-contact" class="mb-3 font-serif text-2xl">Contact</h2>
+          <label class="block text-sm font-medium">
+            Email address
+            <input class={inputClass} type="email" name="email" value={fields.email} autocomplete="email" maxlength="254" required />
+          </label>
+        </section>
+
+        {physical && (
+          <>
+            <section class="checkout-rule border-t pt-5" aria-labelledby="checkout-address">
+              <h2 id="checkout-address" class="mb-3 font-serif text-2xl">Shipping address</h2>
+              <label class="mb-3 block text-sm font-medium">
+                Country / Region
+                <select class={inputClass} name="country" required>
+                  {checkout.countries.map((entry) => <option value={entry.code} selected={entry.code === country}>{entry.name}</option>)}
+                </select>
+              </label>
+              <div class="grid gap-3 sm:grid-cols-2">
+                {shippingFields.map((field) => (
+                  <label class:list={['block text-sm font-medium', 'wide' in field && 'sm:col-span-2']}>
+                    <span data-field-label={field.name}>{field.label}{!field.required && ['state','postal'].includes(field.name) ? ' (optional)' : ''}</span>
+                    <input name={field.name} class={inputClass} type={'type' in field ? field.type : 'text'}
+                      autocomplete={field.autocomplete} maxlength={field.max} value={fields[field.name]} required={field.required} />
+                  </label>
+                ))}
+              </div>
+            </section>
+            <section class="checkout-rule border-t pt-5" aria-labelledby="checkout-shipping">
+              <h2 id="checkout-shipping" class="mb-3 font-serif text-2xl">Shipping method</h2>
+              <label class="block text-sm font-medium">
+                <span class="sr-only">Delivery service</span>
+                <select class={inputClass} name="shipping" required disabled={!options.length}>
+                  {!options.length && <option value="">No delivery method available</option>}
+                  {options.map((option) => (
+                    <option value={option.label} data-cost={option.amountCents} selected={option.label === choice?.label}>
+                      {option.label} · {formatPrice(option.amountCents, 'usd')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p class="checkout-muted mt-2 text-xs leading-relaxed" id="shipping-estimate" hidden={!choice || !/standard|^free shipping$/i.test(choice.label)}>
+                Processing takes 2–5 business days. Standard delivery is estimated at 10–20 business days after dispatch.
+                South America and Russia may take more than one month.
+              </p>
+              <p class="checkout-muted mt-2 text-xs" id="shipping-update" aria-live="polite"></p>
+            </section>
+          </>
+        )}
+
+        <section class="checkout-rule border-t pt-5" aria-labelledby="checkout-payment">
+          <h2 id="checkout-payment" class="mb-3 font-serif text-2xl">Payment</h2>
+          <div class="checkout-panel rounded-xl border p-4 sm:p-5">
+            <span class="inline-flex rounded-md bg-white px-2 py-1.5">
+              <img src="https://www.paypalobjects.com/paypal-ui/logos/svg/paypal-wordmark-color.svg"
+                alt="PayPal" width="75" height="20" class="h-5 w-auto" referrerpolicy="no-referrer" />
+            </span>
+            <p class="checkout-muted mt-3 text-sm">You will be redirected to PayPal to complete your payment securely.</p>
+            {!config ? (
+              <p class="checkout-notice mt-3 rounded-lg px-3 py-2.5 text-sm">
+                PayPal checkout is currently being prepared. Live payments are not yet available.
+              </p>
+            ) : (
+              <>
+                {config.mode === 'sandbox' && <p class="checkout-notice mt-3 rounded-lg px-3 py-2.5 text-sm">PayPal Sandbox test checkout. No real payment or shipment.</p>}
+                <p id="paypal-message" class="checkout-muted mt-3 text-sm" role="status" tabindex="-1">
+                  {existing ? 'An existing payment is associated with this checkout.' : 'Loading PayPal payment options…'}
+                </p>
+                <div id="paypal-buttons" class="mt-3 grid gap-2">
+                  <paypal-button id="paypal-wallet" type="checkout" hidden></paypal-button>
+                  <paypal-basic-card-container id="paypal-card" hidden>
+                    <paypal-basic-card-button></paypal-basic-card-button>
+                  </paypal-basic-card-container>
+                </div>
+                <div class="mt-2 flex flex-wrap gap-4">
+                  <button type="button" id="paypal-recover" hidden={!existing} class="checkout-action text-sm underline">Check payment status</button>
+                  <button type="button" id="paypal-cancel" hidden={existing?.status !== 'pending'} class="checkout-action text-sm underline">Cancel pending payment</button>
+                </div>
+                <noscript><p class="mt-2 text-sm text-muted">Enable JavaScript to use PayPal checkout.</p></noscript>
+              </>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <aside class="checkout-summary -order-1 min-w-0 rounded-xl border p-4 sm:p-5 lg:sticky lg:top-5 lg:order-none" aria-labelledby="checkout-summary">
+        <h2 id="checkout-summary" class="mb-4 font-serif text-2xl">Order summary</h2>
+        <ul class="checkout-items divide-y">
+          {items.map((item) => (
+            <li class="flex items-start gap-3 py-3">
+              <div class="relative shrink-0">
+                <ProductImage imageKey={item.image} alt="" class="size-14 rounded-lg object-cover" />
+                <span class="checkout-quantity absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full text-xs font-semibold" aria-label={`Quantity ${item.quantity}`}>{item.quantity}</span>
+              </div>
+              <div class="min-w-0 flex-1 text-sm">
+                <p class="font-medium">{item.name}</p>
+                {item.details.map((detail) => <p class="checkout-muted">{detail}</p>)}
+                {item.note && <p class="checkout-muted break-words">{item.note}</p>}
+              </div>
+              <p class="whitespace-nowrap text-sm tabular-nums">{formatPrice(item.total, 'usd')}</p>
+            </li>
+          ))}
+        </ul>
+        <details class="mt-3 text-sm" open={!!fields.note}>
+          <summary class="checkout-muted cursor-pointer">Order note (optional)</summary>
+          <textarea name="note" aria-label="Order note" rows="2" maxlength="500" class={inputClass}>{fields.note}</textarea>
+        </details>
+        <dl id="checkout-totals" class="mt-5 space-y-2 checkout-rule border-t pt-4 text-sm" data-subtotal={subtotal}>
+          <div class="flex justify-between gap-2"><dt>Subtotal</dt><dd id="checkout-subtotal">{formatPrice(subtotal, 'usd')}</dd></div>
+          <div class="flex justify-between gap-2"><dt>Shipping</dt><dd id="checkout-shipping-cost">{shipping == null ? 'Unavailable' : formatPrice(shipping, 'usd')}</dd></div>
+          <div class="mt-3 flex items-baseline justify-between gap-2 checkout-rule border-t pt-3 font-medium">
+            <dt>Total</dt>
+            <dd class="flex items-baseline gap-2"><span class="checkout-muted text-xs">USD</span><span id="checkout-total" class="text-xl tabular-nums">{shipping == null ? '—' : formatPrice(subtotal + shipping, 'usd')}</span></dd>
+          </div>
+        </dl>
+      </aside>
+    </form>
+    <nav aria-label="Checkout policies" class="checkout-rule checkout-muted mt-6 flex flex-wrap gap-x-5 gap-y-2 border-t pt-4 text-xs">
+      {policies.map(([label, href]) => <a href={href} class="underline hover:text-ink">{label}</a>)}
+    </nav>
+  </div>
+</Layout>
+
+<style>
+  .checkout-sheet {
+    background: #fbf7ef;
+    color: #28201a;
+    color-scheme: light;
+  }
+  .checkout-muted { color: #665a4f; }
+  .checkout-field {
+    background: #fffdfa;
+    border-color: #d7cdc0;
+    color: #28201a;
+  }
+  .checkout-summary, .checkout-panel, .checkout-payment-link {
+    background: #f1e9dd;
+    border-color: #ded2c1;
+  }
+  .checkout-payment-link:hover { background: #ebe0d1; }
+  .checkout-notice { background: #fffaf2; color: #523a21; }
+  .checkout-rule, .checkout-items > :global(:not(:last-child)) { border-color: #ded2c1; }
+  .checkout-quantity { background: #59432c; color: #fffaf2; }
+  .checkout-action { color: #704b27; }
+
+  #paypal-buttons [hidden] { display: none !important; }
+  #paypal-buttons[aria-busy="true"] { pointer-events: none; opacity: 0.55; }
+  #paypal-buttons > * { width: 100%; }
+</style>
+
+<script>
+  import '../../features/payments/paypal/browser';
+</script>

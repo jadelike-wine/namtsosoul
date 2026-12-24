@@ -289,7 +289,7 @@ export async function reserveInventory(
   publicId: string,
   items: ReservationItem[],
   ttlSeconds: number,
-  paymentMethod: 'stripe' | 'opennode' | 'lightning' | 'demo',
+  paymentMethod: 'stripe' | 'opennode' | 'lightning' | 'demo' | 'paypal',
   purger?: StockTransitionPurger,
 ): Promise<boolean> {
   if (items.length === 0 || !Number.isInteger(ttlSeconds) || ttlSeconds < 60) return false;
@@ -310,6 +310,11 @@ export async function reserveInventory(
       WHERE v.id IS NULL OR v.active != 1 OR v.stock_shared != 1
     )`);
     checkValues.push(JSON.stringify(sharedSelections.map((item) => [item.variantId, item.productId])));
+  }
+  if (paymentMethod === 'paypal') {
+    checks.push(`EXISTS (SELECT 1 FROM paypal_checkouts
+      WHERE public_id = ? AND status = 'pending' AND expires_at > datetime('now'))`);
+    checkValues.push(publicId);
   }
   for (const target of targets) {
     if (target.variantId == null) {
@@ -336,6 +341,9 @@ export async function reserveInventory(
       continue;
     }
 
+    // This snapshot includes fresh item IDs. A concurrent reservation of the
+    // same checkout may win the insert; only the winner can claim/debit stock.
+    const snapshot = JSON.stringify(claimedItems);
     const insert = db
       .prepare(
         `INSERT INTO checkout_reservations (public_id, items, payment_method, expires_at)
@@ -344,32 +352,32 @@ export async function reserveInventory(
          ON CONFLICT(public_id) DO NOTHING
          RETURNING public_id`,
       )
-      .bind(publicId, JSON.stringify(claimedItems), paymentMethod, `+${ttlSeconds} seconds`, ...checkValues);
+      .bind(publicId, snapshot, paymentMethod, `+${ttlSeconds} seconds`, ...checkValues);
     const claims = claimedItems.map((item) =>
       db
         .prepare(
           `INSERT INTO order_item_ids (public_id, order_public_id)
            SELECT ?, ? WHERE EXISTS (
-             SELECT 1 FROM checkout_reservations WHERE public_id = ? AND status = 'active'
+             SELECT 1 FROM checkout_reservations WHERE public_id = ? AND status = 'active' AND items = ?
            )`,
         )
-        .bind(item.publicId, publicId, publicId),
+        .bind(item.publicId, publicId, publicId, snapshot),
     );
     claimStatementCount = claims.length;
     const activeGuard =
-      "EXISTS (SELECT 1 FROM checkout_reservations WHERE public_id = ? AND status = 'active')";
+      "EXISTS (SELECT 1 FROM checkout_reservations WHERE public_id = ? AND status = 'active' AND items = ?)";
     const decrements = targets.map((target) =>
       target.variantId == null
         ? db
             .prepare(
               `UPDATE products SET stock = stock - ? WHERE id = ? AND ${activeGuard} RETURNING stock`,
             )
-            .bind(target.quantity, target.productId, publicId)
+            .bind(target.quantity, target.productId, publicId, snapshot)
         : db
             .prepare(
               `UPDATE product_variants SET stock = stock - ? WHERE id = ? AND ${activeGuard} RETURNING stock`,
             )
-            .bind(target.quantity, target.variantId, publicId),
+            .bind(target.quantity, target.variantId, publicId, snapshot),
     );
     try {
       results = await db.batch<StockUpdateRow & { public_id?: string }>([insert, ...claims, ...decrements]);

@@ -44,8 +44,10 @@ declare namespace App {
   }
 }
 
+type PayPalWorkerBindings = import('./features/payments/paypal/api').PayPalBindings;
+
 declare namespace Cloudflare {
-  interface Env {
+  interface Env extends PayPalWorkerBindings {
     DB: import('@cloudflare/workers-types').D1Database;
     BUCKET: import('@cloudflare/workers-types').R2Bucket;
     FILES: import('@cloudflare/workers-types').R2Bucket;

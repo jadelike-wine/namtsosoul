@@ -15,6 +15,7 @@ if (!integration && !npm) {
 const integrationTests = [
   ['Reservations', 'reservations'],
   ['Refunds', 'refunds'],
+  ['PayPal checkout', 'paypal'],
   ['Media', 'media'],
   ['Product story blocks', 'story-blocks'],
   ['Product FAQs', 'product-faqs'],

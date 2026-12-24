@@ -2,11 +2,14 @@ import { handle } from '@astrojs/cloudflare/handler';
 import { env } from 'cloudflare:workers';
 import { sweepStaleNotifications } from './features/email/outbox';
 import { releaseExpiredReservations } from './features/orders/reservations';
-import { getSetting } from './features/settings/db';
+import { getSetting, getStoreSettings } from './features/settings/db';
 import { getStorage } from './features/storage';
 import { cleanupExpiredExports } from './features/shopify/export';
 import { redirectStoreHost } from './features/http/redirectStoreHost';
 import { sweepCustomerAuth } from './features/auth/customerCredentials';
+
+import { effectivePayPalSettings, paypalConfig } from './features/payments/paypal/api';
+import { sweepPayPalCheckouts } from './features/payments/paypal/orders';
 
 /**
  * Worker entrypoint.
@@ -37,6 +40,16 @@ async function runScheduledSweeps(): Promise<void> {
     await releaseExpiredReservations(db, 50);
   } catch (err) {
     console.error('Scheduled reservation sweep failed:', err);
+  }
+
+  try {
+    const savedPayPal = (await getStoreSettings(db)).paypalCheckout;
+    const origin = env.CANONICAL_ORIGIN ?? await getSetting(db, 'store_url') ?? '';
+    const config = origin ? paypalConfig(env, origin, savedPayPal, true) : null;
+    const allowCapture = !!config && effectivePayPalSettings(env, savedPayPal).enabled;
+    await sweepPayPalCheckouts(config, origin, allowCapture);
+  } catch {
+    console.error('Scheduled PayPal sweep failed');
   }
 
   // Notification retry needs an origin to build order links with, and a cron

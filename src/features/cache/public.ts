@@ -46,6 +46,8 @@ export function isPrivatePath(pathname: string): boolean {
     pathname === '/express' ||
     pathname === '/cart' ||
     pathname === '/checkout' ||
+    pathname.startsWith('/checkout/') ||
+    pathname.startsWith('/api/paypal/') ||
     pathname === '/api/cart' ||
     pathname === '/api/checkout'
   );

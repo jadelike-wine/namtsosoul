@@ -1,4 +1,5 @@
 ---
+import { checkoutByPublicId } from '../../../features/payments/paypal/orders';
 import { orderStatus, shippingError, localeFromCookie as adminLocaleFromCookie } from '../../../features/i18n/locale';
 const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 
@@ -41,10 +42,13 @@ if (!order) {
 // The token portion of the ord_ public ID.
 const num = orderReference(order.public_id);
 // Human label for the rail the order was paid on (NULL = unknown).
+const paypal = order.payment_method === 'paypal' ? await checkoutByPublicId(order.public_id) : null;
+const sandbox = paypal?.environment === 'sandbox';
 const PAYMENT_LABELS: Record<string, string> = {
   stripe: adminChinese ? '银行卡（Stripe）' : 'Card (Stripe)',
   lightning: adminChinese ? '闪电网络' : 'Lightning',
   opennode: adminChinese ? '比特币（OpenNode）' : 'Bitcoin (OpenNode)',
+  paypal: 'PayPal',
   demo: adminChinese ? '演示（不扣款）' : 'Demo (no charge)',
 };
 const paymentLabel = order.payment_method
@@ -71,6 +75,7 @@ const shippoToken = await getSecret(env.DB, 'shippo_api_key');
 const labelRecord = await getLabelRecord(env.DB, order.id);
 const labelAttempts = await listLabelAttempts(env.DB, order.id);
 const canLabel =
+  !sandbox &&
   !!shippoToken &&
   !!order.ship_address &&
   !fulfilled &&
@@ -235,6 +240,20 @@ const carrierLabel = (code: string | null) =>
     )
   }
 
+  {paypal && (
+    <section class="mb-6 rounded-lg border border-line p-4">
+      <h2 class="mb-3 font-medium">PayPal payment</h2>
+      <dl class="grid gap-3 text-sm sm:grid-cols-2">
+        <div><dt class="text-muted">Payment status</dt><dd>{paypal.status.replaceAll('_', ' ')}</dd></div>
+        <div><dt class="text-muted">Payment environment</dt><dd>{paypal.environment === 'sandbox' ? 'Sandbox' : 'Live'}</dd></div>
+        <div><dt class="text-muted">PayPal Order ID</dt><dd class="break-all">{paypal.order_id}</dd></div>
+        <div><dt class="text-muted">PayPal Capture ID</dt><dd class="break-all">{paypal.capture_id}</dd></div>
+        <div><dt class="text-muted">Paid amount</dt><dd>{formatPrice(paypal.amount_cents, paypal.currency)} {paypal.currency}</dd></div>
+        <div><dt class="text-muted">Payment date</dt><dd>{paypal.paid_at ? formatDate(paypal.paid_at, undefined, timeZone) : '—'}</dd></div>
+      </dl>
+    </section>
+  )}
+
   <dl class="mb-8 grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:max-w-lg">
     <div>
       <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '状态' : 'Status'}</dt>
@@ -310,7 +329,7 @@ const carrierLabel = (code: string | null) =>
     </div>
   </dl>
 
-  <RefundPanel order={order} timeZone={timeZone} />
+  {!sandbox && <RefundPanel order={order} timeZone={timeZone} />}
 
   <div class="mb-8 rounded-lg border border-line p-5">
     <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '履约' : 'Fulfillment'}</h2>
@@ -378,7 +397,9 @@ const carrierLabel = (code: string | null) =>
       )
     }
     {
-      fulfilled ? (
+      sandbox || paypal?.status === 'reversed' ? (
+        <p class="text-sm text-muted">{sandbox ? 'Sandbox test order. Fulfillment is disabled.' : 'PayPal reversed this payment. Fulfillment is disabled.'}</p>
+      ) : fulfilled ? (
         <div class="space-y-2 text-sm">
           <p>
             <span class="font-medium text-green-700">{adminChinese ? '已履约' : 'Fulfilled'}</span>

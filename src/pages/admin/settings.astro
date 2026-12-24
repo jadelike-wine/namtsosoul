@@ -52,6 +52,13 @@ import { CACHE_TAG } from '../../features/cache/tags';
 import { invalidateCacheTags } from '../../features/cache/purge';
 import { withAdminWarnings } from '../../features/admin/notices';
 
+import PayPalSettingsCard from '../../features/payments/paypal/SettingsCard.astro';
+import { checkPayPalCredentials, effectivePayPalSettings, paypalConfig, sandboxAllowed } from '../../features/payments/paypal/api';
+import { paypalSettingsFromForm } from '../../features/payments/paypal/settings';
+
+const paypalOrigin = env.CANONICAL_ORIGIN ?? Astro.url.origin;
+const paypalSandbox = sandboxAllowed(env, paypalOrigin);
+
 const capabilities: RuntimeCapabilities = {
   vault: vaultReady(),
   authSecret: !!env.AUTH_SECRET,
@@ -82,7 +89,34 @@ if (Astro.request.method === 'POST') {
       }
     }
   };
-  if (action === 'toggle_payment') {
+  if (action === 'save_paypal') {
+    const proposed = paypalSettingsFromForm(form);
+    if (!proposed || (proposed.mode === 'sandbox') !== paypalSandbox) {
+      validationError = adminChinese ? '请检查 PayPal 环境和配置字段。' : 'Check the PayPal environment and configuration fields.';
+    } else {
+      const config = paypalConfig(env, paypalOrigin, proposed);
+      if (proposed.enabled && !config) {
+        validationError = adminChinese
+          ? '启用前请填写三个 PayPal ID，并在 Cloudflare 配置 Client Secret。'
+          : 'Enter all three PayPal IDs and add the Client Secret in Cloudflare before enabling.';
+      }
+      if (config) {
+        try {
+          const validWebhook = await checkPayPalCredentials(config, new URL('/api/paypal/webhook', paypalOrigin).href);
+          if (!validWebhook) {
+            validationError = adminChinese
+              ? '请核对 PayPal Webhook 地址和订阅的捕获、退款及撤销事件。'
+              : 'Check the PayPal webhook URL and capture, refund, and reversal event subscriptions.';
+          }
+        } catch {
+          validationError = adminChinese
+            ? 'PayPal 校验未通过，请核对同一应用的 Client ID、Client Secret 和 Webhook ID。'
+            : 'PayPal validation failed. Check that the Client ID, Client Secret, and Webhook ID belong to the same app.';
+        }
+      }
+      if (!validationError) await setSetting(env.DB, 'paypal_checkout', JSON.stringify(proposed));
+    }
+  } else if (action === 'toggle_payment') {
     const method = String(form.get('method') ?? '');
     // `disabled` carries the NEW state the click applies (1 = turn off, 0 = turn on).
     const disabled = String(form.get('disabled')) === '1';
@@ -365,7 +399,7 @@ if (Astro.request.method === 'POST') {
       sameSite: 'lax',
     });
     return Astro.redirect(
-      withAdminWarnings('/admin/settings', cacheStale ? ['cache-not-refreshed'] : []),
+      withAdminWarnings('/admin/settings', cacheStale ? ['cache-not-refreshed'] : []) + (action === 'save_paypal' ? '#paypal-settings' : ''),
       303,
     );
   }
@@ -382,6 +416,9 @@ if (flash) Astro.cookies.delete('flash', { path: '/admin/settings' });
 const msg = validationError || flash || Astro.url.searchParams.get('msg');
 
 const settings = await getStoreSettings(env.DB);
+const paypal = effectivePayPalSettings(env, settings.paypalCheckout);
+const paypalForm = { ...paypal, mode: paypalSandbox ? 'sandbox' as const : 'live' as const };
+
 const disabledSet = new Set(settings.disabledPaymentMethods);
 // Store name is a runtime overlay (this field / the setup wizard) over STORE_NAME.
 const storeName = settings.storeName ?? cfg.storeName;
@@ -1038,8 +1075,8 @@ const sections = [
     <h2 class="mb-2 text-lg font-bold">{adminChinese ? '支付方式' : 'Payments'}</h2>
     <p class="mb-4 text-sm text-gray-500">
       {adminChinese
-        ? '下面按支付方式分组显示各自的配置和密钥。填入密钥（闪电网络还需填入节点地址）后该方式即可上线；演示结账始终可用。密钥加密存储在 D1 中——只写不读，不会再次显示。'
-        : "Each method's config and keys are grouped together below. A method goes live once its key (and, for Lightning, its node URL) is set; Demo is always available. Keys are stored encrypted in D1 — write-only, never shown again."}
+        ? '在下方管理店铺支付方式。PayPal 的 Client Secret 在 Cloudflare 管理，其他支付密钥保存在店铺加密保险库。'
+        : "Manage the store's payment methods below. The PayPal Client Secret lives in Cloudflare. Other payment keys are stored in the shop's encrypted vault."}
     </p>
 
     {
@@ -1047,13 +1084,13 @@ const sections = [
         <p class="mb-4 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
           {adminChinese ? (
             <span>
-              密钥使用 Worker 密钥 <code>SECRETS_KEK</code> 加密，但该密钥尚未设置——因此密钥字段被禁用，只有演示结账可以接单。请先设置它
+              密钥使用 Worker 密钥 <code>SECRETS_KEK</code> 加密，但该密钥尚未设置——因此这类密钥字段被禁用。请先设置它
               （<code>openssl rand -base64 32 | wrangler secret put SECRETS_KEK</code>），然后重新部署。
             </span>
           ) : (
             <span>
               Keys are encrypted under a <code>SECRETS_KEK</code> Worker secret, which isn't set — so the
-              key fields are disabled and only Demo can take orders. Set it
+              vault key fields are disabled. Set it
               (<code>openssl rand -base64 32 | wrangler secret put SECRETS_KEK</code>), then redeploy.
             </span>
           )}
@@ -1096,6 +1133,11 @@ const sections = [
     </form>
 
     <div class="space-y-4">
+      <PayPalSettingsCard settings={paypalForm} chinese={adminChinese}
+        sandboxAvailable={paypalSandbox} secretAvailable={!!env.PAYPAL_CLIENT_SECRET}
+        configured={!!paypalConfig(env, paypalOrigin, settings.paypalCheckout, true)}
+        webhookUrl={new URL('/api/paypal/webhook', paypalOrigin).href} />
+
       {/* Card (Stripe) */}
       <div class="rounded-lg border border-gray-200 bg-white p-4">
         <div class="mb-3 flex items-center justify-between gap-3">

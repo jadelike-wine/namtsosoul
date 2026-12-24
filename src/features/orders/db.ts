@@ -7,6 +7,7 @@ import { generatePublicId } from '../ids/publicId.ts';
 import { settleItemNote } from './itemNote.ts';
 
 export interface ShippingAddress {
+  phone?: string;
   name: string | null;
   line1: string | null;
   line2: string | null;
@@ -195,6 +196,7 @@ export interface PaidOrderInput {
    * so a payment is never marked settled unless ITS order row actually landed.
    */
   settlePaymentHash?: string | null;
+  suppressNotifications?: boolean;
 }
 
 /**
@@ -718,7 +720,7 @@ export async function recordPaidOrder(
   // non-applicable row resolves to 'skipped'. Guarded on this invocation's
   // settlement-token claim like everything else in the batch; ON CONFLICT is
   // belt-and-braces for a re-run against an already-claimed order.
-  for (const kind of ['customer-receipt', 'owner-notification'] as const) {
+  for (const kind of o.suppressNotifications ? [] : ['customer-receipt', 'owner-notification'] as const) {
     stmts.push(
       db
         .prepare(

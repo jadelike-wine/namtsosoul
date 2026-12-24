@@ -57,7 +57,9 @@
 		"GA_MEASUREMENT_ID": "G-LYJPQVLKPY",
 		"CF_ACCESS_TEAM_DOMAIN": "https://fragrant-sky-292c.cloudflareaccess.com",
 		"CF_ACCESS_AUD": "c512b15b53b656bddc1c8e6bb63ea7146e4a6c803257a27fe5f07185f3f036f7",
-		"CACHE_ENABLED": "false"
+		"CACHE_ENABLED": "false",
+		"PAYPAL_ENABLED": "false",
+		"PAYPAL_MODE": "sandbox"
 	},
 	// Safe default for fresh workers.dev deployments. A rendered instance may
 	// enable Workers Caching only after it declares CANONICAL_ORIGIN and disables

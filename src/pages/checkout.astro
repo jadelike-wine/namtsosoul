@@ -56,6 +56,9 @@ const fld = (name: string) => (form?.get(name) ?? '').toString().trim();
 const IN_APP_RAILS = ['lightning', 'opennode', 'demo'] as const;
 type InAppRail = (typeof IN_APP_RAILS)[number];
 const requestedRail = (fld('method') || Astro.url.searchParams.get('method') || '').trim();
+if (!isPost && (!requestedRail || requestedRail === 'paypal') && !Astro.url.searchParams.has('product_id')) {
+  return Astro.redirect('/checkout/paypal', 302);
+}
 const rail: InAppRail = (IN_APP_RAILS as readonly string[]).includes(requestedRail)
   ? (requestedRail as InAppRail)
   : 'lightning';

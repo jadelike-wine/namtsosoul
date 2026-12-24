@@ -1,0 +1,84 @@
+---
+import type { PayPalSettings } from './settings';
+
+interface Props {
+  settings: PayPalSettings;
+  chinese: boolean;
+  sandboxAvailable: boolean;
+  secretAvailable: boolean;
+  configured: boolean;
+  webhookUrl: string;
+}
+const { settings, chinese, sandboxAvailable, secretAvailable, configured, webhookUrl } = Astro.props;
+const t = (en: string, zh: string) => chinese ? zh : en;
+const active = settings.enabled && configured;
+const status = active
+  ? settings.mode === 'live' ? t('Live', '正式收款已开启') : t('Sandbox', '沙盒已开启')
+  : t('Review preview', '审核预览');
+const labelClass = 'block text-sm font-medium text-gray-800';
+const inputClass = 'mt-1.5 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-brand focus:outline-none';
+const fields = [
+  { name: 'paypal_client_id', label: 'Client ID', value: settings.clientId },
+  { name: 'paypal_merchant_id', label: 'Merchant ID', value: settings.merchantId },
+  { name: 'paypal_webhook_id', label: 'Webhook ID', value: settings.webhookId },
+];
+---
+
+<form method="POST" id="paypal-settings" class="scroll-mt-20 rounded-lg border border-gray-200 bg-white p-4 sm:p-5">
+  <input type="hidden" name="_action" value="save_paypal" />
+  <div class="flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <img src="https://www.paypalobjects.com/paypal-ui/logos/svg/paypal-wordmark-color.svg"
+        alt="PayPal" width="76" height="20" class="h-5 w-auto" referrerpolicy="no-referrer" />
+      <span class={active ? 'text-xs font-medium text-green-800' : 'text-xs font-medium text-gray-600'}>{status}</span>
+    </div>
+    <label class="flex shrink-0 cursor-pointer items-center gap-2 text-sm font-medium text-gray-800">
+      <span>{t('Enable PayPal', '启用 PayPal')}</span>
+      <span class="relative inline-flex h-6 w-11 shrink-0 items-center">
+        <input type="checkbox" name="paypal_enabled" value="1" checked={settings.enabled}
+          role="switch" class="peer sr-only" />
+        <span aria-hidden="true" class="absolute inset-0 rounded-full bg-gray-400 transition peer-checked:bg-brand peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand"></span>
+        <span aria-hidden="true" class="relative ml-0.5 size-5 rounded-full bg-white shadow transition peer-checked:translate-x-5"></span>
+      </span>
+    </label>
+  </div>
+
+  <div class="mt-4 grid gap-4 border-t border-gray-200 pt-4 sm:grid-cols-2">
+    <label class={labelClass}>
+      {t('Environment', '支付环境')}
+      <select name="paypal_mode" class={inputClass}>
+        <option value="live" selected={settings.mode === 'live'} disabled={sandboxAvailable}>{t('Live', '正式环境')}</option>
+        <option value="sandbox" selected={settings.mode === 'sandbox'} disabled={!sandboxAvailable}>{t('Sandbox', '沙盒环境')}</option>
+      </select>
+    </label>
+    {fields.map((field) => (
+      <label class={labelClass}>
+        {field.label}
+        <input name={field.name} value={field.value} maxlength="160" spellcheck="false"
+          autocomplete="off" class={inputClass} />
+      </label>
+    ))}
+  </div>
+
+  <dl class="mt-4 grid gap-3 rounded-md bg-gray-50 px-3 py-3 text-sm">
+    <div>
+      <dt class="font-medium text-gray-800">Client Secret</dt>
+      <dd class={secretAvailable ? 'mt-1 text-green-800' : 'mt-1 text-amber-800'}>
+        {secretAvailable
+          ? t('Configured in Cloudflare Workers Secrets.', '已在 Cloudflare Workers Secrets 配置。')
+          : t('Add PAYPAL_CLIENT_SECRET in Cloudflare Workers Secrets.', '请在 Cloudflare Workers Secrets 添加 PAYPAL_CLIENT_SECRET。')}
+      </dd>
+    </div>
+    <div>
+      <dt class="font-medium text-gray-800">{t('Webhook endpoint', 'Webhook 地址')}</dt>
+      <dd class="mt-1 break-all text-gray-600"><code>{webhookUrl}</code></dd>
+    </div>
+  </dl>
+  <p class="mt-3 text-xs text-gray-600">
+    {t('Save to apply the setting to checkout. Live requires an approved PayPal app and credentials for this store.',
+       '保存后应用到顾客结账页。正式收款需要已获批的 PayPal 应用和本店凭据。')}
+  </p>
+  <button type="submit" class="mt-4 rounded-md bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-hover">
+    {t('Save PayPal settings', '保存 PayPal 设置')}
+  </button>
+</form>

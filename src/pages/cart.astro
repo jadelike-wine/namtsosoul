@@ -198,11 +198,10 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
               <span class="text-lg tabular-nums">{formatPrice(subtotalCents)}</span>
             </div>
 
-            {methods.length === 0 ? (
-              <p class="mt-4 rounded-lg border border-dashed border-line px-5 py-4 text-center text-sm text-muted">
-                {tr('Checkout is currently unavailable.', '暂时无法结账。')}
-              </p>
-            ) : (
+            <a href="/checkout" class="mt-4 flex w-full items-center justify-between rounded-lg bg-brand px-5 py-3 text-sm font-medium text-on-brand hover:bg-brand-hover">
+              <span>Checkout</span><span aria-hidden="true">&rarr;</span>
+            </a>
+            {methods.length > 0 && (
             <form method="POST" action="/api/checkout" class="mt-4 space-y-2">
               <input type="hidden" name="source" value="cart" />
               {destination.showSelect && (

@@ -19,7 +19,8 @@ export function rateLimitBucket(
   if (['/admin/login', '/account/login', '/account/register', '/account/reset-password'].includes(pathname)) {
     return 'auth';
   }
-  if (pathname === '/api/checkout' || pathname === '/checkout' || pathname.startsWith('/pay/')) {
+  if (pathname === '/api/checkout' || pathname === '/checkout' ||
+    (pathname.startsWith('/api/paypal/') && pathname !== '/api/paypal/webhook') || pathname.startsWith('/pay/')) {
     return 'checkout';
   }
   return null;

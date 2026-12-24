@@ -1,3 +1,4 @@
+import { checkoutByPublicId } from '../../../../features/payments/paypal/orders';
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import {
@@ -76,6 +77,15 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
 
   const fail = (msg: string) =>
     redirect(`/admin/orders/${publicId}?error=${encodeURIComponent(shippingError(localeFromCookie(cookies.get('locale')?.value), msg))}`, 303);
+  if (existing.payment_method === 'paypal') {
+    const payment = await checkoutByPublicId(existing.public_id);
+    if (payment?.environment === 'sandbox') return fail('Sandbox orders cannot be changed from this page.');
+    if (action === 'refund') return fail('Issue PayPal refunds from the PayPal dashboard.');
+    if (payment?.status === 'reversed' && (action === 'fulfill' || action.startsWith('label_'))) {
+      return fail('This payment was reversed and cannot be fulfilled.');
+    }
+  }
+
   const notice = (msg: string) =>
     redirect(`/admin/orders/${publicId}?notice=${encodeURIComponent(msg)}`, 303);
   const cents = () => {

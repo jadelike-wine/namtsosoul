@@ -11,7 +11,10 @@ import { orderReference } from '../../features/orders/number';
 import { carrierName, trackingUrl } from '../../features/orders/tracking';
 import { isAccessToken } from '../../features/ids/token.ts';
 import { resolveAccessToken } from '../../features/orders/guestAccess.ts';
-import { clearCart } from '../../features/cart/cart';
+import { checkoutByPublicId } from '../../features/payments/paypal/orders';
+import { sessionId, SESSION_COOKIE, type CheckoutSnapshot } from '../../features/payments/paypal/checkout';
+import type { ShippingAddress } from '../../features/orders/db';
+import { cartCookieValue, clearCart, readCart } from '../../features/cart/cart';
 import { catalogPath } from '../../features/settings/home';
 
 // Guest access: orders are addressed ONLY by their otk_ access token (resolved
@@ -34,7 +37,16 @@ Astro.response.headers.set('referrer-policy', 'no-referrer');
 // before it exists. If found, it's confirmed — clear the cart and show it.
 // clearCart (not a raw delete) so the script-readable count cookie goes with it
 // and the header badge can't survive the purchase.
-if (order) clearCart(Astro.cookies);
+const paypal = order?.payment_method === 'paypal' ? await checkoutByPublicId(order.public_id) : null;
+const sandbox = paypal?.environment === 'sandbox';
+const shipTo = paypal && order?.ship_address ? JSON.parse(order.ship_address) as ShippingAddress : null;
+if (paypal && paypal.session_id === sessionId(Astro.cookies)) {
+  const snapshot = JSON.parse(paypal.snapshot) as CheckoutSnapshot;
+  if (cartCookieValue(readCart(Astro.cookies)) === snapshot.cart) clearCart(Astro.cookies);
+  Astro.cookies.delete(SESSION_COOKIE, { path: '/' });
+} else if (order && !paypal) {
+  clearCart(Astro.cookies);
+}
 const items = order ? await listOrderItems(env.DB, order.id) : [];
 const orderNote = order ? await getCheckoutNote(env.DB, order.public_id) : null;
 
@@ -46,6 +58,7 @@ const PAYMENT_LABELS: Record<string, string> = {
   stripe: storeChinese ? '银行卡' : 'Card',
   lightning: storeChinese ? '闪电网络' : 'Lightning',
   opennode: storeChinese ? '比特币' : 'Bitcoin',
+  paypal: 'PayPal',
   demo: storeChinese ? '演示（不扣款）' : 'Demo (no charge)',
 };
 const paymentLabel = order?.payment_method ? PAYMENT_LABELS[order.payment_method] ?? null : null;
@@ -70,17 +83,19 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
     order ? (
       <Fragment>
         <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">
-          {storeChinese ? '谢谢！您的订单已确认。' : 'Thank you! Your order is confirmed.'}
+          {paypal ? 'Thank you for your order!' : storeChinese ? '谢谢！您的订单已确认。' : 'Thank you! Your order is confirmed.'}
         </h1>
         <p class="mb-6 text-sm text-muted">
           {storeChinese ? '订单号' : 'Order #'}{orderRef}
           {order.email && (
             <Fragment>
-              {storeChinese ? ' · 收据正在发送至 ' : ' · a receipt is on its way to '}{order.email}
+              {paypal ? ' · Contact email ' : storeChinese ? ' · 收据正在发送至 ' : ' · a receipt is on its way to '}{order.email}
             </Fragment>
           )}
         </p>
 
+        {sandbox && <p class="mb-4 rounded-md bg-surface p-3 text-sm">Sandbox test order. No real payment or shipment.</p>}
+        {paypal && <h2 class="mb-3 font-serif text-xl">Order summary</h2>}
         <div class="overflow-hidden rounded-lg border border-line bg-surface">
           <table class="w-full text-left text-sm">
             <thead class="bg-surface text-muted">
@@ -144,7 +159,19 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
             </ul>
           </section>
         )}
-        {paymentLabel && (
+        {shipTo && (
+          <section class="mt-6 rounded-lg border border-line p-4">
+            <h2 class="mb-2 font-serif text-lg">Shipping address</h2>
+            <address class="text-sm not-italic">
+              {[shipTo.name, shipTo.line1, shipTo.line2,
+                [shipTo.city, shipTo.state, shipTo.postal].filter(Boolean).join(' '),
+                shipTo.country, shipTo.phone].filter(Boolean).map((part) => <div>{part}</div>)}
+            </address>
+            {order.shipping_label && <p class="mt-2 text-sm text-muted">{order.shipping_label} · {formatPrice(order.shipping_cents, order.currency)}</p>}
+          </section>
+        )}
+        {paypal?.status === 'reversed' && <p class="mt-2 text-sm">PayPal reversed this payment.</p>}
+        {paymentLabel && paypal?.status !== 'reversed' && (
           <p class="mt-1 text-sm text-muted">
             {storeChinese ? `使用${paymentLabel}支付` : `Paid with ${paymentLabel}`}
           </p>
@@ -206,7 +233,7 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
         <p class="text-muted">
           {storeChinese
             ? '您的付款已完成，我们正在记录订单。此页面会自动刷新，通常只需几秒钟。'
-            : "Your payment went through and we're recording your order. This page refreshes automatically — it usually takes just a few seconds."}
+            : 'We are checking the payment status. This page refreshes automatically.'}
         </p>
       </Fragment>
     )

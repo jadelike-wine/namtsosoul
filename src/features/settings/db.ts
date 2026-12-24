@@ -1,4 +1,5 @@
 import type { D1Database } from '@cloudflare/workers-types';
+import { parsePayPalSettings, type PayPalSettings } from '../payments/paypal/settings';
 import { normalizeTimeZone } from './timeZone';
 import {
   parseRuntimeShippingConfig,
@@ -20,6 +21,7 @@ export type SettingKey =
   | 'store_name' // overrides config.storeName
   | 'time_zone' // IANA zone for store/admin date display; absent = config/env default
   | 'stripe_webhook_secret' // captured by webhook auto-registration (env wins if set)
+  | 'paypal_checkout' // non-sensitive PayPal settings; Client Secret stays in Worker Secrets
   | 'payment_methods_disabled' // CSV of payment methods the admin switched off
   | 'cart_enabled' // '0' = cart/checkout off (browse-only catalog); absent = on
   | 'buy_now_enabled' // '0' = hide "Buy now" (cart-only purchase); absent = on
@@ -71,6 +73,7 @@ export interface StoreSettings {
   /** Methods the admin disabled at runtime. A method is offered iff it's both
    *  configured (keys present) AND not in this list. Empty = nothing disabled. */
   disabledPaymentMethods: string[];
+  paypalCheckout?: PayPalSettings;
   /** Add-to-cart + checkout available (default true). Off → browse-only catalog. */
   cartEnabled: boolean;
   /** "Buy now" instant-checkout button shown (default true). Requires cartEnabled. */
@@ -192,6 +195,11 @@ export function parseStoreSettings(
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean),
+    paypalCheckout: map.has('paypal_checkout')
+      ? parsePayPalSettings(map.get('paypal_checkout')) ?? {
+          enabled: false, mode: 'live', clientId: '', merchantId: '', webhookId: '',
+        }
+      : undefined,
     cartEnabled: map.get('cart_enabled') !== '0',
     buyNowEnabled: map.get('buy_now_enabled') !== '0',
     searchProvider: map.get('search_provider') === 'vector' ? 'vector'
