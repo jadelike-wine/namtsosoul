@@ -4,7 +4,7 @@ import { getConfig } from '../../config';
 import { localeFromCookie } from '../i18n/locale';
 import { customerAuthEmail, clearCustomerSession, sendCustomerCode, verifyCustomerForm } from './customer';
 import {
-  CUSTOMER_PASSWORD_MAX, CUSTOMER_PASSWORD_MIN, normalizeCustomerEmail,
+  CUSTOMER_PASSWORD_MAX, CUSTOMER_PASSWORD_MIN, normalizeCustomerEmail, validCustomerPassword,
   saveCustomerPassword, type CustomerCodePurpose,
 } from './customerCredentials';
 
@@ -49,10 +49,9 @@ export async function customerPasswordForm(
   } else if (view.showCode) {
     const code = String(form.get('code') ?? '').trim();
     const password = String(form.get('password') ?? '');
-    const length = [...password].length;
-    if (length < CUSTOMER_PASSWORD_MIN || length > CUSTOMER_PASSWORD_MAX) {
-      view.error = tr(`Use ${CUSTOMER_PASSWORD_MIN} to ${CUSTOMER_PASSWORD_MAX} characters for your password.`,
-        `密码长度须为 ${CUSTOMER_PASSWORD_MIN} 到 ${CUSTOMER_PASSWORD_MAX} 个字符。`);
+    if (!validCustomerPassword(password)) {
+      view.error = tr(`Use ${CUSTOMER_PASSWORD_MIN} to ${CUSTOMER_PASSWORD_MAX} characters, including a letter and a number.`,
+        `密码须为 ${CUSTOMER_PASSWORD_MIN} 到 ${CUSTOMER_PASSWORD_MAX} 个字符，且包含字母和数字。`);
     } else if (password !== form.get('confirm_password')) {
       view.error = tr('The passwords do not match.', '两次输入的密码不一致。');
     } else if (await saveCustomerPassword(env.DB, secret, email, purpose, code, password)) {

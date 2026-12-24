@@ -12,8 +12,8 @@ import { repoRoot, seedCleanStore } from '../helpers/wrangler-admin.mjs';
 const AUTH_SECRET = 'customer-auth-integration';
 const SECRETS_KEK = 'customer-auth-integration-vault';
 const EMAIL = 'guest@example.test';
-const PASSWORD = 'first customer password';
-const NEW_PASSWORD = 'new customer password';
+const PASSWORD = 'first customer password 1';
+const NEW_PASSWORD = 'new customer password 2';
 const REGISTER = '/account/register';
 const RESET = '/account/reset-password';
 const LOGIN = '/account/login';
@@ -74,7 +74,7 @@ try {
     for (let attempt = 0; attempt < 100; attempt++) {
       const message = messages.slice(after).find((item) => item.to[0] === email && item.subject.includes(subject));
       if (message) {
-        const code = message.text.match(/^\d{8}$/m)?.[0];
+        const code = message.text.match(/^\d{6}$/m)?.[0];
         assert.ok(code);
         return code;
       }
@@ -103,7 +103,7 @@ try {
   assert.equal(messages.some((message) => message.to[0] === 'unknown@example.test'), false);
 
   await body(await submitCode(RESET, EMAIL, code, PASSWORD), /invalid or expired/);
-  const wrongCode = code === '00000000' ? '11111111' : '00000000';
+  const wrongCode = code === '000000' ? '111111' : '000000';
   await body(await submitCode(REGISTER, EMAIL, wrongCode, PASSWORD), /invalid or expired/);
   const registrations = await Promise.all([
     submitCode(REGISTER, EMAIL, code, PASSWORD),

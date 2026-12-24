@@ -11,9 +11,9 @@ export type CustomerCodePurpose = 'register' | 'reset';
 export const CUSTOMER_PASSWORD_ALGO = 'md5-1';
 const PASSWORD_HEX_LENGTH = 32;
 const PASSWORD_HASH_PATTERN = /^[a-f0-9]{32}$/;
-export const CUSTOMER_PASSWORD_MIN = 15;
+export const CUSTOMER_PASSWORD_MIN = 6;
 export const CUSTOMER_PASSWORD_MAX = 128;
-export const CUSTOMER_CODE_LENGTH = 8;
+export const CUSTOMER_CODE_LENGTH = 6;
 const CODE_TTL = 10 * 60;
 const CODE_COOLDOWN = 60;
 const CODE_ATTEMPTS = 5;
@@ -32,6 +32,12 @@ const now = () => Math.floor(Date.now() / 1000);
 export function normalizeCustomerEmail(email: string): string | null {
   const address = email.trim().toLowerCase();
   return address.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) ? address : null;
+}
+
+export function validCustomerPassword(password: string): boolean {
+  const length = [...password].length;
+  return length >= CUSTOMER_PASSWORD_MIN && length <= CUSTOMER_PASSWORD_MAX &&
+    /[a-zA-Z]/.test(password) && /[0-9]/.test(password);
 }
 
 function randomHex(bytes: number): string {
@@ -153,8 +159,7 @@ export async function saveCustomerPassword(
   code: string,
   password: string,
 ): Promise<boolean> {
-  const length = [...password].length;
-  if (length < CUSTOMER_PASSWORD_MIN || length > CUSTOMER_PASSWORD_MAX ||
+  if (!validCustomerPassword(password) ||
     code.length !== CUSTOMER_CODE_LENGTH || !/^\d+$/.test(code)) return false;
 
   // Reserve a guess before comparison, including under concurrent submissions.
