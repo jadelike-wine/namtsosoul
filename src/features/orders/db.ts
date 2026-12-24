@@ -243,7 +243,7 @@ export async function listOrdersByEmail(
   offset = 0,
 ): Promise<Order[]> {
   const { results } = await db
-    .prepare('SELECT * FROM orders WHERE email = ? ORDER BY created_at DESC LIMIT ? OFFSET ?')
+    .prepare('SELECT * FROM orders WHERE email = ? COLLATE NOCASE ORDER BY created_at DESC LIMIT ? OFFSET ?')
     .bind(email, limit, offset)
     .all<Order>();
   return results ?? [];
@@ -252,7 +252,7 @@ export async function listOrdersByEmail(
 /** Total orders belonging to one normalized customer email. */
 export async function countOrdersByEmail(db: D1Database, email: string): Promise<number> {
   const row = await db
-    .prepare('SELECT COUNT(*) AS n FROM orders WHERE email = ?')
+    .prepare('SELECT COUNT(*) AS n FROM orders WHERE email = ? COLLATE NOCASE')
     .bind(email)
     .first<{ n: number }>();
   return row?.n ?? 0;

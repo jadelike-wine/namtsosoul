@@ -51,16 +51,17 @@ export async function countCustomers(db: D1Database): Promise<number> {
 export async function getCustomerSummary(
   db: D1Database,
   email: string,
+  { caseInsensitive = false }: { caseInsensitive?: boolean } = {},
 ): Promise<CustomerSummary | null> {
   return db
     .prepare(
-      `SELECT email,
+      `SELECT ?1 AS email,
               COUNT(*) AS orders,
               SUM(amount_total_cents - refunded_cents) AS lifetime_cents,
               MAX(created_at) AS last_order
          FROM orders
-        WHERE email = ?
-        GROUP BY email`,
+        WHERE email = ?1 ${caseInsensitive ? 'COLLATE NOCASE' : ''}
+       HAVING COUNT(*) > 0`,
     )
     .bind(email)
     .first<CustomerSummary>();

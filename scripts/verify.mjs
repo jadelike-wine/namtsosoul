@@ -19,6 +19,7 @@ const integrationTests = [
   ['Product story blocks', 'story-blocks'],
   ['Product FAQs', 'product-faqs'],
   ['Guest access', 'guest-access'],
+  ['Customer authentication', 'customer-auth'],
   ['Shipping', 'shipping'],
   ['Admin writes', 'admin-writes'],
   ['Item notes', 'item-notes'],

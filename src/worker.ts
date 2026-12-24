@@ -6,6 +6,7 @@ import { getSetting } from './features/settings/db';
 import { getStorage } from './features/storage';
 import { cleanupExpiredExports } from './features/shopify/export';
 import { redirectStoreHost } from './features/http/redirectStoreHost';
+import { sweepCustomerAuth } from './features/auth/customerCredentials';
 
 /**
  * Worker entrypoint.
@@ -59,6 +60,12 @@ async function runScheduledSweeps(): Promise<void> {
     if (n > 0) console.info(`Scheduled export sweep cleaned ${n} expired ZIP(s).`);
   } catch (err) {
     console.error('Scheduled export sweep failed:', err);
+  }
+
+  try {
+    await sweepCustomerAuth(db);
+  } catch (err) {
+    console.error('Scheduled customer authentication sweep failed:', err);
   }
 }
 

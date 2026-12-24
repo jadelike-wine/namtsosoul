@@ -1,6 +1,5 @@
 /**
- * Generic signed, expiring token carrying a string payload — used for both the
- * magic-link login token (short TTL) and the customer session cookie (long TTL).
+ * Generic signed, expiring token carrying a string payload.
  * Format: `<b64url(payload)>.<exp>.<sigHex>` where sig = HMAC-SHA256(key, the
  * "<b64url>.<exp>" prefix). The payload is base64url-encoded so an email's `.`/`@`
  * never clashes with the delimiter. Pure (no `cloudflare:workers`) → unit-testable.
@@ -22,7 +21,7 @@ function b64urlDecode(s: string): string | null {
   }
 }
 
-async function hmacHex(key: string, message: string): Promise<string> {
+export async function hmacHex(key: string, message: string): Promise<string> {
   const k = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(key),

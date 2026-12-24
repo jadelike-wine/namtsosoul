@@ -16,7 +16,9 @@ export function rateLimitBucket(
     return 'search';
   }
   if (method !== 'POST') return null;
-  if (pathname === '/admin/login' || pathname === '/account/login') return 'auth';
+  if (['/admin/login', '/account/login', '/account/register', '/account/reset-password'].includes(pathname)) {
+    return 'auth';
+  }
   if (pathname === '/api/checkout' || pathname === '/checkout' || pathname.startsWith('/pay/')) {
     return 'checkout';
   }

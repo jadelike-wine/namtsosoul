@@ -529,19 +529,17 @@ wrangler vectorize create minshop-products --dimensions=768 --metric=cosine
 
 同一批向量也驱动商品页上的**「你可能还喜欢」** —— 基于语义相似度（该商品在 Vectorize 中的最近邻），向量搜索关闭时则退化为按分类关联。启用之后，商品在创建 / 更新时会自动向量化（删除时移除）。如果选择了 `vector` 却缺少 binding，它会**回退到 FTS** 而不是直接崩掉。无论哪种情况 FTS 都始终可用 —— 精确查找 / SKU 查找继续用它。成本：Workers AI 按推理计费（向量化很便宜，且每日有免费额度），Vectorize 超出免费层后按用量计费 —— 也就是说，语义搜索用「严格的零成本」换来了基于含义的匹配能力。
 
-## 客户账户（免密码登录）
+## 客户账户
 
-可选的客户账户，采用**魔法链接**登录 —— 没有密码，也就没有 hash、重置和泄露的责任。在 **后台 → 设置** 中启用；访客结账不受影响（登录只用于查看订单历史）。开启后需要 `AUTH_SECRET` secret（用于签名登录 token 和 session cookie），并配置好邮件（用于发送链接）。
+应用客户账户迁移，在 Worker 上配置 `AUTH_SECRET`，并在 **后台 → 设置 → 邮件** 配置邮件，然后在 **后台 → 设置** 启用 **客户账户**。访客结账仍然可用。
 
-工作原理：`/account/login` 发出一个一次性、15 分钟有效的链接 → `/account/verify` 设置一个 30 天有效的签名 session cookie → `/account` 列出该客户的订单（按已验证的邮箱查询 —— 订单本来就存了邮箱，所以几乎不需要新增表结构）。它复用了 Web Crypto 的 HMAC token 原语和 `EmailProvider` 接缝；换成 OAuth 就等于替换 `features/auth/customer.ts`。
+客户密码使用带版本的 `md5-1` 格式：`MD5(password)`，并在哈希旁保存每账户的随机 Salt 和算法版本。哈希与恒定时间比较使用纯 JavaScript 和 Web Crypto 实现，因此不需要 Node 原生模块，也不需要 Workers 付费套餐的 CPU 预算。
 
-```sh
-# needs: the AUTH_SECRET worker secret (provision scripts set it automatically)
-#        + email configured in Admin → Settings → Email
-# enable: Admin → Settings → Customer accounts
-```
+MD5 的强度较弱；保留带版本的凭据格式是为了将来能把客户密码升级到 PBKDF2 或 Argon2id。
 
-本地开发时，魔法链接还会打印到服务器控制台，因此不依赖邮件投递也能测试。
+客户在 `/account/register` 验证邮箱并设置密码，在 `/account/login` 登录，并可在 `/account/reset-password` 通过邮件验证码找回账户。每个验证码 10 分钟内有效且只能使用一次。重置密码会让现有会话全部失效。
+
+账户页面会显示与已验证邮箱关联的订单，包括此前的访客订单。曾通过邮件魔法链接登录的客户可以用同一邮箱注册，以查看历史订单。
 
 ## MCP 服务器（在助手里购物，或在助手里运营）
 

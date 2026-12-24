@@ -280,10 +280,10 @@ To swap/add a provider, write one adapter file + wire the factory:
   entry there). Mutations go through `/api/admin/*` (covered by the auth gate).
 - **A storefront feature behind a flag:** `config.features.<x>` toggle; gate the
   nav link in `Layout.astro` and the route.
-- **Customer auth:** `features/auth/customer.ts` is the magic-link adapter (no
-  passwords) — reuses `token.ts` (signed HMAC) + the `EmailProvider`. Pages live
-  under `pages/account/`. Swap to OAuth by replacing that module. Orders are keyed
-  by email, so "my orders" = `listOrdersByEmail` (no per-user join needed).
+- **Customer auth:** `features/auth/customer.ts` handles signed sessions and
+  email delivery. `customerCredentials.ts` manages password hashes and single-use
+  registration and recovery codes. Pages live under `pages/account/`. Order
+  history uses `listOrdersByEmail` with the customer's verified email.
 - **A search backend:** implement `SearchProvider` in `features/search/<name>.ts`;
   add a branch to `getSearchProvider()`. Semantic (`vector`) keeps the index in
   sync via `indexProduct`/`unindexProduct` called from the admin product routes.

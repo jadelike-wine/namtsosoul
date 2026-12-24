@@ -70,8 +70,7 @@ archive is never on a public URL:
   and marks the row `cleaned`. The audit row survives; only the bytes go.
   Deleting first and updating second means a crash retries rather than
   orphaning an object.
-- No customer passwords, card data, or provider tokens are in any file —
-  minshop stores none of them (magic-link auth, hosted payment pages).
+- The export excludes customer password hashes, card data, and provider tokens.
 
 ## Running the CLI
 
@@ -288,7 +287,7 @@ none of the three simply exports like an old product did.
 | Product reviews | minshop stores none | `reviews.json` is honestly empty. |
 | Blog articles | minshop has no blog subsystem | `blogs.json` is honestly empty. |
 | Checkbox add-ons (extras) | No Shopify variant equivalent | Flagged as `info`; decide per product: drop, fold into a variant option, or keep as a metafield. |
-| Customer passwords | magic-link / guest checkout | Customers get a Shopify password-reset email or a fresh magic link. |
+| Customer passwords | Password hashes excluded from export | Customers use Shopify account activation or sign-in. |
 | Theme and storefront code | Replaced by a Shopify theme | Rebuild from the exported images and copy. |
 | Third- and higher-level variants | minshop's one variant group maps to Option1 only | The readiness check flags extras; multi-option products need manual definition. |
 | Historical orders | The CLI's orders phase cannot run against the pinned API version (see above) | `orders.jsonl` is complete. Recreate orders by hand, or rebuild the phase against the current reference and test it on a development store. |

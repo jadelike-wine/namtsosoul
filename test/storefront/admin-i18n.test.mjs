@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 
 // Admin copy must be ONE language per request. Before the i18n pass, screens
 // such as the FAQ library and story-block editor shipped literal
@@ -25,7 +25,7 @@ function walk(dir, files = []) {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) walk(path, files);
-    else if (/\.(astro|ts)$/.test(name) && !/\.test\.ts$/.test(name)) files.push(path);
+    else if (/\.(astro|ts)$/.test(name) && !/\.test\.ts$/.test(name)) files.push(path.split(sep).join('/'));
   }
   return files;
 }

@@ -5,7 +5,7 @@ import { getConfig } from '../config';
 import { publicOrigin } from '../features/http/origin';
 import { normalizeSearchQuery } from '../features/search/query';
 import { EMPTY_MENUS, visibleItems } from '../features/navigation/db';
-import { getEmailProvider } from '../features/email';
+import { customerAuthEmail } from '../features/auth/customer';
 import { COUNT_COOKIE } from '../features/cart/cart';
 import { buildShellModel } from '../features/storefront/shell';
 import StoreHeader from '../design/Header.astro';
@@ -46,7 +46,6 @@ const {
 const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
 const returnTo = `${Astro.url.pathname}${Astro.url.search}`;
 const config = getConfig();
-const { features } = config;
 // Runtime override (set by the setup wizard) wins over the build-time default.
 const storeName = Astro.locals.settings?.storeName ?? config.storeName;
 // The design supplies the default wordmark when no header image is set.
@@ -73,20 +72,8 @@ const cartEnabled = Astro.locals.settings?.cartEnabled ?? true;
 // the cart partial; nothing here resolves the cart against D1.
 const parsedCartCount = Number.parseInt(Astro.cookies.get(COUNT_COOKIE)?.value ?? '', 10);
 const cartCount = Number.isFinite(parsedCartCount) ? parsedCartCount : 0;
-// Accounts nav link: the runtime toggle wins over the build-time default.
-// The header must use the SAME predicate as /account, or it advertises a link
-// that immediately redirects. The route requires the flag, AUTH_SECRET, and a
-// configured email provider (accounts are passwordless, so without one there is
-// no way to sign in). Judging by the flag alone rendered a dead link whenever a
-// store enabled accounts before configuring email.
-//
-// No extra D1 read: settings are already loaded, and the provider lookup
-// short-circuits before touching the vault unless email is actually enabled.
-const accountsFlag = Astro.locals.settings?.accountsEnabled ?? features.accounts;
-const accountsOn =
-  accountsFlag && !!env.AUTH_SECRET && Astro.locals.settings
-    ? (await getEmailProvider(Astro.locals.settings)) !== null
-    : false;
+// Match the account routes without another settings read on storefront pages.
+const accountsOn = !!Astro.locals.settings && !!(await customerAuthEmail(Astro.locals.settings));
 // Announcement bar: the message is its own on/off switch (empty = hidden). Astro
 // escapes both values on render, so admin-entered text can't inject markup.
 const announcement = Astro.locals.settings?.announcement ?? '';

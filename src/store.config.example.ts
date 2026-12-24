@@ -15,7 +15,7 @@ export const storeOverrides: DeepPartial<SiteConfig> = {
   // intentRoot: 'Blessings by Intention', // top-level category for the product page's intent chips
   // productPackaging: 'Individually packed in a box with a drawstring pouch.', // suggested in product spec templates
   //
-  // features: { accounts: false },  // magic-link customer login
+  // features: { accounts: false },  // customer email and password login
   //
   // images: { maxWidth: 1000 },      // optimization on/off lives in Admin
   //

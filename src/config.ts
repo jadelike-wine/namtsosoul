@@ -37,9 +37,9 @@ export interface SiteConfig {
   productPackaging: string;
   features: {
     /**
-     * Customer accounts (passwordless magic-link login + /account order history).
-     * Off by default. When on, needs the AUTH_SECRET secret (signs the login token
-     * + session cookie) AND email configured (to send the link). See README → Accounts.
+     * Customer accounts (email and password sign-in + /account order history).
+     * Off by default. Registration and recovery require AUTH_SECRET and a configured
+     * email provider. See README → Accounts.
      */
     accounts: boolean;
   };
@@ -191,7 +191,7 @@ function defaultConfig(): SiteConfig {
     intentRoot: '', // top-level category for the product page's intent group; '' = off
     productPackaging: '',
     features: {
-      accounts: false, // magic-link customer login; needs AUTH_SECRET + email
+      accounts: false, // customer login; needs AUTH_SECRET + email
     },
     images: {
       optimizeOnUpload: false, // set true after enabling Transformations (free ≤5k/mo)

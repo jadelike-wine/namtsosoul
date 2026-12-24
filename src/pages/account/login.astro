@@ -1,102 +1,72 @@
 ---
-import { localeFromCookie as storeLocaleFromCookie } from '../../features/i18n/locale';
-const storeChinese = storeLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
-
-export const prerender = false;
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
+import { localeFromCookie } from '../../features/i18n/locale';
 import {
-  accountsEnabled,
-  requestLogin,
-  isValidEmail,
-  getCustomerEmail,
+  customerAuthEmail, getCustomerEmail, setCustomerSession, verifyCustomerForm,
 } from '../../features/auth/customer';
-import { verifyConfiguredTurnstile, TURNSTILE_FIELD } from '../../features/auth/turnstile';
-import { getSecret } from '../../features/secrets/store';
+import {
+  CUSTOMER_PASSWORD_MAX, normalizeCustomerEmail, verifyCustomerPassword,
+} from '../../features/auth/customerCredentials';
 import Turnstile from '../../features/auth/Turnstile.astro';
 
-if (!(await accountsEnabled())) return Astro.redirect('/', 303);
-// Already signed in → account.
+export const prerender = false;
+const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+const tr = (en: string, cn: string) => zh ? cn : en;
+const secret = env.AUTH_SECRET;
+if (!secret || !(await customerAuthEmail(Astro.locals.settings))) return Astro.redirect('/', 303);
 if (await getCustomerEmail(Astro.cookies)) return Astro.redirect('/account', 303);
 
-let sent = false;
-let error =
-  Astro.url.searchParams.get('error') === 'expired'
-    ? storeChinese
-      ? '该链接已过期 — 请重新申请一个。'
-      : 'That link expired — request a new one.'
+let email = '';
+let error = '';
+const notice = Astro.url.searchParams.get('password');
+const message = notice === 'created'
+  ? tr('Your account is ready. Sign in with your email and password.', '账户已创建，请使用邮箱和密码登录。')
+  : notice === 'reset'
+    ? tr('Your password has been reset. Sign in with your new password.', '密码已重置，请使用新密码登录。')
     : '';
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
-  const email = String(form.get('email') ?? '');
-  // Bot challenge (if enabled in Settings → Bot protection): verify with the vault secret.
-  const turnstileEnabled = Astro.locals.settings?.turnstileEnabled === true;
-  const tsSecret = turnstileEnabled
-    ? await getSecret(env.DB, 'turnstile_secret_key')
-    : null;
-  const tsOk = await verifyConfiguredTurnstile(
-    turnstileEnabled,
-    form.get(TURNSTILE_FIELD)?.toString(),
-    tsSecret,
-    Astro.request.headers.get('CF-Connecting-IP'),
-  );
-  if (!tsOk) {
-    error = storeChinese ? '验证失败，请重试。' : 'Verification failed — please try again.';
-  } else if (!isValidEmail(email)) {
-    error = storeChinese ? '请输入有效的电子邮箱。' : 'Enter a valid email address.';
+  email = normalizeCustomerEmail(String(form.get('email') ?? '')) ?? '';
+  const password = String(form.get('password') ?? '');
+  if (!(await verifyCustomerForm(form, Astro.locals.settings, Astro.request))) {
+    error = tr('Verification failed. Please try again.', '验证失败，请重试。');
   } else {
-    await requestLogin(email, Astro.url.origin);
-    sent = true;
+    const version = email && await verifyCustomerPassword(env.DB, secret, email, password);
+    if (version) {
+      await setCustomerSession(Astro.cookies, email, version, secret, Astro.url.protocol === 'https:');
+      return Astro.redirect('/account', 303);
+    }
+    error = tr('Could not sign in. Check your email and password or try again later.', '登录失败，请检查邮箱和密码，或稍后再试。');
   }
 }
+const title = tr('Sign in', '登录');
+const inputClass = 'w-full rounded-md border border-line px-3 py-2';
 ---
 
-<Layout title={storeChinese ? '登录' : 'Sign in'} noindex>
+<Layout title={title} noindex>
   <div class="mx-auto max-w-sm py-10">
-    <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">{storeChinese ? '登录' : 'Sign in'}</h1>
-
-    {
-      sent ? (
-        <p class="rounded-md border border-line bg-surface px-4 py-3 text-sm text-muted">
-          {storeChinese
-            ? '请查收邮箱 — 我们已发送一次性登录链接，15 分钟内有效。'
-            : 'Check your email — we sent a one-time sign-in link. It expires in 15 minutes.'}
-        </p>
-      ) : (
-        <Fragment>
-          <p class="mb-5 text-sm text-muted">
-            {storeChinese
-              ? '输入你的电子邮箱，我们会发送登录链接 — 无需密码。请使用下单时的邮箱，以便查看订单历史。'
-              : "Enter your email and we'll send a sign-in link — no password needed. Use the address from your orders to see your order history."}
-          </p>
-          {error && (
-            <p class="mb-4 rounded-md border border-red-400/40 bg-red-950/50 px-3 py-2 text-sm text-red-200">
-              {error}
-            </p>
-          )}
-          <form method="POST" class="space-y-3">
-            <input
-              type="email"
-              name="email"
-              required
-              autofocus
-              autocomplete="email"
-              placeholder="you@example.com"
-              class="w-full rounded-md border border-line px-3 py-2"
-            />
-            <div class="flex justify-center">
-              <Turnstile />
-            </div>
-            <button
-              type="submit"
-              class="w-full rounded-md bg-brand px-4 py-2.5 font-medium text-on-brand hover:bg-brand-hover"
-            >
-              {storeChinese ? '发送登录链接' : 'Send sign-in link'}
-            </button>
-          </form>
-        </Fragment>
-      )
-    }
+    <h1 class="mb-5 font-serif text-3xl tracking-tight sm:text-4xl">{title}</h1>
+    {message && !error && <p role="status" class="mb-4 rounded-md border border-line bg-surface p-3 text-sm">{message}</p>}
+    {error && <p role="alert" class="mb-4 rounded-md border border-red-400/40 bg-red-950/50 p-3 text-sm text-red-200">{error}</p>}
+    <form method="POST" action="/account/login" class="space-y-4">
+      <label class="block space-y-1 text-sm font-medium">
+        <span>{tr('Email', '电子邮箱')}</span>
+        <input class={inputClass} type="email" name="email" value={email} required maxlength="254" autocomplete="username" />
+      </label>
+      <label class="block space-y-1 text-sm font-medium">
+        <span>{tr('Password', '密码')}</span>
+        <input class={inputClass} type="password" name="password" required maxlength={CUSTOMER_PASSWORD_MAX * 2} autocomplete="current-password" />
+      </label>
+      <div class="text-right text-sm">
+        <a href="/account/reset-password" class="text-accent underline underline-offset-4">{tr('Forgot password?', '忘记密码？')}</a>
+      </div>
+      <Turnstile />
+      <button type="submit" class="w-full rounded-md bg-brand px-4 py-2.5 font-medium text-on-brand hover:bg-brand-hover">{title}</button>
+    </form>
+    <p class="mt-5 text-sm">
+      <a href="/account/register" class="text-accent underline underline-offset-4">{tr('Create an account', '注册账户')}</a>
+    </p>
   </div>
 </Layout>

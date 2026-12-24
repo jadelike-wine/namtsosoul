@@ -502,9 +502,9 @@ design story into the product description by hand if you prefer.
 - The readiness check (migration-report.json) lists issues by severity; fix
   **error** findings first, review **warning**s, and decide the **info**
   items by hand.
-- Customer passwords: minshop is magic-link / guest checkout, so there are
-  no passwords to migrate. After the move, customers get a Shopify
-  password-reset email or a fresh magic link (see docs/shopify-migration-checklist.md).
+- Customer password hashes are excluded from the export. After the move,
+  customers use Shopify account activation or sign-in
+  (see docs/shopify-migration-checklist.md).
 - Historical orders are NOT migrated by the CLI: its orders phase refuses to
   run and creates nothing, so nothing re-charges a card, re-allocates
   inventory, or emails the customer. orders.jsonl is the complete record

@@ -99,7 +99,7 @@ declare namespace Cloudflare {
     // the cache-purge secret between them is optional.
     //
     // Customer accounts (config.features.accounts) + admin sessions: signs the
-    // magic-link login token + session cookies (HMAC). Set via wrangler secret;
+    // verification code digests + session cookies (HMAC). Set via wrangler secret;
     // never commit the value.
     AUTH_SECRET?: string;
     // Dedicated secret for the signed post-deploy cache purge; required when

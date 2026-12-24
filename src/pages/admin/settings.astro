@@ -482,8 +482,8 @@ const baseFeatureRows: { key: string; label: string; desc: string; on: boolean }
     key: 'accounts_enabled',
     label: adminChinese ? '客户账户' : 'Customer accounts',
     desc: adminChinese
-      ? '免密码（魔法链接）客户登录。需要配置 AUTH_SECRET 与电子邮箱。'
-      : 'Passwordless (magic-link) customer login. Needs AUTH_SECRET + email configured.',
+      ? '顾客可用邮箱和密码登录，注册与重置密码时使用邮箱验证码。需要配置 AUTH_SECRET 与电子邮箱。'
+      : 'Email and password sign-in with verification codes for registration and password resets. Requires AUTH_SECRET and email.',
     on: settings.accountsEnabled ?? cfg.features.accounts,
   },
   {

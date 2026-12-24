@@ -701,19 +701,17 @@ wrangler vectorize create minshop-products --dimensions=768 --metric=cosine
 
 The same embeddings also power **"you may also like"** on product pages — semantic similarity (the product's nearest neighbours in Vectorize), falling back to category-based related when vector search is off. After enabling, products are embedded automatically on create/update (and removed on delete). If `vector` is selected but the bindings are missing, it **falls back to FTS** rather than breaking. FTS stays available either way — keep it for exact/SKU lookups. Cost: Workers AI is pay-per-inference (cheap embeddings, free daily allocation) and Vectorize is usage-billed beyond a free tier — so semantic search trades the strict $0 for meaning-based matching.
 
-## Accounts (passwordless customer login)
+## Customer accounts
 
-Optional customer accounts via **magic-link** sign-in — no passwords, so no hashing/reset/breach liability. Enable them in **Admin → Settings**; guest checkout is unaffected (login is only for order history). When on they need the `AUTH_SECRET` secret (signs the login token + session cookie) and email configured (to send the link).
+Apply the customer accounts migration, configure `AUTH_SECRET` on the Worker, and configure email in **Admin → Settings → Email**. Then enable **Customer accounts** in **Admin → Settings**. Guest checkout remains available.
 
-How it works: `/account/login` emails a single-use, 15-min link → `/account/verify` sets a 30-day signed session cookie → `/account` lists the customer's orders (queried by their verified email — which orders already store, so there's barely any new schema). Reuses the Web-Crypto HMAC token primitive and the `EmailProvider` seam; swapping to OAuth = replacing `features/auth/customer.ts`.
+Customer passwords use the versioned `md5-1` format (`MD5(password)` plus a random per-account salt and algorithm version stored alongside the hash). The hash and constant-time comparison are implemented in pure JavaScript and Web Crypto, so no Node native module or Workers Paid CPU budget is required. [Cloudflare Workers CPU limits](https://developers.cloudflare.com/workers/platform/limits/#cpu-time)
 
-```sh
-# needs: the AUTH_SECRET worker secret (provision scripts set it automatically)
-#        + email configured in Admin → Settings → Email
-# enable: Admin → Settings → Customer accounts
-```
+MD5 is intentionally weak; the versioned credential format exists so customer passwords can be migrated to PBKDF2 or Argon2id in the future.
 
-In local dev the magic link is also logged to the server console, so you can test without email delivery.
+Customers verify their email at `/account/register` and choose a password. They sign in at `/account/login` and can recover access at `/account/reset-password` with an emailed code. Each code expires after 10 minutes and is usable once. Resetting the password signs the customer out of existing sessions.
+
+The account page shows orders associated with the verified email, including earlier guest orders. Customers who previously signed in by email link can register with that same email to see their history.
 
 ## MCP server (shop it, or operate it, from an assistant)
 
