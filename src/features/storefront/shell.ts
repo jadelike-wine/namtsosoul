@@ -189,6 +189,10 @@ export function buildShellModel(input: ShellInput): StorefrontShellModel {
       ? { text: input.announcement, href: input.announcementHref || null }
       : null,
     headerLinks,
+    automaticNavigation: input.headerItems.length === 0,
+    categoryLinks: (input.categories ?? [])
+      .filter((category) => (category.product_count ?? 0) > 0 && category.name.trim() && category.slug.trim())
+      .map((category) => ({ text: category.name, href: `/categories/${category.slug}` })),
     // The footer stays a flat directory: only the header renders mega panels.
     footerLinks: input.footerItems.map((item) => ({ text: item.text, href: item.href })),
     search: { action: '/search', query: input.searchQuery },

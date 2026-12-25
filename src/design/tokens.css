@@ -78,17 +78,17 @@
   --page-pad-y: 3rem;
 }
 
-/* Warm paper for the storefront's scrolled header and its open panels. */
+/* White navigation palette, shared by the header and every open panel. */
 :root {
-  --header-paper: #f6eee2;
-  --header-surface: #eee2d3;
-  --header-ink: #2b211a;
-  --header-muted: #574536;
-  --header-faint: #6b5542;
-  --header-line: #dbccba;
-  --header-brand: #785125;
-  --header-brand-hover: #56361b;
-  --header-on-brand: #fff8ed;
+  --header-paper: #ffffff;
+  --header-surface: #f7f7f7;
+  --header-ink: #111111;
+  --header-muted: #111111;
+  --header-faint: #555555;
+  --header-line: #e5e5e5;
+  --header-brand: #111111;
+  --header-brand-hover: #444444;
+  --header-on-brand: #ffffff;
 }
 
 :root {

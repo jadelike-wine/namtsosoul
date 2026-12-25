@@ -5,6 +5,7 @@ import StoreSearch from '../features/storefront/controls/StoreSearch.astro';
 import StoreCartControl from '../features/storefront/controls/StoreCartControl.astro';
 import StoreAccountControl from '../features/storefront/controls/StoreAccountControl.astro';
 import KailashWordmark from './KailashWordmark.astro';
+import { groupedNavigation } from './navigation';
 
 /**
  * STORE-OWNED. Edit freely — this file belongs to your store.
@@ -37,10 +38,16 @@ const isKailashOrigin = model.storeName.trim().toLowerCase().replace(/\s+/g, '')
 
 const SHOP_HREF = '/products';
 const shopLabel = zh ? '商店' : 'Shop';
-const hasShopLink = model.headerLinks.some((link) => link.href === SHOP_HREF);
-const navLinks: StorefrontLink[] = hasShopLink
-  ? model.headerLinks
-  : [{ text: shopLabel, href: SHOP_HREF }, ...model.headerLinks];
+// Curated merchant menus stay authoritative. The automatic flat category menu
+// gains the reference hierarchy, using only server-confirmed populated targets.
+const automatic = model.automaticNavigation ?? false;
+const shoppingLinks = automatic && model.categoryLinks
+  ? groupedNavigation(model.categoryLinks, zh)
+  : model.headerLinks;
+const hasShopLink = shoppingLinks.some((link) => link.href === SHOP_HREF);
+const navLinks: StorefrontLink[] = hasShopLink || automatic
+  ? shoppingLinks
+  : [{ text: shopLabel, href: SHOP_HREF }, ...shoppingLinks];
 const hasMerchantLinks = model.headerLinks.length > 0;
 
 /**
@@ -130,7 +137,7 @@ const quickLinks = QUICK_LINKS.flatMap((item) => {
           hasMerchantLinks ? (
             <StoreNav
               links={navLinks}
-              class="hidden min-w-0 items-center gap-5 xl:flex xl:gap-7"
+              class="hidden min-w-0 flex-wrap items-center justify-center gap-x-5 gap-y-2 xl:flex xl:gap-x-7"
               disclosureClass="xl:hidden"
             />
           ) : (
@@ -219,17 +226,6 @@ const quickLinks = QUICK_LINKS.flatMap((item) => {
     height: 0;
   }
   .site-header {
-    position: relative;
-    border-color: var(--color-line);
-    background-color: color-mix(in srgb, var(--color-paper) 92%, transparent);
-    color: var(--color-ink);
-    transition: background-color 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
-  }
-  .header-sticky--overlay .site-header {
-    background-color: rgb(28 23 19 / 72%);
-  }
-  .site-header[data-scrolled],
-  .site-header:has([data-nav-disclosure][open], [data-search-panel]:not([hidden])) {
     --color-paper: var(--header-paper);
     --color-surface: var(--header-surface);
     --color-ink: var(--header-ink);
@@ -240,8 +236,15 @@ const quickLinks = QUICK_LINKS.flatMap((item) => {
     --color-brand-hover: var(--header-brand-hover);
     --color-on-brand: var(--header-on-brand);
 
+    position: relative;
+    border-color: var(--color-line);
     background-color: var(--color-paper);
-    box-shadow: 0 4px 20px rgb(28 23 19 / 16%);
+    color: var(--color-ink);
+    transition: box-shadow 240ms ease;
+  }
+  .site-header[data-scrolled],
+  .site-header:has([data-nav-disclosure][open], [data-search-panel]:not([hidden])) {
+    box-shadow: 0 4px 20px rgb(0 0 0 / 8%);
   }
   .header-row {
     grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);

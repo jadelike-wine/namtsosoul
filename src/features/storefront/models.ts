@@ -111,6 +111,10 @@ export interface StorefrontShellModel {
   /** Escaped message plus an already-validated link, or null when unset. */
   announcement: { text: string; href: string | null } | null;
   headerLinks: StorefrontLink[];
+  /** All product-backed categories, including descendants, for grouped navigation. */
+  categoryLinks?: StorefrontLink[];
+  /** False when the merchant has explicitly curated the header in Admin. */
+  automaticNavigation?: boolean;
   footerLinks: StorefrontLink[];
   /** Form action plus the current query, so the field repopulates on /search. */
   search: { action: string; query: string };
