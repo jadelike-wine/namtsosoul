@@ -190,35 +190,75 @@ if (loaded.backfillRelated) {
       update(false);
 
       if (styled) {
-        let request;
+        // Warm the small set of Style views while the shopper reads the page.
+        // They contain only presentation; cart and checkout revalidate price and
+        // stock. Never send a shopper's note or measurements in a speculative request.
+        const styleViews = new Map();
+        const lifetime = 60_000;
+        let selection = 0;
+        let disabledBefore;
+        const loadStyle = (button) => {
+          const key = button.value;
+          const existing = styleViews.get(key);
+          if (existing && Date.now() - existing.started < lifetime) return existing.promise;
+          const body = new FormData();
+          body.set('view_style', key);
+          const entry = { started: Date.now(), promise: null };
+          entry.promise = fetch(button.formAction, { method: 'POST', body })
+            .then(async (response) => {
+              if (!response.ok) throw new Error('Style update failed');
+              const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+              const selectors = ['[data-style-controls]', '[data-style-gallery]', '[data-style-overview]'];
+              const parts = selectors.map((selector) => page.querySelector(selector));
+              const buyDisabled = Array.from(page.querySelectorAll('[data-style-buy]'), (control) => control.disabled);
+              if (parts.some((part) => !part)) throw new Error('Style controls changed');
+              // Parsing HTML does not fetch its images. Warm the first image so
+              // switching does not replace a visible photo with an empty frame.
+              const firstImage = parts[1].querySelector('img');
+              if (firstImage?.src) {
+                const image = new Image();
+                image.src = firstImage.src;
+              }
+              return { parts, buyDisabled };
+            })
+            .catch((error) => {
+              if (styleViews.get(key) === entry) styleViews.delete(key);
+              throw error;
+            });
+          styleViews.set(key, entry);
+          return entry.promise;
+        };
+        const warmStyles = () => {
+          // Bound speculative work on catalogs with many options.
+          Array.from(form.querySelectorAll('[data-style-choice]')).slice(0, 4)
+            .forEach((button) => { loadStyle(button).catch(() => {}); });
+        };
+        if (navigator.connection?.saveData !== true) warmStyles();
+        form.addEventListener('pointerover', (event) => {
+          const button = event.target instanceof Element && event.target.closest('[data-style-choice]');
+          if (button instanceof HTMLButtonElement && navigator.connection?.saveData !== true) {
+            loadStyle(button).catch(() => {});
+          }
+        });
         form.addEventListener('click', async (event) => {
           const button = event.target instanceof Element && event.target.closest('[data-style-choice]');
           if (!(button instanceof HTMLButtonElement)) return;
           event.preventDefault();
-          request?.abort();
-          const controller = new AbortController();
-          request = controller;
+          const currentSelection = ++selection;
           const controls = Array.from(form.querySelectorAll('[data-style-buy]'));
-          const disabledBefore = controls.map((control) => control.disabled);
+          disabledBefore ??= controls.map((control) => control.disabled);
           for (const control of controls) control.disabled = true;
           const keyboard = button.matches(':focus-visible');
           try {
-            const response = await fetch(button.formAction, {
-              method: 'POST',
-              body: new FormData(form, button),
-              signal: controller.signal,
-            });
-            if (!response.ok) throw new Error('Style update failed');
-            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
-            if (controller.signal.aborted) return;
+            const { parts, buyDisabled } = await loadStyle(button);
+            if (currentSelection !== selection) return;
             const selectors = ['[data-style-controls]', '[data-style-gallery]', '[data-style-overview]'];
-            const replacement = selectors.map((selector) => ({
+            const replacement = selectors.map((selector, index) => ({
               before: document.querySelector(selector),
-              after: page.querySelector(selector),
+              after: parts[index].cloneNode(true),
             }));
-            const nextBuyButtons = Array.from(page.querySelectorAll('[data-style-buy]'));
             if (replacement.some(({ before, after }) => !before || !after) ||
-              controls.length !== nextBuyButtons.length) throw new Error('Style controls changed');
+              controls.length !== buyDisabled.length) throw new Error('Style controls changed');
 
             const restoreFocus = keyboard && document.activeElement === button;
             const selected = button.dataset.styleChoice;
@@ -227,16 +267,18 @@ if (loaded.backfillRelated) {
               form.querySelector(`[data-style-choice="${CSS.escape(selected)}"]`)?.focus({ preventScroll: true });
             }
             Array.from(form.querySelectorAll('[data-style-buy]')).forEach((control, index) => {
-              control.disabled = nextBuyButtons[index].disabled;
+              control.disabled = buyDisabled[index];
             });
+            disabledBefore = undefined;
             out = document.querySelector('[data-price-display]');
             out.dataset.initialText = out.textContent.trim();
             connectGallery();
             connectGalleryLightboxes(replacement[1].after);
             update(false);
           } catch {
-            if (controller.signal.aborted) return;
+            if (currentSelection !== selection) return;
             controls.forEach((control, index) => { control.disabled = disabledBefore[index]; });
+            disabledBefore = undefined;
             form.requestSubmit(button);
           }
         });
