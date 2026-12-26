@@ -53,6 +53,7 @@ export interface Order {
 export interface OrderItemInput {
   productId: number | null;
   variantId?: number | null; // which variant sold (stock target); null = no variant
+  sizeVariantId?: number | null; // independent size on a styled product
   /** The stock target selected when checkout began. */
   stockShared?: boolean;
   name: string;
@@ -77,6 +78,7 @@ export interface OrderItem {
   order_id: number;
   product_id: number | null;
   variant_id: number | null;
+  size_variant_id?: number | null;
   name: string;
   price_cents: number;
   quantity: number;
@@ -574,14 +576,15 @@ export async function recordPaidOrder(
       db
         .prepare(
           `INSERT INTO order_items
-             (order_id, product_id, variant_id, name, price_cents, quantity,
+             (order_id, product_id, variant_id, size_variant_id, name, price_cents, quantity,
               public_id, file_key, file_name, file_mime, file_size_bytes, note)
-           SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM orders
+           SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM orders
             WHERE provider_session_id = ? AND settlement_token = ?`,
         )
         .bind(
           it.productId,
           variantId,
+          it.sizeVariantId ?? null,
           it.name,
           it.priceCents,
           it.quantity,

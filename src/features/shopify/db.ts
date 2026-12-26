@@ -2,6 +2,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import type { Product, ProductImageRow } from '../products/db';
 import type { ProductVariant, ProductExtra } from '../products/variants';
 import type { Category } from '../categories/db';
+import { styleImages, type StyleImage } from '../products/styles';
 
 /**
  * Shopify-migration data access.
@@ -26,6 +27,7 @@ export interface ProductSnapshot extends Product {
   extras: ProductExtra[];
   images: ProductImageRow[];
   categories: Category[];
+  styleImages?: StyleImage[];
 }
 
 export interface VariantRow {
@@ -141,8 +143,9 @@ export async function listProductSnapshots(
     fetchInChunks(
       db,
       (ph) =>
-        `SELECT id, product_id, label, price_cents, stock, sku, active,
-                weight_grams, compare_at_cents, cost_cents, barcode, position
+        `SELECT id, public_id, product_id, label, price_cents, stock, sku, active,
+                weight_grams, compare_at_cents, cost_cents, barcode, position,
+                is_style, size_kind, short_description
            FROM product_variants WHERE product_id IN (${ph}) ORDER BY position, id`,
       ids,
       (r) => r as unknown as ProductVariant,
@@ -187,12 +190,17 @@ export async function listProductSnapshots(
   const variantMap = byProduct(variants);
   const extraMap = byProduct(extras);
   const imageMap = byProduct(images);
+  const styleProducts = new Map(variants.filter((row) => row.is_style === 1).map((row) => [row.id, row.product_id]));
+  const styleLinks = byProduct((await styleImages(db, [...styleProducts.keys()])).map((link) => ({
+    ...link, product_id: styleProducts.get(link.style_id)!,
+  })));
 
   return results.map((p) => ({
     ...p,
     variants: variantMap.get(p.id) ?? [],
     extras: extraMap.get(p.id) ?? [],
     images: imageMap.get(p.id) ?? [],
+    styleImages: styleLinks.get(p.id) ?? [],
     categories: byProduct(categories as unknown as Array<Category & { product_id: number }>)
       .get(p.id)
       ?.map(({ product_id: _pid, ...cat }) => cat as Category) ?? [],
@@ -283,6 +291,8 @@ export interface OrderSnapshot {
     quantity: number;
     sku: string | null;
     variant_id: number | null;
+    size_variant_id?: number | null;
+    style_id?: number;
     product_id: number | null;
     /** The buyer's note for THIS line (0046); null when none was given. */
     note: string | null;
@@ -314,13 +324,13 @@ export async function listOrderSnapshots(
 
   const ids = results.map((o) => o.id);
 
-  interface ItemRow { order_id: number; name: string; price_cents: number; quantity: number; variant_id: number | null; product_id: number | null; sku: string | null; note: string | null }
+  type ItemRow = OrderSnapshot['items'][number] & { order_id: number; is_style: number | null };
   interface RefundRow { order_id: number; amount_cents: number; status: string; reason: string | null; created_at: string }
 
   const [itemRows, refundRows] = await Promise.all([
     fetchInChunks(db, (ph) =>
       `SELECT oi.order_id, oi.name, oi.price_cents, oi.quantity, oi.variant_id, oi.product_id,
-              oi.note, v.sku
+              oi.note, v.sku, v.is_style, oi.size_variant_id
          FROM order_items oi
          LEFT JOIN product_variants v ON v.id = oi.variant_id
         WHERE oi.order_id IN (${ph})`,
@@ -346,6 +356,8 @@ export async function listOrderSnapshots(
       quantity: r.quantity,
       sku: r.sku,
       variant_id: r.variant_id,
+      ...(r.is_style === 1 && r.variant_id !== null
+        ? { style_id: r.variant_id, size_variant_id: r.size_variant_id ?? null } : {}),
       product_id: r.product_id,
       note: r.note,
     });

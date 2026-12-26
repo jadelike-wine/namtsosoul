@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { listProducts, countProducts } from '../../../features/products/db';
 import { categoriesForProducts } from '../../../features/categories/db';
+import { styleSummaries } from '../../../features/products/styles';
 import { getSearchProvider } from '../../../features/search';
 import { toCatalogProduct } from '../../../features/catalog/serialize';
 import { catalogJson, catalogPreflight } from '../../../features/catalog/http';
@@ -37,16 +38,17 @@ export const GET: APIRoute = async ({ url }) => {
   }
 
   const imageBaseUrl = getConfig().images.baseUrl;
-  const categories = await categoriesForProducts(
-    env.DB,
-    page.map((p) => p.id),
-  );
+  const ids = page.map((p) => p.id);
+  const [categories, styles] = await Promise.all([
+    categoriesForProducts(env.DB, ids),
+    styleSummaries(env.DB, ids),
+  ]);
   const products = page.map((p) =>
     toCatalogProduct(
       p,
       (categories.get(p.id) ?? []).map((c) => c.name),
       origin,
-      { imageBaseUrl },
+      { imageBaseUrl, styleSummary: styles.get(p.id), currency: getConfig().currency },
     ),
   );
 

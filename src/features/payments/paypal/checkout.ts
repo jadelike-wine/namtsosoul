@@ -11,6 +11,7 @@ import { allowedCountries, hasCatchAllZone, quoteShipping } from '../../shipping
 import { countryOptions, isCountryCode } from '../../shipping/countries';
 import { shippingFor } from '../../shipping/effective';
 import { shipmentWeightFor } from '../../shipping/lines';
+import { checkoutOptionIds } from '../../products/options';
 
 export const SESSION_COOKIE = 'paypal_checkout';
 export const sessionId = (cookies: AstroCookies): string | null => {
@@ -149,10 +150,9 @@ export function snapshotCheckout(checkout: Awaited<ReturnType<typeof loadCheckou
     }).shipmentWeightGrams : null,
     items: reservationItems(lines.map((line) => ({
       ...line,
-      name: [line.product.name, line.variant?.label, line.customSize, ...line.extras.map((extra) => extra.label)]
+      name: [line.product.name, line.style?.label, line.variant?.label, line.customSize, ...line.extras.map((extra) => extra.label)]
         .filter(Boolean).join(' — '),
-      variantId: line.variant?.id ?? null,
-      stockShared: line.variant?.stock_shared === 1,
+      ...checkoutOptionIds(line.style, line.variant),
     }))),
   };
 }

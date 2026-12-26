@@ -5,7 +5,7 @@
  * it's unit-testable and shared by the cookie parser, the add-to-cart route, and
  * checkout.
  *
- * Key format: product[:variant][#extra,extra,…][~wrist measurement][@note digest]
+ * Key format: product[:variant][!style][#extra,extra,…][~wrist measurement][@note digest]
  *   "prod_x"                     product, no variant, no extras
  *   "prod_x:var_y"               product + variant
  *   "prod_x#xtra_a,xtra_b"       product + extras (no variant)
@@ -27,6 +27,7 @@ import { parseEncodedSize } from '../products/braceletSize';
 export interface ParsedKey {
   productPublicId: string;
   variantPublicId: string | null;
+  stylePublicId?: string;
   extraPublicIds: string[];
   customSize?: string;
   /** Present when the line carries a note; the note text is stored elsewhere. */
@@ -66,9 +67,11 @@ export function cartKey(
   extraPublicIds: string[] = [],
   customSize?: string | null,
   digest?: string | null,
+  stylePublicId?: string | null,
 ): string {
   let key = productPublicId;
   if (variantPublicId) key += `:${variantPublicId}`;
+  if (stylePublicId) key += `!${stylePublicId}`;
   const ex = canonicalExtras(extraPublicIds);
   if (ex.length) key += `#${ex.join(',')}`;
   if (customSize && parseEncodedSize(customSize) === customSize) key += `~${customSize}`;
@@ -85,7 +88,10 @@ export function parseCartKey(key: string): ParsedKey | null {
   if (sizeSpill !== undefined || (sizePart !== undefined && parseEncodedSize(sizePart) !== sizePart)) return null;
   const [left, extrasPart, spill] = base.split('#');
   if (spill !== undefined) return null; // more than one '#' → malformed
-  const [pidStr, vidStr, extra] = left.split(':');
+  const [productAndVariant, styleRaw, styleSpill] = left.split('!');
+  const stylePublicId = parsePublicId(styleRaw, 'variant');
+  if (styleSpill !== undefined || (styleRaw !== undefined && !stylePublicId)) return null;
+  const [pidStr, vidStr, extra] = productAndVariant.split(':');
   if (extra !== undefined) return null; // more than one ':' → malformed
 
   const productPublicId = parsePublicId(pidStr, 'product');
@@ -108,6 +114,7 @@ export function parseCartKey(key: string): ParsedKey | null {
   return {
     productPublicId,
     variantPublicId,
+    ...(stylePublicId ? { stylePublicId } : {}),
     extraPublicIds,
     ...(sizePart ? { customSize: sizePart } : {}),
     ...(digest ? { noteDigest: digest } : {}),

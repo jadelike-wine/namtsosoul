@@ -43,7 +43,7 @@ vi.mock('../../src/features/products/db', () => ({
   listProductImages: vi.fn(async () => rows.images),
 }));
 vi.mock('../../src/features/products/variants', () => ({
-  listVariants: vi.fn(async () => rows.variants),
+  listProductOptions: vi.fn(async () => ({ variants: rows.variants, styles: [] })),
   listExtras: vi.fn(async () => rows.extras),
 }));
 vi.mock('../../src/features/categories/db', async (importOriginal) => {

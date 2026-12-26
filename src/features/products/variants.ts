@@ -5,6 +5,7 @@ import { toMinorUnits } from '../../money';
 import { toGrams, type WeightUnit } from '../shipping/weight';
 import { generatePublicId, withPublicId } from '../ids/publicId.ts';
 import { BRACELET_SIZE_LABELS, isBraceletCategory, parseSizeTemplate } from './braceletSize';
+import { splitProductOptions } from './options';
 
 /** A purchasable variant (the SKU/inventory unit). A product has 0 or N. */
 export interface ProductVariant {
@@ -32,6 +33,8 @@ export interface ProductVariant {
   compare_at_cents: number | null;
   cost_cents: number | null;
   barcode: string | null;
+  is_style?: number;
+  short_description?: string | null;
 }
 
 /** A checkbox add-on: a price delta on top of the line, no stock of its own. */
@@ -55,10 +58,31 @@ export async function listVariants(
 ): Promise<ProductVariant[]> {
   const where = includeInactive ? '' : ' AND active = 1';
   const { results } = await db
-    .prepare(`SELECT * FROM product_variants WHERE product_id = ?${where} ORDER BY position, id`)
+    .prepare(`SELECT * FROM product_variants WHERE product_id = ? AND is_style = 0${where} ORDER BY position, id`)
     .bind(productId)
     .all<ProductVariant>();
   return results ?? [];
+}
+
+export async function listProductOptions(db: D1Database, productId: number) {
+  const { results } = await db.prepare(`SELECT * FROM product_variants
+    WHERE product_id = ? AND (active = 1 OR is_style = 1) ORDER BY position, id`)
+    .bind(productId).all<ProductVariant>();
+  return splitProductOptions(results ?? []);
+}
+
+export async function optionsForProducts(db: D1Database, productIds: number[]) {
+  if (!productIds.length) return new Map<number, ReturnType<typeof splitProductOptions>>();
+  const { results } = await db.prepare(`SELECT * FROM product_variants
+    WHERE product_id IN (SELECT value FROM json_each(?)) AND (active = 1 OR is_style = 1)
+    ORDER BY position, id`).bind(JSON.stringify(productIds)).all<ProductVariant>();
+  const byProduct = new Map<number, ProductVariant[]>();
+  for (const row of results ?? []) {
+    const existing = byProduct.get(row.product_id);
+    if (existing) existing.push(row);
+    else byProduct.set(row.product_id, [row]);
+  }
+  return new Map([...byProduct].map(([id, rows]) => [id, splitProductOptions(rows)]));
 }
 
 /** Extras for a product, in display order. Active-only unless includeInactive. */
@@ -90,32 +114,6 @@ export async function getActiveVariantsByIds(
   const ph = unique.map(() => '?').join(',');
   const { results } = await db
     .prepare(`SELECT * FROM product_variants WHERE active = 1 AND id IN (${ph})`)
-    .bind(...unique)
-    .all<ProductVariant>();
-  return results ?? [];
-}
-
-/** Products for which a cart must name an active variant. */
-export async function productIdsWithActiveVariants(db: D1Database, ids: number[]): Promise<Set<number>> {
-  const unique = [...new Set(ids)];
-  if (!unique.length) return new Set();
-  const placeholders = unique.map(() => '?').join(',');
-  const { results } = await db.prepare(
-    `SELECT DISTINCT product_id FROM product_variants WHERE active = 1 AND product_id IN (${placeholders})`,
-  ).bind(...unique).all<{ product_id: number }>();
-  return new Set((results ?? []).map((row) => row.product_id));
-}
-
-/** Active variants for many public IDs in one cart-resolution read. */
-export async function getActiveVariantsByPublicIds(
-  db: D1Database,
-  publicIds: string[],
-): Promise<ProductVariant[]> {
-  const unique = [...new Set(publicIds)];
-  if (unique.length === 0) return [];
-  const ph = unique.map(() => '?').join(',');
-  const { results } = await db
-    .prepare(`SELECT * FROM product_variants WHERE active = 1 AND public_id IN (${ph})`)
     .bind(...unique)
     .all<ProductVariant>();
   return results ?? [];
@@ -249,11 +247,11 @@ export async function seedBraceletSizes(
   // leave half a preset if a write fails. Existing variants are never changed.
   await db.batch([
     db.prepare(`UPDATE products SET variant_label = 'Size' WHERE id = ? AND NOT EXISTS
-      (SELECT 1 FROM product_variants WHERE product_id = ?)`).bind(productId, productId),
+      (SELECT 1 FROM product_variants WHERE product_id = ? AND is_style = 0)`).bind(productId, productId),
     db.prepare(`WITH sizes(public_id, label, position, size_kind) AS (VALUES ${defaults.map(() => '(?, ?, ?, ?)').join(', ')})
       INSERT INTO product_variants (product_id, public_id, label, position, size_kind, price_cents, stock, stock_shared)
       SELECT ?, public_id, label, position, size_kind, ?, 0, 1 FROM sizes
-      WHERE NOT EXISTS (SELECT 1 FROM product_variants WHERE product_id = ?)`)
+      WHERE NOT EXISTS (SELECT 1 FROM product_variants WHERE product_id = ? AND is_style = 0)`)
       .bind(...rows, productId, priceCents, productId),
   ]);
 }
@@ -409,8 +407,9 @@ export async function applyVariantForm(
   const invalid = validateVariantWeights(form, weightUnit);
   if (invalid) return { error: invalid };
 
-  // The variant group label (null clears it).
-  await setVariantLabel(db, productId, String(form.get('variant_group_label') ?? '').trim() || null);
+  const { styles } = await listProductOptions(db, productId);
+  const hasStyles = styles.length > 0;
+  await setVariantLabel(db, productId, hasStyles ? 'Size' : String(form.get('variant_group_label') ?? '').trim() || null);
 
   // Only allow image links to THIS product's gallery images.
   const galleryIds = new Set((await listProductImages(db, productId)).filter((image) => !isProductVideoKey(image.image_key)).map((image) => image.id));
@@ -423,7 +422,7 @@ export async function applyVariantForm(
   const vRemove = ids('v_remove');
   for (const vid of vRemove) {
     const v = await getVariant(db, vid);
-    if (v && v.product_id === productId) await deleteVariant(db, vid);
+    if (v && v.is_style !== 1 && v.product_id === productId) await deleteVariant(db, vid);
   }
   const vIds = str('v_id');
   const vLabels = str('v_label');
@@ -450,12 +449,17 @@ export async function applyVariantForm(
     if (Number.isInteger(id) && id > 0) {
       if (!label) continue; // a cleared label on an existing row → ignore (use Remove to delete)
       const v = await getVariant(db, id);
-      if (v && v.product_id === productId) await updateVariant(db, id, {
-        ...fields,
-        size_kind: vSizeKinds[i] === undefined ? (v.size_kind ?? 0) : fields.size_kind,
-      });
+      if (!v || v.is_style === 1 || v.product_id !== productId) continue;
+      const sizeKind = vSizeKinds[i] === undefined ? (v.size_kind ?? 0) : fields.size_kind;
+      if (hasStyles) {
+        await db.prepare('UPDATE product_variants SET label = ?, size_kind = ? WHERE id = ? AND is_style = 0')
+          .bind(label, sizeKind, id).run();
+      } else {
+        await updateVariant(db, id, { ...fields, size_kind: sizeKind });
+      }
     } else if (label) {
-      await createVariant(db, productId, { ...fields, stock_shared: fields.size_kind ? 1 : 0 });
+      const newFields = hasStyles ? { label, size_kind: fields.size_kind, price_cents: 0, stock: 0, sku: null } : fields;
+      await createVariant(db, productId, { ...newFields, stock_shared: hasStyles || fields.size_kind ? 1 : 0 });
     }
   }
 

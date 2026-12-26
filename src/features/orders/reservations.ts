@@ -298,6 +298,29 @@ export async function reserveInventory(
   const targets = aggregateStockTargets(items);
   const checks: string[] = [];
   const checkValues: (number | string)[] = [];
+  // Recheck both option dimensions inside the transaction that claims stock.
+  checks.push(`NOT EXISTS (
+    SELECT 1 FROM json_each(?) AS choice
+    JOIN products p ON p.id = json_extract(choice.value, '$.productId')
+    WHERE (
+      json_type(choice.value, '$.sizeVariantId') IS NULL AND EXISTS (
+        SELECT 1 FROM product_variants s WHERE s.product_id = p.id AND s.is_style = 1
+      )
+    ) OR (
+      json_type(choice.value, '$.sizeVariantId') IS NOT NULL AND (
+        p.active != 1 OR NOT EXISTS (
+          SELECT 1 FROM product_variants s WHERE s.id = json_extract(choice.value, '$.variantId')
+            AND s.product_id = p.id AND s.is_style = 1 AND s.active = 1 AND s.stock_shared = 0
+        ) OR CASE WHEN json_type(choice.value, '$.sizeVariantId') = 'null'
+          THEN EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id AND v.is_style = 0 AND v.active = 1)
+          ELSE NOT EXISTS (SELECT 1 FROM product_variants v WHERE v.id = json_extract(choice.value, '$.sizeVariantId')
+            AND v.product_id = p.id AND v.is_style = 0 AND v.active = 1)
+        END
+      )
+    )
+  )`);
+  checkValues.push(JSON.stringify(items.map(({ productId, variantId, sizeVariantId }) =>
+    ({ productId, variantId, sizeVariantId }))));
   // The shared pool is product-level, but the selected option must still be
   // active and belong to that product when the atomic reservation is made.
   const sharedSelections = items.filter((item) => item.stockShared);
@@ -316,15 +339,15 @@ export async function reserveInventory(
       WHERE public_id = ? AND status = 'pending' AND expires_at > datetime('now'))`);
     checkValues.push(publicId);
   }
-  for (const target of targets) {
-    if (target.variantId == null) {
-      checks.push('COALESCE((SELECT stock FROM products WHERE id = ? AND active = 1), -1) >= ?');
-      checkValues.push(target.productId, target.quantity);
-    } else {
-      checks.push('COALESCE((SELECT stock FROM product_variants WHERE id = ? AND active = 1), -1) >= ?');
-      checkValues.push(target.variantId, target.quantity);
-    }
-  }
+  checks.push(`NOT EXISTS (
+    SELECT 1 FROM json_each(?) AS target
+    LEFT JOIN products p ON p.id = json_extract(target.value, '$.productId') AND p.active = 1
+    LEFT JOIN product_variants v ON v.id = json_extract(target.value, '$.variantId')
+      AND v.product_id = p.id AND v.active = 1
+    WHERE COALESCE(CASE WHEN json_extract(target.value, '$.variantId') IS NULL THEN p.stock ELSE v.stock END, -1)
+      < json_extract(target.value, '$.quantity')
+  )`);
+  checkValues.push(JSON.stringify(targets));
 
   let results: D1Result<(StockUpdateRow & { public_id?: string })>[] | null = null;
   let claimedItems: ReservationItem[] = [];

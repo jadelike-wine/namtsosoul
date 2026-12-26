@@ -3,8 +3,7 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { getProductsByPublicIds, type Product } from '../products/db';
 import {
   getActiveExtrasByPublicIds,
-  getActiveVariantsByPublicIds,
-  productIdsWithActiveVariants,
+  optionsForProducts,
   type ProductVariant,
   type ProductExtra,
 } from '../products/variants';
@@ -12,6 +11,8 @@ import { cartKey, lineUnitPriceCents, noteDigest, parseCartKey } from './key';
 import { availableStock } from '../products/stock';
 import { isStoredItemNote, parseItemNote } from '../orders/itemNote.ts';
 import { isCustomSizeVariant } from '../products/braceletSize';
+import { selectProductOptions } from '../products/options';
+import { styleImages } from '../products/styles';
 
 const COOKIE = 'cart';
 /** Script-readable item count (see writeCart). Mirrors COOKIE's lifetime. */
@@ -58,6 +59,8 @@ export interface CartLine {
   key: string; // the exact cart key (for update/remove)
   product: Product;
   variant: ProductVariant | null;
+  style: ProductVariant | null;
+  imageKey: string | null;
   customSize?: string;
   /**
    * True for a custom-size option whose line has no measurement. Only an old
@@ -73,6 +76,12 @@ export interface CartLine {
   unitPriceCents: number; // variant/base + selected extras
   lineTotalCents: number;
   availableStock: number; // variant stock when a variant, else product stock
+}
+
+interface UnavailableStyleLine {
+  key: string;
+  name: string;
+  slug: string | null;
 }
 
 export function readCart(cookies: AstroCookies): Cart {
@@ -177,6 +186,7 @@ export function cartCount(cart: Cart): number {
 export interface AddToCart {
   productPublicId: string;
   variantPublicId: string | null;
+  stylePublicId?: string | null;
   extraPublicIds: string[];
   /** A wrist measurement for a custom-size variant (already validated). */
   customSize?: string;
@@ -205,6 +215,8 @@ export function addCartItem(cart: Cart, line: AddToCart): Cart | null {
     line.variantPublicId,
     line.extraPublicIds,
     line.customSize,
+    null,
+    line.stylePublicId,
   );
   if (line.note) {
     // Same note → the same key → merges. A key that is taken by a DIFFERENT
@@ -217,6 +229,7 @@ export function addCartItem(cart: Cart, line: AddToCart): Cart | null {
         line.extraPublicIds,
         line.customSize ?? null,
         noteDigest(line.note!, salt),
+        line.stylePublicId,
       );
       if (next.items[candidate] === undefined || next.notes[candidate] === line.note) {
         key = candidate;
@@ -237,51 +250,56 @@ export function addCartItem(cart: Cart, line: AddToCart): Cart | null {
 export async function resolveCart(
   db: D1Database,
   cart: Cart,
-): Promise<{ lines: CartLine[]; subtotalCents: number }> {
+): Promise<{ lines: CartLine[]; subtotalCents: number; unavailableStyleLines: UnavailableStyleLine[] }> {
   const requested = Object.entries(cart.items).flatMap(([key, qty]) => {
     const parsed = parseCartKey(key);
     return parsed ? [{ key, qty, parsed }] : [];
   });
-  if (requested.length === 0) return { lines: [], subtotalCents: 0 };
+  const unavailableStyleLines: UnavailableStyleLine[] = [];
+  if (requested.length === 0) return { lines: [], subtotalCents: 0, unavailableStyleLines };
 
-  const [products, variants, extras] = await Promise.all([
+  const [products, extras] = await Promise.all([
     getProductsByPublicIds(db, [...new Set(requested.map((line) => line.parsed.productPublicId))]),
-    getActiveVariantsByPublicIds(
-      db,
-      requested.flatMap((line) =>
-        line.parsed.variantPublicId == null ? [] : [line.parsed.variantPublicId],
-      ),
-    ),
     getActiveExtrasByPublicIds(
       db,
       requested.flatMap((line) => line.parsed.extraPublicIds),
     ),
   ]);
+  const optionsByProduct = await optionsForProducts(db, products.map((product) => product.id));
+  const requestedStyles = new Set(requested.map(({ parsed }) => parsed.stylePublicId));
+  const styleIds = [...optionsByProduct.values()].flatMap(({ styles }) => styles
+    .filter((style) => style.public_id && requestedStyles.has(style.public_id)).map((style) => style.id));
+  const imageByStyle = new Map<number, string>();
+  for (const image of await styleImages(db, styleIds)) {
+    if (!imageByStyle.has(image.style_id)) imageByStyle.set(image.style_id, image.image_key);
+  }
   const productsByPid = new Map(products.map((product) => [product.public_id, product]));
-  const variantRequired = await productIdsWithActiveVariants(db, requested.flatMap(({ parsed }) => {
-    if (parsed.variantPublicId) return [];
-    const product = productsByPid.get(parsed.productPublicId);
-    return product ? [product.id] : [];
-  }));
-  const variantsByPid = new Map(variants.map((variant) => [variant.public_id, variant]));
   const extrasByPid = new Map(extras.map((extra) => [extra.public_id, extra]));
 
   const lines: CartLine[] = [];
   for (const { key, qty, parsed } of requested) {
     const product = productsByPid.get(parsed.productPublicId);
-    if (!product) continue;
-    if (!parsed.variantPublicId && variantRequired.has(product.id)) continue;
+    if (!product) {
+      if (parsed.stylePublicId) unavailableStyleLines.push({ key, name: '', slug: null });
+      continue;
+    }
     // A line that claims a note but carries no usable text must not be sold as
     // the plain item: its buyer asked for something that has gone missing.
     const note = parsed.noteDigest ? cart.notes[key] : undefined;
     if (parsed.noteDigest && !isStoredItemNote(note)) continue;
 
-    // Variant (if the key names one) must exist, be active, and belong here.
-    let variant: ProductVariant | null = null;
-    if (parsed.variantPublicId) {
-      variant = variantsByPid.get(parsed.variantPublicId) ?? null;
-      if (!variant || variant.product_id !== product.id) continue;
+    const options = optionsByProduct.get(product.id) ?? { styles: [], variants: [] };
+    const selection = selectProductOptions(options,
+      parsed.stylePublicId, parsed.variantPublicId);
+    if ('error' in selection || (parsed.variantPublicId && !selection.variant)) {
+      if (options.styles.length || parsed.stylePublicId) {
+        const style = options.styles.find((row) => row.public_id === parsed.stylePublicId);
+        const size = options.variants.find((row) => row.public_id === parsed.variantPublicId);
+        unavailableStyleLines.push({ key, slug: product.slug, name: [product.name, style?.label, size?.label].filter(Boolean).join(' — ') });
+      }
+      continue;
     }
+    const { style, variant, stockOption } = selection;
     // Extras: keep only the active ones that belong to this product.
     const lineExtras = parsed.extraPublicIds
       .map((pid) => extrasByPid.get(pid))
@@ -290,23 +308,25 @@ export async function resolveCart(
           extra !== undefined && extra.product_id === product.id,
       );
 
-    const unitPriceCents = lineUnitPriceCents(product.price_cents, variant, lineExtras);
+    const unitPriceCents = lineUnitPriceCents(product.price_cents, stockOption, lineExtras);
     lines.push({
       key,
       product,
       variant,
-      ...(parsed.customSize ? { customSize: parsed.customSize } : {}),
+      style,
+      imageKey: style ? imageByStyle.get(style.id) ?? null : product.image_key,
+      ...(parsed.customSize && isCustomSizeVariant(variant) ? { customSize: parsed.customSize } : {}),
       customSizeMissing: isCustomSizeVariant(variant) && !parsed.customSize,
       extras: lineExtras,
       qty,
       ...(note ? { note } : {}),
       unitPriceCents,
       lineTotalCents: unitPriceCents * qty,
-      availableStock: availableStock(product, variant),
+      availableStock: availableStock(product, stockOption),
     });
   }
   const subtotalCents = lines.reduce((sum, l) => sum + l.lineTotalCents, 0);
-  return { lines, subtotalCents };
+  return { lines, subtotalCents, unavailableStyleLines };
 }
 
 export const CART_QTY_MAX = MAX_QTY;

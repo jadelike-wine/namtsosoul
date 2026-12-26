@@ -9,7 +9,8 @@ import {
 } from '../../features/cart/cart';
 import { parseCartKey } from '../../features/cart/key';
 import { getProductByPublicId } from '../../features/products/db';
-import { listVariants, getExtrasByPublicIds } from '../../features/products/variants';
+import { listProductOptions, getExtrasByPublicIds } from '../../features/products/variants';
+import { productSelectionHref, selectProductOptions } from '../../features/products/options';
 import { parsePublicId } from '../../features/ids/publicId.ts';
 import { getStoreSettings } from '../../features/settings/db';
 import { localeFromCookie, localized } from '../../features/i18n/locale';
@@ -50,7 +51,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   ): Response =>
     partial
       ? new Response(message, { status, headers: { 'x-cart-field': field } })
-      : redirect(`${backTo}?error=${encodeURIComponent(message)}`, 303);
+      : redirect(`${backTo}${backTo.includes('?') ? '&' : '?'}error=${encodeURIComponent(message)}`, 303);
   const tooLarge = (field: '' | 'item_note' | 'custom_size', backTo: string): Response =>
     refuse(
       413,
@@ -93,7 +94,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   const productPublicId = parsePublicId(form.get('product_id'), 'product');
   const product = productPublicId ? await getProductByPublicId(env.DB, productPublicId) : null;
   if (!product || !product.active || !product.public_id) return done();
-  const backTo = `/products/${product.slug}`;
+  const backTo = productSelectionHref(product.slug!, form.get('style_id'), form.get('variant_id'));
 
   // The quantity is the shopper's own claim about the order, so it is validated
   // rather than corrected: 0, negatives, decimals, and anything past the line
@@ -123,37 +124,35 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   }
 
   // Variant is required when the product has any.
-  const variants = await listVariants(env.DB, product.id);
-  let variantPublicId: string | null = null;
+  const selection = selectProductOptions(await listProductOptions(env.DB, product.id),
+    form.get('style_id'), form.get('variant_id'));
+  if ('error' in selection) {
+    const label = product.variant_label || (form.get('style_id') ? 'size' : 'option');
+    const message = selection.error === 'style' ? tr('Please choose an available Style.', '请选择可购买的款式。')
+      : tr(`Please choose a ${label}.`, `请选择${label}。`);
+    return refuse(422, message, '', backTo);
+  }
+  const { style, variant } = selection;
+  if (style && style.stock < qty) {
+    return refuse(409, style.stock <= 0 ? tr('This Style is sold out.', '此款式已售罄。')
+      : tr(`Only ${style.stock} of this Style are available.`, `此款式仅剩 ${style.stock} 件。`), 'qty', backTo);
+  }
   let customSize: string | null = null;
-  if (variants.length > 0) {
-    const wanted = parsePublicId(form.get('variant_id'), 'variant');
-    const chosen = wanted ? variants.find((v) => v.public_id === wanted) : undefined;
-    if (!chosen) {
-      if (partial) return new Response(null, { status: 204 });
-      const label = product.variant_label || 'option';
-      return redirect(
-        `/products/${product.slug}?error=${encodeURIComponent(tr(`Please choose a ${label}.`, `请选择${label}。`))}`,
-        303,
-      );
-    }
-    variantPublicId = chosen.public_id;
+  if (isCustomSizeVariant(variant)) {
     // A custom-size option needs an actual measurement, not just a note that
     // happens to mention one: the size is its own field, so the merchant is not
     // left guessing (and two different sizes stay two cart lines).
-    if (isCustomSizeVariant(chosen)) {
-      customSize = parseCustomSizeField(form.get('custom_size'), form.get('custom_size_unit'));
-      if (!customSize) {
-        return refuse(
-          422,
-          tr(
-            'Please enter your wrist size (1–100 cm, or the same in inches).',
-            '请填写手围尺寸（1–100 厘米，或等值英寸）。',
-          ),
-          'custom_size',
-          backTo,
-        );
-      }
+    customSize = parseCustomSizeField(form.get('custom_size'), form.get('custom_size_unit'));
+    if (!customSize) {
+      return refuse(
+        422,
+        tr(
+          'Please enter your wrist size (1–100 cm, or the same in inches).',
+          '请填写手围尺寸（1–100 厘米，或等值英寸）。',
+        ),
+        'custom_size',
+        backTo,
+      );
     }
   }
 
@@ -171,7 +170,8 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   // line. Null = the result would not fit the cart cookie.
   const next = addCartItem(cart, {
     productPublicId: product.public_id,
-    variantPublicId,
+    variantPublicId: variant?.public_id ?? null,
+    stylePublicId: style?.public_id,
     extraPublicIds: extras.flatMap((e) => (e.public_id ? [e.public_id] : [])),
     ...(customSize ? { customSize } : {}),
     qty,

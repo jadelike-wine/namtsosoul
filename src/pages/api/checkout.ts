@@ -2,12 +2,14 @@ import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { getProductByPublicId, getProductBySlug, type Product } from '../../features/products/db';
 import {
-  listVariants,
+  listProductOptions,
   getExtrasByPublicIds,
   type ProductVariant,
   type ProductExtra,
 } from '../../features/products/variants';
 import { parsePublicId } from '../../features/ids/publicId.ts';
+import { checkoutOptionIds, productSelectionHref, selectProductOptions } from '../../features/products/options';
+import { styleImages } from '../../features/products/styles';
 import {
   claimOrderIdentity,
   deleteGuestAccessIfUnsettled,
@@ -154,19 +156,15 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
     }
     // Express "Buy now" — resolve variant + extras right here so it checks out
     // WITHOUT the cart (works even when the cart is switched off).
-    const variants = await listVariants(env.DB, product.id);
-    let variant: ProductVariant | null = null;
-    if (variants.length > 0) {
-      const wantedVariant = parsePublicId(form.get('variant_id'), 'variant');
-      variant = wantedVariant ? (variants.find((v) => v.public_id === wantedVariant) ?? null) : null;
-      if (!variant) {
-        const label = product.variant_label || 'option';
-        return redirect(
-          `/products/${product.slug}?error=${encodeURIComponent(tr(`Please choose a ${label}.`, `请选择${label}。`))}`,
-          303,
-        );
-      }
+    const selection = selectProductOptions(await listProductOptions(env.DB, product.id),
+      form.get('style_id'), form.get('variant_id'));
+    if ('error' in selection) {
+      const label = product.variant_label || (form.get('style_id') ? 'size' : 'option');
+      const message = selection.error === 'style' ? tr('Please choose an available Style.', '请选择可购买的款式。')
+        : tr(`Please choose a ${label}.`, `请选择${label}。`);
+      return redirect(productSelectionHref(product.slug!, form.get('style_id'), form.get('variant_id'), message), 303);
     }
+    const { style, variant, stockOption } = selection;
     const extraPublicIds = form
       .getAll('extra')
       .map((v) => parsePublicId(v, 'extra'))
@@ -215,13 +213,16 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
         qty: buyNowQty,
         name:
           product.name +
+          (style ? ` — ${style.label}` : '') +
           (variant ? ` — ${variant.label}` : '') +
           (buyNowSize ? ` (${buyNowSize})` : '') +
           (extras.length ? ` (${extras.map((e) => e.label).join(', ')})` : ''),
-        unitPriceCents: lineUnitPriceCents(product.price_cents, variant, extras),
-        availableStock: stockForOption(product, variant),
-        variantId: variant?.id ?? null,
-        stockShared: variant?.stock_shared === 1,
+        unitPriceCents: lineUnitPriceCents(product.price_cents, stockOption, extras),
+        availableStock: stockForOption(product, stockOption),
+        ...checkoutOptionIds(style, variant),
+        style,
+        variant,
+        imageKey: style ? (await styleImages(env.DB, [style.id]))[0]?.image_key ?? null : product.image_key,
         ...(buyNowSize ? { customSize: buyNowSize } : {}),
         ...(buyNowNote ? { note: buyNowNote } : {}),
       },
@@ -229,7 +230,8 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
     cancelUrl = `${origin}/products/${product.slug}?canceled=1`;
     errorPath = `/products/${product.slug}`;
   } else {
-    const { lines: cartLines } = await resolveCart(env.DB, readCart(cookies));
+    const { lines: cartLines, unavailableStyleLines } = await resolveCart(env.DB, readCart(cookies));
+    if (unavailableStyleLines.length) return redirect('/cart', 303);
     // A cart saved before the size field existed can hold a custom-size line
     // with no measurement. It is never sold as an ordinary item: block the
     // checkout and send the shopper to remove that line and re-add it with a
@@ -252,13 +254,16 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
       // Compose a descriptive name: "Tee — Large (Gift wrap)".
       name:
         l.product.name +
+        (l.style ? ` — ${l.style.label}` : '') +
         (l.variant ? ` — ${l.variant.label}` : '') +
         (l.customSize ? ` (${l.customSize})` : '') +
         (l.extras.length ? ` (${l.extras.map((e) => e.label).join(', ')})` : ''),
       unitPriceCents: l.unitPriceCents,
       availableStock: l.availableStock,
-      variantId: l.variant?.id ?? null,
-      stockShared: l.variant?.stock_shared === 1,
+      ...checkoutOptionIds(l.style, l.variant),
+      style: l.style,
+      variant: l.variant,
+      imageKey: l.imageKey,
       ...(l.note ? { note: l.note } : {}),
     }));
     cancelUrl = `${origin}/cart?canceled=1`;
@@ -337,6 +342,8 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
       params.set('product_id', productPublicId);
       const vid = parsePublicId(form.get('variant_id'), 'variant');
       if (vid) params.set('variant_id', vid);
+      const sid = parsePublicId(form.get('style_id'), 'variant');
+      if (sid) params.set('style_id', sid);
       for (const ex of form.getAll('extra')) {
         const xid = parsePublicId(ex, 'extra');
         if (xid) params.append('extra', xid);
@@ -491,7 +498,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
         quantity: l.qty,
         // Same image/placeholder resolution as the storefront, made absolute so
         // Stripe can fetch it (won't render from localhost).
-        imageUrl: new URL(productImageUrl(l.product.image_key, cfg.images.baseUrl), origin).href,
+        imageUrl: new URL(productImageUrl(l.imageKey ?? null, cfg.images.baseUrl), origin).href,
       })),
       successUrl: `${origin}/order/${accessToken}`,
       // Returning from a hosted checkout does not make that session unpayable,
@@ -523,7 +530,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
 
 /**
  * Programmatic checkout for agents/tools. Body:
- *   { items: [{ product_id, quantity, variant_id?, extra_ids?: string[], note? }], method? }
+ *   { items: [{ product_id, quantity, style_id?, variant_id?, extra_ids?: string[], note? }], method? }
  * `product_id` is the prefixed public ID (`prod_…`) from the catalog; `slug` is
  * accepted as a documented convenience selector. `variant_id` (`var_…`) is
  * required for products that have a variant group; `extra_ids` (`xtra_…`) are
@@ -594,6 +601,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
   // are prefixed public IDs from the catalog (GET /api/products/:slug); numeric
   // row IDs are never accepted.
   interface AgentLine extends LineDraft {
+    style: ProductVariant | null;
     variant: ProductVariant | null;
     extras: ProductExtra[];
   }
@@ -604,6 +612,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       slug?: unknown;
       quantity?: unknown;
       variant_id?: unknown;
+      style_id?: unknown;
       extra_ids?: unknown;
       custom_size?: unknown;
       custom_size_unit?: unknown;
@@ -634,30 +643,27 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
     if (!product || !product.active) return cjson({ error: `Product not found: ${selector}` }, 404);
     const slug = product.slug;
 
-    // Variant: required when the product has any. Validate it belongs + is active.
-    const variants = await listVariants(env.DB, product.id);
-    let variant: ProductVariant | null = null;
-    if (variants.length > 0) {
-      if (r.variant_id !== undefined && typeof r.variant_id !== 'string') {
-        return cjson(
-          { error: `"variant_id" must be a prefixed public ID ("var_…") — numeric IDs are not accepted.` },
-          400,
-        );
-      }
-      const wanted = parsePublicId(r.variant_id, 'variant');
-      variant = wanted ? (variants.find((v) => v.public_id === wanted) ?? null) : null;
-      if (!variant) {
-        return cjson(
-          {
-            error: `"${slug}" requires a valid "variant_id" (${product.variant_label || 'option'}).`,
-            product_id: product.public_id,
-            slug,
-            variants: variants.map((v) => ({ id: v.public_id, label: v.label, in_stock: stockForOption(product, v) > 0 })),
-          },
-          400,
-        );
-      }
+    const options = await listProductOptions(env.DB, product.id);
+    if (options.variants.length && r.variant_id !== undefined && typeof r.variant_id !== 'string') {
+      return cjson({ error: '"variant_id" must be a prefixed public ID ("var_…") — numeric IDs are not accepted.' }, 400);
     }
+    const selection = selectProductOptions(options, r.style_id, r.variant_id);
+    if ('error' in selection) {
+      return cjson({
+        error: selection.error === 'style' ? `"${slug}" needs a valid "style_id" when Styles are configured.`
+          : `"${slug}" requires a valid "variant_id" (${product.variant_label || 'option'}).`,
+        product_id: product.public_id,
+        slug,
+        variants: options.variants.map((v) => ({
+          id: v.public_id, label: v.label, in_stock: options.styles.length
+            ? options.styles.some((style) => style.active === 1 && style.stock > 0)
+            : stockForOption(product, v) > 0,
+        })),
+        ...(options.styles.length ? { styles: options.styles.filter((s) => s.active === 1)
+          .map((s) => ({ id: s.public_id, label: s.label, in_stock: s.stock > 0 })) } : {}),
+      }, 400);
+    }
+    const { style, variant, stockOption } = selection;
 
     // Extras: keep the valid, active add-ons that belong to the product.
     let extras: ProductExtra[] = [];
@@ -715,9 +721,9 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       customSize = null;
     }
 
-    const availableStock = stockForOption(product, variant);
+    const availableStock = stockForOption(product, stockOption);
     if (availableStock < qty) {
-      const label = variant ? `${product.name} — ${variant.label}` : product.name;
+      const label = [product.name, style?.label, variant?.label].filter(Boolean).join(' — ');
       return cjson(
         {
           error: availableStock <= 0 ? `${label} is sold out.` : `Only ${availableStock} of ${label} in stock.`,
@@ -734,15 +740,17 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       qty,
       name:
         product.name +
+        (style ? ` — ${style.label}` : '') +
         (variant ? ` — ${variant.label}` : '') +
         (customSize ? ` (${customSize})` : '') +
         (extras.length ? ` (${extras.map((e) => e.label).join(', ')})` : ''),
-      unitPriceCents: lineUnitPriceCents(product.price_cents, variant, extras),
+      unitPriceCents: lineUnitPriceCents(product.price_cents, stockOption, extras),
       availableStock,
-      variantId: variant?.id ?? null,
-      stockShared: variant?.stock_shared === 1,
+      ...checkoutOptionIds(style, variant),
+      style,
       variant,
       extras,
+      imageKey: style ? (await styleImages(env.DB, [style.id]))[0]?.image_key ?? null : product.image_key,
       ...(customSize ? { customSize } : {}),
       ...(note ? { note } : {}),
     });
@@ -974,6 +982,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
           name: l.name,
           quantity: l.qty,
           variant: l.variant ? { id: l.variant.public_id, label: l.variant.label } : null,
+          ...(l.style ? { style: { id: l.style.public_id, label: l.style.label } } : {}),
           extras: l.extras.map((e) => ({ id: e.public_id, label: e.label })),
           ...(l.note ? { note: l.note } : {}),
           unit_price_cents: l.unitPriceCents,
@@ -1025,7 +1034,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
         amountCents: l.unitPriceCents,
         currency: storeCurrency,
         quantity: l.qty,
-        imageUrl: new URL(productImageUrl(l.product.image_key, cfg.images.baseUrl), origin).href,
+        imageUrl: new URL(productImageUrl(l.imageKey ?? null, cfg.images.baseUrl), origin).href,
       })),
       successUrl: `${origin}/order/${accessToken}`,
       cancelUrl: `${origin}/`,
@@ -1097,6 +1106,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       name: l.name,
       quantity: l.qty,
       variant: l.variant ? { id: l.variant.public_id, label: l.variant.label } : null,
+      ...(l.style ? { style: { id: l.style.public_id, label: l.style.label } } : {}),
       extras: l.extras.map((e) => ({ id: e.public_id, label: e.label })),
       ...(l.note ? { note: l.note } : {}),
       unit_price_cents: l.unitPriceCents,

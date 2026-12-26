@@ -861,4 +861,8 @@ if [[ "$scheduled_status" != "200" ]]; then
   exit 1
 fi
 
+start_phase 'Style and size purchasing'
+d1_execute 'Seed Style and size fixtures' --file test/integration/product-styles.sql >/dev/null
+node test/integration/product-styles.mjs "http://127.0.0.1:$test_port"
+
 echo "D1 integration passed: migrations + seed + bound reads + paid-order write/read + cron handler"

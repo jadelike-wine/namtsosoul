@@ -27,6 +27,7 @@ interface Props {
   /** True when every enabled zone prices by weight, so a blank weight would make
    *  this product unsellable. Shown as a requirement rather than discovered later. */
   weightRequired?: boolean;
+  hasStyles?: boolean;
 }
 
 const {
@@ -40,6 +41,7 @@ const {
   formId,
   weightUnit = 'g',
   weightRequired = false,
+  hasStyles = false,
 } = Astro.props;
 const selected = new Set(selectedCategoryIds);
 // New products default to the store currency; edits keep their own.
@@ -232,14 +234,17 @@ const tagLines = product ? materialTagList(product.tags) : [];
 
   <div class="grid grid-cols-2 gap-4">
     <div>
-      <label class="block text-sm font-medium" for="price">{storeChinese ? `价格（${defaultCurrency.toUpperCase()}）` : `Price (${defaultCurrency.toUpperCase()})`}</label>
+      <label class="block text-sm font-medium" for="price">{storeChinese
+        ? `${hasStyles ? '商品基础售价' : '价格'}（${defaultCurrency.toUpperCase()}）`
+        : `${hasStyles ? 'Base product price' : 'Price'} (${defaultCurrency.toUpperCase()})`}</label>
       <input id="price" name="price" type="number" step={priceStep} min="0" required value={price} class={inputClass} />
     </div>
     <div>
-      <label class="block text-sm font-medium" for="stock">{storeChinese ? '库存' : 'Stock'}</label>
+      <label class="block text-sm font-medium" for="stock">{hasStyles ? (storeChinese ? '商品基础库存' : 'Base product stock') : (storeChinese ? '库存' : 'Stock')}</label>
       <input id="stock" name="stock" type="number" step="1" min="0" value={product?.stock ?? 0} class={inputClass} />
     </div>
   </div>
+  {hasStyles && <p class="text-xs text-gray-500">{storeChinese ? '请在款式区设置顾客购买时使用的售价与库存。' : 'Set the selling price and shared stock for each Style in the Styles section.'}</p>}
 
   <fieldset class="rounded-md border border-line p-4">
     <legend class="px-1 text-sm font-medium">{storeChinese ? '配送' : 'Shipping'}</legend>
@@ -353,7 +358,9 @@ const tagLines = product ? materialTagList(product.tags) : [];
 
   <label class="flex items-start gap-2 text-sm">
     <input type="checkbox" name="bracelet_size_defaults" value="1" checked class="mt-1" />
-    <span>{storeChinese
+    <span>{hasStyles ? (storeChinese
+      ? '为尚无尺码的手链商品添加默认尺码。所有尺码共用所选款式的库存。'
+      : 'Add default bracelet sizes if there are no sizes yet. All sizes share the selected Style’s stock.') : storeChinese
       ? '选择手链分类时，为尚无规格的商品添加默认尺寸，所有尺寸共用上方商品库存。已有规格不会覆盖。'
       : 'For bracelet categories, add default sizes when this product has no variants. Sizes share the product stock above. Existing variants are never overwritten.'}</span>
   </label>

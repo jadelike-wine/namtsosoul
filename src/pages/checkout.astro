@@ -10,7 +10,8 @@ import { CART_QTY_MAX, firstMissingCustomSize, readCart, parseAddQuantity, resol
 import { readExpressNote } from '../features/cart/expressNote.ts';
 import { MAX_ITEM_NOTE_LENGTH, parseItemNote } from '../features/orders/itemNote.ts';
 import { getProductByPublicId, type Product } from '../features/products/db';
-import { listVariants, getExtrasByPublicIds, type ProductVariant } from '../features/products/variants';
+import { listProductOptions, getExtrasByPublicIds, type ProductVariant } from '../features/products/variants';
+import { checkoutOptionIds, productSelectionHref, selectProductOptions } from '../features/products/options';
 import { parsePublicId } from '../features/ids/publicId';
 import {
   claimOrderIdentity,
@@ -78,6 +79,7 @@ const buyNowVariantId = parsePublicId(
   fld('variant_id') || Astro.url.searchParams.get('variant_id') || '',
   'variant',
 );
+const buyNowStyleId = fld('style_id') || Astro.url.searchParams.get('style_id');
 const buyNowExtraIds = (isPost ? form!.getAll('extra') : Astro.url.searchParams.getAll('extra'))
   .map((e) => parsePublicId(e, 'extra'))
   .filter((x): x is string => x !== null);
@@ -89,11 +91,13 @@ interface CheckoutLine {
   unitPriceCents: number;
   variantId: number | null;
   stockShared: boolean;
+  sizeVariantId?: number | null;
   /** A validated wrist measurement for a custom-size line. */
   customSize?: string;
   /** Carried (not just its id) because shipment weight needs the variant's own
    *  weight, which overrides the product's. */
   variant: ProductVariant | null;
+  style: ProductVariant | null;
   /** The buyer's note for this line; absent when they left none. */
   note?: string;
 }
@@ -101,20 +105,18 @@ let lines: CheckoutLine[] = [];
 if (productPublicId) {
   const product = await getProductByPublicId(env.DB, productPublicId);
   if (product && product.active) {
-    const variants = await listVariants(env.DB, product.id);
-    const variant =
-      variants.length > 0 && buyNowVariantId
-        ? (variants.find((v) => v.public_id === buyNowVariantId) ?? null)
-        : null;
-    if (variants.length > 0 && !variant) return Astro.redirect(`/products/${product.slug}?error=${encodeURIComponent(tr('Please choose an option.', '请选择规格。'))}`, 303);
+    const backWith = (message: string) =>
+      Astro.redirect(productSelectionHref(product.slug!, buyNowStyleId, buyNowVariantId, message), 303);
+    const selection = selectProductOptions(await listProductOptions(env.DB, product.id), buyNowStyleId, buyNowVariantId);
+    if ('error' in selection) return backWith(selection.error === 'style'
+      ? tr('Please choose an available Style.', '请选择可购买的款式。') : tr('Please choose an option.', '请选择规格。'));
+    const { style, variant, stockOption } = selection;
     const extras = buyNowExtraIds.length
       ? await getExtrasByPublicIds(env.DB, product.id, buyNowExtraIds)
       : [];
     // The quantity and the item note set on the product page. Absent → 1 and no
     // note (an older Buy-now link); anything else is validated here exactly as
     // the cart validates it — this page is the last place before stock is held.
-    const backWith = (message: string) =>
-      Astro.redirect(`/products/${product.slug}?error=${encodeURIComponent(message)}`, 303);
     const buyNowQty = parseAddQuantity(form?.get('qty') ?? Astro.url.searchParams.get('qty'));
     if (buyNowQty === null) {
       return backWith(tr(`Please enter a quantity from 1 to ${CART_QTY_MAX}.`, `请输入 1 到 ${CART_QTY_MAX} 之间的数量。`));
@@ -151,12 +153,13 @@ if (productPublicId) {
         qty: buyNowQty,
         name:
           product.name +
+          (style ? ` — ${style.label}` : '') +
           (variant ? ` — ${variant.label}` : '') +
           (buyNowSize ? ` (${buyNowSize})` : '') +
           (extras.length ? ` (${extras.map((e) => e.label).join(', ')})` : ''),
-        unitPriceCents: lineUnitPriceCents(product.price_cents, variant, extras),
-        variantId: variant?.id ?? null,
-        stockShared: variant?.stock_shared === 1,
+        unitPriceCents: lineUnitPriceCents(product.price_cents, stockOption, extras),
+        ...checkoutOptionIds(style, variant),
+        style,
         variant,
         ...(buyNowSize ? { customSize: buyNowSize } : {}),
         ...(buyNowNote ? { note: buyNowNote } : {}),
@@ -164,7 +167,8 @@ if (productPublicId) {
     ];
   }
 } else {
-  const { lines: cartLines } = await resolveCart(env.DB, readCart(Astro.cookies));
+  const { lines: cartLines, unavailableStyleLines } = await resolveCart(env.DB, readCart(Astro.cookies));
+  if (unavailableStyleLines.length) return Astro.redirect('/cart', 303);
   // A cart from before the size field existed can hold a custom-size line with
   // no measurement. Never sell it as an ordinary item: send the shopper back to
   // remove that line and re-add it with a size on the product page.
@@ -185,12 +189,13 @@ if (productPublicId) {
     qty: l.qty,
     name:
       l.product.name +
+      (l.style ? ` — ${l.style.label}` : '') +
       (l.variant ? ` — ${l.variant.label}` : '') +
       (l.customSize ? ` (${l.customSize})` : '') +
       (l.extras.length ? ` (${l.extras.map((e) => e.label).join(', ')})` : ''),
     unitPriceCents: l.unitPriceCents,
-    variantId: l.variant?.id ?? null,
-    stockShared: l.variant?.stock_shared === 1,
+    ...checkoutOptionIds(l.style, l.variant),
+    style: l.style,
     variant: l.variant,
     ...(l.customSize ? { customSize: l.customSize } : {}),
     ...(l.note ? { note: l.note } : {}),
@@ -492,6 +497,7 @@ const hasErrors = errors.length > 0;
           <input type="hidden" name="method" value={rail} />
           <input type="hidden" name="product_id" value={carry} />
           {carryVariantId && <input type="hidden" name="variant_id" value={carryVariantId} />}
+          {buyNowStyleId && <input type="hidden" name="style_id" value={buyNowStyleId} />}
           {carry && <input type="hidden" name="qty" value={carryQty} />}
           {carry && carrySize && <input type="hidden" name="custom_size" value={carrySize} />}
           {carry && carryNote && <input type="hidden" name="item_note" value={carryNote} />}
@@ -545,6 +551,7 @@ const hasErrors = errors.length > 0;
           <input type="hidden" name="method" value={rail} />
           <input type="hidden" name="product_id" value={carry} />
           {carryVariantId && <input type="hidden" name="variant_id" value={carryVariantId} />}
+          {buyNowStyleId && <input type="hidden" name="style_id" value={buyNowStyleId} />}
           {carry && <input type="hidden" name="qty" value={carryQty} />}
           {carry && carrySize && <input type="hidden" name="custom_size" value={carrySize} />}
           {carry && carryNote && <input type="hidden" name="item_note" value={carryNote} />}

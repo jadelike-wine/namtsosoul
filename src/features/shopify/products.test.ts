@@ -11,6 +11,7 @@ import { PRODUCT_CSV_HEADERS } from './types';
 import type { ProductSnapshot } from './db';
 import type { ProductVariant } from '../products/variants';
 import type { ProductImageRow } from '../products/db';
+import { inventoryRows } from './redirects';
 
 function makeVariant(overrides: Partial<ProductVariant> = {}): ProductVariant {
   return {
@@ -97,6 +98,37 @@ function cell(row: string[], header: string): string {
 }
 
 describe('productToCsvRows — template shape', () => {
+  it('exports both Style and Size and preserves the shared stock separately', () => {
+    const p = makeProduct({
+      variants: [
+        makeVariant({ id: 11, is_style: 1, label: 'Ink Scroll', price_cents: 2400, stock: 10, short_description: 'Ink notes.' }),
+        makeVariant({ id: 12, is_style: 1, label: 'Mountain Snow', price_cents: 3500, stock: 10 }),
+        makeVariant({ id: 21, label: 'XS' }),
+        makeVariant({ id: 22, label: 'Customize', size_kind: 2 }),
+      ],
+      styleImages: [{ style_id: 11, id: 41, public_id: 'pimg_1', image_key: 'ink.jpg' }],
+    });
+    const rows = productToCsvRows(p, ctx);
+    expect(rows.map((row) => [
+      cell(row, 'Option1 name'), cell(row, 'Option1 value'), cell(row, 'Option2 name'),
+      cell(row, 'Option2 value'), cell(row, 'Price'), cell(row, 'Inventory quantity'),
+    ])).toEqual([
+      ['Style', 'Ink Scroll', 'Size', 'XS', '24.00', '0'],
+      ['Style', 'Ink Scroll', 'Size', 'Customize', '24.00', '0'],
+      ['Style', 'Mountain Snow', 'Size', 'XS', '35.00', '0'],
+      ['Style', 'Mountain Snow', 'Size', 'Customize', '35.00', '0'],
+    ]);
+    expect(cell(rows[0]!, 'Status')).toBe('draft');
+    expect(cell(rows[0]!, 'Variant image URL')).toBe('https://shop.test/ink.jpg');
+    expect(inventoryRows([p], 'Shopify').map((row) => [row[0], row[4]])).toEqual([
+      ['style-11-size-21', '0'], ['style-11-size-22', '0'],
+      ['style-12-size-21', '0'], ['style-12-size-22', '0'],
+    ]);
+    const metadata = JSON.parse(productContentMetafields(p).find((field) => field.key === 'style_options')!.value_json);
+    expect(metadata.styles.map((style: { stock: number }) => style.stock)).toEqual([10, 10]);
+    expect(metadata.styles[0]).toMatchObject({ short_description: 'Ink notes.', images: ['ink.jpg'] });
+    expect(metadata.sizes[1]).toMatchObject({ label: 'Customize', size_kind: 2 });
+  });
   it('fills every row to the template width, image rows included', () => {
     const p = makeProduct({
       variants: [makeVariant({ id: 1 }), makeVariant({ id: 2 }), makeVariant({ id: 3 })],

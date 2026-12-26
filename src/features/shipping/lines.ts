@@ -15,6 +15,7 @@ import { resolveShipmentWeight, type ResolvedShipmentWeight, type WeightLine } f
 export interface CheckoutLineLike {
   product: Product;
   variant?: ProductVariant | null;
+  style?: ProductVariant | null;
   qty: number;
   /** Display name for the "these products need a weight" message. */
   name?: string;
@@ -28,7 +29,7 @@ export function toWeightLine(line: CheckoutLineLike): WeightLine {
     quantity: line.qty,
     requiresShipping: line.product.requires_shipping !== 0,
     productWeightGrams: line.product.weight_grams,
-    variantWeightGrams: line.variant?.weight_grams ?? null,
+    variantWeightGrams: (line.style ?? line.variant)?.weight_grams ?? null,
   };
 }
 

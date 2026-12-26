@@ -4,6 +4,7 @@ import type { ProductVariant, ProductExtra } from '../products/variants';
 import { productImageUrl } from '../products/image';
 import { toMajorUnits } from '../../money';
 import { availableStock } from '../products/stock';
+import type { StyleImage, StyleSummary } from '../products/styles';
 
 /** A purchasable variant in catalog form (price in both major + minor units). */
 export interface CatalogVariant {
@@ -60,6 +61,12 @@ export interface CatalogProduct {
   image: string;
   url: string;
   variants?: CatalogVariant[];
+  style_required?: true;
+  styles?: Array<Pick<CatalogVariant, 'id' | 'label' | 'price' | 'in_stock'> & {
+    short_description: string | null;
+    images: string[];
+  }>;
+  sizes?: Array<{ id: string; label: string; custom_size: boolean }>;
   extras?: CatalogExtra[];
 }
 
@@ -79,11 +86,24 @@ export function toCatalogProduct(
   p: Product,
   categoryNames: string[],
   origin: string,
-  options?: { variants?: ProductVariant[]; extras?: ProductExtra[]; imageBaseUrl?: string },
+  options?: {
+    variants?: ProductVariant[];
+    extras?: ProductExtra[];
+    imageBaseUrl?: string;
+    styles?: ProductVariant[];
+    styleImages?: StyleImage[];
+    styleSummary?: StyleSummary;
+    currency?: string;
+  },
 ): CatalogProduct {
   const variants = options?.variants;
   const extras = options?.extras;
   const hasVariants = !!variants && variants.length > 0;
+  const activeStyles = options?.styles?.filter((style) => style.active === 1);
+  const styled = !!options?.styleSummary || !!options?.styles?.length;
+  const currency = styled ? options?.currency ?? p.currency : p.currency;
+  const stylePrice = activeStyles?.length ? Math.min(...activeStyles.map((style) => style.price_cents)) : options?.styleSummary?.price_cents;
+  const styleInStock = activeStyles?.some((style) => style.stock > 0) ?? (options?.styleSummary?.in_stock === 1);
 
   const out: CatalogProduct = {
     id: requirePublicId(p.public_id, p.id, 'product'),
@@ -94,16 +114,33 @@ export function toCatalogProduct(
     tags: materialTagList(p.tags),
     specs: parseSpecsJson(p.specs_json),
     design_story: p.design_story,
-    price: money(p.price_cents, p.currency),
+    price: money(stylePrice ?? p.price_cents, currency),
     // With variants, availability comes from them (the variant is the SKU).
-    in_stock: hasVariants ? variants!.some((v) => availableStock(p, v) > 0) : p.stock > 0,
+    in_stock: styled ? styleInStock : hasVariants ? variants!.some((v) => availableStock(p, v) > 0) : p.stock > 0,
     variant_label: p.variant_label,
     categories: categoryNames,
     image: new URL(productImageUrl(p.image_key, options?.imageBaseUrl ?? ''), origin).href,
     url: new URL(`/products/${p.slug}`, origin).href,
   };
 
-  if (variants) {
+  if (styled) out.style_required = true;
+  if (styled && activeStyles) {
+    out.variant_label = hasVariants ? 'Size' : null;
+    out.styles = activeStyles.map((style) => ({
+      id: requirePublicId(style.public_id, style.id, 'variant'),
+      label: style.label,
+      price: money(style.price_cents, currency),
+      in_stock: style.stock > 0,
+      short_description: style.short_description?.trim() || p.short_description,
+      images: (options?.styleImages ?? []).filter((image) => image.style_id === style.id)
+        .map((image) => new URL(productImageUrl(image.image_key, options?.imageBaseUrl ?? ''), origin).href),
+    }));
+    out.sizes = (variants ?? []).map((variant) => ({
+      id: requirePublicId(variant.public_id, variant.id, 'variant'),
+      label: variant.label,
+      custom_size: variant.size_kind === 2,
+    }));
+  } else if (variants) {
     out.variants = variants.map((v) => ({
       id: requirePublicId(v.public_id, v.id, 'variant'),
       label: v.label,

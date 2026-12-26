@@ -29,11 +29,13 @@ const options = checkout.optionsFor(country);
 const choice = options.find((option) => option.label === fields.shipping) ?? options[0];
 const physical = saved ? Boolean(saved.address) : checkout.shipment.shippingRequired;
 const items = saved ? saved.items.map((item) => ({
-  name: item.name, image: checkout.lines.find((line) => line.product.id === item.productId)?.product.image_key ?? null,
+  name: item.name, image: checkout.lines.find((line) =>
+    line.product.id === item.productId && (line.style ? line.style.id === item.variantId : item.sizeVariantId === undefined),
+  )?.imageKey ?? null,
   details: [], quantity: item.quantity, note: item.note, total: item.priceCents * item.quantity,
 })) : checkout.lines.map((line) => ({
-  name: line.product.name, image: line.product.image_key,
-  details: [line.variant?.label, ...line.extras.map((extra) => extra.label), line.customSize && `Custom size ${line.customSize}`].filter(Boolean),
+  name: line.product.name, image: line.imageKey,
+  details: [line.style?.label, line.variant?.label, ...line.extras.map((extra) => extra.label), line.customSize && `Custom size ${line.customSize}`].filter(Boolean),
   quantity: line.qty, note: line.note, total: line.lineTotalCents,
 }));
 const subtotal = saved?.subtotal ?? checkout.subtotalCents;

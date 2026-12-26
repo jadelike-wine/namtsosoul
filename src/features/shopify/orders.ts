@@ -52,6 +52,8 @@ export interface ExportedOrderLine {
     price_cents: number;
     product_id: number | null;
     variant_id: number | null;
+    size_variant_id?: number | null;
+    style_id?: number;
     /** Buyer's note for THIS line (order_items.note, 0046); null when none. */
     note: string | null;
   }>;
@@ -100,6 +102,7 @@ export function orderToJsonlLine(o: OrderSnapshot): string {
       price_cents: i.price_cents,
       product_id: i.product_id,
       variant_id: i.variant_id,
+      ...(i.style_id !== undefined ? { style_id: i.style_id, size_variant_id: i.size_variant_id ?? null } : {}),
       note: i.note,
     })),
     refunds: o.refunds.map((r) => ({

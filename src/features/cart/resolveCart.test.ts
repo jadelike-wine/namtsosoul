@@ -61,15 +61,10 @@ vi.mock('../products/db', () => ({
 }));
 
 vi.mock('../products/variants', () => ({
-  getActiveVariantsByPublicIds: vi.fn(async (_db: D1Database, ids: string[]) =>
-    variants.filter((row) => ids.includes(row.public_id!)),
-  ),
+  optionsForProducts: vi.fn(async (_db: D1Database, ids: number[]) =>
+    new Map(ids.map((id) => [id, { styles: [], variants: variants.filter((row) => row.product_id === id) }]))),
   getActiveExtrasByPublicIds: vi.fn(async (_db: D1Database, ids: string[]) =>
     extras.filter((row) => ids.includes(row.public_id!)),
-  ),
-  // Product 1 has a variant group, so a line of it must name a variant.
-  productIdsWithActiveVariants: vi.fn(async (_db: D1Database, ids: number[]) =>
-    new Set(ids.filter((id) => id === 1)),
   ),
 }));
 

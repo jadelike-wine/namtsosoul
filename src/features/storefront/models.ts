@@ -260,6 +260,18 @@ export interface ProductPurchaseModel {
   /** Merchant's name for the variant group, e.g. "Size". */
   variantLabel: string | null;
   variants: StorefrontVariant[];
+  styles?: {
+    action: string;
+    choices: { id: string; label: string; soldOut: boolean }[];
+    selectedId: string | null;
+    canBuy: boolean;
+    displayUnit: 'in' | 'cm';
+    customSize: string;
+    customSizeUnit: 'in' | 'cm';
+    qty: number;
+    note: string;
+    extras: Set<string>;
+  };
   extras: StorefrontExtra[];
   /** Largest quantity one line may hold — the cart's per-line maximum. The
    *  server enforces it; the control only reads it for the field's limit. */
@@ -357,6 +369,7 @@ export interface ProductDetailModel {
   soldOut: boolean;
   /** Low-stock nudge, already gated: never set for a product with variants. */
   lowStock: boolean;
+  styleStock?: number;
   digitalDelivery: boolean;
   categories: StorefrontLink[];
   /** More than one image means the gallery renderer; one or none is the single

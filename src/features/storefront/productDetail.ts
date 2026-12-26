@@ -3,7 +3,8 @@ import type { D1Database } from '@cloudflare/workers-types';
 import type { StoreSettings } from '../settings/db';
 import { getProductBySlug, listProductImages, type Product } from '../products/db';
 import { localizedSpecs, materialTagList, parseSpecsJson } from '../products/form';
-import { listVariants, listExtras } from '../products/variants';
+import { listProductOptions, listExtras } from '../products/variants';
+import { styleImages } from '../products/styles';
 import { categoriesForProduct, listCategories, relatedProducts } from '../categories/db';
 import { intentCategories } from '../categories/intent';
 import { getRelatedStored, storeRelatedIds } from '../search';
@@ -12,8 +13,8 @@ import { markdownExcerpt, renderMarkdown } from '../pages/markdown.ts';
 import { productImageSources, productImageUrl, type ImageDelivery } from '../products/image';
 import { availableStock, stockState } from '../products/stock';
 import { isCustomSizeVariant, sizeLabels } from '../products/braceletSize';
-import { CART_QTY_MAX } from '../cart/cart';
-import { MAX_ITEM_NOTE_LENGTH } from '../orders/itemNote.ts';
+import { CART_QTY_MAX, parseAddQuantity } from '../cart/cart';
+import { MAX_ITEM_NOTE_LENGTH, parseItemNote } from '../orders/itemNote.ts';
 import { catalogPath } from '../settings/home';
 import { formatMoney, toMajorUnits, currencyDecimals } from '../../money';
 import { requirePublicId } from '../catalog/serialize';
@@ -76,6 +77,7 @@ export interface ProductDetailOptions {
   locale?: 'en' | 'zh-CN';
   slug: string | undefined;
   searchParams: URLSearchParams;
+  styleForm?: FormData;
   settings: StoreSettings | undefined;
   imageBaseUrl: string;
   delivery: ImageDelivery | undefined;
@@ -139,13 +141,13 @@ export async function loadProductDetail(
 
   // Independent once the product is known. Run together so an uncached render
   // pays one concurrent wait instead of a serial chain.
-  const [categories, categoryTree, storedRelated, variants, extras, gallery] = await Promise.all([
+  const [categories, categoryTree, storedRelated, { variants, styles }, extras, fullGallery] = await Promise.all([
     categoriesForProduct(db, product.id),
     // One read of the whole tree: the intent-root walk needs the ancestors of
     // each assigned category, and the related cards reuse it for leaf ranking.
     listCategories(db),
     getRelatedStored(product, RELATED_TARGET),
-    listVariants(db, product.id),
+    listProductOptions(db, product.id),
     listExtras(db, product.id),
     listProductImages(db, product.id),
   ]);
@@ -160,14 +162,25 @@ export async function loadProductDetail(
   }
 
   const hasVariants = variants.length > 0;
+  const hasStyles = styles.length > 0;
+  const activeStyles = styles.filter((style) => style.active === 1);
+  const form = options.styleForm;
+  const styleId = form ? form.get('view_style') : options.searchParams.get('style');
+  const selectedStyle = activeStyles.find((style) => style.public_id && style.public_id === styleId);
+  const selectedImages = selectedStyle ? await styleImages(db, [selectedStyle.id]) : null;
+  const imageIds = new Set(selectedImages?.map((image) => image.id));
+  const gallery = selectedImages ? fullGallery.filter((image) => imageIds.has(image.id)) : fullGallery;
+  const heroKey = selectedStyle ? gallery[0]?.image_key ?? null : product.image_key;
+  const wantedVariant = form ? form.get('variant_id') : options.searchParams.get('size');
   const state = stockState(product.stock);
   // With variants the inventory unit is the variant, so availability comes from
   // them; otherwise from the product's own stock.
-  const soldOut = hasVariants ? variants.every((v) => availableStock(product, v) <= 0) : state === 'out';
+  const soldOut = hasStyles ? activeStyles.every((style) => style.stock <= 0)
+    : hasVariants ? variants.every((v) => availableStock(product, v) <= 0) : state === 'out';
 
-  const variantPrices = variants.map((v) => v.price_cents);
-  const displayPriceCents = hasVariants ? Math.min(...variantPrices) : product.price_cents;
-  const priceVaries = hasVariants && Math.min(...variantPrices) !== Math.max(...variantPrices);
+  const variantPrices = (hasStyles ? activeStyles : variants).map((v) => v.price_cents);
+  const displayPriceCents = selectedStyle?.price_cents ?? (variantPrices.length ? Math.min(...variantPrices) : product.price_cents);
+  const priceVaries = !selectedStyle && variantPrices.length > 1 && Math.min(...variantPrices) !== Math.max(...variantPrices);
 
   // A variant's linked image reaches the markup as the gallery anchor — a pimg_
   // public ID, never the row FK and never the storage key. The old image_key
@@ -178,7 +191,8 @@ export async function loadProductDetail(
     const image = imageId == null ? undefined : gallery.find((g) => g.id === imageId);
     return image ? requirePublicId(image.public_id, image.id, 'product image') : '';
   };
-  const firstInStockIndex = variants.findIndex((v) => availableStock(product, v) > 0);
+  const requestedSizeIndex = hasStyles && wantedVariant ? variants.findIndex((v) => v.public_id === wantedVariant) : -1;
+  const firstInStockIndex = hasStyles ? Math.max(0, requestedSizeIndex) : variants.findIndex((v) => availableStock(product, v) > 0);
 
   // More than one gallery row is a tile in the desktop two-column grid (and a
   // full slide in the phone carousel); one or none is the single full-width
@@ -219,7 +233,7 @@ export async function loadProductDetail(
   const cartEnabled = options.settings?.cartEnabled ?? true;
   const buyNowEnabled = options.settings?.buyNowEnabled ?? true;
 
-  const imagePath = productImageUrl(product.image_key, options.imageBaseUrl);
+  const imagePath = productImageUrl(heroKey, options.imageBaseUrl);
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -238,7 +252,7 @@ export async function loadProductDetail(
         currencyDecimals(options.currency),
       ),
       priceCurrency: options.currency.toUpperCase(),
-      availability: soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+      availability: (selectedStyle ? selectedStyle.stock <= 0 : soldOut) ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
       url: new URL(options.pathname, options.origin).href,
     },
   };
@@ -262,6 +276,7 @@ export async function loadProductDetail(
       // The authored short intro wins; otherwise the description excerpt the
       // page has always shown, so an old product keeps its intro.
       summary:
+        selectedStyle?.short_description?.trim() ||
         product.short_description?.trim() ||
         (product.description ? markdownExcerpt(product.description, 210) : null),
       materialTags: materialTagList(product.tags),
@@ -286,13 +301,14 @@ export async function loadProductDetail(
       // One store-wide brand block, never derived from product fields.
       brandValues: buildBrandValues(options.settings?.brandValues),
       formattedPrice: formatMoney(displayPriceCents, options.currency),
-      priceCents: product.price_cents,
+      priceCents: hasStyles ? displayPriceCents : product.price_cents,
       currency: options.currency,
       priceVaries,
       soldOut,
       // Deliberately never shown for a product with variants: the product-level
       // count means nothing when the variant is the inventory unit.
-      lowStock: !hasVariants && state === 'low',
+      lowStock: !hasStyles && !hasVariants && state === 'low',
+      styleStock: selectedStyle?.stock,
       digitalDelivery: Boolean(product.file_key),
       categories: categories.map((category) => ({
         text: category.name,
@@ -306,9 +322,11 @@ export async function loadProductDetail(
         href: `/categories/${category.slug}`,
       })),
       images,
-      heroImage: heroImage(product, options, gallerySizes),
-      ...(product.image_key
-        ? { heroFullImage: fullImage(product.image_key, product.name, options) }
+      heroImage: selectedStyle
+        ? images[0]?.hero ?? heroImage({ ...product, image_key: null }, options, gallerySizes)
+        : heroImage(product, options, gallerySizes),
+      ...(heroKey
+        ? { heroFullImage: selectedStyle && images[0] ? images[0].full : fullImage(heroKey, product.name, options) }
         : {}),
       related: await loadProductCards(db, related, {
         locale: options.locale,
@@ -325,21 +343,37 @@ export async function loadProductDetail(
       productId: requirePublicId(product.public_id, product.id, 'product'),
       cartAction: '/api/cart',
       expressAction: '/express',
-      hasOptions: hasVariants || extras.length > 0,
+      hasOptions: hasStyles || hasVariants || extras.length > 0,
       soldOut,
       showAddToCart: cartEnabled,
       // Buy now is express (it skips the cart), so it survives the cart being
       // switched off — but not the absence of any rail that can take money.
       showBuyNow: buyNowEnabled && canCheckout,
-      variantLabel: product.variant_label,
+      variantLabel: hasStyles ? (options.locale === 'zh-CN' ? '尺码' : 'Size') : product.variant_label,
+      ...(hasStyles ? { styles: {
+        action: options.pathname,
+        choices: activeStyles.map((style) => ({
+          id: requirePublicId(style.public_id, style.id, 'variant'),
+          label: style.label,
+          soldOut: style.stock <= 0,
+        })),
+        selectedId: selectedStyle?.public_id ?? null,
+        canBuy: !!selectedStyle && selectedStyle.stock > 0,
+        displayUnit: form?.get('display_unit') === 'cm' ? 'cm' as const : 'in' as const,
+        customSize: String(form?.get('custom_size') ?? '').slice(0, 20),
+        customSizeUnit: form?.get('custom_size_unit') === 'in' ? 'in' as const : 'cm' as const,
+        qty: parseAddQuantity(form?.get('qty')) ?? 1,
+        note: parseItemNote(form?.get('item_note')) ?? '',
+        extras: new Set((form?.getAll('extra') ?? []).map(String)),
+      } } : {}),
       variants: variants.map((variant, index) => ({
         id: requirePublicId(variant.public_id, variant.id, 'variant'),
         label: variant.label,
-        formattedPrice: formatMoney(variant.price_cents, options.currency),
-        priceCents: variant.price_cents,
-        soldOut: availableStock(product, variant) <= 0,
+        formattedPrice: hasStyles ? '' : formatMoney(variant.price_cents, options.currency),
+        priceCents: hasStyles ? displayPriceCents : variant.price_cents,
+        soldOut: !hasStyles && availableStock(product, variant) <= 0,
         defaultSelected: index === firstInStockIndex,
-        imageAnchor: galleryAnchor(variant.image_id),
+        imageAnchor: hasStyles ? '' : galleryAnchor(variant.image_id),
         sizeLabels: variant.size_kind === 1 ? sizeLabels(variant.label) : null,
         customSize: isCustomSizeVariant(variant),
       })),

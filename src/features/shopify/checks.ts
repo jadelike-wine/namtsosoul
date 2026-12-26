@@ -1,7 +1,7 @@
 import { SHOPIFY_LIMITS, REDIRECT_CSV_HEADERS } from './types';
 import { isCountryCode } from '../shipping/countries.ts';
 import type { ProductSnapshot, CustomerRow, OrderSnapshot, UrlAliasRow, MetafieldRow } from './db';
-import { countTags, productContentMetafields } from './products';
+import { countTags, productContentMetafields, styledExportVariants } from './products';
 
 /**
  * Migration Readiness Check.
@@ -136,19 +136,20 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       });
     }
 
-    // Variant limit
-    if (p.variants.length > SHOPIFY_LIMITS.maxVariantsPerProduct) {
+    const styled = styledExportVariants(p);
+    const exportedVariants = styled?.map(({ v, sku, stock }) => ({ ...v, sku, stock })) ?? p.variants;
+    if (exportedVariants.length > SHOPIFY_LIMITS.maxVariantsPerProduct) {
       findings.push({
         code: 'product.too-many-variants',
         severity: 'error',
-        message: tr(`Product "${p.name}" has ${p.variants.length} variants (Shopify allows ${SHOPIFY_LIMITS.maxVariantsPerProduct}).`, `商品“${p.name}”有 ${p.variants.length} 个规格（Shopify 允许 ${SHOPIFY_LIMITS.maxVariantsPerProduct} 个）。`),
+        message: tr(`Product "${p.name}" has ${exportedVariants.length} variants (Shopify allows ${SHOPIFY_LIMITS.maxVariantsPerProduct}).`, `商品“${p.name}”有 ${exportedVariants.length} 个规格（Shopify 允许 ${SHOPIFY_LIMITS.maxVariantsPerProduct} 个）。`),
         record: p.name,
       });
     }
     // A product with variants but no variant-group label exports as an option
     // literally named "Option" — Shopify would accept it, but the store would
     // show a meaningless option name on every product page.
-    if (p.variants.length > 0 && !p.variant_label?.trim()) {
+    if (!styled && p.variants.length > 0 && !p.variant_label?.trim()) {
       findings.push({
         code: 'product.missing-variant-label',
         severity: 'warning',
@@ -158,8 +159,19 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       });
     }
 
-    // minshop supports one variant option; Shopify allows three. A store that
-    // relies on extras-as-options would need a manual mapping.
+    if (styled?.some((row) => row.size)) {
+      findings.push({
+        code: 'product.shared-style-inventory',
+        severity: 'warning',
+        message: tr(`"${p.name}" will import as a draft with zero stock per Style and Size combination.`,
+          `“${p.name}”将以草稿导入，各款式与尺码组合的初始库存为零。`),
+        record: p.name,
+        suggestion: tr('Configure shared inventory or allocate the Style totals in minshop.style_options before publishing.',
+          '发布前请配置共享库存，或按 minshop.style_options 中的款式总量分配库存。'),
+      });
+    }
+
+    // Checkbox extras need manual mapping to Shopify options or metafields.
     if (p.extras.length > 0) {
       findings.push({
         code: 'product.extras-not-mapped',
@@ -205,7 +217,7 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
 
     // SKU duplicates across variants
     const skusForProduct: string[] = [];
-    for (const v of p.variants) {
+    for (const v of exportedVariants) {
       variantCount++;
       if (v.sku) {
         if (skuSeen.has(v.sku)) {
@@ -223,7 +235,7 @@ export function runReadinessCheck(input: ReadinessInput): ReadinessReport {
       }
     }
     // Missing SKU on a variant that has stock is a warning (inventory needs a key).
-    for (const v of p.variants) {
+    for (const v of exportedVariants) {
       if (!v.sku && v.stock > 0) {
         findings.push({
           code: 'product.variant-missing-sku',

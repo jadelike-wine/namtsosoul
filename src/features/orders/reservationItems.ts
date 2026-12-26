@@ -1,6 +1,7 @@
 import type { Product } from '../products/db.ts';
 import type { ReservationItem } from './reservations.ts';
 import { settleItemNote } from './itemNote.ts';
+import type { ProductVariant } from '../products/variants';
 
 /**
  * A priced checkout line, before it becomes a reservation snapshot.
@@ -14,6 +15,7 @@ export interface ReservationLine {
   name: string; // composed: product + variant + extras
   unitPriceCents: number; // variant/base + extras
   variantId: number | null;
+  sizeVariantId?: number | null;
   stockShared?: boolean;
   /** A validated wrist measurement for a custom-size line. It is folded into
    *  `name` for the immutable record; this field lets the checkout rules see it. */
@@ -24,6 +26,9 @@ export interface ReservationLine {
 
 export interface LineDraft extends ReservationLine {
   availableStock: number; // variant stock if a variant, else product stock
+  imageKey?: string | null;
+  style?: ProductVariant | null;
+  variant?: ProductVariant | null;
 }
 
 /**
@@ -44,6 +49,7 @@ export const reservationItems = (lines: ReservationLine[]): ReservationItem[] =>
     return {
       productId: line.product.id,
       variantId: line.variantId,
+      ...(line.sizeVariantId !== undefined ? { sizeVariantId: line.sizeVariantId } : {}),
       ...(line.stockShared ? { stockShared: true } : {}),
       name: line.name,
       priceCents: line.unitPriceCents,
@@ -73,6 +79,7 @@ export function compactItemsJson(items: ReservationItem[]): string {
       return {
         id: item.productId,
         v: item.variantId ?? null,
+        ...(item.sizeVariantId !== undefined ? { z: item.sizeVariantId } : {}),
         q: item.quantity,
         n: item.name,
         p: item.priceCents,

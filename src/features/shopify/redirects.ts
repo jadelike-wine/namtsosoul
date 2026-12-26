@@ -1,6 +1,7 @@
 import { REDIRECT_CSV_HEADERS, INVENTORY_CSV_HEADERS } from './types';
 import { encodeCsvDocument } from './csv';
 import type { UrlAliasRow, ProductSnapshot } from './db';
+import { styledExportVariants } from './products';
 
 /**
  * URL redirects → Shopify official redirects CSV.
@@ -50,7 +51,10 @@ export function inventoryRows(
 ): string[][] {
   const rows: string[][] = [];
   for (const p of products) {
-    if (p.variants.length > 0) {
+    const styled = styledExportVariants(p);
+    if (styled) {
+      for (const { sku, stock } of styled) rows.push([sku, locationName, '', '', String(stock)]);
+    } else if (p.variants.length > 0) {
       for (const v of p.variants) {
         if (!v.sku) continue; // no key to match on — see the note above
         rows.push([v.sku, locationName, '', '', String(v.stock)]);

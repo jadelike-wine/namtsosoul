@@ -38,7 +38,9 @@ interface Props {
 const { model, sizeGuideHref } = Astro.props;
 const showAny = model.showAddToCart || model.showBuyNow;
 const pricesDiffer = new Set(model.variants.map((v) => v.priceCents)).size > 1;
-const sizePicker = model.variants.some((v) => v.sizeLabels || v.customSize);
+const styles = model.styles;
+const sizePicker = !!styles || model.variants.some((v) => v.sizeLabels || v.customSize);
+const canBuy = !styles || styles.canBuy;
 // A custom-size option gets its OWN measurement field (below the options). The
 // item note stays for other requests — a note is not evidence of a size, and a
 // merchant cannot make a bracelet from "please gift wrap this".
@@ -54,7 +56,7 @@ const buyNowClass =
 ---
 
 {
-  showAny &&
+  (showAny || styles) &&
     (model.soldOut && !model.hasOptions ? (
       <span class:list={['mt-10', soldOutClass]}>{soldOutLabel}</span>
     ) : (
@@ -63,10 +65,33 @@ const buyNowClass =
         action={model.showAddToCart ? model.cartAction : model.expressAction}
         class="mt-8 max-w-sm"
         data-options-form={model.hasOptions ? '' : undefined}
+        data-styled-product={styles ? '' : undefined}
         data-purchase-form
       >
-        {model.showAddToCart && !model.soldOut && <input type="hidden" name="_action" value="add" />}
+        {model.showAddToCart && (!model.soldOut || styles) && <input type="hidden" name="_action" value="add" />}
         <input type="hidden" name="product_id" value={model.productId} />
+        {styles && (
+          <div data-style-controls>
+            <button type="submit" data-style-buy hidden disabled={!canBuy || !showAny}></button>
+            {styles.selectedId && <input type="hidden" name="style_id" value={styles.selectedId} />}
+            {styles.choices.length > 0 && <fieldset class="style-picker">
+              <legend class="size-heading-name size-heading-label">{zh ? '款式' : 'Style'}</legend>
+              <div class="style-options">
+                {styles.choices.map((style) => {
+                  const pressed = style.id === styles.selectedId;
+                  return (
+                    <button type="submit" name="view_style" value={pressed ? '' : style.id}
+                      formaction={styles.action} formnovalidate data-fullpage data-style-choice={style.id} aria-pressed={pressed}>
+                      {style.label}{style.soldOut && (zh ? '（售罄）' : ' (sold out)')}
+                    </button>
+                  );
+                })}
+              </div>
+              {!styles.selectedId && showAny && <p class="wrist-size-hint">{zh ? '请选择款式后购买。' : 'Choose a Style to purchase.'}</p>}
+            </fieldset>}
+            {model.soldOut && <p class={soldOutClass}>{soldOutLabel}</p>}
+          </div>
+        )}
 
         {model.hasOptions && (
           <>
@@ -81,8 +106,8 @@ const buyNowClass =
                     <div class="size-heading-controls">
                       {model.variants.some((v) => v.sizeLabels) && (
                         <div class="size-units" aria-label={zh ? '显示单位' : 'Display unit'}>
-                          <label><input type="radio" name="display_unit" value="in" checked /><span>INCH</span></label>
-                          <label><input type="radio" name="display_unit" value="cm" /><span>CM</span></label>
+                          <label><input type="radio" name="display_unit" value="in" checked={styles?.displayUnit !== 'cm'} /><span>INCH</span></label>
+                          <label><input type="radio" name="display_unit" value="cm" checked={styles?.displayUnit === 'cm'} /><span>CM</span></label>
                         </div>
                       )}
                       {sizeGuideHref && <a class="size-guide-link" href={sizeGuideHref} aria-label={zh ? '尺寸指南' : 'Size guide'}>
@@ -144,6 +169,7 @@ const buyNowClass =
                           name="extra"
                           value={extra.id}
                           data-price={extra.priceDeltaCents}
+                          checked={styles?.extras.has(extra.id)}
                           class="accent-brand"
                         />
                         <span>{extra.label}</span>
@@ -157,7 +183,7 @@ const buyNowClass =
           </>
         )}
 
-        {hasCustomSize && !model.soldOut && (
+        {hasCustomSize && (!model.soldOut || styles) && (
           /* Its own explicit field, next to the options: a note is not a size.
              Always visible without script (the server enforces it); script
              reveals it only for the custom-size option and marks it required. */
@@ -169,6 +195,7 @@ const buyNowClass =
               <input
                 id="wrist-size"
                 name="custom_size"
+                value={styles?.customSize}
                 type="text"
                 inputmode="decimal"
                 autocomplete="off"
@@ -176,8 +203,8 @@ const buyNowClass =
                 class="wrist-size-input"
               />
               <select name="custom_size_unit" class="wrist-size-unit" aria-label={zh ? '单位' : 'Unit'}>
-                <option value="cm">cm</option>
-                <option value="in">in</option>
+                <option value="cm" selected={styles?.customSizeUnit !== 'in'}>cm</option>
+                <option value="in" selected={styles?.customSizeUnit === 'in'}>in</option>
               </select>
             </div>
             <p class="wrist-size-hint" data-wrist-size-hint>
@@ -188,13 +215,14 @@ const buyNowClass =
           </div>
         )}
 
-        {model.soldOut ? (
+        {model.soldOut && !styles ? (
           <span class={soldOutClass}>{soldOutLabel}</span>
-        ) : (
+        ) : showAny && (
           <>
             <details
               class="item-note"
               data-item-note
+              open={!!styles?.note}
             >
               <summary>
                 <span>{zh ? '为这件商品添加备注' : 'Add a note for this item'}</span>
@@ -208,7 +236,7 @@ const buyNowClass =
                   rows="3"
                   maxlength={model.noteMaxLength}
                   placeholder={zh ? '定制要求、礼物说明，或其他需要我们了解的内容。' : 'A custom request, a gift message, or anything else we should know about this item.'}
-                ></textarea>
+                >{styles?.note ?? ''}</textarea>
                 <p class="item-note-hint">
                   {zh ? '选填，仅针对这件商品。配送说明请在结账时的“订单备注”中填写。' : 'Optional, and only for this item. Delivery instructions go in the order note at checkout.'}
                 </p>
@@ -226,7 +254,7 @@ const buyNowClass =
                   min="1"
                   max={model.maxQty}
                   step="1"
-                  value="1"
+                  value={styles?.qty ?? 1}
                   inputmode="numeric"
                   autocomplete="off"
                   required
@@ -238,7 +266,7 @@ const buyNowClass =
 
             <div class="flex flex-wrap gap-3">
               {model.showAddToCart && (
-                <button type="submit" class={addToCartClass}>
+                <button type="submit" class={addToCartClass} disabled={!canBuy} data-style-buy={styles ? '' : undefined}>
                   {zh ? '加入购物车' : 'Add to cart'}
                 </button>
               )}
@@ -248,6 +276,8 @@ const buyNowClass =
                   formaction={model.expressAction}
                   formmethod="POST"
                   data-fullpage
+                  disabled={!canBuy}
+                  data-style-buy={styles ? '' : undefined}
                   class={buyNowClass}
                 >
                   {zh ? '立即购买' : 'Buy now'}
@@ -261,6 +291,13 @@ const buyNowClass =
 }
 
 <style>
+  .style-picker { margin-bottom: 1.5rem; }
+  .style-options { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .65rem; }
+  .style-options button { min-height: 2.75rem; max-width: 100%; border: 1px solid var(--color-line); padding: .45rem .75rem; font-size: .85rem; overflow-wrap: anywhere; cursor: pointer; }
+  .style-options button:hover { background: #000; }
+  .style-options button[aria-pressed='true'] { color: var(--color-brand); border-color: var(--color-brand); background: #000; }
+  .style-options button:focus-visible { outline: none; text-decoration: underline; text-underline-offset: .25em; }
+  form[data-styled-product] button[type='submit']:disabled { opacity: .55; cursor: not-allowed; }
   /* The note: a bordered disclosure so it reads as part of the purchase block
      rather than page copy. Everything here uses design tokens, so the design's
      colors apply; the design restyles it through :global() hooks, not by forking

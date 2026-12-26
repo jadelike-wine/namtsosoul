@@ -129,6 +129,7 @@ export function pendingToPaidOrder(p: PendingPayment): PaidOrderInput {
         n: string;
         p: number;
         v?: number | null;
+        z?: number | null;
         s?: number;
         nt?: unknown;
       }[];
@@ -137,6 +138,7 @@ export function pendingToPaidOrder(p: PendingPayment): PaidOrderInput {
         return {
           productId: r.id,
           variantId: r.v ?? null,
+          ...(r.z !== undefined ? { sizeVariantId: r.z } : {}),
           ...(r.s === 1 ? { stockShared: true } : {}),
           name: r.n,
           priceCents: r.p,

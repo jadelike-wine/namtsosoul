@@ -118,6 +118,7 @@ const shippingFaq: InfoFaq[] = [
           signed off on. The control renders both from the same markup, so the
           frame order, anchors, and LCP treatment are identical either way. */}
       <div
+        data-style-gallery={purchase.styles ? '' : undefined}
         class:list={[
           'product-gallery',
           model.images.length <= 1 && 'product-gallery--single',
@@ -144,11 +145,16 @@ const shippingFaq: InfoFaq[] = [
         <p class="product-eyebrow"><Localized en="A piece for your journey" zh="为你的旅途而作" /></p>
         <h1>{model.name}</h1>
         {model.digitalDelivery && <p class="product-digital"><Localized en="Digital download" zh="数字下载" /></p>}
+        <div data-style-overview={purchase.styles ? '' : undefined} aria-live={purchase.styles ? 'polite' : undefined}>
         <p class="product-price" data-price-display data-base={model.priceCents} data-currency={model.currency}>
           {model.priceVaries && <span><Localized en="from " zh="起价 " /></span>}{model.formattedPrice}
         </p>
         {model.lowStock && <p data-low-stock class="product-stock"><Localized en="Low stock" zh="库存紧张" /></p>}
+        {model.styleStock !== undefined && <p class="product-stock">
+          {model.styleStock > 0 ? (zh ? `库存 ${model.styleStock} 件` : `${model.styleStock} in stock`) : (zh ? '此款式已售罄' : 'This Style is sold out')}
+        </p>}
         {model.summary && <p class="product-intro">{model.summary}</p>}
+        </div>
         {model.intentCategories && model.intentCategories.length > 0 && (
           <div class="product-intent-tags">
             <p class="product-intent-label"><Localized en="By intention" zh="按意图" /></p>
@@ -556,7 +562,7 @@ const shippingFaq: InfoFaq[] = [
   .product-commerce :global(.custom-size-field option) { color: #f6f0e6; background: #242321; }
   /* Primary = the warm gold fill (Add to cart). The secondary buy path keeps
      the same square footprint with only a hairline gold border until hover. */
-  .product-commerce :global(button[type='submit']) {
+  .product-commerce :global(button[type='submit']:not([data-style-choice])) {
     width: 100%;
     min-height: 3rem;
     padding: .65rem 1rem;
@@ -569,12 +575,12 @@ const shippingFaq: InfoFaq[] = [
     letter-spacing: .13em;
     transition: background-color .18s ease, border-color .18s ease, color .18s ease;
   }
-  .product-commerce :global(button[type='submit']:hover) { background: var(--color-brand-hover); border-color: var(--color-brand-hover); color: var(--color-on-brand); }
-  .product-commerce :global(button[data-fullpage]),
-  .product-commerce :global(form[action='/express'] button) { background: transparent; color: var(--color-ink); border-color: var(--gold); }
-  .product-commerce :global(button[data-fullpage]:hover),
-  .product-commerce :global(form[action='/express'] button:hover) { background: var(--gold); color: var(--color-on-brand); border-color: var(--gold); }
-  .product-commerce :global(button[type='submit']:focus-visible) { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+  .product-commerce :global(button[type='submit']:not([data-style-choice]):hover) { background: var(--color-brand-hover); border-color: var(--color-brand-hover); color: var(--color-on-brand); }
+  .product-commerce :global(button[data-fullpage]:not([data-style-choice])),
+  .product-commerce :global(form[action='/express'] button:not([data-style-choice])) { background: transparent; color: var(--color-ink); border-color: var(--gold); }
+  .product-commerce :global(button[data-fullpage]:not([data-style-choice]):hover),
+  .product-commerce :global(form[action='/express'] button:not([data-style-choice]):hover) { background: var(--gold); color: var(--color-on-brand); border-color: var(--gold); }
+  .product-commerce :global(button[type='submit']:not([data-style-choice]):focus-visible) { outline: 2px solid var(--color-ink); outline-offset: 3px; }
   /* The buttons stay the last row of the form; the quantity and the note sit
      above them in the same square, light-bordered language as the size buttons. */
   .product-commerce :global(form[data-purchase-form] > div:last-child) { display: flex; flex-direction: column; }

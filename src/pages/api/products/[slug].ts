@@ -1,7 +1,8 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { getProductBySlug } from '../../../features/products/db';
-import { listVariants, listExtras } from '../../../features/products/variants';
+import { listProductOptions, listExtras } from '../../../features/products/variants';
+import { styleImages } from '../../../features/products/styles';
 import { categoriesForProduct } from '../../../features/categories/db';
 import { toCatalogProduct } from '../../../features/catalog/serialize';
 import { catalogJson, catalogPreflight } from '../../../features/catalog/http';
@@ -20,9 +21,9 @@ export const GET: APIRoute = async ({ params, url }) => {
   if (!product || product.active !== 1) {
     return catalogJson({ error: 'Product not found' }, 404);
   }
-  const [cats, variants, extras] = await Promise.all([
+  const [cats, { variants, styles }, extras] = await Promise.all([
     categoriesForProduct(env.DB, product.id),
-    listVariants(env.DB, product.id),
+    listProductOptions(env.DB, product.id),
     listExtras(env.DB, product.id),
   ]);
   const response = catalogJson(
@@ -33,6 +34,9 @@ export const GET: APIRoute = async ({ params, url }) => {
       {
         variants,
         extras,
+        styles,
+        styleImages: await styleImages(env.DB, styles.filter((style) => style.active === 1).map((style) => style.id)),
+        currency: getConfig().currency,
         imageBaseUrl: getConfig().images.baseUrl,
       },
     ),

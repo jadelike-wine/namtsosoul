@@ -3,6 +3,7 @@ import type { Product } from '../products/db';
 import { productImageSources, type ImageDelivery } from '../products/image';
 import { requirePublicId } from '../catalog/serialize';
 import { stockState } from '../products/stock';
+import { styleSummaries } from '../products/styles';
 import { materialTagList } from '../products/form';
 import {
   cardCategoryNames,
@@ -156,17 +157,22 @@ export async function loadProductCards(
   options: ProductCardListOptions,
 ): Promise<ProductCardModel[]> {
   if (products.length === 0) return [];
-  const [byProduct, fetchedTree] = await Promise.all([
+  const [byProduct, fetchedTree, styles] = await Promise.all([
     categoriesForProducts(
       db,
       products.map((product) => product.id),
     ),
     options.categoryTree ? Promise.resolve(options.categoryTree) : listCategories(db),
+    styleSummaries(db, products.map((product) => product.id)),
   ]);
   const categoryTree = options.categoryTree ?? fetchedTree;
   const priorityCount = options.priorityCount ?? 0;
   return products.map((product, index) =>
-    buildProductCard(product, {
+    buildProductCard(styles.has(product.id) ? {
+      ...product,
+      price_cents: styles.get(product.id)?.price_cents ?? product.price_cents,
+      stock: styles.get(product.id)?.in_stock ?? 0,
+    } : product, {
       baseUrl: options.baseUrl,
       locale: options.locale,
       delivery: options.delivery,

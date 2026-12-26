@@ -29,6 +29,19 @@ export interface ProductExportContext {
   storeName: string;
 }
 
+export function styledExportVariants(p: ProductSnapshot) {
+  const styles = p.variants.filter((v) => v.is_style === 1);
+  if (!styles.length) return null;
+  const sizes = p.variants.filter((v) => v.is_style !== 1 && v.active === 1);
+  return styles.flatMap((v) => (sizes.length ? sizes : [null]).map((size) => ({
+    v, size,
+    sku: size ? `style-${v.id}-size-${size.id}` : v.sku || `style-${v.id}`,
+    // Shopify tracks each combination independently. Keep the real shared
+    // quantity in the Style metadata and import the combinations as a draft.
+    stock: !size && v.active === 1 ? v.stock : 0,
+  })));
+}
+
 /** Empty row pre-filled to the template's width, so column indices never shift. */
 function emptyRow(): string[] {
   return PRODUCT_CSV_HEADERS.map(() => '');
@@ -81,14 +94,15 @@ export function productToCsvRows(
   const hasVariants = p.variants.length > 0;
 
   // No variants at all → one default row (Shopify's "Default Title" form).
-  const variantRows: Array<{ v: ProductSnapshot['variants'][number] | null }> = hasVariants
-    ? p.variants.map((v) => ({ v }))
-    : [{ v: null }];
+  const styled = styledExportVariants(p);
+  const variantRows = styled ?? (hasVariants ? p.variants.map((v) => ({ v, size: null, sku: v.sku ?? '', stock: v.stock }))
+    : [{ v: null, size: null, sku: `prod-${p.id}`, stock: p.stock }]);
+  const published = p.active && (!styled || (styled.every((row) => !row.size) && styled.some((row) => row.v.active === 1)));
 
   const rows: string[][] = [];
 
   for (let i = 0; i < variantRows.length; i++) {
-    const { v } = variantRows[i];
+    const { v, size, sku, stock } = variantRows[i];
     const row = emptyRow();
     const isFirst = i === 0;
 
@@ -100,8 +114,8 @@ export function productToCsvRows(
       setCell(row, 'Product category', p.categories[0]?.name ?? '');
       setCell(row, 'Type', p.product_type ?? '');
       setCell(row, 'Tags', p.tags ?? '');
-      setCell(row, 'Published on online store', p.active ? 'TRUE' : 'FALSE');
-      setCell(row, 'Status', p.active ? 'active' : 'draft');
+      setCell(row, 'Published on online store', published ? 'TRUE' : 'FALSE');
+      setCell(row, 'Status', published ? 'active' : 'draft');
       setCell(row, 'Gift card', 'FALSE');
       setCell(row, 'SEO title', (p.seo_title ?? '').slice(0, 70));
       setCell(row, 'SEO description', (p.seo_description ?? '').slice(0, 320));
@@ -115,16 +129,22 @@ export function productToCsvRows(
     // inventory.csv keys its row on — `prod-<id>` is the same synthetic key
     // `inventoryRows()` emits, so the stock actually lands instead of being
     // silently dropped by the importer.
-    setCell(row, 'SKU', v?.sku ?? (hasVariants ? '' : `prod-${p.id}`));
+    setCell(row, 'SKU', sku);
     setCell(row, 'Variant Barcodes', v?.barcode ?? p.barcode ?? '');
     // "Default Title" is Shopify's placeholder for a product that has NO
     // options. Using it on a product that does have variants would create an
     // option literally named "Default Title", so fall back to a neutral name —
     // and the readiness check reports the missing label as an error.
-    setCell(row, 'Option1 name', hasVariants ? (p.variant_label?.trim() || 'Option') : 'Default Title');
+    setCell(row, 'Option1 name', styled ? 'Style' : hasVariants ? (p.variant_label?.trim() || 'Option') : 'Default Title');
     setCell(row, 'Option1 value', v ? v.label : '');
-    // minshop supports one variant group (Option1). Options 2-3 stay empty —
-    // the readiness checker flags stores that would need more.
+    if (size) {
+      setCell(row, 'Option2 name', 'Size');
+      setCell(row, 'Option2 value', size.label);
+    }
+    if (styled && v) {
+      const photo = p.styleImages?.find((image) => image.style_id === v.id);
+      if (photo) setCell(row, 'Variant image URL', imageFor(photo, ctx));
+    }
     setCell(row, 'Price', price(v?.price_cents ?? p.price_cents, currency));
     setCell(
       row,
@@ -134,7 +154,7 @@ export function productToCsvRows(
     setCell(row, 'Cost per item', price(v?.cost_cents ?? p.cost_cents ?? null, currency));
     setCell(row, 'Charge tax', 'TRUE');
     setCell(row, 'Inventory tracker', 'shopify');
-    setCell(row, 'Inventory quantity', String(v?.stock ?? p.stock));
+    setCell(row, 'Inventory quantity', String(stock));
     setCell(row, 'Continue selling when out of stock', 'DENY');
     const weight = v?.weight_grams ?? p.weight_grams;
     if (weight != null) {
@@ -238,5 +258,18 @@ export function productContentMetafields(p: ProductSnapshot): MetafieldRow[] {
   }
   const design_story = p.design_story?.trim();
   if (design_story) rows.push(entry('design_story', JSON.stringify(design_story)));
+  const styles = p.variants.filter((row) => row.is_style === 1);
+  if (styles.length) rows.push(entry('style_options', JSON.stringify({
+    stock_scope: 'style',
+    styles: styles.map((style) => ({
+      id: style.public_id, label: style.label, active: style.active === 1,
+      position: style.position, price_cents: style.price_cents, stock: style.stock,
+      short_description: style.short_description ?? null,
+      images: (p.styleImages ?? []).filter((image) => image.style_id === style.id).map((image) => image.image_key),
+    })),
+    sizes: p.variants.filter((row) => row.is_style !== 1).map((size) => ({
+      id: size.public_id, label: size.label, active: size.active === 1, size_kind: size.size_kind ?? 0,
+    })),
+  })));
   return rows;
 }

@@ -18,6 +18,9 @@ vi.mock('../../src/features/products/db', () => ({
   listProducts: mocks.listProducts,
   listNewDropsImages: mocks.listNewDropsImages,
 }));
+vi.mock('../../src/features/products/styles', () => ({
+  styleSummaries: vi.fn(async () => new Map()),
+}));
 vi.mock('../../src/features/categories/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/features/categories/db')>();
   return {

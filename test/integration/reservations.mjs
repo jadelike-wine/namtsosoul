@@ -34,8 +34,8 @@ try {
   for (const sql of [
     'CREATE TABLE products (id INTEGER PRIMARY KEY AUTOINCREMENT, public_id TEXT UNIQUE, name TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, description TEXT NOT NULL, price_cents INTEGER NOT NULL, currency TEXT NOT NULL, stock INTEGER NOT NULL, active INTEGER NOT NULL, file_key TEXT, file_name TEXT, file_mime TEXT, file_size_bytes INTEGER)',
     'CREATE TABLE orders (id INTEGER PRIMARY KEY AUTOINCREMENT, provider_session_id TEXT NOT NULL UNIQUE, public_id TEXT NOT NULL UNIQUE, email TEXT, amount_total_cents INTEGER NOT NULL, shipping_cents INTEGER NOT NULL DEFAULT 0, shipping_label TEXT, shipping_weight_grams INTEGER, delivery_method TEXT, discount_cents INTEGER NOT NULL DEFAULT 0, tax_cents INTEGER NOT NULL DEFAULT 0, currency TEXT NOT NULL, ship_address TEXT, status TEXT NOT NULL, payment_method TEXT, settlement_token TEXT, provider_payment_id TEXT)',
-    'CREATE TABLE order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, product_id INTEGER, variant_id INTEGER, name TEXT NOT NULL, price_cents INTEGER NOT NULL, quantity INTEGER NOT NULL, public_id TEXT UNIQUE, file_key TEXT, file_name TEXT, file_mime TEXT, file_size_bytes INTEGER, downloads INTEGER NOT NULL DEFAULT 0, note TEXT)',
-    'CREATE TABLE product_variants (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL, label TEXT NOT NULL, price_delta_cents INTEGER NOT NULL DEFAULT 0, stock INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, stock_shared INTEGER NOT NULL DEFAULT 0)',
+    'CREATE TABLE order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, product_id INTEGER, variant_id INTEGER, size_variant_id INTEGER, name TEXT NOT NULL, price_cents INTEGER NOT NULL, quantity INTEGER NOT NULL, public_id TEXT UNIQUE, file_key TEXT, file_name TEXT, file_mime TEXT, file_size_bytes INTEGER, downloads INTEGER NOT NULL DEFAULT 0, note TEXT)',
+    'CREATE TABLE product_variants (id INTEGER PRIMARY KEY AUTOINCREMENT, product_id INTEGER NOT NULL, label TEXT NOT NULL, price_delta_cents INTEGER NOT NULL DEFAULT 0, stock INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, stock_shared INTEGER NOT NULL DEFAULT 0, is_style INTEGER NOT NULL DEFAULT 0)',
     "CREATE TABLE checkout_reservations (public_id TEXT PRIMARY KEY, items TEXT NOT NULL, payment_method TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'active', expires_at TEXT NOT NULL, terminal_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))",
     "CREATE TABLE order_item_ids (public_id TEXT PRIMARY KEY, order_public_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))",
     "CREATE TABLE order_inventory_exceptions (id INTEGER PRIMARY KEY AUTOINCREMENT, public_id TEXT NOT NULL UNIQUE, order_id INTEGER NOT NULL, product_id INTEGER NOT NULL, variant_id INTEGER, requested_qty INTEGER NOT NULL, consumed_qty INTEGER NOT NULL, shortfall_qty INTEGER NOT NULL, resolved_at TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))",
@@ -64,6 +64,49 @@ try {
     priceCents: 1200,
     quantity: 4,
   };
+
+  // Styles use the existing stock row throughout reservation, compensation
+  // and settlement. Different sizes still compete for the same pool.
+  await db.prepare(`INSERT INTO products (public_id, name, slug, description, price_cents, currency, stock, active)
+    VALUES ('prod_sty1estock', 'Styled bracelet', 'styled-bracelet', '', 9900, 'usd', 50, 1)`).run();
+  const styled = await db.prepare("SELECT id FROM products WHERE slug = 'styled-bracelet'").first();
+  for (const [label, stock, isStyle] of [['Ink Scroll', 10, 1], ['Mountain Snow', 10, 1], ['XS', 0, 0], ['M', 0, 0]]) {
+    await db.prepare('INSERT INTO product_variants (product_id, label, stock, is_style) VALUES (?, ?, ?, ?)')
+      .bind(styled.id, label, stock, isStyle).run();
+  }
+  const choices = (await db.prepare('SELECT id FROM product_variants WHERE product_id = ? ORDER BY id').bind(styled.id).all()).results;
+  const [ink, snow, xs, m] = choices.map(({ id }) => id);
+  const styleStock = async (id) => (await db.prepare('SELECT stock FROM product_variants WHERE id = ?').bind(id).first()).stock;
+  const styleLine = (size, quantity) => ({
+    productId: styled.id, variantId: ink, sizeVariantId: size,
+    name: `Styled bracelet — Ink Scroll — ${size === xs ? 'XS' : 'M'}`, priceCents: 2400, quantity,
+  });
+  assert.equal(await reserveInventory(db, crypto.randomUUID(), [styleLine(xs, 6), styleLine(m, 5)], 600, 'demo'), false);
+  const starts = [crypto.randomUUID(), crypto.randomUUID()];
+  const wins = await Promise.all(starts.map((publicId, index) =>
+    reserveInventory(db, publicId, [styleLine(index ? m : xs, 6)], 600, 'demo')));
+  assert.equal(wins.filter(Boolean).length, 1);
+  assert.equal(await styleStock(ink), 4);
+  assert.equal(await styleStock(snow), 10);
+  const held = starts[wins.indexOf(true)];
+  await db.prepare("UPDATE checkout_reservations SET expires_at = datetime('now', '-1 minute') WHERE public_id = ?").bind(held).run();
+  assert.equal(await expireSelfRenderedReservation(db, held), true);
+  assert.equal(await styleStock(ink), 10);
+  assert.equal(await expireSelfRenderedReservation(db, held), false);
+  assert.equal(await styleStock(ink), 10);
+
+  const failed = crypto.randomUUID();
+  assert.equal(await reserveInventory(db, failed, [styleLine(xs, 10)], 600, 'lightning'), true);
+  assert.equal(await reserveInventory(db, crypto.randomUUID(), [styleLine(m, 1)], 600, 'demo'), false);
+  await db.prepare('UPDATE product_variants SET active = 0 WHERE id = ?').bind(ink).run();
+  assert.equal(await releaseInventoryReservation(db, failed), true);
+  assert.equal(await styleStock(ink), 10);
+  assert.equal(await reserveInventory(db, crypto.randomUUID(), [styleLine(xs, 1)], 600, 'demo'), false);
+  await db.prepare('UPDATE product_variants SET active = 1 WHERE id = ?').bind(ink).run();
+  await db.prepare('UPDATE product_variants SET active = 0 WHERE id = ?').bind(xs).run();
+  assert.equal(await reserveInventory(db, crypto.randomUUID(), [styleLine(xs, 1)], 600, 'demo'), false);
+  assert.equal(await reserveInventory(db, crypto.randomUUID(), [{ ...styleLine(m, 1), sizeVariantId: null }], 600, 'demo'), false);
+  assert.equal(await reserveInventory(db, crypto.randomUUID(), [{ ...styleLine(m, 1), variantId: m, sizeVariantId: undefined }], 600, 'demo'), false);
 
   // Item identity preflight stays below D1's 100-variable cap even for a cart
   // with more than 50 distinct lines.

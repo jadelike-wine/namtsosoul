@@ -1,0 +1,96 @@
+---
+import type { ProductVariant } from './variants';
+import type { StyleImage } from './styles';
+import { minorUnitsPerMajor, toMajorUnits } from '../../money';
+
+interface Props {
+  action: string;
+  styles: ProductVariant[];
+  photos: { id: number; public_id: string | null; alt: string | null; sources: { src: string } }[];
+  links: StyleImage[];
+  currency: string;
+  basePrice: number;
+  confirmSizes: boolean;
+  zh: boolean;
+}
+
+const { action, styles, photos, links, currency, basePrice, confirmSizes, zh } = Astro.props;
+const tr = (en: string, cn: string) => zh ? cn : en;
+const step = 1 / minorUnitsPerMajor(currency);
+const inputClass = 'w-full min-w-0 rounded-md border border-line bg-transparent px-3 py-2 text-sm';
+const nextPosition = Math.max(-1, ...styles.map((style) => style.position)) + 1;
+---
+
+<section id="product-styles" class="rounded-xl border border-line p-5 sm:p-6">
+  <h2 class="text-sm font-medium">{tr('Styles', '款式')}</h2>
+  <p class="mb-4 mt-2 max-w-prose text-sm text-gray-600">
+    {tr('All sizes of a Style share its price and stock. Set up sizes under Variants & add-ons. Deactivate a Style to stop selling it and keep its inventory record.',
+      '同一款式的所有尺码共用该款式的售价和库存。请在规格与附加选项中设置尺码。停用款式后将停售，并保留库存记录。')}
+  </p>
+  <div class="space-y-3">
+    {[...styles, null].map((style) => {
+      const photoIds = new Set(links.filter((link) => link.style_id === style?.id).map((link) => link.id));
+      return (
+        <details class="rounded-md border border-line p-4" open={styles.length === 0}>
+          <summary class="cursor-pointer text-sm font-medium">
+            {style ? `${style.label} · ${style.stock} ${tr('in stock', '件库存')}${style.active ? '' : tr(' · Inactive', ' · 已停用')}` : tr('Add a Style', '添加款式')}
+          </summary>
+          <form method="POST" action={action} class="mt-4 space-y-4">
+            <input type="hidden" name="style_id" value={style?.public_id ?? ''} />
+            {style && <input type="hidden" name="initial_stock" value={style.stock} />}
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <label class="grid min-w-0 gap-1 text-sm">{tr('Style name', '款式名称')}
+                <input class={inputClass} name="label" required maxlength="100" value={style?.label ?? ''} />
+              </label>
+              <label class="grid min-w-0 gap-1 text-sm">{tr('Style price', '款式售价')} ({currency.toUpperCase()})
+                <input class={inputClass} name="price" type="number" required min="0" step={step} value={toMajorUnits(style?.price_cents ?? basePrice, currency)} />
+              </label>
+              <label class="grid min-w-0 gap-1 text-sm">{tr('Shared Style stock', '款式共享库存')}
+                <input class={inputClass} name="stock" type="number" required min="0" max="999999999" step="1" value={style?.stock ?? 0} />
+              </label>
+              <label class="grid min-w-0 gap-1 text-sm">{tr('Display order', '排序')}
+                <input class={inputClass} name="position" type="number" required min="0" max="999999999" step="1" value={style?.position ?? nextPosition} />
+              </label>
+            </div>
+            <label class="grid gap-1 text-sm">
+              {tr('Short description (optional)', '简短描述（选填）')}
+              <textarea class={inputClass} name="description" maxlength="500" rows="2"
+                placeholder={tr('Blank uses the product short description.', '留空时使用商品共同的简短描述。')}>{style?.short_description ?? ''}</textarea>
+            </label>
+            <fieldset>
+              <legend class="text-sm">{tr('Gallery photos', '图库图片')}</legend>
+              <p class="mb-2 text-xs text-gray-500">{tr('Select all photos to show for this Style. The first in gallery order becomes its main photo.',
+                '勾选此款式要展示的所有图片。按图库顺序排列，第一张用作款式主图。')}</p>
+              {photos.length ? (
+                <div class="flex flex-wrap gap-3">
+                  {photos.map((photo, index) => (
+                    <label class="flex min-h-12 cursor-pointer items-center gap-2 rounded border border-line p-1.5">
+                      <input type="checkbox" name="image" value={photo.public_id} checked={photoIds.has(photo.id)} />
+                      <img class="size-14 rounded object-cover" src={photo.sources.src} loading="lazy" alt={photo.alt || `${tr('Photo', '图片')} ${index + 1}`} />
+                    </label>
+                  ))}
+                </div>
+              ) : <p class="text-xs text-gray-500">{tr('Add photos to the product gallery first.', '请先向商品图库添加图片。')}</p>}
+            </fieldset>
+            <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="active" value="1" checked={style ? style.active === 1 : true} />
+              {tr('Active', '启用')}
+            </label>
+            {!style && confirmSizes && <label class="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="confirm_sizes" value="1" required />
+              {tr('Use my existing options as sizes. Each Style supplies its price, inventory and gallery.',
+                '将现有选项用作尺码，由款式提供售价、库存和图库。')}
+            </label>}
+            <button type="submit" class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-on-brand">
+              {style ? tr('Save Style', '保存款式') : tr('Create Style', '创建款式')}
+            </button>
+          </form>
+        </details>
+      );
+    })}
+  </div>
+</section>
+
+<style>
+  #product-styles { scroll-margin-top: 5rem; }
+</style>

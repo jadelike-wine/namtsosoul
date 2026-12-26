@@ -462,6 +462,10 @@ Format version: ${MIGRATION_EXPORT_VERSION}.
 1. **Products** (products.csv) — first, so later imports can reference them.
 2. **Customers** (customers.csv).
 3. **Inventory** (inventory.csv) — after products exist.
+   Products with both Style and Size import as drafts with zero stock per combination.
+   Use the shared totals in the \`minshop.style_options\` product metafield to configure pooled
+   inventory or allocate quantities before publishing. The metafield also contains Style
+   descriptions, additional photo assignments, and custom-size settings.
 4. **URL redirects** (redirects.csv).
 5. **The CLI** (tools/shopify-migrate): collections, customer marketing consent,
    pages and metafields. It records every landed write in a checkpoint and

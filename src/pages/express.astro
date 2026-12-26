@@ -7,7 +7,9 @@ import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
 import { formatPrice } from '../config';
 import { getProductByPublicId, type Product } from '../features/products/db';
-import { listVariants, getExtrasByPublicIds, type ProductExtra, type ProductVariant } from '../features/products/variants';
+import { listProductOptions, getExtrasByPublicIds, type ProductExtra, type ProductVariant } from '../features/products/variants';
+import { productSelectionHref, selectProductOptions } from '../features/products/options';
+import { styleImages } from '../features/products/styles';
 import { parsePublicId } from '../features/ids/publicId.ts';
 import { lineUnitPriceCents } from '../features/cart/key';
 import { CART_QTY_MAX, firstMissingCustomSize, parseAddQuantity, readCart, resolveCart } from '../features/cart/cart';
@@ -69,24 +71,21 @@ let backHref = '/';
 async function buyNowLine(
   product: Product,
   qty: number,
-): Promise<{ error: string } | { variant: ProductVariant | null; extras: ProductExtra[]; unitPriceCents: number }> {
-  const variantPublicId = parsePublicId(fld('variant_id'), 'variant');
+): Promise<{ error: string } | { style: ProductVariant | null; variant: ProductVariant | null; extras: ProductExtra[]; unitPriceCents: number }> {
   const extraPublicIds = (isPost ? form!.getAll('extra') : Astro.url.searchParams.getAll('extra'))
     .map((e) => parsePublicId(e, 'extra'))
     .filter((x): x is string => x !== null);
 
-  const variants = await listVariants(env.DB, product.id);
-  const variant =
-    variants.length > 0 && variantPublicId
-      ? (variants.find((v) => v.public_id === variantPublicId) ?? null)
-      : null;
-  if (variants.length > 0 && !variant) {
+  const selection = selectProductOptions(await listProductOptions(env.DB, product.id), fld('style_id'), fld('variant_id'));
+  if ('error' in selection) {
+    if (selection.error === 'style') return { error: storeChinese ? '请选择可购买的款式。' : 'Please choose an available Style.' };
     return { error: storeChinese ? `请选择${product.variant_label || '选项'}。` : `Please choose a ${product.variant_label || 'option'}.` };
   }
+  const { style, variant, stockOption } = selection;
   const extras = extraPublicIds.length
     ? await getExtrasByPublicIds(env.DB, product.id, extraPublicIds)
     : [];
-  const stock = availableStock(product, variant);
+  const stock = availableStock(product, stockOption);
   if (stock <= 0) return { error: storeChinese ? '已售罄' : 'Sold out' };
   if (stock < qty) {
     return {
@@ -95,17 +94,18 @@ async function buyNowLine(
         : `Only ${stock} of ${product.name} available — please lower the quantity.`,
     };
   }
-  return { variant, extras, unitPriceCents: lineUnitPriceCents(product.price_cents, variant, extras) };
+  return { style, variant, extras, unitPriceCents: lineUnitPriceCents(product.price_cents, stockOption, extras) };
 }
 
 if (isBuyNow && productPublicId) {
   const product = await getProductByPublicId(env.DB, productPublicId);
   if (!product || !product.active) return Astro.redirect('/', 303);
-  backHref = `/products/${product.slug}`;
+  backHref = productSelectionHref(product.slug!, fld('style_id'), fld('variant_id'));
   const fail = (message: string) =>
-    Astro.redirect(`/products/${product.slug}?error=${encodeURIComponent(message)}`, 303);
-  const lineName = (variant: ProductVariant | null, extras: ProductExtra[]) =>
-    product.name + (variant ? ` — ${variant.label}` : '') + (extras.length ? ` (${extras.map((e) => e.label).join(', ')})` : '');
+    Astro.redirect(productSelectionHref(product.slug!, fld('style_id'), fld('variant_id'), message), 303);
+  const lineName = (style: ProductVariant | null, variant: ProductVariant | null, extras: ProductExtra[]) =>
+    [product.name, style?.label, variant?.label].filter(Boolean).join(' — ') +
+      (extras.length ? ` (${extras.map((e) => e.label).join(', ')})` : '');
 
   // Absent → 1 (the note-less GET link); anything else must be a whole number in
   // range, refused here exactly as the cart refuses it.
@@ -144,6 +144,7 @@ if (isBuyNow && productPublicId) {
     // without exposing what they wrote.
     const params = new URLSearchParams({ product_id: productPublicId, n: stashExpressNote(Astro.cookies, note, secure) });
     if (line.variant?.public_id) params.set('variant_id', line.variant.public_id);
+    if (line.style?.public_id) params.set('style_id', line.style.public_id);
     if (customSize) params.set('size', customSize);
     for (const extra of line.extras) {
       if (extra.public_id) params.append('extra', extra.public_id);
@@ -173,8 +174,8 @@ if (isBuyNow && productPublicId) {
   }
   lines = [
     {
-      name: lineName(line.variant, line.extras),
-      imageKey: product.image_key,
+      name: lineName(line.style, line.variant, line.extras),
+      imageKey: line.style ? (await styleImages(env.DB, [line.style.id]))[0]?.image_key ?? null : product.image_key,
       unitPriceCents: line.unitPriceCents,
       qty,
       ...(customSize ? { customSize } : {}),
@@ -182,9 +183,10 @@ if (isBuyNow && productPublicId) {
       variant: line.variant,
     },
   ];
-  weightLines = [{ product, variant: line.variant, qty }];
+  weightLines = [{ product, variant: line.variant, style: line.style, qty }];
   carry = [{ name: 'product_id', value: productPublicId }];
   if (line.variant?.public_id) carry.push({ name: 'variant_id', value: line.variant.public_id });
+  if (line.style?.public_id) carry.push({ name: 'style_id', value: line.style.public_id });
   for (const extra of line.extras) {
     if (extra.public_id) carry.push({ name: 'extra', value: extra.public_id });
   }
@@ -192,7 +194,8 @@ if (isBuyNow && productPublicId) {
   if (customSize) carry.push({ name: 'custom_size', value: customSize });
   if (note) carry.push({ name: 'item_note', value: note });
 } else {
-  const { lines: cartLines } = await resolveCart(env.DB, readCart(Astro.cookies));
+  const { lines: cartLines, unavailableStyleLines } = await resolveCart(env.DB, readCart(Astro.cookies));
+  if (unavailableStyleLines.length) return Astro.redirect('/cart', 303);
   if (cartLines.length === 0) return Astro.redirect('/cart', 303);
   // A cart from before the size field existed can hold an unsized custom line.
   // Redirect to the cart with a message pointing at that line: it must be
@@ -229,17 +232,18 @@ if (isBuyNow && productPublicId) {
   lines = cartLines.map((l) => ({
     name:
       l.product.name +
+      (l.style ? ` — ${l.style.label}` : '') +
       (l.variant ? ` — ${l.variant.label}` : '') +
       (l.customSize ? ` (${l.customSize})` : '') +
       (l.extras.length ? ` (${l.extras.map((e) => e.label).join(', ')})` : ''),
-    imageKey: l.product.image_key,
+    imageKey: l.imageKey,
     unitPriceCents: l.unitPriceCents,
     qty: l.qty,
     ...(l.customSize ? { customSize: l.customSize } : {}),
     ...(l.note ? { note: l.note } : {}),
     variant: l.variant,
   }));
-  weightLines = cartLines.map((l) => ({ product: l.product, variant: l.variant, qty: l.qty }));
+  weightLines = cartLines;
   carry = [{ name: 'source', value: 'cart' }];
 }
 
