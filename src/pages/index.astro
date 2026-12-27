@@ -5,6 +5,7 @@ import Home from '../design/Home.astro';
 import { resolveHomePath } from '../features/settings/home';
 import { loadHomeModel } from '../features/storefront/home';
 import { getConfig } from '../config';
+import { customerAuthEmail } from '../features/auth/customer';
 
 // A store can point `/` at a page or a single product instead of the brand
 // home. Rewriting rather than duplicating those templates keeps one
@@ -21,15 +22,20 @@ const config = getConfig();
 // when the caller passes its key, otherwise it derives the home hero from the
 // first featured product's own resolved photo. Pass heroImageKey here when a
 // real banner association exists in media; never hardcode an R2 key here.
-const model = await loadHomeModel(env.DB, {
-  locale: Astro.cookies.get('locale')?.value === 'zh-CN' ? 'zh-CN' : 'en',
-  imageBaseUrl: config.images.baseUrl,
-  currency: config.currency,
-  delivery: Astro.locals.settings?.imageDelivery,
-  categoryTree: Astro.locals.categories,
-});
+const settings = Astro.locals.settings;
+const [model, accountsEnabled] = await Promise.all([
+  loadHomeModel(env.DB, {
+    locale: Astro.cookies.get('locale')?.value === 'zh-CN' ? 'zh-CN' : 'en',
+    imageBaseUrl: config.images.baseUrl,
+    currency: config.currency,
+    delivery: settings?.imageDelivery,
+    categoryTree: Astro.locals.categories,
+  }),
+  // Email provider readiness can read the vault. Resolve it alongside the catalog.
+  settings ? customerAuthEmail(settings).then(Boolean) : false,
+]);
 ---
 
-<Layout fullBleed headerOverHero={model.hero?.layout === 'full-bleed'}>
+<Layout fullBleed headerOverHero={model.hero?.layout === 'full-bleed'} accountsEnabled={accountsEnabled}>
   <Home model={model} />
 </Layout>

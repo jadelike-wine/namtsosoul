@@ -89,6 +89,8 @@ export interface ProductCardListOptions extends StorefrontImageOptions {
   priorityCount?: number;
   /** An already-loaded category tree, avoiding a second listCategories read. */
   categoryTree?: Category[];
+  /** The homepage carousel omits category chips. Defaults to true. */
+  includeCategoryChips?: boolean;
 }
 
 /**
@@ -155,12 +157,10 @@ export async function loadProductCards(
   options: ProductCardListOptions,
 ): Promise<ProductCardModel[]> {
   if (products.length === 0) return [];
+  const includeCategoryChips = options.includeCategoryChips ?? true;
   const [byProduct, fetchedTree, styles] = await Promise.all([
-    categoriesForProducts(
-      db,
-      products.map((product) => product.id),
-    ),
-    options.categoryTree ? Promise.resolve(options.categoryTree) : listCategories(db),
+    includeCategoryChips ? categoriesForProducts(db, products.map((product) => product.id)) : null,
+    options.categoryTree ?? (includeCategoryChips ? listCategories(db) : undefined),
     styleSummaries(db, products.map((product) => product.id)),
   ]);
   const categoryTree = options.categoryTree ?? fetchedTree;
@@ -178,7 +178,7 @@ export async function loadProductCards(
       usage: options.usage,
       sizes: options.sizes,
       priority: index < priorityCount,
-      categories: byProduct.get(product.id) ?? [],
+      categories: byProduct?.get(product.id) ?? [],
       categoryTree,
     }),
   );

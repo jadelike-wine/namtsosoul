@@ -2,7 +2,13 @@ import { mediaUrl } from '../media/url';
 import { validateUpload } from '../media/upload';
 
 export type ImageDelivery = 'original' | 'cloudflare' | 'cloudflare-home';
-export type ProductImageUsage = 'card' | 'detail' | 'thumbnail' | 'drops-large' | 'drops-thumbnail';
+export type ProductImageUsage =
+  | 'card'
+  | 'detail'
+  | 'thumbnail'
+  | 'home-hero'
+  | 'drops-large'
+  | 'drops-thumbnail';
 
 export const PRODUCT_IMAGE_WIDTHS = [128, 384, 768, 1024] as const;
 
@@ -21,6 +27,11 @@ const USAGE_DEFAULTS: Record<
   thumbnail: {
     fallbackWidth: 128,
     sizes: '128px',
+  },
+  'home-hero': {
+    fallbackWidth: 768,
+    widths: [384, 512, 768, 1024, 1536],
+    sizes: '100vw',
   },
   'drops-large': {
     widths: [224, 384, 512, 768, 1024, 1536],
@@ -131,11 +142,15 @@ export function productImageSources(
   const baseUrl = options.baseUrl ?? '';
   const original = productImageUrl(imageKey, baseUrl);
   const usage = options.usage ?? 'card';
-  const isDrops = usage === 'drops-large' || usage === 'drops-thumbnail';
-  const resizes = options.delivery === 'cloudflare' || (isDrops && options.delivery === 'cloudflare-home');
+  const isHomeSlot = usage === 'home-hero' || usage === 'drops-large' || usage === 'drops-thumbnail';
+  const resizes = options.delivery === 'cloudflare' || (isHomeSlot && options.delivery === 'cloudflare-home');
   if (!imageKey || !resizes || !baseUrl) {
     return { src: original };
   }
+
+  // Cloudflare Images Free can't decode AVIF input. Avoid a redirect on the hero
+  // when an existing AVIF is already available at the original URL.
+  if (isHomeSlot && /\.avif$/i.test(imageKey)) return { src: original };
 
   const source = versionedTransformSource(imageKey, baseUrl);
   if (!source) return { src: original };

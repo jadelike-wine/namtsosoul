@@ -32,7 +32,7 @@ const DROPS_THUMBNAIL_SIZES =
 const COMPACT_CARD_SIZES = '272px';
 /** The split hero paints one portrait frame beside its copy (~45% of the row). */
 const HERO_SPLIT_SIZES =
-  '(min-width: 1200px) 462px, (min-width: 1024px) calc(42.5vw - 22px), calc(100vw - 48px)';
+  '(min-width: 72rem) 466px, (min-width: 768px) calc(42.5vw - 24px), calc(100vw - 50px)';
 /** A full-bleed banner covers the viewport edge to edge. */
 const HERO_BANNER_SIZES = '100vw';
 const FEATURED_COUNT = 6;
@@ -83,6 +83,7 @@ export async function loadHomeModel(
       image: buildStorefrontImage(bannerKey, '', {
         baseUrl: options.imageBaseUrl,
         delivery: options.delivery,
+        usage: 'home-hero',
         sizes: HERO_BANNER_SIZES,
         priority: true,
       }),
@@ -93,6 +94,7 @@ export async function loadHomeModel(
       image: buildStorefrontImage(photoProduct.image_key, photoProduct.name, {
         baseUrl: options.imageBaseUrl,
         delivery: options.delivery,
+        usage: 'home-hero',
         sizes: HERO_SPLIT_SIZES,
         priority: true,
       }),
@@ -108,6 +110,7 @@ export async function loadHomeModel(
       sizes: hero?.layout === 'split' && products.length === 1 ? COMPACT_CARD_SIZES : CARD_SIZES,
       priorityCount: hero ? 0 : 1,
       categoryTree: categories,
+      includeCategoryChips: products.length === 1,
     }),
     products.length > 1 ? listNewDropsImages(db, products.map((product) => product.id)) : null,
   ]);

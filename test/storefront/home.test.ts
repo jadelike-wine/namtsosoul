@@ -122,7 +122,7 @@ describe('loadHomeModel', () => {
     expect(html).toMatch(/class="drops-small"[^>]*>[\s\S]*?src="\/images\/media\/home-1.jpg"/);
   });
 
-  it('resizes all carousel slots without changing the page hero in home-only delivery', async () => {
+  it('resizes the priority hero and all carousel slots in home-only delivery', async () => {
     mocks.listProducts.mockResolvedValue([product(1), product(2), product(3), product(4), product(5), product(6)]);
     mocks.listNewDropsImages.mockResolvedValue(new Map([[1, {
       product_id: 1, image_key: 'media/worn.jpg', alt: 'Worn bracelet',
@@ -134,8 +134,13 @@ describe('loadHomeModel', () => {
       categoryTree: [],
     });
     expect(mocks.listCategories).not.toHaveBeenCalled();
-    expect(model.hero?.image).toEqual({
-      src: 'https://images.example.com/media/home-1.jpg', alt: 'Home Product 1', priority: true,
+    expect(mocks.categoriesForProducts).not.toHaveBeenCalled();
+    expect(model.hero?.image).toMatchObject({
+      src: expect.stringContaining('/cdn-cgi/image/width=768,'),
+      srcset: expect.stringContaining('media/home-1.jpg 512w'),
+      sizes: expect.stringContaining('(min-width: 768px) calc(42.5vw - 24px)'),
+      alt: 'Home Product 1',
+      priority: true,
     });
 
     const first = model.products[0].drops!;
@@ -154,7 +159,20 @@ describe('loadHomeModel', () => {
     expect(html.match(/class="drops-choice"/g)).toHaveLength(6);
     expect(html.match(/loading="lazy"/g)).toHaveLength(18);
     expect(html.match(/loading="eager" fetchpriority="high"/g)).toHaveLength(1);
+    expect(html).toMatch(/<img[^>]*\/cdn-cgi\/image\/width=768,[^>]*class="hero-img"[^>]*loading="eager" fetchpriority="high"/);
     expect(html).toContain('sizes="auto, (min-width: 72rem) 210px');
+  });
+
+  it('uses existing AVIF hero files directly with the same loading priority', async () => {
+    mocks.listProducts.mockResolvedValue([product(1, { image_key: 'media/cover.avif' })]);
+    const model = await loadHomeModel({} as D1Database, {
+      ...options,
+      imageBaseUrl: 'https://images.example.com',
+      delivery: 'cloudflare-home',
+    });
+    expect(model.hero?.image).toEqual({
+      src: 'https://images.example.com/media/cover.avif', alt: 'Home Product 1', priority: true,
+    });
   });
 
   it('uses the first real product photo as a split hero when there is no banner', async () => {
@@ -251,7 +269,7 @@ describe('loadHomeModel', () => {
 
     expect(model.hero?.image.src).toContain('/cdn-cgi/image/width=768,');
     expect(model.hero?.image.srcset).toContain('width=1024,');
-    expect(model.hero?.image.sizes).toContain('462px');
+    expect(model.hero?.image.sizes).toContain('466px');
     expect(model.products[0]?.image.src).toContain('/cdn-cgi/image/width=384,');
   });
 });

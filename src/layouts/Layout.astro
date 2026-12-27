@@ -28,6 +28,8 @@ interface Props {
   fullBleed?: boolean;
   /** Let a full-width home banner extend behind the sticky storefront header. */
   headerOverHero?: boolean;
+  /** Account availability when a route already resolved it alongside its own data. */
+  accountsEnabled?: boolean;
   /** Keep a private page (account center and its sign-in flow) out of search
    *  indexes. These routes are already `private, no-store` at the edge — this
    *  is the crawler-facing half of the same privacy boundary. */
@@ -41,6 +43,7 @@ const {
   canonical: canonicalOverride,
   fullBleed,
   headerOverHero,
+  accountsEnabled,
   noindex,
 } = Astro.props;
 const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
@@ -73,7 +76,7 @@ const cartEnabled = Astro.locals.settings?.cartEnabled ?? true;
 const parsedCartCount = Number.parseInt(Astro.cookies.get(COUNT_COOKIE)?.value ?? '', 10);
 const cartCount = Number.isFinite(parsedCartCount) ? parsedCartCount : 0;
 // Match the account routes without another settings read on storefront pages.
-const accountsOn = !!Astro.locals.settings && !!(await customerAuthEmail(Astro.locals.settings));
+const accountsOn = accountsEnabled ?? (!!Astro.locals.settings && !!(await customerAuthEmail(Astro.locals.settings)));
 // Announcement bar: the message is its own on/off switch (empty = hidden). Astro
 // escapes both values on render, so admin-entered text can't inject markup.
 const announcement = Astro.locals.settings?.announcement ?? '';
