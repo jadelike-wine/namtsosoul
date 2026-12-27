@@ -8,6 +8,7 @@ import {
 import { defaultWeightUnit, isWeightUnit, type WeightUnit } from '../shipping/weight';
 import { parseBrandValues, type ParsedBrandValues } from './brandValues';
 import { parseProductStory, type ParsedProductStory } from './productStory';
+import type { ImageDelivery } from '../products/image';
 
 /**
  * Runtime settings — the small set of values the setup wizard persists to D1 so
@@ -31,7 +32,7 @@ export type SettingKey =
   | 'tax_enabled' // overrides config.tax.enabled
   | 'accounts_enabled' // overrides config.features.accounts
   | 'image_optimize' // overrides config.images.optimizeOnUpload
-  | 'image_delivery' // 'cloudflare' = responsive on-demand transforms; absent = originals
+  | 'image_delivery' // 'cloudflare' or 'cloudflare-home'; absent = originals
   | 'shipping_config' // the merchant-managed shipping document (JSON; see features/shipping/settings.ts)
   | 'product_story_blocks_enabled'
   | 'product_story' // store-wide product-page story blocks (JSON; see features/settings/productStory.ts)
@@ -113,7 +114,7 @@ export interface StoreSettings {
   accountsEnabled: boolean | null;
   imageOptimize: boolean | null;
   /** Product-image delivery. Original is the safe, zero-configuration default. */
-  imageDelivery: 'original' | 'cloudflare';
+  imageDelivery: ImageDelivery;
   /** The complete parse state, not a nullable config: absent (inherit build-time)
    *  and invalid (fail closed) must stay distinguishable, and the invalid case
    *  carries the raw value the Admin replacement flow needs. */
@@ -186,6 +187,7 @@ export function parseStoreSettings(
   results: Array<{ key: string; value: string }>,
 ): StoreSettings {
   const map = new Map((results ?? []).map((r) => [r.key, r.value]));
+  const imageDelivery = map.get('image_delivery');
   return {
     setupComplete: map.get('setup_complete') === '1',
     storeName: map.get('store_name') ?? null,
@@ -221,7 +223,9 @@ export function parseStoreSettings(
     taxEnabled: map.get('tax_enabled') == null ? null : map.get('tax_enabled') === '1',
     accountsEnabled: map.get('accounts_enabled') == null ? null : map.get('accounts_enabled') === '1',
     imageOptimize: map.get('image_optimize') == null ? null : map.get('image_optimize') === '1',
-    imageDelivery: map.get('image_delivery') === 'cloudflare' ? 'cloudflare' : 'original',
+    imageDelivery: imageDelivery === 'cloudflare' || imageDelivery === 'cloudflare-home'
+      ? imageDelivery
+      : 'original',
     // Parsed from the rows we already have — no extra query, and the storefront
     // never has to decide what a malformed document means on its own.
     shippingConfig: parseRuntimeShippingConfig(map.get('shipping_config')),

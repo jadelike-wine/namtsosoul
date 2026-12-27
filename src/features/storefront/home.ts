@@ -1,6 +1,6 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { listProducts, listNewDropsImages } from '../products/db';
-import { categoriesWithProducts, listCategories, childrenOf } from '../categories/db';
+import { categoriesWithProducts, listCategories, childrenOf, type Category } from '../categories/db';
 import { getPublishedPageBySlug } from '../pages/db';
 import type { ImageDelivery } from '../products/image';
 import { buildStorefrontImage, loadProductCards } from './productCard';
@@ -18,6 +18,16 @@ import type { HomeCollectionModel, HomeHeroModel, HomeModel } from './models';
 /** Matches the card slot in the shared two/three-column featured grid. */
 const CARD_SIZES =
   '(min-width: 900px) 60vw, 75vw';
+// Match NewDrops.astro's columns within Home.astro's 72rem container and 3rem
+// total horizontal padding. Lazy images can use the rendered width directly.
+const DROPS_LARGE_SIZES =
+  'auto, (scripting: none) min(69rem, calc(100vw - 3rem)), ' +
+  '(min-width: 72rem) 653px, (min-width: 900px) calc(60vw - 38px), calc(75vw - 45px)';
+const DROPS_SMALL_SIZES =
+  'auto, (scripting: none) min(363px, calc(33.33vw - 20px)), ' +
+  '(min-width: 72rem) 212px, (min-width: 900px) calc(20vw - 18px), calc(25vw - 19px)';
+const DROPS_THUMBNAIL_SIZES =
+  'auto, (min-width: 72rem) 210px, (min-width: 900px) calc(20vw - 21px), calc(25vw - 15px)';
 /** The only featured card's centred 17rem slot when the hero already shows it. */
 const COMPACT_CARD_SIZES = '272px';
 /** The split hero paints one portrait frame beside its copy (~45% of the row). */
@@ -49,6 +59,8 @@ export interface HomeModelOptions {
   currency: string;
   /** The store's runtime image-delivery setting, already read from settings. */
   delivery?: ImageDelivery;
+  /** Category tree already loaded with the storefront menus. */
+  categoryTree?: Category[];
   /** An R2 image key for an owned editorial banner. Empty or null = look for a
    *  product photo instead. */
   heroImageKey?: string | null;
@@ -60,7 +72,7 @@ export async function loadHomeModel(
 ): Promise<HomeModel> {
   const [products, categories, brandPage] = await Promise.all([
     listProducts(db, FEATURED_COUNT),
-    listCategories(db),
+    options.categoryTree ?? listCategories(db),
     getPublishedPageBySlug(db, 'about'),
   ]);
   const bannerKey = options.heroImageKey?.trim() || null;
@@ -87,30 +99,43 @@ export async function loadHomeModel(
       layout: 'split',
     };
   }
-  const cards = await loadProductCards(db, products, {
-    locale: options.locale,
-    baseUrl: options.imageBaseUrl,
-    delivery: options.delivery,
-    currency: options.currency,
-    sizes: hero?.layout === 'split' && products.length === 1 ? COMPACT_CARD_SIZES : CARD_SIZES,
-    // A hero image — banner or product-photo split — already owns the LCP
-    // slot. Without one, the first featured card is the first real photo that
-    // appears on the page instead of being deferred behind no hero at all.
-    priorityCount: hero ? 0 : 1,
-    categoryTree: categories,
-  });
-  const dropsImages = await listNewDropsImages(db, products.map((product) => product.id));
+  const [cards, dropsImages] = await Promise.all([
+    loadProductCards(db, products, {
+      locale: options.locale,
+      baseUrl: options.imageBaseUrl,
+      delivery: options.delivery,
+      currency: options.currency,
+      sizes: hero?.layout === 'split' && products.length === 1 ? COMPACT_CARD_SIZES : CARD_SIZES,
+      priorityCount: hero ? 0 : 1,
+      categoryTree: categories,
+    }),
+    products.length > 1 ? listNewDropsImages(db, products.map((product) => product.id)) : null,
+  ]);
   const homeProducts = cards.map((card, index) => {
-    const image = dropsImages.get(products[index].id);
-    return image ? {
+    if (!dropsImages) return card;
+    const product = products[index];
+    const selectedImage = dropsImages.get(product.id);
+    const imageOptions = {
+      baseUrl: options.imageBaseUrl,
+      delivery: options.delivery,
+      priority: card.image.priority,
+    };
+    return {
       ...card,
-      dropsImage: buildStorefrontImage(image.image_key, image.alt?.trim() || card.name, {
-        baseUrl: options.imageBaseUrl,
-        delivery: options.delivery,
-        sizes: CARD_SIZES,
-        priority: card.image.priority,
-      }),
-    } : card;
+      drops: {
+        large: buildStorefrontImage(
+          selectedImage?.image_key ?? product.image_key,
+          selectedImage ? selectedImage.alt?.trim() || card.name : card.image.alt,
+          { ...imageOptions, usage: 'drops-large', sizes: DROPS_LARGE_SIZES },
+        ),
+        small: buildStorefrontImage(product.image_key, card.image.alt, {
+          ...imageOptions, usage: 'drops-thumbnail', sizes: DROPS_SMALL_SIZES,
+        }),
+        thumbnail: buildStorefrontImage(product.image_key, card.image.alt, {
+          ...imageOptions, usage: 'drops-thumbnail', sizes: DROPS_THUMBNAIL_SIZES,
+        }),
+      },
+    };
   });
 
   const topLevel = childrenOf(categoriesWithProducts(categories), null).slice(0, MAX_COLLECTIONS);

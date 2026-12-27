@@ -1,6 +1,6 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { Product } from '../products/db';
-import { productImageSources, type ImageDelivery } from '../products/image';
+import { productImageSources, type ImageDelivery, type ProductImageUsage } from '../products/image';
 import { requirePublicId } from '../catalog/serialize';
 import { stockState } from '../products/stock';
 import { styleSummaries } from '../products/styles';
@@ -30,19 +30,17 @@ export interface StorefrontImageOptions {
   delivery?: ImageDelivery;
   /** Browser sizing hint for the slot this image occupies. */
   sizes?: string;
+  usage?: ProductImageUsage;
   /**
    * Marks the page's likely LCP image. Upstream owns this, not the template:
-   * it selects the wider fallback candidate AND the eager/high-priority
-   * attributes, and those two must never disagree. Carrying it on the resolved
-   * image is what makes desync impossible.
+   * it selects the eager/high-priority attributes and the default image usage.
    */
   priority?: boolean;
 }
 
 /**
- * Resolve an image key into final URLs. `usage` follows `priority` exactly as
- * ProductImage did — a priority image is the large one on the page, so it takes
- * the detail-sized fallback candidate.
+ * Resolve an image key into final URLs. An explicit slot can override the
+ * default card or detail ladder without affecting loading priority.
  */
 export function buildStorefrontImage(
   imageKey: string | null,
@@ -53,7 +51,7 @@ export function buildStorefrontImage(
   const sources = productImageSources(imageKey, {
     baseUrl: options.baseUrl,
     delivery: options.delivery,
-    usage: priority ? 'detail' : 'card',
+    usage: options.usage ?? (priority ? 'detail' : 'card'),
     sizes: options.sizes,
   });
 
@@ -177,6 +175,7 @@ export async function loadProductCards(
       locale: options.locale,
       delivery: options.delivery,
       currency: options.currency,
+      usage: options.usage,
       sizes: options.sizes,
       priority: index < priorityCount,
       categories: byProduct.get(product.id) ?? [],

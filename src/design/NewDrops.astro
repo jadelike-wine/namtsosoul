@@ -10,10 +10,10 @@ const { products } = Astro.props;
     {products.map((product) => (
       <article class="drops-panel" data-panel>
         <a class="drops-hero" href={product.href} aria-label={product.name}>
-          <StoreImage image={product.dropsImage ?? product.image} />
+          <StoreImage image={product.drops?.large ?? product.image} />
         </a>
         <a class="drops-small" href={product.href} tabindex="-1" aria-hidden="true">
-          <StoreImage image={product.image} />
+          <StoreImage image={product.drops?.small ?? product.image} />
         </a>
         <a class="drops-info" href={product.href}>
           <h3>{product.name}</h3>
@@ -25,7 +25,7 @@ const { products } = Astro.props;
   <div class="drops-choices" aria-label="Choose a product">
     {products.map((product, index) => (
       <a class="drops-choice" href={product.href} data-choice aria-label={product.name} aria-current={index === 0 ? 'true' : undefined}>
-        <StoreImage image={product.image} />
+        <StoreImage image={product.drops?.thumbnail ?? product.image} />
       </a>
     ))}
   </div>

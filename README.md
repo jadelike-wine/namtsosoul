@@ -518,18 +518,21 @@ Every image URL — storefront, product galleries, `/api/products`, order emails
 
 ### Responsive on-demand images
 
-With an R2 custom domain configured, the storefront can serve a responsive
-128/384/768/1024 width ladder through Cloudflare Image Transformations. The browser
-gets AVIF, WebP, or a standard format according to its `Accept` header; email
-receipts use one fixed 96px JPEG thumbnail URL. Originals remain in R2 and are the
-fallback if a transformation fails.
+With an R2 custom domain configured, the storefront can serve responsive images
+through Cloudflare Image Transformations. NEW DROPS uses 224–1536px candidates
+for the large image and 128–768px candidates for the small image and thumbnails,
+with sizing hints for their individual slots. The browser gets AVIF, WebP, or a
+standard format according to its `Accept` header. Originals remain in R2 and are
+the fallback if a transformation fails.
 
 1. In the Cloudflare dashboard, open **Images → Transformations**, select the
    storefront zone, and enable transformations.
 2. Under **Sources**, allow the R2 image hostname configured by `IMAGE_BASE_URL`
    (for example, `images.example.com`). Keep sources restricted rather than allowing
    arbitrary origins.
-3. In **Admin → Settings → Images**, select **Cloudflare on-demand**.
+3. In **Admin → Settings → Images**, select **Cloudflare on-demand · New Drops**
+   for the homepage carousel. The **Cloudflare on-demand** option also enables
+   the general 128/384/768/1024px ladder and 96px JPEG order email thumbnails.
 
 The URL interface does not require an `IMAGES` Worker binding. That binding is only
 needed for the separate **Optimize images on upload** feature. Existing product

@@ -1,14 +1,14 @@
 import { mediaUrl } from '../media/url';
 import { validateUpload } from '../media/upload';
 
-export type ImageDelivery = 'original' | 'cloudflare';
-export type ProductImageUsage = 'card' | 'detail' | 'thumbnail';
+export type ImageDelivery = 'original' | 'cloudflare' | 'cloudflare-home';
+export type ProductImageUsage = 'card' | 'detail' | 'thumbnail' | 'drops-large' | 'drops-thumbnail';
 
 export const PRODUCT_IMAGE_WIDTHS = [128, 384, 768, 1024] as const;
 
 const USAGE_DEFAULTS: Record<
   ProductImageUsage,
-  { fallbackWidth: (typeof PRODUCT_IMAGE_WIDTHS)[number]; sizes: string }
+  { fallbackWidth?: number; sizes: string; widths?: readonly number[] }
 > = {
   card: {
     fallbackWidth: 384,
@@ -21,6 +21,14 @@ const USAGE_DEFAULTS: Record<
   thumbnail: {
     fallbackWidth: 128,
     sizes: '128px',
+  },
+  'drops-large': {
+    widths: [224, 384, 512, 768, 1024, 1536],
+    sizes: '100vw',
+  },
+  'drops-thumbnail': {
+    widths: [128, 224, 384, 512, 768],
+    sizes: '224px',
   },
 };
 
@@ -122,33 +130,32 @@ export function productImageSources(
 ): ProductImageSources {
   const baseUrl = options.baseUrl ?? '';
   const original = productImageUrl(imageKey, baseUrl);
-  if (!imageKey || options.delivery !== 'cloudflare' || !baseUrl) {
+  const usage = options.usage ?? 'card';
+  const isDrops = usage === 'drops-large' || usage === 'drops-thumbnail';
+  const resizes = options.delivery === 'cloudflare' || (isDrops && options.delivery === 'cloudflare-home');
+  if (!imageKey || !resizes || !baseUrl) {
     return { src: original };
   }
 
   const source = versionedTransformSource(imageKey, baseUrl);
   if (!source) return { src: original };
 
-  const usage = options.usage ?? 'card';
   const defaults = USAGE_DEFAULTS[usage];
-  const common = TRANSFORM_OPTIONS;
-  const candidates = PRODUCT_IMAGE_WIDTHS.flatMap((width) => {
+  const candidates = (defaults.widths ?? PRODUCT_IMAGE_WIDTHS).flatMap((width) => {
     const url = transformedUrl(
       source,
-      `width=${width},${common}`,
+      `width=${width},${TRANSFORM_OPTIONS}`,
       options.transformOrigin,
     );
     return url ? [`${url} ${width}w`] : [];
   });
-  const fallback = transformedUrl(
-    source,
-    `width=${defaults.fallbackWidth},${common}`,
-    options.transformOrigin,
-  );
-  if (!fallback || candidates.length === 0) return { src: original };
+  if (candidates.length === 0) return { src: original };
+  const fallback = defaults.fallbackWidth
+    ? transformedUrl(source, `width=${defaults.fallbackWidth},${TRANSFORM_OPTIONS}`, options.transformOrigin)
+    : null;
 
   return {
-    src: fallback,
+    src: fallback ?? original,
     srcset: candidates.join(', '),
     sizes: options.sizes ?? defaults.sizes,
   };

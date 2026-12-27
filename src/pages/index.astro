@@ -26,6 +26,7 @@ const model = await loadHomeModel(env.DB, {
   imageBaseUrl: config.images.baseUrl,
   currency: config.currency,
   delivery: Astro.locals.settings?.imageDelivery,
+  categoryTree: Astro.locals.categories,
 });
 ---
 

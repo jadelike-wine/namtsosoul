@@ -115,11 +115,46 @@ describe('loadHomeModel', () => {
     }]]));
     const model = await loadHomeModel({} as D1Database, options);
     expect(model.products[0].image.src).toBe('/images/media/home-1.jpg');
-    expect(model.products[0].dropsImage).toMatchObject({ src: '/images/media/worn.jpg', alt: 'Worn bracelet' });
-    expect(model.products[1].dropsImage).toBeUndefined();
+    expect(model.products[0].drops?.large).toMatchObject({ src: '/images/media/worn.jpg', alt: 'Worn bracelet' });
+    expect(model.products[1].drops?.large.src).toBe('/images/media/home-2.jpg');
     const html = await renderHome(model);
     expect(html).toMatch(/class="drops-hero"[^>]*>[\s\S]*?src="\/images\/media\/worn.jpg"/);
     expect(html).toMatch(/class="drops-small"[^>]*>[\s\S]*?src="\/images\/media\/home-1.jpg"/);
+  });
+
+  it('resizes all carousel slots without changing the page hero in home-only delivery', async () => {
+    mocks.listProducts.mockResolvedValue([product(1), product(2), product(3), product(4), product(5), product(6)]);
+    mocks.listNewDropsImages.mockResolvedValue(new Map([[1, {
+      product_id: 1, image_key: 'media/worn.jpg', alt: 'Worn bracelet',
+    }]]));
+    const model = await loadHomeModel({} as D1Database, {
+      ...options,
+      imageBaseUrl: 'https://images.example.com',
+      delivery: 'cloudflare-home',
+      categoryTree: [],
+    });
+    expect(mocks.listCategories).not.toHaveBeenCalled();
+    expect(model.hero?.image).toEqual({
+      src: 'https://images.example.com/media/home-1.jpg', alt: 'Home Product 1', priority: true,
+    });
+
+    const first = model.products[0].drops!;
+    const second = model.products[1].drops!;
+    expect(first.large.srcset).toContain('media/worn.jpg 1536w');
+    expect(first.large.sizes).toContain('653px');
+    expect(second.large.srcset).toContain('media/home-2.jpg 1536w');
+    expect(first.small.srcset).toBe(first.thumbnail.srcset);
+    expect(first.small.sizes).not.toBe(first.thumbnail.sizes);
+    expect(first.thumbnail.src).toBe('https://images.example.com/media/home-1.jpg');
+    expect(first.thumbnail.srcset).toContain('width=224,fit=scale-down,format=auto,quality=82,onerror=redirect/');
+    expect(first.thumbnail.srcset).toContain('media/home-1.jpg 768w');
+    expect(first.thumbnail.srcset).not.toContain('1536w');
+
+    const html = await renderHome(model);
+    expect(html.match(/class="drops-choice"/g)).toHaveLength(6);
+    expect(html.match(/loading="lazy"/g)).toHaveLength(18);
+    expect(html.match(/loading="eager" fetchpriority="high"/g)).toHaveLength(1);
+    expect(html).toContain('sizes="auto, (min-width: 72rem) 210px');
   });
 
   it('uses the first real product photo as a split hero when there is no banner', async () => {

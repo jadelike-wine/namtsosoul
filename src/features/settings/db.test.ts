@@ -38,6 +38,15 @@ describe('getStoreSettings — logo', () => {
   });
 });
 
+it.each([
+  ['cloudflare-home', 'cloudflare-home'],
+  ['cloudflare', 'cloudflare'],
+  ['unknown', 'original'],
+])('parses the stored image delivery mode %s', async (value, expected) => {
+  const settings = await getStoreSettings(fakeDb([{ key: 'image_delivery', value }]));
+  expect(settings.imageDelivery).toBe(expected);
+});
+
 describe('product story display switch',()=>{
  it('defaults off and accepts only the explicit enabled value',async()=>{
   expect((await getStoreSettings(fakeDb([]))).productStoryBlocksEnabled).toBe(false);

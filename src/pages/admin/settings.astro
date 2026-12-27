@@ -251,13 +251,13 @@ if (Astro.request.method === 'POST') {
     }
   } else if (action === 'set_image_delivery') {
     const delivery = String(form.get('image_delivery') ?? '');
-    if (delivery === 'cloudflare') {
+    if (delivery === 'cloudflare' || delivery === 'cloudflare-home') {
       if (!onDemandImageDeliveryAvailable(getConfig().images.baseUrl)) {
         validationError = adminChinese
           ? '请先绑定 HTTPS 的 R2 自定义域名并设置 IMAGE_BASE_URL，再启用按需图片。'
           : 'Connect an HTTPS R2 custom domain and set IMAGE_BASE_URL before enabling on-demand images.';
       } else {
-        await setSetting(env.DB, 'image_delivery', 'cloudflare');
+        await setSetting(env.DB, 'image_delivery', delivery);
       }
     } else if (delivery === 'original') {
       await setSetting(env.DB, 'image_delivery', null);
@@ -1001,6 +1001,32 @@ const sections = [
               {adminChinese
                 ? '原样返回已上传的文件。不消耗图片转换配额，也无需额外配置。'
                 : 'Serve uploaded files unchanged. No transformation usage or additional setup.'}
+            </span>
+          </span>
+        </label>
+
+        <label
+          class:list={[
+            'flex items-start gap-3 rounded-md border border-line p-3',
+            onDemandImagesReady ? 'cursor-pointer' : 'cursor-not-allowed opacity-60',
+          ]}
+        >
+          <input
+            type="radio"
+            name="image_delivery"
+            value="cloudflare-home"
+            checked={settings.imageDelivery === 'cloudflare-home'}
+            disabled={!onDemandImagesReady}
+            class="mt-1 accent-brand"
+          />
+          <span>
+            <span class="block font-medium">
+              {adminChinese ? 'Cloudflare 按需转换 · 首页新品' : 'Cloudflare on-demand · New Drops'}
+            </span>
+            <span class="block text-xs text-gray-500">
+              {adminChinese
+                ? '为首页新品轮播提供自适应 AVIF/WebP。需启用 Cloudflare 图片转换，并消耗转换配额。'
+                : 'Serve responsive AVIF/WebP in the homepage carousel. Requires Cloudflare Image Transformations and uses its quota.'}
             </span>
           </span>
         </label>

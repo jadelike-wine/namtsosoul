@@ -108,7 +108,6 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
       try {
         context.locals.settings = await getStoreSettings(env.DB);
         context.locals.menus = EMPTY_MENUS;
-        context.locals.categories = [];
       } catch {
         // Settings table missing too → fall back to build-time defaults.
       }
