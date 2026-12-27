@@ -14,7 +14,7 @@ const hasFeatureCards = (block: Block) => !block.image_key && block.cards.length
 const symbols = ['lotus', 'weave', 'medallion', 'loop'] as const;
 ---
 {visibleBlocks.length > 0 && <div class="story-library">
-  {visibleBlocks.map(b => <section class="narrative" data-layout={b.layout} data-image={!!b.image_key} data-portrait={!!(b.image_width && b.image_height && b.image_height > b.image_width)} data-feature-cards={hasFeatureCards(b)}>
+  {visibleBlocks.map(b => <section class="narrative" data-layout={b.layout} data-image={!!b.image_key} data-portrait={!!(b.image_width && b.image_height && b.image_height > b.image_width)} data-feature-cards={hasFeatureCards(b)} class:list={{ 'turning-prayer': b.seed_key === 'fortune-harmony-turning-prayer' }}>
     {b.image_key && <figure><img src={mediaUrl(b.image_key,baseUrl)} alt={text(b,'image_alt')} loading="lazy" decoding="async" width={b.image_width || 1200} height={b.image_height || 900} /></figure>}
     <div class="copy">
       {text(b,'eyebrow') && <p class="eyebrow">{text(b,'eyebrow')}</p>}
@@ -46,6 +46,19 @@ const symbols = ['lotus', 'weave', 'medallion', 'loop'] as const;
  dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:1.5rem;margin:2rem 0 0}
  dl>div{border:1px solid var(--color-line,#453e34);padding:1.25rem;min-width:0}
  dt{color:var(--color-brand,#d2a668);font-size:.95rem}dd{margin:.5rem 0 0;font-size:.875rem;line-height:1.6}
+ .narrative.turning-prayer h2 { text-transform:none }
+ .narrative.turning-prayer dl { grid-template-columns:minmax(0,1fr); gap:1rem }
+ @media (min-width:768px) {
+   .narrative.turning-prayer[data-layout=right][data-image=true] { grid-template-columns:minmax(0,55fr) minmax(0,45fr) }
+   .narrative.turning-prayer[data-layout=right] > figure img {
+     aspect-ratio:4/5;
+     object-fit:cover;
+     /* Keep the face and the prayer wheel in the same crop. */
+     object-position:60% center;
+   }
+   .narrative.turning-prayer dl { grid-template-columns:repeat(3,minmax(0,1fr)) }
+   .narrative.turning-prayer dl > div { padding:clamp(.7rem,1.4vw,1.25rem) }
+ }
  .narrative[data-layout=full] .copy,
  .narrative[data-feature-cards=true] .copy {
    width:100%;

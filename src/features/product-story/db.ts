@@ -3,6 +3,7 @@ import { extractMediaKeys } from '../pages/markdown.ts';
 
 export interface Card { title: string; title_zh: string; description: string; description_zh: string }
 export interface Block {
+  seed_key?: string | null;
   id: number; name: string; eyebrow: string; eyebrow_zh: string; title: string; title_zh: string;
   body_markdown: string; body_markdown_zh: string; image_key: string | null;
   image_alt: string; image_alt_zh: string; layout: 'left' | 'right' | 'full'; enabled: number;
