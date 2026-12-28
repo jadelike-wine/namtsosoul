@@ -154,6 +154,7 @@ try {
       stock: '3',
       currency: 'usd',
       active: 'on',
+      requires_shipping: 'on',
     });
     assert.equal(res.status, 303, `create answered ${res.status}, expected 303`);
     assert.ok(res.location, 'create answered 303 without a Location header');
@@ -185,6 +186,7 @@ try {
       stock: '4',
       currency: 'usd',
       active: 'on',
+      requires_shipping: 'on',
     });
     assert.equal(res.status, 303, `update answered ${res.status}, expected 303`);
     assert.equal(warnCodes(res.location, off.origin).length, 0, `update warned: ${res.location}`);
@@ -204,6 +206,7 @@ try {
       stock: '2',
       currency: 'usd',
       active: 'on',
+      requires_shipping: 'on',
     })) {
       fd.set(k, v);
     }
@@ -243,6 +246,7 @@ try {
       stock: '2',
       currency: 'usd',
       active: 'on',
+      requires_shipping: 'on',
     })) {
       fd.set(k, v);
     }

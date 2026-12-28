@@ -9,6 +9,7 @@ import { defaultWeightUnit, isWeightUnit, type WeightUnit } from '../shipping/we
 import { parseBrandValues, type ParsedBrandValues } from './brandValues';
 import { parseProductStory, type ParsedProductStory } from './productStory';
 import { parseHeroSlides, type ParsedHeroSlides } from './heroSlides';
+import { parseHomeSelectionIds, serializeHomeSelectionIds } from './homeSelection';
 import type { ImageDelivery } from '../products/image';
 
 /**
@@ -51,6 +52,7 @@ export type SettingKey =
   | 'announcement' // storefront announcement bar text; absent/empty = bar hidden
   | 'announcement_href' // optional link for the announcement bar
   | 'home_hero_slides' // homepage hero carousel slides (JSON; see features/settings/heroSlides.ts)
+  | 'home_selection_product_ids' // ordered KAILASH SELECTION picks (JSON id array; see features/settings/homeSelection.ts)
   | 'email_from' // sender address; absent = build-time default
   | 'store_url' // origin last seen serving a settlement, so the cron can build order links
   | 'email_from_name' // sender display name; absent = store name
@@ -109,6 +111,8 @@ export interface StoreSettings {
   announcementHref: string | null;
   /** Homepage hero carousel. Absent = placeholder slides; empty/disabled = classic hero. */
   heroSlides: ParsedHeroSlides;
+  /** Admin-configured KAILASH SELECTION picks, in display order; empty = tags + backfill only. */
+  homeSelectionProductIds: number[];
   emailFrom: string | null;
   emailFromName: string | null;
   emailNotifyTo: string | null;
@@ -221,6 +225,7 @@ export function parseStoreSettings(
     announcement: map.get('announcement') ?? null,
     announcementHref: map.get('announcement_href') ?? null,
     heroSlides: parseHeroSlides(map.get('home_hero_slides')),
+    homeSelectionProductIds: parseHomeSelectionIds(map.get('home_selection_product_ids')),
     emailFrom: map.get('email_from') ?? null,
     emailFromName: map.get('email_from_name') ?? null,
     emailNotifyTo: map.get('email_notify_to') ?? null,
@@ -286,4 +291,17 @@ export async function setPaymentMethodDisabled(
   else set.delete(method);
   // Empty string → setSetting deletes the row → back to the "nothing disabled" default.
   await setSetting(db, 'payment_methods_disabled', [...set].join(','));
+}
+
+/** Admin-configured KAILASH SELECTION picks, in display order. */
+export async function getHomeSelectionProductIds(db: D1Database): Promise<number[]> {
+  return parseHomeSelectionIds(await getSetting(db, 'home_selection_product_ids'));
+}
+
+/** Replace the SELECTION picks atomically; an empty list clears the setting. */
+export async function setHomeSelectionProductIds(
+  db: D1Database,
+  ids: readonly number[],
+): Promise<void> {
+  await setSetting(db, 'home_selection_product_ids', serializeHomeSelectionIds(ids));
 }

@@ -1,5 +1,8 @@
 import type { D1Database } from '@cloudflare/workers-types';
-import { listProducts, listNewDropsImages, type Product } from '../products/db';
+import { listProducts, listNewDropsImages, listSelectionCandidates, type Product } from '../products/db';
+import { variantSummaries, type VariantSummary } from '../products/styles';
+import { isAddonServiceSlug } from './addonServices';
+import { formatMoney } from '../../money';
 import { materialTagList } from '../products/form';
 import { categoriesWithProducts, listCategories, childrenOf, type Category } from '../categories/db';
 import { getPublishedPageBySlug } from '../pages/db';
@@ -41,17 +44,23 @@ const HERO_SPLIT_SIZES =
   '(min-width: 72rem) 466px, (min-width: 768px) calc(42.5vw - 24px), calc(100vw - 50px)';
 /** A full-bleed banner covers the viewport edge to edge. */
 const HERO_BANNER_SIZES = '100vw';
-/** NEW DROPS window: the newest active products, shown in the carousel. */
+/** NEW DROPS window: the newest purchasable physical products. */
 const FEATURED_COUNT = 6;
-/** KAILASH SELECTION window: curated products after the NEW DROPS window. */
+/** KAILASH SELECTION window: curated products, independently queried. */
 const SELECTION_COUNT = 6;
+/**
+ * Candidate pool depth for each section. Sold-out and ritual/service rows are
+ * skipped and backfilled from this pool, so it runs well past the window;
+ * a catalog with more ineligible rows than this at the top simply yields a
+ * shorter section (never padded with sold-out or service products).
+ */
+const CANDIDATE_POOL = 60;
 const MAX_COLLECTIONS = 4;
 
 /**
- * Tags that mark a product as curated for KAILASH SELECTION. There is no
- * featured column or admin toggle yet, so the merchant's manual order is the
- * existing comma-separated tags column: tag a product `featured` (or
- * `selection` / `精选`) and it leads the selection section.
+ * Tags that mark a product as curated for KAILASH SELECTION when no admin
+ * pick covers it: tag a product `featured` (or `selection` / `精选`) and it
+ * leads the section after any configured picks.
  */
 const SELECTION_TAGS = new Set(['featured', 'selection', '精选']);
 
@@ -60,21 +69,67 @@ function isSelectionTagged(product: Product): boolean {
 }
 
 /**
- * Order the selection pool: featured-tagged products first (the manual
- * curation), then in-stock, keeping newest-first order inside each group.
- * Pure and stable so the section never reshuffles between requests.
+ * Ritual/service products never enter the home selector sections. Short-term
+ * rule: the known blessing-service slugs, plus anything that does not ship
+ * (`requires_shipping = 0` — services and digital goods). A dedicated
+ * is_service flag is a future migration, deliberately not done here.
  */
-export function orderSelectionProducts(pool: Product[]): Product[] {
-  return pool
-    .map((product, index) => ({ product, index }))
-    .sort((a, b) => {
-      const tagged = Number(isSelectionTagged(b.product)) - Number(isSelectionTagged(a.product));
-      if (tagged !== 0) return tagged;
-      const stocked = Number(b.product.stock > 0) - Number(a.product.stock > 0);
-      if (stocked !== 0) return stocked;
-      return a.index - b.index;
-    })
-    .map(({ product }) => product);
+export function isServiceProduct(product: Pick<Product, 'slug' | 'requires_shipping'>): boolean {
+  return isAddonServiceSlug(product.slug) || product.requires_shipping === 0;
+}
+
+/**
+ * Split candidate pools into the two home sections. Both pools arrive
+ * newest-first; `summaries` carries the same purchasability rule the cards
+ * render (`inStock`), so filtering and display can never disagree.
+ *
+ * NEW DROPS is the newest purchasable physical products. SELECTION is
+ * independent of that window: admin-configured picks in their stored order,
+ * then featured/selection-tagged, then newest backfill — always excluding
+ * NEW DROPS picks, sold-out, and service products. Either section may come
+ * back short; neither is padded with ineligible products.
+ */
+export function selectHomeSections(
+  dropsPool: readonly Product[],
+  selectionPool: readonly Product[],
+  configuredIds: readonly number[],
+  summaries: ReadonlyMap<number, VariantSummary>,
+): { drops: Product[]; selection: Product[] } {
+  const eligible = (product: Product) =>
+    !isServiceProduct(product) && (summaries.get(product.id)?.in_stock ?? product.stock > 0);
+  const drops = dropsPool.filter(eligible).slice(0, FEATURED_COUNT);
+  const dropsIds = new Set(drops.map((product) => product.id));
+  const byId = new Map(selectionPool.map((product) => [product.id, product]));
+  const seen = new Set<number>();
+  const selection: Product[] = [];
+  const take = (product: Product | undefined) => {
+    if (!product || selection.length >= SELECTION_COUNT) return;
+    if (seen.has(product.id) || dropsIds.has(product.id) || !eligible(product)) return;
+    seen.add(product.id);
+    selection.push(product);
+  };
+  for (const id of configuredIds) take(byId.get(id));
+  for (const product of selectionPool) if (isSelectionTagged(product)) take(product);
+  for (const product of selectionPool) take(product);
+  return { drops, selection };
+}
+
+/**
+ * Collection slugs that can serve as a section's "view all" target, in
+ * preference order. No matching category with products = hide the link
+ * rather than pointing both sections at the generic catalog.
+ */
+const VIEW_ALL_SLUGS = {
+  drops: ['new-drops', 'new-arrivals', 'latest-arrivals', 'new'],
+  selection: ['kailash-selection', 'selection', 'featured', 'curated'],
+} as const;
+
+function viewAllHref(categories: Category[], candidates: readonly string[]): string | null {
+  const withProducts = categoriesWithProducts(categories);
+  for (const slug of candidates) {
+    if (withProducts.some((category) => category.slug === slug)) return `/categories/${slug}`;
+  }
+  return null;
 }
 
 /**
@@ -106,22 +161,35 @@ export interface HomeModelOptions {
   /** Parsed hero carousel setting. Absent = placeholder slides from product
    *  photos; configured empty/disabled/invalid = classic hero fallback. */
   heroSlides?: ParsedHeroSlides;
+  /** Admin-configured KAILASH SELECTION picks (settings home_selection_product_ids),
+   *  in display order. Absent/empty = tags + newest backfill only. */
+  selectionProductIds?: readonly number[];
 }
 
 export async function loadHomeModel(
   db: D1Database,
   options: HomeModelOptions,
 ): Promise<HomeModel> {
-  // One newest-first read covers both home sections: the first window is
-  // NEW DROPS, the next is the KAILASH SELECTION pool. No product appears in
-  // both sections, and a small catalog simply yields a shorter selection.
-  const [fetched, categories, brandPage] = await Promise.all([
-    listProducts(db, FEATURED_COUNT + SELECTION_COUNT),
+  // Two independent candidate reads in parallel: NEW DROPS from the newest
+  // products, SELECTION from configured picks + tagged + newest backfill
+  // across the whole catalog. Variant summaries then apply one shared
+  // purchasability rule to both pools before either window is cut.
+  const configuredIds = options.selectionProductIds ?? [];
+  const [dropsPool, selectionPool, categories, brandPage] = await Promise.all([
+    listProducts(db, CANDIDATE_POOL),
+    listSelectionCandidates(db, configuredIds, CANDIDATE_POOL),
     options.categoryTree ?? listCategories(db),
     getPublishedPageBySlug(db, 'about'),
   ]);
-  const products = fetched.slice(0, FEATURED_COUNT);
-  const selectionProducts = orderSelectionProducts(fetched.slice(FEATURED_COUNT));
+  const poolById = new Map<number, Product>();
+  for (const product of [...dropsPool, ...selectionPool]) poolById.set(product.id, product);
+  const summaries = await variantSummaries(db, [...poolById.values()]);
+  const { drops: products, selection: selectionProducts } = selectHomeSections(
+    dropsPool,
+    selectionPool,
+    configuredIds,
+    summaries,
+  );
   const bannerKey = options.heroImageKey?.trim() || null;
   const photoProduct = bannerKey ? undefined : products.find((product) => product.image_key?.trim());
   let hero: HomeHeroModel | null = null;
@@ -191,13 +259,28 @@ export async function loadHomeModel(
       priorityCount: hero || heroSlides.length > 0 ? 0 : 1,
       categoryTree: categories,
       includeCategoryChips: ordered.length === 1,
+      variantSummaries: summaries,
     }),
-    ordered.length > 1 ? listNewDropsImages(db, ordered.map((product) => product.id)) : null,
+    ordered.length > 0 ? listNewDropsImages(db, ordered.map((product) => product.id)) : null,
   ]);
   const homeCards = cards.map((card, index) => {
-    if (!dropsImages) return card;
     const product = ordered[index];
-    const selectedImage = dropsImages.get(product.id);
+    const selectedImage = dropsImages?.get(product.id);
+    // Selector price: lowest purchasable variant price (already the card
+    // price), with the localized From marker when variant prices differ.
+    // Compare-at passes through formatted; sections do not render it.
+    const fromPrice = card.priceVaries ?? false;
+    const price = {
+      formatted: fromPrice
+        ? options.locale === 'zh-CN'
+          ? `${card.formattedPrice} 起`
+          : `From ${card.formattedPrice}`
+        : card.formattedPrice,
+      ...(card.compareAtCents != null
+        ? { compareAtFormatted: formatMoney(card.compareAtCents, options.currency) }
+        : {}),
+      fromPrice,
+    };
     const imageOptions = {
       baseUrl: options.imageBaseUrl,
       delivery: options.delivery,
@@ -205,6 +288,7 @@ export async function loadHomeModel(
     };
     return {
       ...card,
+      price,
       drops: {
         large: buildStorefrontImage(
           selectedImage?.image_key ?? product.image_key,
@@ -242,7 +326,9 @@ export async function loadHomeModel(
     heroSlides,
     collections,
     products: homeCards.slice(0, products.length),
+    productsViewAllHref: viewAllHref(categories, VIEW_ALL_SLUGS.drops),
     selection: homeCards.slice(products.length),
+    selectionViewAllHref: viewAllHref(categories, VIEW_ALL_SLUGS.selection),
     brandLink: brandPage ? { text: brandPage.title, href: `/pages/${brandPage.slug}` } : null,
   };
 }

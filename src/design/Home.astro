@@ -22,6 +22,8 @@ interface Props {
 
 const { model } = Astro.props;
 const { hero, collections, products, selection } = model;
+const productsViewAllHref = model.productsViewAllHref ?? null;
+const selectionViewAllHref = model.selectionViewAllHref ?? null;
 const slides = model.heroSlides ?? [];
 const collectionCount = collections.length;
 const imageCollections = collections.filter((collection) => collection.image !== null);
@@ -208,10 +210,12 @@ const collectionLabel =
               <Localized en="New drops" zh="新品上架" />
             </h2>
           </div>
-          <a href="/products" class="featured-all">
-            <Localized en="View all products" zh="查看全部商品" />
-            <span aria-hidden="true">→</span>
-          </a>
+          {productsViewAllHref && (
+            <a href={productsViewAllHref} class="featured-all">
+              <Localized en="View all" zh="查看全部" />
+              <span aria-hidden="true">→</span>
+            </a>
+          )}
         </div>
         {products.length > 1 ? (
           <NewDrops products={products} />
@@ -243,10 +247,12 @@ const collectionLabel =
               <Localized en="Kailash selection" zh="冈仁波齐精选" />
             </h2>
           </div>
-          <a href="/products" class="featured-all">
-            <Localized en="View all products" zh="查看全部商品" />
-            <span aria-hidden="true">→</span>
-          </a>
+          {selectionViewAllHref && (
+            <a href={selectionViewAllHref} class="featured-all">
+              <Localized en="View all" zh="查看全部" />
+              <span aria-hidden="true">→</span>
+            </a>
+          )}
         </div>
         <div class="selection-body">
           <HomeSelection products={selection} />
