@@ -1,10 +1,19 @@
 ---
 import type { Block } from './db';
 import { renderMarkdown } from '../pages/markdown';
-import { mediaUrl } from '../media/url';
+import { productImageSources, type ImageDelivery } from '../products/image';
 import StoryFeatureIcon from './StoryFeatureIcon.astro';
-interface Props { blocks: Block[]; baseUrl?: string; zh?: boolean }
-const {blocks, baseUrl='', zh=false}=Astro.props;
+interface Props { blocks: Block[]; baseUrl?: string; zh?: boolean; delivery?: ImageDelivery }
+const {blocks, baseUrl='', zh=false, delivery}=Astro.props;
+// Story photos are multi-MB originals; route them through the same on-demand
+// ladder as the gallery (detail usage) instead of serving them raw. Split
+// layouts show the photo at half width, full layout at viewport width.
+const storyImage = (b: Block) => productImageSources(b.image_key, {
+  baseUrl,
+  delivery,
+  usage: 'detail',
+  sizes: b.layout === 'full' ? '100vw' : '(min-width: 768px) 50vw, 100vw',
+});
 // WHY KAILASH ORIGIN is now the dedicated store-wide brand module below the
 // product story. Do not render the former product-story block with the same
 // identity, which could otherwise duplicate product-specific copy.
@@ -15,7 +24,7 @@ const symbols = ['lotus', 'weave', 'medallion', 'loop'] as const;
 ---
 {visibleBlocks.length > 0 && <div class="story-library">
   {visibleBlocks.map(b => <section class="narrative" data-layout={b.layout} data-image={!!b.image_key} data-portrait={!!(b.image_width && b.image_height && b.image_height > b.image_width)} data-feature-cards={hasFeatureCards(b)} class:list={{ 'turning-prayer': b.seed_key === 'fortune-harmony-turning-prayer' }}>
-    {b.image_key && <figure><img src={mediaUrl(b.image_key,baseUrl)} alt={text(b,'image_alt')} loading="lazy" decoding="async" width={b.image_width || 1200} height={b.image_height || 900} /></figure>}
+    {b.image_key && <figure><img src={storyImage(b).src} srcset={storyImage(b).srcset} sizes={storyImage(b).sizes} alt={text(b,'image_alt')} loading="lazy" decoding="async" width={b.image_width || 1200} height={b.image_height || 900} /></figure>}
     <div class="copy">
       {text(b,'eyebrow') && <p class="eyebrow">{text(b,'eyebrow')}</p>}
       <h2>{text(b,'title')}</h2>

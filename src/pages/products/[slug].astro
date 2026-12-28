@@ -64,7 +64,7 @@ if (loaded.backfillRelated) {
   fullBleed
 >
   <ProductDetail model={model} purchase={purchase}>
-    <StoryBlocks slot="product-stories" blocks={productStories} baseUrl={getConfig().images.baseUrl} zh={Astro.cookies.get('locale')?.value==='zh-CN'}/>
+    <StoryBlocks slot="product-stories" blocks={productStories} baseUrl={getConfig().images.baseUrl} delivery={Astro.locals.settings?.imageDelivery} zh={Astro.cookies.get('locale')?.value==='zh-CN'}/>
     <Faqs slot="product-faqs" faqs={faqs} baseUrl={getConfig().images.baseUrl} zh={Astro.cookies.get('locale')?.value==='zh-CN'}/>
   </ProductDetail>
 
