@@ -218,9 +218,19 @@ const jsonLdScripts = [
     </script>
   </head>
   <body class="flex min-h-screen flex-col bg-paper text-ink antialiased">
+    {/* First tab stop on every page: keyboard and screen-reader users skip
+        the announcement bar + header nav instead of tabbing through it on
+        every route. Visually hidden until focused (sr-only + focus:not-sr-only
+        keeps it in the tab order, unlike display:none). */}
+    <a
+      href="#main-content"
+      class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-brand focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-on-brand"
+    >
+      {locale === 'zh-CN' ? '跳到主要内容' : 'Skip to main content'}
+    </a>
     <StoreHeader model={shell} overHero={headerOverHero} />
 
-    <main class:list={['page-shell', { 'page-shell--flush': fullBleed }]}>
+    <main id="main-content" tabindex="-1" class:list={['page-shell', { 'page-shell--flush': fullBleed }]}>
       <slot />
     </main>
 
@@ -311,6 +321,17 @@ const jsonLdScripts = [
           // Returning via bfcache (back button) can restore stale markup — re-read.
           window.addEventListener('pageshow', () => renderBadge(countFromCookie()));
         }
+        // aria-modal promises the background is unreachable, so opening must
+        // move focus into the drawer, keep Tab inside it, inert the page
+        // behind, and hand focus back to the opener on close — otherwise a
+        // keyboard user tabs through the (invisible) page under the drawer.
+        let opener = null;
+        const background = () =>
+          [...document.body.children].filter((el) => el !== drawer && el instanceof HTMLElement);
+        const focusables = () =>
+          [...drawer.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])')].filter(
+            (el) => el instanceof HTMLElement && el.offsetParent !== null,
+          );
         const open = () => {
           // The nav disclosure is pure CSS and knows nothing about the cart, so
           // without this both panels sit open at once on a narrow viewport.
@@ -318,11 +339,14 @@ const jsonLdScripts = [
           // Let the other header panel (search) close through one shared event,
           // so the three controls never stack open on a phone.
           document.dispatchEvent(new CustomEvent('storefront:panel-open', { detail: 'cart' }));
+          if (document.activeElement instanceof HTMLElement) opener = document.activeElement;
           drawer.classList.remove('invisible', 'pointer-events-none');
+          for (const el of background()) el.inert = true;
           requestAnimationFrame(() =>
             requestAnimationFrame(() => {
               panel?.classList.remove('translate-x-full');
               backdrop?.classList.remove('opacity-0');
+              drawer.querySelector('[data-cart-close]')?.focus();
             }),
           );
           document.body.style.overflow = 'hidden';
@@ -331,8 +355,25 @@ const jsonLdScripts = [
           panel?.classList.add('translate-x-full');
           backdrop?.classList.add('opacity-0');
           document.body.style.overflow = '';
+          for (const el of background()) el.inert = false;
           setTimeout(() => drawer.classList.add('invisible', 'pointer-events-none'), 300);
+          if (opener instanceof HTMLElement && document.contains(opener)) opener.focus();
+          opener = null;
         };
+        drawer.addEventListener('keydown', (e) => {
+          if (e.key !== 'Tab') return;
+          const items = focusables();
+          if (items.length === 0) return;
+          const first = items[0];
+          const last = items[items.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        });
         const refresh = async () => {
           const html = await fetch('/partials/cart', { headers: { 'X-Partial': '1' } }).then((r) =>
             r.text(),
