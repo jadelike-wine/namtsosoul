@@ -87,3 +87,14 @@ export function homeMetaDescription(locale: 'en' | 'zh-CN'): string {
     ? '安静的设计，诚实的材料，值得长久陪伴的物件——让日常的每个瞬间都多一分从容与用心。'
     : 'Quiet design, honest materials, and pieces that stay with you — objects that bring ease and intention to everyday moments.';
 }
+
+/**
+ * Category meta/og description fallback for categories with no description
+ * of their own. Reuses the catalog page's existing brand wording with the
+ * category name slotted in — no new claims about the category itself.
+ */
+export function categoryMetaDescription(name: string, locale: 'en' | 'zh-CN'): string {
+  return locale === 'zh-CN'
+    ? `浏览${name}——安静的设计，诚实的材料，值得长久陪伴的物件。`
+    : `Shop ${name} — quiet design, honest materials, and pieces that stay with you.`;
+}

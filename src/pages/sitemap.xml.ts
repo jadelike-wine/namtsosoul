@@ -8,6 +8,25 @@ import { publicOrigin } from '../features/http/origin';
 
 export const prerender = false;
 
+export interface SitemapEntry {
+  loc: string;
+  /** W3C datetime, only where a maintained updated_at backs it. */
+  lastmod?: string;
+}
+
+/**
+ * D1 `datetime('now')` ("YYYY-MM-DD HH:MM:SS", UTC) as a W3C datetime.
+ * Anything unparseable yields undefined — a missing lastmod is honest,
+ * a fabricated one teaches crawlers to ignore the field.
+ */
+export function sitemapLastmod(updatedAt: string | null | undefined): string | undefined {
+  if (!updatedAt) return undefined;
+  const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/.exec(updatedAt.trim());
+  if (m) return `${m[1]}T${m[2]}Z`;
+  const d = new Date(updatedAt);
+  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+}
+
 /**
  * Every URL the sitemap should list, in order.
  *
@@ -17,25 +36,46 @@ export const prerender = false;
  * it — so listing `/` would put a non-canonical duplicate in the sitemap
  * (the target is already listed on its own URL).
  *
+ * lastmod only for published pages: pages.updated_at is
+ * application-maintained on every edit. Products and categories have no
+ * updated_at column (created_at only), so emitting one would claim a
+ * modification time nobody recorded; add the column before adding theirs.
+ *
+ * Service products (the blessing add-ons) stay listed: they are real,
+ * purchasable product pages with their own copy, linked from every product
+ * page's add-on bar — excluding them would hide indexable offers, and the
+ * home sections already filter them by a separate rule.
+ *
  * Pure and exported so the rule is testable without standing up a request.
  */
-export function sitemapLocs(
+export function sitemapEntries(
   origin: string,
   homePage: string | null | undefined,
   data: {
     categories: { slug: string }[];
     products: { slug: string }[];
-    pages: { slug: string }[];
+    pages: { slug: string; updated_at?: string }[];
   },
-): string[] {
+): SitemapEntry[] {
   return [
-    ...(homePage ? [] : [`${origin}/`]),
-    `${origin}/products`,
-    ...data.categories.map((c) => `${origin}/categories/${c.slug}`),
-    ...data.products.map((p) => `${origin}/products/${p.slug}`),
+    ...(homePage ? [] : [{ loc: `${origin}/` }]),
+    { loc: `${origin}/products` },
+    ...data.categories.map((c) => ({ loc: `${origin}/categories/${c.slug}` })),
+    ...data.products.map((p) => ({ loc: `${origin}/products/${p.slug}` })),
     // Published pages only — drafts must not be discoverable.
-    ...data.pages.map((p) => `${origin}/pages/${p.slug}`),
+    ...data.pages.map((p) => {
+      const lastmod = sitemapLastmod(p.updated_at);
+      return { loc: `${origin}/pages/${p.slug}`, ...(lastmod ? { lastmod } : {}) };
+    }),
   ];
+}
+
+export function sitemapLocs(
+  origin: string,
+  homePage: string | null | undefined,
+  data: Parameters<typeof sitemapEntries>[2],
+): string[] {
+  return sitemapEntries(origin, homePage, data).map((e) => e.loc);
 }
 
 // Dynamic sitemap: storefront + every active product, category, and published page. Slugs are
@@ -47,11 +87,11 @@ export const GET: APIRoute = async ({ url, locals }) => {
   const categories = categoriesWithProducts(await listCategories(env.DB));
   const pages = await listPublishedPages(env.DB);
 
-  const locs = sitemapLocs(origin, locals.settings?.homePage, { categories, products, pages });
+  const entries = sitemapEntries(origin, locals.settings?.homePage, { categories, products, pages });
 
   const body = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${locs.map((l) => `  <url><loc>${l}</loc></url>`).join('\n')}
+${entries.map((e) => `  <url><loc>${e.loc}</loc>${e.lastmod ? `<lastmod>${e.lastmod}</lastmod>` : ''}</url>`).join('\n')}
 </urlset>
 `;
 
