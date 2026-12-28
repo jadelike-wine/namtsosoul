@@ -35,10 +35,10 @@ describe('resolveMenuHref', () => {
     expect(resolveMenuHref('home', null, 'page:3')).toBe('/');
   });
 
-  // The catalog moves when / is taken over; reusing catalogPath keeps this rule
-  // in one place rather than restating it here.
-  it('follows the catalog as the home page changes', () => {
-    expect(resolveMenuHref('catalog', null, null)).toBe('/');
+  // / is the brand home; the catalog always lives at /products, taken over
+  // or not. Reusing catalogPath keeps this rule in one place.
+  it('sends Catalog to /products regardless of the home page', () => {
+    expect(resolveMenuHref('catalog', null, null)).toBe('/products');
     expect(resolveMenuHref('catalog', null, 'page:3')).toBe('/products');
   });
 
