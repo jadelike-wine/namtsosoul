@@ -104,9 +104,11 @@ and **About the Design**. Complete the description, product-specific spec rows,
 and design story in the product editor; do not leave them empty. Use confirmed
 product facts and actual measurements only. If dimensions or materials are not
 known, do not invent them; obtain them or clearly report the missing information.
-Every physical product uses the same full, fixed jewelry size guide as bracelet
-pages, including the bracelet, ring, and necklace sections; do not replace it
-with a contact-only message for earrings or other products.
+Bracelet, ring, and necklace pages use the same full, fixed jewelry size guide
+with all three sections. Earrings and charms (identified by the Item Type spec
+or their category; see `sizeGuideKind`) keep the Size Guide section but show a
+category note with the piece's recorded dimensions instead of irrelevant
+sizing tables — never invent measurements for the note.
 After saving, reload the public product page, open each section, and verify its
 content is appropriate for that product and consistent with current store
 policies. If a required section is absent, fix its underlying cause rather than

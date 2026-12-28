@@ -2,8 +2,15 @@
 import Localized from '../features/storefront/controls/Localized.astro';
 import type { StorefrontVariant } from '../features/storefront/models';
 
-interface Props { variants: StorefrontVariant[]; zh: boolean }
-const { variants, zh } = Astro.props;
+interface Props {
+  variants: StorefrontVariant[];
+  zh: boolean;
+  /** Earrings/charms show a category note instead of the sizing tables. */
+  kind?: 'jewelry' | 'earrings' | 'charm';
+  /** This piece's own recorded measurements (from Specs), if any. */
+  dimensions?: Array<{ name: string; value: string }>;
+}
+const { variants, zh, kind = 'jewelry', dimensions = [] } = Astro.props;
 const sizes = variants.filter((variant) => variant.sizeLabels);
 const custom = variants.some((variant) => variant.customSize);
 // General US ring reference, not a claim that this product uses US sizing.
@@ -11,6 +18,25 @@ const rings = [[4,46.8],[4.5,48],[5,49.3],[5.5,50.5],[6,52],[6.5,53.2],[7,54.4],
 const necklaceLengths = [14, 16, 18, 20, 22, 24, 30];
 ---
 
+{kind !== 'jewelry' ? (
+<div class="jewelry-guide">
+  <section class="guide-section guide-section--note">
+    <p class="guide-kicker">{kind === 'earrings' ? 'EARRINGS' : 'CHARM'}</p>
+    <h4>{kind === 'earrings'
+      ? <Localized en="Earring sizing" zh="耳环尺寸说明" />
+      : <Localized en="Charm sizing" zh="挂饰尺寸说明" />}</h4>
+    <p>{kind === 'earrings'
+      ? <Localized en="Earrings do not use bracelet, ring or necklace sizing, so there is no size table for this piece. Its recorded measurements, when available, are listed here and in the Specs section below." zh="耳环不适用手链、戒指或项链的尺码，因此这件商品没有尺码表。已记录的尺寸（如有）会列在这里和下方 Specs 区域。" />
+      : <Localized en="Charms do not use bracelet, ring or necklace sizing, so there is no size table for this piece. Its recorded measurements, when available, are listed here and in the Specs section below." zh="挂饰不适用手链、戒指或项链的尺码，因此这件商品没有尺码表。已记录的尺寸（如有）会列在这里和下方 Specs 区域。" />}</p>
+    {dimensions.length > 0 && (
+      <div class="guide-table-wrap"><table><tbody>
+        {dimensions.map((row) => <tr><th scope="row">{row.name}</th><td>{row.value}</td></tr>)}
+      </tbody></table></div>
+    )}
+    <p class="guide-contact"><Localized en="Need a measurement that is not listed? Contact us before ordering." zh="需要未列出的尺寸？欢迎在下单前联系我们。" /> <a href="mailto:service@kailashorigin.com">service@kailashorigin.com</a></p>
+  </section>
+</div>
+) : (
 <div class="jewelry-guide">
   <p class="guide-intro"><Localized en="Find a comfortable fit for bracelets, rings and necklaces. Measurements are a guide; check the individual product details for available sizes." zh="手链、戒指和项链的测量参考。具体可选尺寸请以商品详情和选项为准。" /></p>
   <section class="guide-section">
@@ -52,11 +78,13 @@ const necklaceLengths = [14, 16, 18, 20, 22, 24, 30];
   </section>
   <p class="guide-contact"><Localized en="Need help choosing a size? Contact us before ordering." zh="不知道如何选择尺寸？欢迎在下单前联系我们。" /> <a href="mailto:service@kailashorigin.com">service@kailashorigin.com</a></p>
 </div>
+)}
 
 <style>
   .jewelry-guide { line-height: 1.75; }
   .jewelry-guide p { margin: 0 0 1rem; }
   .guide-intro { font-size: .9rem; }
+  .guide-section--note { margin-top: 0; border-top: 0; padding-top: 0; }
   .guide-section { margin: 2rem 0 2.6rem; padding-top: 1.5rem; border-top: 1px solid #d9d1c4; }
   .guide-section .guide-kicker { margin: 0 0 .35rem; color: #a77c43; font-size: .68rem; letter-spacing: .15em; font-weight: 700; }
   .guide-section h4 { margin: 0 0 1.1rem; font-size: 1.25rem; font-weight: 600; }

@@ -21,6 +21,9 @@ const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
 // classification rule and its requires_shipping caveat.
 const isService = model.serviceProduct === true;
 const hasJewelrySizeGuide = !model.digitalDelivery && !isService;
+// Earrings/charms keep the Size guide tab but show a category note instead
+// of bracelet/ring/necklace tables (see sizeGuideKind).
+const sizeGuideKind = model.sizeGuideKind ?? 'jewelry';
 const showGuarantee = !isService;
 const showShipping = !model.digitalDelivery && !isService;
 const hasInfoTabs = hasJewelrySizeGuide || showGuarantee || showShipping;
@@ -265,7 +268,7 @@ const shippingFaq: InfoFaq[] = [
             <details id="size-guide" data-info-fallback="size-guide">
               <summary><Localized en="Size guide" zh="尺寸指南" /><span aria-hidden="true">+</span></summary>
               <div class="disclosure-body" data-info-source="size-guide">
-                <JewelrySizeGuide variants={purchase.variants} zh={zh} />
+                <JewelrySizeGuide variants={purchase.variants} zh={zh} kind={sizeGuideKind} dimensions={model.sizeGuideDimensions ?? []} />
               </div>
             </details>
           )}
