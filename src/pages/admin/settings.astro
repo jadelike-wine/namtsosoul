@@ -527,8 +527,8 @@ const baseFeatureRows: { key: string; label: string; desc: string; on: boolean }
     key: 'image_optimize',
     label: adminChinese ? '上传时优化图片' : 'Optimize images on upload',
     desc: adminChinese
-      ? '通过 Cloudflare Images 将商品图片压缩为 WebP。需要 IMAGES 绑定。'
-      : 'WebP-downscale product images via Cloudflare Images. Needs the IMAGES binding.',
+      ? '通过 Cloudflare Images 将新上传图片转 WebP 并限宽 1600px（GIF/动画图不动，转换失败存原图）。需要 IMAGES 绑定。'
+      : 'Convert new uploads to WebP capped at 1600px via Cloudflare Images (GIF/animated untouched, original kept on failure). Needs the IMAGES binding.',
     on: settings.imageOptimize ?? cfg.images.optimizeOnUpload,
   },
 ];
