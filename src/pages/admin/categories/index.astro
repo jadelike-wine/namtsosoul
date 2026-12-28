@@ -34,10 +34,10 @@ const menuRefs = await menuReferencesFor(env.DB, 'category', rows.map((r) => r.i
     <table class="admin-table w-full text-left text-sm sm:min-w-[40rem]">
     <thead>
       <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
-        <th class="py-3 pr-4 font-normal">{adminChinese ? '名称' : 'Name'}</th>
-        <th class="py-3 pr-4 font-normal">{adminChinese ? '网址标识' : 'Slug'}</th>
-        <th class="py-3 pr-4 font-normal">{adminChinese ? '商品' : 'Products'}</th>
-        <th class="py-3 text-right font-normal">{adminChinese ? '操作' : 'Actions'}</th>
+        <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '名称' : 'Name'}</th>
+        <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '网址标识' : 'Slug'}</th>
+        <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '商品' : 'Products'}</th>
+        <th scope="col" class="py-3 text-right font-normal">{adminChinese ? '操作' : 'Actions'}</th>
       </tr>
     </thead>
     <tbody>

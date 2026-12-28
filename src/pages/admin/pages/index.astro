@@ -54,11 +54,11 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
         <table class="admin-table w-full text-left text-sm sm:min-w-[40rem]">
           <thead>
             <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
-              <th class="py-3 pr-4 font-normal">{adminChinese ? '标题' : 'Title'}</th>
-              <th class="py-3 pr-4 font-normal">URL</th>
-              <th class="py-3 pr-4 font-normal">{adminChinese ? '状态' : 'Status'}</th>
-              <th class="py-3 pr-4 font-normal">{adminChinese ? '更新时间' : 'Updated'}</th>
-              <th class="py-3 text-right font-normal">{adminChinese ? '操作' : 'Actions'}</th>
+              <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '标题' : 'Title'}</th>
+              <th scope="col" class="py-3 pr-4 font-normal">URL</th>
+              <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '状态' : 'Status'}</th>
+              <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '更新时间' : 'Updated'}</th>
+              <th scope="col" class="py-3 text-right font-normal">{adminChinese ? '操作' : 'Actions'}</th>
             </tr>
           </thead>
           <tbody>

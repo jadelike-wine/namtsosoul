@@ -43,15 +43,15 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   });
   if ('error' in parsed) return redirect(fail(parsed.error), 303);
 
-  let mediaIds: number[] = [];
+  const uploadedImages: Array<{ id: number; name: string }> = [];
   const files = (form.getAll('images') as unknown as File[]).filter(
     (f): f is File => f instanceof File && f.size > 0,
   );
   for (const file of files) {
     const imgErr = validateImage(file);
-    if (imgErr) return redirect(fail(imgErr), 303);
+    if (imgErr) return redirect(fail(`${file.name}: ${imgErr}`), 303);
     const media = await uploadMedia(env.DB, getStorage(), await optimizeUpload(file), file.name);
-    mediaIds.push(media.id);
+    uploadedImages.push({ id: media.id, name: file.name });
   }
   const deliverable = form.get('deliverable');
   if (deliverable instanceof File && deliverable.size > 0) {
@@ -73,11 +73,11 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   // the row would otherwise advertise a photo the library may no longer own.
   // The claim needs a product id, so the row has to exist first — undo it rather
   // than leaving a half-made product behind for the next attempt to trip over.
-  for (const mid of mediaIds) {
-    const attached = await attachMediaToProduct(env.DB, productId, mid);
+  for (const image of uploadedImages) {
+    const attached = await attachMediaToProduct(env.DB, productId, image.id);
     if (!attached.ok) {
       await deleteProduct(env.DB, productId);
-      return redirect(fail(attached.error), 303);
+      return redirect(fail(`${image.name}: ${attached.error}`), 303);
     }
   }
 
@@ -105,7 +105,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
           },
         ]
       : []),
-    ...(mediaIds.length > 0
+    ...(uploadedImages.length > 0
       ? [
           {
             // The photo is claimed and stays in the gallery even if this fails;

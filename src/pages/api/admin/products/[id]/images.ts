@@ -75,12 +75,12 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
     const files = form.getAll('images').filter((f): f is File => f instanceof File && f.size > 0);
     for (const file of files) {
       const imgErr = file.type === PRODUCT_VIDEO_MIME ? await validateProductVideo(file) : validateImage(file);
-      if (imgErr) return back(imgErr);
+      if (imgErr) return back(`${file.name}: ${imgErr}`);
     }
     for (const file of files) {
       const media = await uploadMedia(env.DB, storage, file.type === PRODUCT_VIDEO_MIME ? file : await optimizeUpload(file), file.name);
       const attached = await attachMediaToProduct(env.DB, id, media.id);
-      if (!attached.ok) return back(attached.error);
+      if (!attached.ok) return back(`${file.name}: ${attached.error}`);
     }
     await syncPrimaryImage(env.DB, id); // first image stays primary
     await purgeProduct();

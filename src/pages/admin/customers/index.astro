@@ -39,16 +39,16 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
     <table class="admin-table w-full text-left text-sm sm:min-w-[40rem]">
     <thead>
       <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
-        <th class="py-3 pr-4 font-normal">
+        <th scope="col" class="py-3 pr-4 font-normal">
           <a href={sortHref('email')} class="hover:text-brand">{adminChinese ? '邮箱' : 'Email'}{arrow('email')}</a>
         </th>
-        <th class="py-3 pr-4 font-normal">
+        <th scope="col" class="py-3 pr-4 font-normal">
           <a href={sortHref('orders')} class="hover:text-brand">{adminChinese ? '订单数' : 'Orders'}{arrow('orders')}</a>
         </th>
-        <th class="py-3 pr-4 font-normal">
+        <th scope="col" class="py-3 pr-4 font-normal">
           <a href={sortHref('lifetime')} class="hover:text-brand">{adminChinese ? '累计消费' : 'Lifetime value'}{arrow('lifetime')}</a>
         </th>
-        <th class="py-3 font-normal">
+        <th scope="col" class="py-3 font-normal">
           <a href={sortHref('last')} class="hover:text-brand">{adminChinese ? '最近下单' : 'Last order'}{arrow('last')}</a>
         </th>
       </tr>

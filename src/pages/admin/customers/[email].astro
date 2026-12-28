@@ -47,10 +47,10 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
   <table class="admin-table w-full text-left text-sm">
     <thead>
       <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
-        <th class="py-3 pr-4 font-normal">{adminChinese ? '订单' : 'Order'}</th>
-        <th class="py-3 pr-4 font-normal">{adminChinese ? '总计' : 'Total'}</th>
-        <th class="py-3 pr-4 font-normal">{adminChinese ? '状态' : 'Status'}</th>
-        <th class="py-3 font-normal">{adminChinese ? '时间' : 'When'}</th>
+        <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '订单' : 'Order'}</th>
+        <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '总计' : 'Total'}</th>
+        <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '状态' : 'Status'}</th>
+        <th scope="col" class="py-3 font-normal">{adminChinese ? '时间' : 'When'}</th>
       </tr>
     </thead>
     <tbody>

@@ -738,10 +738,10 @@ const carrierLabel = (code: string | null) =>
     <table class="admin-table w-full text-left text-sm sm:min-w-[34rem]">
     <thead>
       <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
-        <th class="py-3 pr-4 font-normal">{adminChinese ? '商品' : 'Product'}</th>
-        <th class="py-3 pr-4 font-normal">{adminChinese ? '单价' : 'Unit price'}</th>
-        <th class="py-3 pr-4 font-normal">{adminChinese ? '数量' : 'Qty'}</th>
-        <th class="py-3 text-right font-normal">{adminChinese ? '小计' : 'Line total'}</th>
+        <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '商品' : 'Product'}</th>
+        <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '单价' : 'Unit price'}</th>
+        <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '数量' : 'Qty'}</th>
+        <th scope="col" class="py-3 text-right font-normal">{adminChinese ? '小计' : 'Line total'}</th>
       </tr>
     </thead>
     <tbody>
