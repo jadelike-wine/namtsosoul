@@ -1,6 +1,7 @@
 ---
 import StoreLanguageSelector from '../features/storefront/controls/StoreLanguageSelector.astro';
 import type { StorefrontLink, StorefrontShellModel } from '../features/storefront/models';
+import { isCurrentPath } from './navigation';
 
 /**
  * STORE-OWNED. Edit freely — this file belongs to your store.
@@ -21,6 +22,14 @@ interface Props {
 
 const { model } = Astro.props;
 const zh = model.locale === 'zh-CN';
+/** Current pathname (returnTo is path+query) for aria-current on footer links. */
+const currentPath = model.returnTo.split(/[?#]/)[0] || '/';
+const current = (href: string) =>
+  isCurrentPath(href, currentPath) ? ('page' as const) : undefined;
+const footerLinkClass = (href: string) => [
+  'inline-flex min-h-11 items-center text-sm transition-colors hover:text-brand',
+  current(href) ? 'font-semibold text-ink' : 'text-muted',
+];
 const year = new Date().getFullYear();
 
 /** The HELP group is path-based because the footer menu schema has no sections. */
@@ -113,6 +122,7 @@ const configuredSocialLinks = [
         <a
           href="/"
           aria-label={model.storeName}
+          aria-current={current('/')}
           class="inline-flex min-h-11 items-center font-serif text-2xl tracking-tight text-ink transition-colors hover:text-brand"
         >
           {
@@ -196,7 +206,7 @@ const configuredSocialLinks = [
               <summary>{helpHeading}<span aria-hidden="true" class="footer-disclosure-icon"></span></summary>
               <ul class="mt-2">
                 {localizedHelpLinks.map((link) => (
-                  <li><a href={link.href} class="inline-flex min-h-11 items-center text-sm text-muted transition-colors hover:text-brand">{link.text}</a></li>
+                  <li><a href={link.href} aria-current={current(link.href)} class:list={footerLinkClass(link.href)}>{link.text}</a></li>
                 ))}
               </ul>
             </details>
@@ -208,7 +218,8 @@ const configuredSocialLinks = [
                 <li>
                   <a
                     href={link.href}
-                    class="inline-flex min-h-11 items-center text-sm text-muted transition-colors hover:text-brand"
+                    aria-current={current(link.href)}
+                    class:list={footerLinkClass(link.href)}
                   >
                     {link.text}
                   </a>
@@ -226,7 +237,7 @@ const configuredSocialLinks = [
               <summary>{infoHeading}<span aria-hidden="true" class="footer-disclosure-icon"></span></summary>
               <ul class="mt-2">
                 {localizedInfoLinks.map((link) => (
-                  <li><a href={link.href} class="inline-flex min-h-11 items-center text-sm text-muted transition-colors hover:text-brand">{link.text}</a></li>
+                  <li><a href={link.href} aria-current={current(link.href)} class:list={footerLinkClass(link.href)}>{link.text}</a></li>
                 ))}
               </ul>
             </details>
@@ -238,7 +249,8 @@ const configuredSocialLinks = [
                 <li>
                   <a
                     href={link.href}
-                    class="inline-flex min-h-11 items-center text-sm text-muted transition-colors hover:text-brand"
+                    aria-current={current(link.href)}
+                    class:list={footerLinkClass(link.href)}
                   >
                     {link.text}
                   </a>

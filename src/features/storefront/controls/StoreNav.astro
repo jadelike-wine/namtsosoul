@@ -2,6 +2,7 @@
 import { localeFromCookie } from '../../i18n/locale';
 const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 import type { StorefrontLink } from '../models';
+import { isCurrentPath } from '../../../design/navigation';
 
 /**
  * Merchant navigation: the inline row and its mobile disclosure.
@@ -22,6 +23,8 @@ import type { StorefrontLink } from '../models';
  */
 interface Props {
   links: StorefrontLink[];
+  /** Current pathname; the exactly matching link gets aria-current="page". */
+  currentPath?: string;
   /**
    * Two roots, so two class props: the component renders an inline row AND a
    * disclosure, which sit at different breakpoints and different places in the
@@ -33,9 +36,12 @@ interface Props {
 
 const {
   links,
+  currentPath = '',
   class: inlineClass = 'hidden min-w-0 items-center gap-4 xl:flex xl:gap-6',
   disclosureClass = 'relative order-last xl:hidden',
 } = Astro.props;
+const current = (href: string) =>
+  currentPath && isCurrentPath(href, currentPath) ? ('page' as const) : undefined;
 ---
 
 {/* Merchant navigation, inline only at xl. Below that the row also holds
@@ -55,7 +61,12 @@ const {
         const dropdown = link.dropdown;
         if (!dropdown) {
           return (
-            <a href={link.href} title={link.text} class="min-w-0 truncate hover:text-brand">
+            <a
+              href={link.href}
+              title={link.text}
+              aria-current={current(link.href)}
+              class:list={['min-w-0 truncate hover:text-brand', current(link.href) && 'font-semibold text-brand']}
+            >
               {link.text}
             </a>
           );
@@ -68,7 +79,11 @@ const {
             <a
               href={link.href}
               title={link.text}
-              class="inline-flex min-w-0 items-center gap-1.5 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              aria-current={current(link.href)}
+              class:list={[
+                'inline-flex min-w-0 items-center gap-1.5 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+                current(link.href) && 'font-semibold text-brand',
+              ]}
             >
               <span class="min-w-0 truncate">{link.text}</span>
               <svg
@@ -103,7 +118,11 @@ const {
                           <li>
                             <a
                               href={item.href}
-                              class="inline-block text-[11px] normal-case leading-snug tracking-normal text-ink underline-offset-4 transition-colors hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+                              aria-current={current(item.href)}
+                              class:list={[
+                                'inline-block text-[11px] normal-case leading-snug tracking-normal text-ink underline-offset-4 transition-colors hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-paper',
+                                current(item.href) && 'font-semibold underline',
+                              ]}
                             >
                               {item.text}
                             </a>
@@ -172,7 +191,15 @@ const {
         <ul class="flex flex-col gap-3">
           {links.map((link) => (
             <li>
-              {!link.dropdown && <a href={link.href} class="hover:text-brand">{link.text}</a>}
+              {!link.dropdown && (
+                <a
+                  href={link.href}
+                  aria-current={current(link.href)}
+                  class:list={['hover:text-brand', current(link.href) && 'font-semibold text-brand']}
+                >
+                  {link.text}
+                </a>
+              )}
               {/* Dropdown content on narrow screens: the same curated links as
                   nested lists (grouped under their root category), not a
                   hover panel — there is no hover on touch and the disclosure
@@ -181,7 +208,7 @@ const {
                 <details class="mobile-nav-group">
                   <summary class="mobile-nav-title">{link.text}<span aria-hidden="true">+</span></summary>
                   {!link.dropdown.columns.some((column) => column.links.some((item) => item.href === link.href)) && (
-                    <a href={link.href} class="mobile-nav-all">{zh ? '查看全部' : 'View all'} {link.text}</a>
+                    <a href={link.href} aria-current={current(link.href)} class="mobile-nav-all">{zh ? '查看全部' : 'View all'} {link.text}</a>
                   )}
                 <ul class="mt-3 flex flex-col gap-3 border-l border-line pl-3">
                   {link.dropdown.columns.map((column) => (
@@ -194,7 +221,11 @@ const {
                           <li>
                             <a
                               href={item.href}
-                              class="text-[11px] normal-case tracking-normal text-muted hover:text-brand"
+                              aria-current={current(item.href)}
+                              class:list={[
+                                'text-[11px] normal-case tracking-normal text-muted hover:text-brand',
+                                current(item.href) && 'font-semibold text-brand',
+                              ]}
                             >
                               {item.text}
                             </a>

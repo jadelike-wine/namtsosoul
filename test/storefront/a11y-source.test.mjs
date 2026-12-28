@@ -72,3 +72,16 @@ describe('account auth form hooks', () => {
     expect(passwordForm).toContain('inputmode="email"');
   });
 });
+
+describe('navigation current-page hooks', () => {
+  it('header, footer, and merchant nav mark the current page', () => {
+    const header = readFileSync('src/design/Header.astro', 'utf8');
+    const footer = readFileSync('src/design/Footer.astro', 'utf8');
+    const nav = readFileSync('src/features/storefront/controls/StoreNav.astro', 'utf8');
+    expect(header).toContain('aria-current');
+    expect(header).toContain('currentPath={currentPath}');
+    expect(footer).toContain('aria-current={current(link.href)}');
+    // Inline row, dropdown trigger/children, and the mobile disclosure.
+    expect(nav.match(/aria-current=\{current\(/g)?.length).toBeGreaterThanOrEqual(5);
+  });
+});
