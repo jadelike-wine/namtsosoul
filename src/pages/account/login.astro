@@ -1,7 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
-import { localeFromCookie } from '../../features/i18n/locale';
+import { localeFromCookie, safeReturnPath } from '../../features/i18n/locale';
 import {
   customerAuthEmail, getCustomerEmail, setCustomerSession, verifyCustomerForm,
 } from '../../features/auth/customer';
@@ -15,19 +15,26 @@ const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 const tr = (en: string, cn: string) => zh ? cn : en;
 const secret = env.AUTH_SECRET;
 if (!secret || !(await customerAuthEmail(Astro.locals.settings))) return Astro.redirect('/', 303);
-if (await getCustomerEmail(Astro.cookies)) return Astro.redirect('/account', 303);
+// Same-origin return path only (safeReturnPath rejects //host and schemes),
+// so sign-in from cart/checkout/account resumes where the shopper left off.
+let returnTo = safeReturnPath(Astro.url.searchParams.get('returnTo') ?? '/account');
+if (await getCustomerEmail(Astro.cookies)) return Astro.redirect(returnTo, 303);
 
 let email = '';
 let error = '';
 const notice = Astro.url.searchParams.get('password');
+const expired = Astro.url.searchParams.get('notice') === 'expired';
 const message = notice === 'created'
   ? tr('Your account is ready. Sign in with your email and password.', '账户已创建，请使用邮箱和密码登录。')
   : notice === 'reset'
     ? tr('Your password has been reset. Sign in with your new password.', '密码已重置，请使用新密码登录。')
-    : '';
+    : expired
+      ? tr('Your session has expired. Sign in again to continue.', '登录已过期，请重新登录以继续。')
+      : '';
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
+  returnTo = safeReturnPath(String(form.get('returnTo') ?? returnTo));
   email = normalizeCustomerEmail(String(form.get('email') ?? '')) ?? '';
   const password = String(form.get('password') ?? '');
   if (!(await verifyCustomerForm(form, Astro.locals.settings, Astro.request))) {
@@ -36,7 +43,7 @@ if (Astro.request.method === 'POST') {
     const version = email && await verifyCustomerPassword(env.DB, secret, email, password);
     if (version) {
       await setCustomerSession(Astro.cookies, email, version, secret, Astro.url.protocol === 'https:');
-      return Astro.redirect('/account', 303);
+      return Astro.redirect(returnTo, 303);
     }
     error = tr('Could not sign in. Check your email and password or try again later.', '登录失败，请检查邮箱和密码，或稍后再试。');
   }
@@ -49,24 +56,48 @@ const inputClass = 'w-full rounded-md border border-line px-3 py-2';
   <div class="mx-auto max-w-sm py-10">
     <h1 class="mb-5 font-serif text-3xl tracking-tight sm:text-4xl">{title}</h1>
     {message && !error && <p role="status" class="mb-4 rounded-md border border-line bg-surface p-3 text-sm">{message}</p>}
-    {error && <p role="alert" class="mb-4 rounded-md border border-red-400/40 bg-red-950/50 p-3 text-sm text-red-200">{error}</p>}
-    <form method="POST" action="/account/login" class="space-y-4">
+    {error && <p id="login-error" role="alert" class="mb-4 rounded-md border border-red-400/40 bg-red-950/50 p-3 text-sm text-red-200">{error}</p>}
+    <form method="POST" action="/account/login" class="space-y-4" data-auth-form>
+      <input type="hidden" name="returnTo" value={returnTo} />
       <label class="block space-y-1 text-sm font-medium">
         <span>{tr('Email', '电子邮箱')}</span>
-        <input class={inputClass} type="email" name="email" value={email} required maxlength="254" autocomplete="username" />
+        <input class={inputClass} type="email" name="email" value={email} required maxlength="254" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck={false} aria-invalid={error ? true : undefined} aria-describedby={error ? 'login-error' : undefined} />
       </label>
       <label class="block space-y-1 text-sm font-medium">
         <span>{tr('Password', '密码')}</span>
-        <input class={inputClass} type="password" name="password" required maxlength={CUSTOMER_PASSWORD_MAX * 2} autocomplete="current-password" />
+        <span class="relative block">
+          <input class={inputClass} type="password" name="password" required maxlength={CUSTOMER_PASSWORD_MAX * 2} autocomplete="current-password" aria-invalid={error ? true : undefined} aria-describedby={error ? 'login-error' : undefined} data-password-input />
+          <button type="button" class="absolute inset-y-0 right-0 px-3 text-sm text-accent underline underline-offset-4" data-password-toggle aria-pressed="false" data-show={tr('Show', '显示')} data-hide={tr('Hide', '隐藏')}>{tr('Show', '显示')}</button>
+        </span>
       </label>
       <div class="text-right text-sm">
-        <a href="/account/reset-password" class="text-accent underline underline-offset-4">{tr('Forgot password?', '忘记密码？')}</a>
+        <a href={`/account/reset-password?returnTo=${encodeURIComponent(returnTo)}`} class="text-accent underline underline-offset-4">{tr('Forgot password?', '忘记密码？')}</a>
       </div>
       <Turnstile />
       <button type="submit" class="w-full rounded-md bg-brand px-4 py-2.5 font-medium text-on-brand hover:bg-brand-hover">{title}</button>
     </form>
     <p class="mt-5 text-sm">
-      <a href="/account/register" class="text-accent underline underline-offset-4">{tr('Create an account', '注册账户')}</a>
+      <a href={`/account/register?returnTo=${encodeURIComponent(returnTo)}`} class="text-accent underline underline-offset-4">{tr('Create an account', '注册账户')}</a>
     </p>
   </div>
 </Layout>
+
+<script>
+  // Password visibility toggle + double-submit guard (slow networks).
+  document.querySelectorAll('[data-password-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const input = btn.parentElement?.querySelector('[data-password-input]');
+      if (!(input instanceof HTMLInputElement) || !(btn instanceof HTMLButtonElement)) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? btn.dataset.hide ?? 'Hide' : btn.dataset.show ?? 'Show';
+      btn.setAttribute('aria-pressed', String(show));
+    });
+  });
+  document.querySelector('[data-auth-form]')?.addEventListener('submit', (event) => {
+    const form = event.currentTarget;
+    if (!(form instanceof HTMLFormElement) || form.dataset.submitting) { event.preventDefault(); return; }
+    form.dataset.submitting = '1';
+    form.querySelectorAll('button[type="submit"]').forEach((b) => { if (b instanceof HTMLButtonElement) b.disabled = true; });
+  });
+</script>

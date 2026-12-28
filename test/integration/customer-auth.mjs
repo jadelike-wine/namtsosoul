@@ -141,7 +141,7 @@ try {
   assert.equal(resetStored.password_hash, md5(NEW_PASSWORD));
   assert.notEqual(resetStored.password_salt, stored.password_salt);
   assert.equal(resetStored.password_algo, 'md5-1');
-  await redirect(await request('/account', undefined, cookie), '/account/login');
+  await redirect(await request('/account', undefined, cookie), '/account/login?returnTo=%2Faccount&notice=expired');
   await body(await submitCode(RESET, EMAIL, resetCode, PASSWORD), /invalid or expired/);
   await body(await request(LOGIN, { email: EMAIL, password: PASSWORD }), /Could not sign in/);
   const newCookie = await redirect(await request(LOGIN, { email: EMAIL, password: NEW_PASSWORD }), '/account');
