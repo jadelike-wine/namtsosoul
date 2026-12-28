@@ -325,7 +325,8 @@ const tagLines = product ? materialTagList(product.tags) : [];
         <label class="block text-sm font-medium" for="images">
           {storeChinese ? '图片（可多选）' : 'Images (multiple)'}
         </label>
-        <input id="images" name="images" type="file" multiple accept="image/*" class="mt-1 block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-on-brand hover:file:bg-brand-hover" />
+        <input id="images" name="images" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" class="mt-1 block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-on-brand hover:file:bg-brand-hover" />
+        <p class="mt-1 text-xs text-muted">{storeChinese ? '支持 JPEG、PNG、WebP 或 GIF（不支持 SVG），每张最大 5 MB。' : 'JPEG, PNG, WebP, or GIF (no SVG). Max 5 MB each.'}</p>
       </div>
     )
   }

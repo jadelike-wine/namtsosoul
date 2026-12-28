@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateUpload, mediaKeyFor } from './upload';
+import { validateUpload, validateProductVideo, mediaKeyFor } from './upload';
 import { mediaUrl } from './url';
 
 const file = (type: string, size: number, name = 'photo.png') =>
@@ -23,6 +23,23 @@ describe('validateUpload', () => {
   it('rejects files over 5 MB', () => {
     expect(validateUpload(file('image/png', 5 * 1024 * 1024 + 1))).toMatch(/5 MB/);
     expect(validateUpload(file('image/png', 5 * 1024 * 1024))).toBeNull();
+  });
+});
+
+describe('validateProductVideo', () => {
+  const mp4 = (size: number) => {
+    const bytes = new Uint8Array(size);
+    bytes.set([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70], 0); // ....ftyp
+    return new File([bytes], 'clip.mp4', { type: 'video/mp4' });
+  };
+
+  it('accepts an MP4 with an ftyp box', async () => {
+    expect(await validateProductVideo(mp4(1024))).toBeNull();
+  });
+
+  it('rejects files over 25 MB and non-MP4 content', async () => {
+    expect(await validateProductVideo(mp4(25 * 1024 * 1024 + 1))).toMatch(/25 MB/);
+    expect(await validateProductVideo(file('video/mp4', 1024))).toMatch(/MP4/);
   });
 });
 

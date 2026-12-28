@@ -45,6 +45,13 @@ it('localizes fixed product and category validation errors', async () => {
   expect(formError('zh-CN', 'Name is required.')).toBe('请输入名称。');
   expect(formError('zh-CN', 'Invalid parent category.')).toBe('父分类无效。');
   expect(formError('zh-CN', 'Image must be 5 MB or smaller.')).toBe('图片大小不能超过 5 MB。');
+  expect(formError('zh-CN', 'Image must be JPEG, PNG, WebP, or GIF.')).toBe('图片格式必须为 JPEG、PNG、WebP 或 GIF。');
+  expect(formError('zh-CN', 'Video must be 25 MB or smaller.')).toBe('视频大小不能超过 25 MB。');
+  expect(formError('zh-CN', 'Choose a valid MP4 video.')).toBe('请选择有效的 MP4 视频。');
+  // Multi-file upload failures prefix the file name; it stays verbatim.
+  expect(formError('zh-CN', 'photo.png: Image must be 5 MB or smaller.')).toBe('photo.png：图片大小不能超过 5 MB。');
+  expect(formError('en', 'photo.png: Image must be 5 MB or smaller.')).toBe('photo.png: Image must be 5 MB or smaller.');
+  expect(formError('zh-CN', 'photo.png: something unknown.')).toBe('photo.png: something unknown.');
   expect(formError('en', 'Name is required.')).toBe('Name is required.');
   expect(formError('zh-CN', 'Weight has too many decimal places for kg.')).toBe('重量的小数位数超过 kg 的允许精度。');
   expect(formError('zh-CN', 'Title must be 120 characters or fewer.')).toBe('标题不能超过 120 个字符。');

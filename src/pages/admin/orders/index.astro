@@ -302,23 +302,23 @@ const refundErrorLabel = (code: string) =>
     <table class="admin-table w-full text-left text-sm">
     <thead>
       <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
-        <th class="py-3 pr-4 font-normal">
+        <th scope="col" class="py-3 pr-4 font-normal">
           <a href={sortHref('order')} class="hover:text-brand">{adminChinese ? '订单号' : 'Order #'}{arrow('order')}</a>
         </th>
-        <th class="py-3 pr-4 font-normal">{adminChinese ? '公开 ID' : 'Public ID'}</th>
-        <th class="py-3 pr-4 font-normal">
+        <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '公开 ID' : 'Public ID'}</th>
+        <th scope="col" class="py-3 pr-4 font-normal">
           <a href={sortHref('email')} class="hover:text-brand">{adminChinese ? '邮箱' : 'Email'}{arrow('email')}</a>
         </th>
-        <th class="py-3 pr-4 font-normal">
+        <th scope="col" class="py-3 pr-4 font-normal">
           <a href={sortHref('total')} class="hover:text-brand">{adminChinese ? '总计' : 'Total'}{arrow('total')}</a>
         </th>
-        <th class="py-3 pr-4 font-normal">
+        <th scope="col" class="py-3 pr-4 font-normal">
           <a href={sortHref('status')} class="hover:text-brand">{adminChinese ? '状态' : 'Status'}{arrow('status')}</a>
         </th>
-        <th class="py-3 pr-4 font-normal">
+        <th scope="col" class="py-3 pr-4 font-normal">
           <a href={sortHref('fulfillment')} class="hover:text-brand">{adminChinese ? '履约状态' : 'Fulfillment'}{arrow('fulfillment')}</a>
         </th>
-        <th class="py-3 font-normal">
+        <th scope="col" class="py-3 font-normal">
           <a href={sortHref('when')} class="hover:text-brand">{adminChinese ? '时间' : 'When'}{arrow('when')}</a>
         </th>
       </tr>

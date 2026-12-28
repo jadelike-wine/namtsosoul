@@ -102,6 +102,8 @@ export function formError(locale: Locale, message: string): string {
     'Title is required.': '请输入标题。',
     'Image must be JPEG, PNG, WebP, or GIF.': '图片格式必须为 JPEG、PNG、WebP 或 GIF。',
     'Image must be 5 MB or smaller.': '图片大小不能超过 5 MB。',
+    'Video must be 25 MB or smaller.': '视频大小不能超过 25 MB。',
+    'Choose a valid MP4 video.': '请选择有效的 MP4 视频。',
     'Choose a non-empty deliverable file.': '请选择非空的交付文件。',
     'Deliverable files must be 25 MB or smaller.': '交付文件不能超过 25 MB。',
     'Use a PDF, ZIP, EPUB, MP3, M4A, or plain-text file.': '请使用 PDF、ZIP、EPUB、MP3、M4A 或纯文本文件。',
@@ -202,7 +204,15 @@ export function formError(locale: Locale, message: string): string {
     };
     return `${labels[storyField[1]!]!}不能超过 ${storyField[2]} 个字符。`;
   }
-  return Object.hasOwn(messages, message) ? messages[message]! : message;
+  if (Object.hasOwn(messages, message)) return messages[message]!;
+  // Multi-file upload failures carry the offending file's name as a prefix
+  // ("photo.png: Image must be 5 MB or smaller.") so the merchant knows which
+  // file to fix; translate the known suffix and keep the name verbatim.
+  const prefixed = /^(.+): (.+)$/.exec(message);
+  if (prefixed && Object.hasOwn(messages, prefixed[2]!)) {
+    return `${prefixed[1]}：${messages[prefixed[2]!]!}`;
+  }
+  return message;
 }
 
 /** Translate known order status values; keep unknown values visible. */

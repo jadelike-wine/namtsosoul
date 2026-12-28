@@ -137,6 +137,9 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
       >
         {adminChinese ? '添加图片或 MP4' : 'Add images or MP4'}
       </button>
+      <span class="text-xs text-gray-500">{adminChinese
+        ? '图片支持 JPEG、PNG、WebP 或 GIF（不支持 SVG），每张最大 5 MB；MP4 视频最大 25 MB。'
+        : 'JPEG, PNG, WebP, or GIF images (no SVG), max 5 MB each; MP4 video, max 25 MB.'}</span>
     </form>
 
     {/* Reuse a file already in the library. The picker is outside the upload

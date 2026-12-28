@@ -126,7 +126,7 @@ export const POST: APIRoute = async ({ request, redirect, locals, cookies }) => 
   // doesn't leave half the batch uploaded.
   for (const file of files) {
     const err = validateUpload(file);
-    if (err) return fail(formError(localeFromCookie(cookies.get('locale')?.value), err));
+    if (err) return fail(formError(localeFromCookie(cookies.get('locale')?.value), `${file.name}: ${err}`));
   }
 
   const uploaded = [];
