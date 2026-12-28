@@ -122,12 +122,11 @@ const zoomLabelFor = (index: number) =>
             {image.videoSrc ? (
               <video
                 id={`pi-${image.anchor}`}
-                src={image.videoSrc}
-                poster={image.hero.src === PLACEHOLDER_IMAGE_SRC ? undefined : image.hero.src}
+                src={`${image.videoSrc}#t=0.1`}
                 aria-label={image.hero.alt}
                 controls
                 playsinline
-                preload="none"
+                preload="metadata"
                 class="gallery-video w-full bg-surface object-contain"
               ></video>
             ) : (
