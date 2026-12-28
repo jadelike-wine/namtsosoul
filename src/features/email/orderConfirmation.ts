@@ -24,6 +24,7 @@ const thumbCell = (
   imageKey: string | null,
   baseUrl: string,
   imageDelivery: ImageDelivery,
+  alt: string,
 ): string => {
   const src = productEmailImageUrl(
     imageKey,
@@ -31,12 +32,22 @@ const thumbCell = (
     getConfig().images.baseUrl,
     imageDelivery,
   );
-  return `<td style="width:60px;padding:10px 0;border-bottom:1px solid ${PALETTE.line};"><img src="${escapeHtml(src)}" width="48" height="48" alt="" style="display:block;border-radius:4px;object-fit:cover;background:${PALETTE.paper};" /></td>`;
+  return `<td style="width:60px;padding:10px 0;border-bottom:1px solid ${PALETTE.line};"><img src="${escapeHtml(src)}" width="48" height="48" alt="${escapeHtml(alt)}" style="display:block;border-radius:4px;object-fit:cover;background:${PALETTE.paper};" /></td>`;
 };
 
-/** Shipping / discount / tax / total, in the order they appear on a receipt. */
-function totalRows(order: Order, money: (cents: number) => string): TotalRow[] {
+/** Subtotal / shipping / discount / tax / total, as on a receipt. The
+ *  subtotal row appears whenever any adjustment does — without it a customer
+ *  cannot reconcile the line items against the total. */
+function totalRows(
+  order: Order,
+  items: OrderItemWithImage[],
+  money: (cents: number) => string,
+): TotalRow[] {
+  const subtotal = items.reduce((sum, it) => sum + it.price_cents * it.quantity, 0);
+  const adjusted =
+    order.shipping_cents > 0 || order.discount_cents > 0 || order.tax_cents > 0;
   return [
+    ...(adjusted ? [{ label: 'Subtotal', amount: money(subtotal) }] : []),
     ...(order.shipping_cents > 0 ? [{ label: 'Shipping', amount: money(order.shipping_cents) }] : []),
     ...(order.discount_cents > 0
       ? [{ label: 'Discount', amount: `&minus;${money(order.discount_cents)}` }]
@@ -86,18 +97,27 @@ export function orderConfirmationEmail(
     ...(it.note ? [`    Note: ${it.note.replace(/\n/g, '\n    ')}`] : []),
   ]);
 
+  const subtotal = items.reduce((sum, it) => sum + it.price_cents * it.quantity, 0);
+  const adjusted =
+    order.shipping_cents > 0 || order.discount_cents > 0 || order.tax_cents > 0;
+  const shipText = order.ship_address ? formatShipAddress(order) : null;
+
   const text = [
     `Thanks for your order!`,
     ``,
     `Order #${num}, ${storeName}`,
     ``,
     ...rows,
+    ...(adjusted ? [`Subtotal: ${money(subtotal)}`] : []),
     ...(order.shipping_cents > 0 ? [`Shipping: ${money(order.shipping_cents)}`] : []),
     ...(order.discount_cents > 0 ? [`Discount: -${money(order.discount_cents)}`] : []),
     ...(order.tax_cents > 0 ? [`Tax: ${money(order.tax_cents)}`] : []),
     `Total: ${money(order.amount_total_cents)}`,
+    ...(shipText ? [``, `Ship to:`, shipText] : []),
     ...(hasDigital && orderUrl ? [``, `Your download is ready.`] : []),
     ...(orderUrl ? [``, `View your order: ${orderUrl}`] : []),
+    ``,
+    `Questions about this order? Just reply to this email.`,
   ].join('\n');
 
   const html = emailShell({
@@ -107,14 +127,18 @@ export function orderConfirmationEmail(
     body:
       emailItemsTable(
         items.map((it) => ({
-          thumb: thumbCell(it.image_key, baseUrl, imageDelivery),
+          thumb: thumbCell(it.image_key, baseUrl, imageDelivery, it.name),
           name: it.name,
           quantity: it.quantity,
           amount: money(it.price_cents * it.quantity),
           note: it.note,
         })),
-        totalRows(order, money),
+        totalRows(order, items, money),
       ) +
+      (shipText
+        ? emailLabel('Ship to') +
+          `<p style="margin:0;font-size:14px;line-height:1.6;">${escapeHtml(shipText).replace(/\n/g, '<br>')}</p>`
+        : '') +
       (hasDigital && orderUrl
         ? `<p style="margin:20px 0 0;font-size:14px;">Your download is ready.</p>`
         : '') +
@@ -186,19 +210,21 @@ export function orderNotificationEmail(
       `<p style="margin:0;font-size:14px;line-height:1.6;">${escapeHtml(shipText).replace(/\n/g, '<br>')}</p>` +
       emailItemsTable(
         items.map((it) => ({
-          thumb: thumbCell(it.image_key, baseUrl, imageDelivery),
+          thumb: thumbCell(it.image_key, baseUrl, imageDelivery, it.name),
           name: it.name,
           quantity: it.quantity,
           amount: money(it.price_cents * it.quantity),
           note: it.note,
         })),
-        totalRows(order, money),
+        totalRows(order, items, money),
       ) +
       emailButton(adminUrl, 'View in admin'),
   });
 
   return {
     to,
+    // Replying to the alert should reach the buyer, not the send-only from.
+    ...(order.email ? { replyTo: order.email } : {}),
     subject: `New ${storeName} order #${order.id}${subjectPublicId}`,
     html,
     text,
@@ -216,8 +242,10 @@ export function orderShippedEmail(
   const url = trackingUrl(order.tracking_carrier, order.tracking_number);
   const orderUrl = guestOrderUrl ?? null;
 
+  const shipText = order.ship_address ? formatShipAddress(order) : null;
   const text = [
     `Your order #${num} has shipped!`,
+    ...(shipText ? [``, `Ship to:`, shipText] : []),
     ...(order.tracking_number
       ? [
           ``,
@@ -246,6 +274,10 @@ export function orderShippedEmail(
     heading: 'Your order is on its way',
     subheading: `Order #${num} shipped.`,
     body:
+      (shipText
+        ? emailLabel('Ship to') +
+          `<p style="margin:0;font-size:14px;line-height:1.6;">${escapeHtml(shipText).replace(/\n/g, '<br>')}</p>`
+        : '') +
       trackingHtml +
       (url
         ? emailButton(url, 'Track your package')

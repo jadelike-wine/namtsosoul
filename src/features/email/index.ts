@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 import { getConfig } from '../../config';
 import { getStoreSettings, type StoreSettings } from '../settings/db';
 import { getSecret } from '../secrets/store';
-import type { EmailProvider } from './provider';
+import { withDefaultReplyTo, type EmailProvider } from './provider';
 import { createCloudflareEmail } from './cloudflare';
 import { createResendEmail } from './resend';
 
@@ -30,14 +30,18 @@ export async function getEmailProvider(
   // Sender display name: explicit from-name → runtime store name → build-time default.
   const from = { email: s.emailFrom ?? cfg.from, name: s.emailFromName ?? s.storeName ?? cfg.fromName };
 
+  // Customer replies go to the support inbox, not the (often send-only)
+  // from-address: explicit reply-to → new-order alert inbox → build-time.
+  const replyTo = s.emailReplyTo || s.emailNotifyTo || cfg.replyTo || cfg.notifyTo;
+
   if (s.emailProvider === 'resend') {
     const apiKey = await getSecret(env.DB, 'resend_api_key');
     if (!apiKey) return null;
-    return createResendEmail(apiKey, from);
+    return withDefaultReplyTo(createResendEmail(apiKey, from), replyTo);
   }
 
   // 'cloudflare' — the send_email binding (Workers Paid plan).
   const binding = env.EMAIL;
   if (!binding) return null;
-  return createCloudflareEmail(binding, from);
+  return withDefaultReplyTo(createCloudflareEmail(binding, from), replyTo);
 }

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Order } from '../orders/db';
-import { orderNotificationEmail } from './orderConfirmation';
+import {
+  orderConfirmationEmail,
+  orderNotificationEmail,
+  orderShippedEmail,
+} from './orderConfirmation';
 
 const order = (overrides: Partial<Order> = {}): Order =>
   ({
@@ -54,4 +58,78 @@ describe('orderNotificationEmail', () => {
     expect(message.html).toContain('/admin/orders/ord_zdpyy315je');
   });
 
+});
+
+describe('orderConfirmationEmail completeness', () => {
+  const items = [
+    {
+      name: 'Bracelet <b>',
+      quantity: 2,
+      price_cents: 5000,
+      image_key: 'bracelet.png',
+      note: null,
+    },
+  ] as never[];
+  const addressed = order({
+    amount_total_cents: 11500,
+    shipping_cents: 1500,
+    ship_address: JSON.stringify({
+      name: 'Ada Lovelace',
+      line1: '1 Main St',
+      city: 'Springfield',
+      state: 'IL',
+      postal: '62701',
+      country: 'US',
+    }),
+  });
+
+  it('shows subtotal, shipping address, and the reply footer in both parts', () => {
+    const message = orderConfirmationEmail(
+      addressed,
+      items,
+      'https://shop.example',
+      'Minshop',
+    );
+    for (const body of [message.text, message.html]) {
+      expect(body).toContain('Subtotal');
+      expect(body).toContain('Ada Lovelace');
+      expect(body).toContain('1 Main St');
+      expect(body).toContain('Just reply to this email');
+    }
+    // Thumbnail alt carries the (escaped) product name, not empty.
+    expect(message.html).toContain('alt="Bracelet &lt;b&gt;"');
+  });
+
+  it('omits subtotal and ship-to for a plain digital order', () => {
+    const message = orderConfirmationEmail(
+      order({ amount_total_cents: 10000 }),
+      items,
+      'https://shop.example',
+      'Minshop',
+    );
+    expect(message.text).not.toContain('Subtotal');
+    expect(message.text).not.toContain('Ship to');
+  });
+
+  it('owner notification replies to the buyer', () => {
+    const message = orderNotificationEmail(
+      order(),
+      [],
+      'owner@example.com',
+      'https://shop.example',
+      'Minshop',
+    );
+    expect(message.replyTo).toBe('buyer@example.com');
+  });
+
+  it('shipped email repeats the destination address', () => {
+    const message = orderShippedEmail(
+      order({ ...addressed, tracking_carrier: 'ups', tracking_number: '1Z999' }),
+      'Minshop',
+    );
+    for (const body of [message.text, message.html]) {
+      expect(body).toContain('Ada Lovelace');
+      expect(body).toContain('1Z999');
+    }
+  });
 });

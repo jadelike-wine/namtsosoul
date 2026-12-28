@@ -150,6 +150,8 @@ export interface SiteConfig {
     fromName: string;
     /** Store-owner address for a "new order" notification ('' = don't notify). */
     notifyTo: string;
+    /** Inbox customer replies land in ('' = fall back to notifyTo, then none). */
+    replyTo: string;
   };
 }
 
@@ -252,6 +254,7 @@ function defaultConfig(): SiteConfig {
       from: 'onboarding@resend.dev', // Resend test sender; set a verified domain in admin for real customers
       fromName: env.STORE_NAME ?? 'My Shop',
       notifyTo: '', // owner "new order" notification — set yours in store.config.ts ('' = off)
+      replyTo: '', // customer-reply inbox ('' = notifyTo); set in Admin → Settings → Email
     },
   };
 }
