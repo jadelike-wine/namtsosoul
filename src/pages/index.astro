@@ -6,6 +6,7 @@ import { resolveHomePath } from '../features/settings/home';
 import { loadHomeModel } from '../features/storefront/home';
 import { getConfig } from '../config';
 import { customerAuthEmail } from '../features/auth/customer';
+import { homeMetaDescription } from '../features/seo/meta';
 
 // A store can point `/` at a page or a single product instead of the brand
 // home. Rewriting rather than duplicating those templates keeps one
@@ -23,9 +24,10 @@ const config = getConfig();
 // first featured product's own resolved photo. Pass heroImageKey here when a
 // real banner association exists in media; never hardcode an R2 key here.
 const settings = Astro.locals.settings;
+const locale = Astro.cookies.get('locale')?.value === 'zh-CN' ? 'zh-CN' : 'en';
 const [model, accountsEnabled] = await Promise.all([
   loadHomeModel(env.DB, {
-    locale: Astro.cookies.get('locale')?.value === 'zh-CN' ? 'zh-CN' : 'en',
+    locale,
     imageBaseUrl: config.images.baseUrl,
     currency: config.currency,
     delivery: settings?.imageDelivery,
@@ -36,8 +38,21 @@ const [model, accountsEnabled] = await Promise.all([
   // Email provider readiness can read the vault. Resolve it alongside the catalog.
   settings ? customerAuthEmail(settings).then(Boolean) : false,
 ]);
+
+// Social card image: the same resolved hero imagery the page renders —
+// carousel first slide, else the classic hero, else the first product
+// photo. No image anywhere means no og:image rather than a placeholder.
+const ogImage =
+  model.heroSlides?.[0]?.image.src ?? model.hero?.image.src ?? model.products[0]?.image.src;
 ---
 
-<Layout fullBleed headerOverHero={(model.heroSlides?.length ?? 0) > 0 || model.hero?.layout === 'full-bleed'} accountsEnabled={accountsEnabled}>
+<Layout
+  description={homeMetaDescription(locale)}
+  image={ogImage}
+  organization
+  fullBleed
+  headerOverHero={(model.heroSlides?.length ?? 0) > 0 || model.hero?.layout === 'full-bleed'}
+  accountsEnabled={accountsEnabled}
+>
   <Home model={model} />
 </Layout>

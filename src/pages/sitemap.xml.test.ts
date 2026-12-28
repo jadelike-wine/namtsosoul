@@ -9,10 +9,12 @@ const data = {
 };
 
 describe('sitemapLocs', () => {
-  it('lists the catalog at / when the home page is the catalog', () => {
+  // `/` is the brand home and `/products` the catalog: different pages,
+  // each canonical to itself, so the sitemap lists both.
+  it('lists both the brand home and the catalog', () => {
     const locs = sitemapLocs(origin, null, data);
     expect(locs[0]).toBe(`${origin}/`);
-    expect(locs).not.toContain(`${origin}/products`);
+    expect(locs[1]).toBe(`${origin}/products`);
   });
 
   // With `/` taken over, it renders the chosen target and canonicals to it — so
@@ -29,7 +31,7 @@ describe('sitemapLocs', () => {
     expect(locs).toContain(`${origin}/categories/hats`);
     expect(locs).toContain(`${origin}/products/beanie`);
     expect(locs).toContain(`${origin}/pages/about`);
-    expect(locs).toHaveLength(4);
+    expect(locs).toHaveLength(5);
   });
 
   it('never emits a duplicate URL', () => {

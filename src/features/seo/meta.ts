@@ -1,0 +1,89 @@
+import { currencyDecimals, toMajorUnits } from '../../money';
+
+/**
+ * Pure SEO metadata builders — no bindings, no request context, so every
+ * shape the routes emit is unit-testable without standing up a Worker.
+ * Routes/Layout resolve the values (origin, store name, price) and pass
+ * them in; nothing here invents store facts.
+ */
+
+/**
+ * Serialize a JSON-LD object for embedding in a <script> tag. Escaping
+ * `<`/`>`/`&` as unicode escapes keeps a name like `</script><script>…`
+ * from breaking out of the tag while staying valid JSON that parsers
+ * decode back to the original text.
+ */
+export function serializeJsonLd(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+/**
+ * Organization structured data from confirmed fields only: the store
+ * name, the site URL, and the logo when the merchant has set one.
+ * No address/telephone/social profiles — the store has not published
+ * those anywhere this code can read.
+ */
+export function organizationJsonLd(input: {
+  name: string;
+  url: string;
+  logoUrl?: string | null;
+}): string {
+  return serializeJsonLd({
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: input.name,
+    url: input.url,
+    ...(input.logoUrl ? { logo: input.logoUrl } : {}),
+  });
+}
+
+export interface BreadcrumbItem {
+  name: string;
+  /** Absolute URL of this level. */
+  url: string;
+}
+
+/** BreadcrumbList mirroring the page's real hierarchy, root first. */
+export function breadcrumbJsonLd(items: BreadcrumbItem[]): string {
+  return serializeJsonLd({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: item.name,
+      item: item.url,
+    })),
+  });
+}
+
+/**
+ * og:price:amount / og:price:currency for a product page. The amount is
+ * the major-unit value at the currency's own precision (the same
+ * conversion the Product JSON-LD offer uses), never a hardcoded /100.
+ */
+export function productOgPrice(
+  priceCents: number,
+  currency: string,
+): { amount: string; currency: string } {
+  return {
+    amount: toMajorUnits(priceCents, currency).toFixed(currencyDecimals(currency)),
+    currency: currency.toUpperCase(),
+  };
+}
+
+/**
+ * Homepage meta/og description. Copy is the store's existing brand
+ * wording — the hero lede and the "Our approach" note in
+ * src/design/Home.astro — not new claims written for search engines.
+ */
+export function homeMetaDescription(locale: 'en' | 'zh-CN'): string {
+  return locale === 'zh-CN'
+    ? '安静的设计，诚实的材料，值得长久陪伴的物件——让日常的每个瞬间都多一分从容与用心。'
+    : 'Quiet design, honest materials, and pieces that stay with you — objects that bring ease and intention to everyday moments.';
+}

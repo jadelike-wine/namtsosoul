@@ -410,6 +410,9 @@ export interface ProductSeoModel {
   description: string | null;
   /** Root-relative image path for the social card. */
   imagePath: string;
+  /** og:price:amount/currency, same display price the page and the
+   *  JSON-LD offer announce (lowest variant / selected style). */
+  ogPrice: { amount: string; currency: string };
   /** Serialized JSON-LD, already escaped for embedding in a script tag. */
   jsonLd: string;
 }

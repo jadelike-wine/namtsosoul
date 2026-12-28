@@ -34,6 +34,7 @@ if (loaded.status === 'not_found') {
 }
 
 const { model, purchase, seo } = loaded;
+const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
 if (purchase.styles || styleForm) Astro.response.headers.set('Cache-Control', 'private, no-store');
 const storyProduct=await env.DB.prepare('SELECT id FROM products WHERE public_id=?').bind(model.id).first<{id:number}>();
 const productStories=Astro.locals.settings?.productStoryBlocksEnabled && storyProduct ? await blocks(env.DB,storyProduct.id) : [];
@@ -49,7 +50,19 @@ if (loaded.backfillRelated) {
 }
 ---
 
-<Layout title={seo.title} description={seo.description ?? undefined} image={seo.imagePath} fullBleed>
+<Layout
+  title={seo.title}
+  description={seo.description ?? undefined}
+  image={seo.imagePath}
+  ogType="product"
+  ogPrice={seo.ogPrice}
+  breadcrumb={[
+    { name: zh ? '首页' : 'Home', path: '/' },
+    { name: zh ? '全部商品' : 'All products', path: '/products' },
+    { name: model.name, path: Astro.url.pathname },
+  ]}
+  fullBleed
+>
   <ProductDetail model={model} purchase={purchase}>
     <StoryBlocks slot="product-stories" blocks={productStories} baseUrl={getConfig().images.baseUrl} zh={Astro.cookies.get('locale')?.value==='zh-CN'}/>
     <Faqs slot="product-faqs" faqs={faqs} baseUrl={getConfig().images.baseUrl} zh={Astro.cookies.get('locale')?.value==='zh-CN'}/>
