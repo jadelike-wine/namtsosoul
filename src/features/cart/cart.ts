@@ -347,6 +347,59 @@ export function firstMissingCustomSize(lines: readonly CartLine[]): CartLine | n
  * exponents, and over-large values are refused rather than quietly turned into
  * a different order than the shopper asked for.
  */
+/**
+ * Identity of the finite inventory pool a line draws on, mirroring
+ * `availableStock`: a style has its own pool, a non-shared variant has its
+ * own, and everything else (shared variants, no variant) draws on the
+ * product pool. Two lines compete for stock exactly when their pool IDs match.
+ */
+export function stockPoolId(
+  productPublicId: string,
+  style: { public_id: string | null } | null | undefined,
+  variant: { public_id: string | null; stock_shared?: number } | null | undefined,
+): string {
+  if (style?.public_id) return `${productPublicId}:style:${style.public_id}`;
+  if (variant?.public_id && variant.stock_shared !== 1) {
+    return `${productPublicId}:variant:${variant.public_id}`;
+  }
+  return `${productPublicId}:product`;
+}
+
+/** Quantity already in the cart drawing on one stock pool (optionally ignoring one line). */
+export function poolQuantity(
+  lines: readonly Pick<CartLine, 'key' | 'product' | 'style' | 'variant' | 'qty'>[],
+  poolId: string,
+  excludeKey?: string,
+): number {
+  return lines.reduce(
+    (sum, line) =>
+      line.key !== excludeKey &&
+      stockPoolId(line.product.public_id ?? '', line.style, line.variant) === poolId
+        ? sum + line.qty
+        : sum,
+    0,
+  );
+}
+
+/** Total units across resolved lines — the checkout "N items" figure. */
+export function totalQuantity(lines: readonly { qty: number }[]): number {
+  return lines.reduce((sum, line) => sum + line.qty, 0);
+}
+
+/** True when any line asks for more than its pool holds (sold out included). */
+export function hasStockShortage(
+  lines: readonly Pick<CartLine, 'key' | 'product' | 'style' | 'variant' | 'qty' | 'availableStock'>[],
+): boolean {
+  const seen = new Set<string>();
+  for (const line of lines) {
+    const poolId = stockPoolId(line.product.public_id ?? '', line.style, line.variant);
+    if (seen.has(poolId)) continue;
+    seen.add(poolId);
+    if (poolQuantity(lines, poolId) > line.availableStock) return true;
+  }
+  return false;
+}
+
 export function parseAddQuantity(raw: unknown): number | null {
   if (raw == null) return 1;
   if (typeof raw !== 'string' || !/^\d{1,3}$/.test(raw.trim())) return null;

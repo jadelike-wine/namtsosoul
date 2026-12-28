@@ -4,9 +4,13 @@ import {
   addCartItem,
   CART_QTY_MAX,
   parseAddQuantity,
+  poolQuantity,
   readCart,
+  resolveCart,
+  stockPoolId,
   writeCart,
 } from '../../features/cart/cart';
+import { availableStock } from '../../features/products/stock';
 import { parseCartKey } from '../../features/cart/key';
 import { getProductByPublicId } from '../../features/products/db';
 import { listProductOptions, getExtrasByPublicIds } from '../../features/products/variants';
@@ -72,18 +76,61 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   // ── update / remove: operate on the exact line key ──────────────────────────
   if (action === 'update' || action === 'remove') {
     const key = String(form.get('key') ?? '');
-    if (parseCartKey(key)) {
+    if (parseCartKey(key) && cart.items[key] !== undefined) {
       // A line's note goes wherever the line goes: it can never be left behind
       // on a key that is no longer in the cart.
       if (action === 'remove') {
         delete cart.items[key];
         delete cart.notes[key];
       } else {
-        const qty = Number(form.get('qty'));
-        if (Number.isInteger(qty) && qty > 0) cart.items[key] = Math.min(qty, CART_QTY_MAX);
-        else {
+        const raw = String(form.get('qty') ?? '').trim();
+        const qty = /^\d{1,3}$/.test(raw) ? Number(raw) : NaN;
+        if (!Number.isInteger(qty)) {
+          return refuse(
+            422,
+            tr(`Please enter a quantity from 0 to ${CART_QTY_MAX}.`, `请输入 0 到 ${CART_QTY_MAX} 之间的数量。`),
+            'qty',
+          );
+        }
+        if (qty === 0) {
           delete cart.items[key];
           delete cart.notes[key];
+        } else if (qty > CART_QTY_MAX) {
+          // Refused, not silently clamped — same stance as add.
+          return refuse(
+            422,
+            tr(`Please enter a quantity from 0 to ${CART_QTY_MAX}.`, `请输入 0 到 ${CART_QTY_MAX} 之间的数量。`),
+            'qty',
+          );
+        } else {
+          // Validate against D1 stock, counting the other lines that draw on
+          // the same pool. A line that no longer resolves (inactive product,
+          // gone option) keeps the old behaviour: quantity is stored and the
+          // cart page surfaces the line as unavailable.
+          const { lines } = await resolveCart(env.DB, cart);
+          const line = lines.find((l) => l.key === key);
+          if (line && isAddonServiceSlug(line.product.slug)) {
+            // One dedication per order, however the quantity was reached.
+            cart.items[key] = 1;
+          } else if (line) {
+            const poolId = stockPoolId(line.product.public_id ?? '', line.style, line.variant);
+            const others = poolQuantity(lines, poolId, key);
+            if (others + qty > line.availableStock) {
+              return refuse(
+                409,
+                line.availableStock <= 0
+                  ? tr('This item is sold out.', '该商品已售罄。')
+                  : tr(
+                      `Only ${line.availableStock} available — your cart already holds ${others} of them.`,
+                      `仅剩 ${line.availableStock} 件，购物车中已有 ${others} 件。`,
+                    ),
+                'qty',
+              );
+            }
+            cart.items[key] = qty;
+          } else {
+            cart.items[key] = qty;
+          }
         }
       }
     }
@@ -106,7 +153,9 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   // The quantity is the shopper's own claim about the order, so it is validated
   // rather than corrected: 0, negatives, decimals, and anything past the line
   // maximum are refused instead of quietly becoming a different order.
-  const qty = parseAddQuantity(form.get('qty'));
+  const parsedQty = parseAddQuantity(form.get('qty'));
+  // A blessing service is one per order: whatever quantity arrived, one copy.
+  const qty = parsedQty !== null && isAddonServiceSlug(product.slug) ? 1 : parsedQty;
   if (qty === null) {
     return refuse(
       422,
@@ -139,10 +188,21 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
       : tr(`Please choose a ${label}.`, `请选择${label}。`);
     return refuse(422, message, '', backTo);
   }
-  const { style, variant } = selection;
-  if (style && style.stock < qty) {
-    return refuse(409, style.stock <= 0 ? tr('This Style is sold out.', '此款式已售罄。')
-      : tr(`Only ${style.stock} of this Style are available.`, `此款式仅剩 ${style.stock} 件。`), 'qty', backTo);
+  const { style, variant, stockOption } = selection;
+  // Stock is checked against the whole pool, including what the cart already
+  // holds of it (another note/size line of the same pool still draws the same
+  // finite inventory) — sold-out and over-stock adds are refused here instead
+  // of surfacing only at checkout.
+  const stock = availableStock(product, stockOption);
+  const poolId = stockPoolId(product.public_id, style, variant);
+  const already = poolQuantity((await resolveCart(env.DB, cart)).lines, poolId);
+  if (already + qty > stock) {
+    const label = style ? tr('This Style', '此款式') : tr('This item', '该商品');
+    return refuse(409, stock <= 0 ? tr(`${label} is sold out.`, `${label}已售罄。`)
+      : tr(
+          `Only ${stock} available${already ? ` — your cart already holds ${already} of them` : ''}.`,
+          `仅剩 ${stock} 件${already ? `，购物车中已有 ${already} 件` : ''}。`,
+        ), 'qty', backTo);
   }
   let customSize: string | null = null;
   if (isCustomSizeVariant(variant)) {

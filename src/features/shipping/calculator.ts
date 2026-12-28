@@ -197,6 +197,22 @@ export function quoteShipping(cfg: ShippingConfig, input: ShippingQuoteInput): S
   return { shipmentWeightGrams, options, omitted, missingWeight };
 }
 
+/**
+ * The free-shipping threshold a cart can promise before the destination is
+ * known: only when shipping is enabled and EVERY zone shares the same
+ * non-null threshold, so "add $X for free shipping" is true wherever the
+ * shopper turns out to be. Mixed or missing thresholds return null (no hint
+ * rather than a wrong one).
+ */
+export function freeShippingThreshold(cfg: ShippingConfig): number | null {
+  if (!cfg.enabled || cfg.zones.length === 0) return null;
+  const [first, ...rest] = cfg.zones;
+  if (first!.freeOverCents == null) return null;
+  return rest.every((z) => z.freeOverCents === first!.freeOverCents)
+    ? first!.freeOverCents
+    : null;
+}
+
 /** Explicit destination countries, for Stripe's `allowed_countries` (drops '*'). */
 export function allowedCountries(cfg: ShippingConfig): string[] {
   const set = new Set<string>();

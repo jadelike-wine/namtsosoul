@@ -3,8 +3,9 @@ import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
 import { localeFromCookie } from '../features/i18n/locale';
 import { formatPrice } from '../config';
-import { readCart, resolveCart } from '../features/cart/cart';
+import { hasStockShortage, readCart, resolveCart } from '../features/cart/cart';
 import { shippingFor } from '../features/shipping/effective';
+import { freeShippingThreshold } from '../features/shipping/calculator';
 import { shipmentWeightFor } from '../features/shipping/lines';
 import { stripeDestination } from '../features/shipping/destination';
 import ProductImage from '../features/products/ProductImage.astro';
@@ -72,6 +73,14 @@ const destination = stripeDestination(
 );
 // The catalog is at / until the home page is pointed elsewhere.
 const shopHref = catalogPath(Astro.locals.settings?.homePage);
+// A line asking for more than its pool holds cannot check out — say so here
+// and withhold the checkout entrances instead of letting checkout refuse.
+const stockShortage = hasStockShortage(lines);
+// Free-shipping hint only when every zone shares one threshold (see
+// freeShippingThreshold), so the promise holds for any destination.
+const freeOver = shipmentWeightFor(lines).shippingRequired
+  ? freeShippingThreshold(effectiveShipping)
+  : null;
 ---
 
 <Layout title={tr('Cart', '购物车')}>
@@ -216,11 +225,29 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
               <span class="text-xs uppercase tracking-widest text-muted">{tr('Subtotal', '小计')}</span>
               <span class="text-lg tabular-nums">{formatPrice(subtotalCents)}</span>
             </div>
+            {freeOver !== null && (
+              <p class="mt-1 text-right text-xs text-muted">
+                {subtotalCents >= freeOver
+                  ? tr('Free shipping unlocked.', '已享免邮。')
+                  : tr(
+                      `Add ${formatPrice(freeOver - subtotalCents)} more for free shipping.`,
+                      `再买 ${formatPrice(freeOver - subtotalCents)} 即可免邮。`,
+                    )}
+              </p>
+            )}
+            {stockShortage && (
+              <p role="alert" class="mt-3 rounded-md border border-amber-400/40 bg-amber-950/50 px-3 py-2 text-sm text-amber-200">
+                {tr(
+                  'Some items exceed available stock. Reduce the quantity or remove them before checkout.',
+                  '部分商品数量超过库存。请减少数量或移除后再结账。',
+                )}
+              </p>
+            )}
 
-            {unavailableStyleLines.length === 0 && <a href="/checkout" class="mt-4 flex w-full items-center justify-between rounded-lg bg-brand px-5 py-3 text-sm font-medium text-on-brand hover:bg-brand-hover">
+            {unavailableStyleLines.length === 0 && !stockShortage && <a href="/checkout" class="mt-4 flex w-full items-center justify-between rounded-lg bg-brand px-5 py-3 text-sm font-medium text-on-brand hover:bg-brand-hover">
               <span>Checkout</span><span aria-hidden="true">&rarr;</span>
             </a>}
-            {unavailableStyleLines.length === 0 && methods.length > 0 && (
+            {unavailableStyleLines.length === 0 && !stockShortage && methods.length > 0 && (
             <form method="POST" action="/api/checkout" class="mt-4 space-y-2">
               <input type="hidden" name="source" value="cart" />
               {destination.showSelect && (
