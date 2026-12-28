@@ -139,7 +139,14 @@ export function buildProductCard(
     id: requirePublicId(product.public_id, product.id, 'product'),
     name: options.locale === 'zh-CN' ? product.name_zh?.trim() || product.name : product.name,
     href: `/products/${product.slug}`,
-    image: buildStorefrontImage(product.image_key, product.name, options),
+    image: buildStorefrontImage(
+      product.image_key,
+      // Alt fallback is the (localized) product name: product_images.alt is
+      // gallery data the card loader does not read, and an empty alt on a
+      // product photo is worse than the name.
+      options.locale === 'zh-CN' ? product.name_zh?.trim() || product.name : product.name,
+      options,
+    ),
     // The store's currency, not the row's: a product row can carry a legacy
     // currency, and the catalog has always displayed one consistent currency.
     // Lowest purchasable variant price when a summary was read, else the

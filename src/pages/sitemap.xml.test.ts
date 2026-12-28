@@ -41,3 +41,28 @@ describe('sitemapLocs', () => {
     }
   });
 });
+
+import { sitemapEntries, sitemapLastmod } from './sitemap.xml';
+
+describe('sitemapEntries lastmod', () => {
+  it('emits lastmod only for pages with a maintained updated_at', () => {
+    const entries = sitemapEntries(origin, null, {
+      categories: [{ slug: 'hats' }],
+      products: [{ slug: 'beanie' }],
+      pages: [{ slug: 'about', updated_at: '2026-12-01 08:30:00' }, { slug: 'faq' }],
+    });
+    const byLoc = new Map(entries.map((e) => [e.loc, e.lastmod]));
+    expect(byLoc.get(`${origin}/pages/about`)).toBe('2026-12-01T08:30:00Z');
+    expect(byLoc.get(`${origin}/pages/faq`)).toBeUndefined();
+    // Products/categories have no updated_at column — no fabricated date.
+    expect(byLoc.get(`${origin}/products/beanie`)).toBeUndefined();
+    expect(byLoc.get(`${origin}/categories/hats`)).toBeUndefined();
+    expect(byLoc.get(`${origin}/`)).toBeUndefined();
+  });
+
+  it('drops unparseable timestamps instead of emitting them', () => {
+    expect(sitemapLastmod('not a date')).toBeUndefined();
+    expect(sitemapLastmod(null)).toBeUndefined();
+    expect(sitemapLastmod('')).toBeUndefined();
+  });
+});

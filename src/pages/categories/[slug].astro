@@ -29,6 +29,7 @@ import Pagination from '../../components/Pagination.astro';
 import CatalogSort from '../../features/storefront/controls/CatalogSort.astro';
 import { buildSortModel } from '../../features/storefront/catalog';
 import { addCacheTags, productCacheTags } from '../../features/cache/tags';
+import { categoryMetaDescription } from '../../features/seo/meta';
 
 const { slug } = Astro.params;
 const category = slug ? await getCategoryBySlug(env.DB, slug) : null;
@@ -99,8 +100,8 @@ const shopHref = '/products';
 
 <Layout
   title={category.name}
-  description={description ?? undefined}
-  image={heroImage?.src}
+  description={description ?? categoryMetaDescription(category.name, storeChinese ? 'zh-CN' : 'en')}
+  image={heroImage?.src ?? (products[0]?.image_key ? cards[0]?.image.src : undefined)}
   breadcrumb={[
     { name: storeChinese ? '首页' : 'Home', path: '/' },
     { name: storeChinese ? '商店' : 'Shop', path: shopHref },
