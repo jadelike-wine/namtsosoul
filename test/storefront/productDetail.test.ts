@@ -1064,6 +1064,35 @@ describe('the product info drawer', () => {
     expect(html).toContain('data-info-panel="guarantee"');
   });
 
+  it('hides all jewelry information tabs for service products', async () => {
+    const html = await render(ProductDetail, {
+      model: detail({
+        serviceProduct: true,
+        policyLinks,
+        specs: [{ name: 'Service type', value: 'Temple offering' }],
+      }),
+      purchase: purchase(),
+    });
+
+    // No size guide, jewelry warranty, or parcel-shipping copy anywhere:
+    // tab row, no-JS disclosures, and the drawer all stay out.
+    for (const id of ['size-guide', 'guarantee', 'shipping-returns']) {
+      expect(html).not.toContain(`href="#${id}"`);
+      expect(html).not.toContain(`id="${id}"`);
+      expect(html).not.toContain(`data-info-drawer-trigger="${id}"`);
+      expect(html).not.toContain(`data-info-panel="${id}"`);
+      expect(html).not.toContain(`data-info-source="${id}"`);
+    }
+    expect(html).not.toContain('product-info-tabs');
+    expect(html).not.toContain('id="product-info-drawer"');
+    expect(html).not.toContain('Bracelet size guide');
+    expect(html).not.toContain('What if there is a problem with my jewelry?');
+    expect(html).not.toContain('Where can you ship?');
+    // The product's own sections still render.
+    expect(html).toContain('Product details &amp; story');
+    expect(html).toContain('Service type');
+  });
+
   it('keeps the server-rendered disclosures as the closed no-JS fallback', async () => {
     const html = await render(ProductDetail, {
       model: braceletDetail({ policyLinks }),

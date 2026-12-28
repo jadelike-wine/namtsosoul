@@ -2,7 +2,12 @@ import { isProductVideoKey } from '../media/url';
 import type { D1Database } from '@cloudflare/workers-types';
 import type { StoreSettings } from '../settings/db';
 import { getProductBySlug, getProductsBySlugs, listProductImages, type Product } from '../products/db';
-import { ADDON_SERVICE_SLUGS, addonSubtitle, selectAddonServices } from './addonServices';
+import {
+  ADDON_SERVICE_SLUGS,
+  addonSubtitle,
+  isServiceProduct,
+  selectAddonServices,
+} from './addonServices';
 import { localizedSpecs, materialTagList, parseSpecsJson } from '../products/form';
 import { listProductOptions, listExtras } from '../products/variants';
 import { styleImages } from '../products/styles';
@@ -343,6 +348,7 @@ export async function loadProductDetail(
       lowStock: !hasStyles && !hasVariants && state === 'low',
       styleStock: selectedStyle?.stock,
       digitalDelivery: Boolean(product.file_key),
+      serviceProduct: isServiceProduct(product),
       categories: categories.map((category) => ({
         text: category.name,
         href: `/categories/${category.slug}`,

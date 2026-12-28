@@ -3,6 +3,7 @@ import {
   addonSubtitle,
   cartHasProduct,
   isAddonServiceSlug,
+  isServiceProduct,
   selectAddonServices,
   type AddonServiceRow,
 } from './addonServices';
@@ -78,5 +79,26 @@ describe('isAddonServiceSlug', () => {
   it('recognizes only the two blessing services', () => {
     expect(isAddonServiceSlug('butter-lamps-offered-at-jokhang-temple')).toBe(true);
     expect(isAddonServiceSlug('mountain-crossing-guardian-handwoven-bracelet')).toBe(false);
+  });
+});
+
+describe('isServiceProduct', () => {
+  it('matches the known blessing-service slugs even if shipping is on', () => {
+    expect(
+      isServiceProduct({ slug: 'butter-lamps-offered-at-jokhang-temple', requires_shipping: 1 }),
+    ).toBe(true);
+  });
+
+  it('matches anything that does not ship (services and digital goods)', () => {
+    expect(isServiceProduct({ slug: 'some-ritual', requires_shipping: 0 })).toBe(true);
+  });
+
+  it('leaves ordinary physical products alone', () => {
+    expect(
+      isServiceProduct({
+        slug: 'mountain-crossing-guardian-handwoven-bracelet',
+        requires_shipping: 1,
+      }),
+    ).toBe(false);
   });
 });

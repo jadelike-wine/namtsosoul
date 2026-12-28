@@ -478,6 +478,10 @@ export interface ProductDetailModel {
   lowStock: boolean;
   styleStock?: number;
   digitalDelivery: boolean;
+  /** Ritual/service product (see isServiceProduct): the jewelry size guide,
+   * jewelry warranty, and parcel-shipping copy do not apply, so the product
+   * page hides those information tabs. Absent = physical product. */
+  serviceProduct?: boolean;
   categories: StorefrontLink[];
   /** More than one image means the gallery renderer; one or none is the single
    *  hero. The distinction is the template's to make. */

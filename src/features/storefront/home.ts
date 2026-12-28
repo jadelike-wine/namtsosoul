@@ -1,7 +1,9 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { listProducts, listNewDropsImages, listSelectionCandidates, type Product } from '../products/db';
 import { variantSummaries, type VariantSummary } from '../products/styles';
-import { isAddonServiceSlug } from './addonServices';
+import { isServiceProduct } from './addonServices';
+
+export { isServiceProduct } from './addonServices';
 import { formatMoney } from '../../money';
 import { localizedSpecs, materialTagList, parseSpecsJson } from '../products/form';
 import { categoriesWithProducts, listCategories, childrenOf, type Category } from '../categories/db';
@@ -123,16 +125,6 @@ export function selectionReason(
   const reason = [...new Set(parts)].join(' · ').trim();
   if (!reason) return undefined;
   return reason.length > 60 ? `${reason.slice(0, 59).trimEnd()}…` : reason;
-}
-
-/**
- * Ritual/service products never enter the home selector sections. Short-term
- * rule: the known blessing-service slugs, plus anything that does not ship
- * (`requires_shipping = 0` — services and digital goods). A dedicated
- * is_service flag is a future migration, deliberately not done here.
- */
-export function isServiceProduct(product: Pick<Product, 'slug' | 'requires_shipping'>): boolean {
-  return isAddonServiceSlug(product.slug) || product.requires_shipping === 0;
 }
 
 /**

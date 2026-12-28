@@ -16,6 +16,21 @@ export function isAddonServiceSlug(slug: string): boolean {
   return (ADDON_SERVICE_SLUGS as readonly string[]).includes(slug);
 }
 
+/**
+ * Short-term service/digital rule shared by the home selector sections and
+ * the product page's information tabs: the known blessing-service slugs, plus
+ * anything that does not ship (`requires_shipping = 0` — services and digital
+ * goods). Borrowing `requires_shipping` can misclassify a physical product
+ * whose shipping flag was switched off; a dedicated is_service flag is a
+ * future migration, deliberately not done here.
+ */
+export function isServiceProduct(product: {
+  slug: string;
+  requires_shipping: number;
+}): boolean {
+  return isAddonServiceSlug(product.slug) || product.requires_shipping === 0;
+}
+
 /** The slice of a product row the add-on bar selection needs. */
 export interface AddonServiceRow {
   slug: string;
