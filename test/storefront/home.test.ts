@@ -89,6 +89,7 @@ const homeModel = (overrides: Partial<HomeModel> = {}): HomeModel => ({
   },
   collections: [],
   products: [cardFor(product(1, { image_key: 'media/home-1.jpg' }))],
+  selection: [],
   brandLink: null,
   ...overrides,
 });
@@ -161,6 +162,41 @@ describe('loadHomeModel', () => {
     expect(html.match(/loading="eager" fetchpriority="high"/g)).toHaveLength(1);
     expect(html).toMatch(/<img[^>]*\/cdn-cgi\/image\/width=768,[^>]*class="hero-img"[^>]*loading="eager" fetchpriority="high"/);
     expect(html).toContain('sizes="auto, (min-width: 72rem) 210px');
+  });
+
+  it('splits NEW DROPS from KAILASH SELECTION with featured tags first', async () => {
+    // Newest-first read of 14: first 6 are NEW DROPS, the next window is the
+    // selection pool. A featured-tagged older product leads the selection;
+    // no product appears in both sections.
+    const rows = Array.from({ length: 14 }, (_, i) => product(i + 1));
+    rows[10] = product(11, { tags: 'turquoise, featured' });
+    rows[7] = product(8, { stock: 0 });
+    mocks.listProducts.mockResolvedValue(rows.slice(0, 12));
+    const model = await loadHomeModel({} as D1Database, options);
+    expect(mocks.listProducts).toHaveBeenCalledWith(expect.anything(), 12);
+    expect(model.products.map((card) => card.name)).toEqual([
+      'Home Product 1', 'Home Product 2', 'Home Product 3',
+      'Home Product 4', 'Home Product 5', 'Home Product 6',
+    ]);
+    expect(model.selection.map((card) => card.name)).toEqual([
+      'Home Product 11', 'Home Product 7', 'Home Product 9',
+      'Home Product 10', 'Home Product 12', 'Home Product 8',
+    ]);
+    const html = await renderHome(model);
+    expect(html).toContain('data-home-new-drops');
+    expect(html).toContain('data-home-selection');
+    expect(html).toContain('Kailash selection');
+    expect(html.match(/class="selection-card"/g)).toHaveLength(5);
+    expect(html).toContain('href="/products/home-product-11"');
+  });
+
+  it('renders no selection section when the catalog fits in NEW DROPS', async () => {
+    mocks.listProducts.mockResolvedValue([product(1), product(2)]);
+    const model = await loadHomeModel({} as D1Database, options);
+    expect(model.selection).toEqual([]);
+    const html = await renderHome(model);
+    expect(html).not.toContain('data-home-selection');
+    expect(html).not.toContain('Kailash selection');
   });
 
   it('uses existing AVIF hero files directly with the same loading priority', async () => {

@@ -187,22 +187,37 @@ export interface HomeCollectionModel {
 }
 
 /**
+ * A homepage product card plus its editorial image slots: the large worn/
+ * lifestyle photo chosen for the home sections (cover as fallback), the small
+ * cover beside it, and the cover thumbnail for grids. Absent when the section
+ * renders plain cards instead.
+ */
+export type HomeProductModel = ProductCardModel & {
+  drops?: {
+    large: StorefrontImage;
+    small: StorefrontImage;
+    thumbnail: StorefrontImage;
+  };
+};
+
+/**
  * The brand homepage model — see features/storefront/home.ts. Copy and layout
  * live in the store-owned Home template; the model carries only what must be
  * resolved from data: the resolved hero, top-level collections with their
- * images, featured products, and the published brand page when one exists.
+ * images, the NEW DROPS products, the KAILASH SELECTION products, and the
+ * published brand page when one exists.
  */
 export interface HomeModel {
   /** Resolved hero, or null when there is no usable banner or product photo. */
   hero: HomeHeroModel | null;
   collections: HomeCollectionModel[];
-  products: (ProductCardModel & {
-    drops?: {
-      large: StorefrontImage;
-      small: StorefrontImage;
-      thumbnail: StorefrontImage;
-    };
-  })[];
+  /** NEW DROPS: the newest active products, newest first. */
+  products: HomeProductModel[];
+  /**
+   * KAILASH SELECTION: curated products after the NEW DROPS window, featured-
+   * tagged first. Empty = render no selection section.
+   */
+  selection: HomeProductModel[];
   /** Published brand/about page link, or null when none is available. */
   brandLink?: StorefrontLink | null;
 }
