@@ -59,6 +59,16 @@
     cursor: pointer;
   }
 
+  /* Focus-visible floor for every interactive element. Components that draw
+     their own ring do so with utilities (focus-visible:ring-… +
+     focus-visible:outline-none), and the utilities layer wins over base, so
+     this only shows where a control would otherwise fall back to the UA
+     outline — or, on elements that reset it, to nothing at all. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand, #d2a668);
+    outline-offset: 2px;
+  }
+
   /* Placeholders, set once so every field matches (Tailwind's default is
      currentColor at 50%, which tracks the input's text colour and reads as a
      filled-in value).

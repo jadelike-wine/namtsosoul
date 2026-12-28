@@ -180,11 +180,12 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
                     min="0"
                     max="99"
                     value={l.qty}
-                    aria-label={tr("Quantity", "数量")}
+                    aria-label={tr(`Quantity for ${l.product.name}`, `${l.product.name} 的数量`)}
                     class="w-14 border-b border-line bg-transparent py-1 text-center tabular-nums focus:border-brand focus:outline-none"
                   />
                   <button
                     type="submit"
+                    aria-label={tr(`Update quantity for ${l.product.name}`, `更新 ${l.product.name} 的数量`)}
                     class="text-xs uppercase tracking-widest text-faint hover:text-brand"
                   >
                     {tr('Update', '更新')}
@@ -196,7 +197,7 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
                   <input type="hidden" name="key" value={l.key} />
                   <button
                     type="submit"
-                    aria-label={tr("Remove", "移除")}
+                    aria-label={tr(`Remove ${l.product.name}`, `移除 ${l.product.name}`)}
                     class="text-xs uppercase tracking-widest text-faint hover:text-red-300"
                   >
                     {tr('Remove', '移除')}

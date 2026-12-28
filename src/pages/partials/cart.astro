@@ -84,11 +84,12 @@ const count = cartCount(cart);
                       min="0"
                       max="99"
                       value={l.qty}
-                      aria-label={storeChinese ? '数量' : 'Quantity'}
+                      aria-label={storeChinese ? `${l.product.name} 的数量` : `Quantity for ${l.product.name}`}
                       class="w-12 border-b border-line bg-transparent py-0.5 text-center text-sm tabular-nums focus:border-brand focus:outline-none"
                     />
                     <button
                       type="submit"
+                      aria-label={storeChinese ? `更新 ${l.product.name} 的数量` : `Update quantity for ${l.product.name}`}
                       class="text-xs uppercase tracking-widest text-faint hover:text-brand"
                     >
                       {storeChinese ? '更新' : 'Update'}
@@ -99,6 +100,7 @@ const count = cartCount(cart);
                     <input type="hidden" name="key" value={l.key} />
                     <button
                       type="submit"
+                      aria-label={storeChinese ? `移除 ${l.product.name}` : `Remove ${l.product.name}`}
                       class="text-xs uppercase tracking-widest text-faint hover:text-red-300"
                     >
                       {storeChinese ? '移除' : 'Remove'}
