@@ -307,7 +307,7 @@ try {
     ]);
     const featuredImages = async () => {
       const page = await request(off.origin, '/');
-      const panel = [...page.text.matchAll(/<article class="drops-panel"[\s\S]*?<\/article>/g)]
+      const panel = [...page.text.matchAll(/<article class="ps-panel"[\s\S]*?<\/article>/g)]
         .map((match) => match[0]).find((html) => html.includes(`/products/${multiRow.slug}`));
       assert.ok(panel, 'product missing from NEW DROPS');
       const urls = [...panel.matchAll(/<img\s+src="([^"]+)"/g)].map((match) => imageKey(match[1]));

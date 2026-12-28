@@ -27,8 +27,10 @@ import {
 /** Matches the card slot in the shared two/three-column featured grid. */
 const CARD_SIZES =
   '(min-width: 900px) 60vw, 75vw';
-// Match NewDrops.astro's columns within Home.astro's 72rem container and 3rem
-// total horizontal padding. Lazy images can use the rendered width directly.
+// Match ProductSelector.astro's columns within Home.astro's 72rem container
+// and 3rem total horizontal padding: desktop stage 3fr / chooser 2fr, mobile
+// stage 3fr beside a single-column chooser. Lazy images can use the rendered
+// width directly. This is the single source for selector slot sizes.
 const DROPS_LARGE_SIZES =
   'auto, (scripting: none) min(69rem, calc(100vw - 3rem)), ' +
   '(min-width: 72rem) 653px, (min-width: 900px) calc(60vw - 38px), calc(75vw - 45px)';
