@@ -1,7 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { listProducts, countProducts } from '../products/db';
 import { categoriesWithProducts, listCategories, childrenOf } from '../categories/db';
-import { orderByClause, parseStoreSortQuery, STORE_SORTS } from '../products/sort';
+import { parseStoreSortQuery, storeOrderByClause, STORE_SORTS } from '../products/sort';
 import { MAX_PUBLIC_PAGE, paginate, queryHref } from '../../pagination';
 import { addCacheTags, productCacheTags } from '../cache/tags';
 import type { ImageDelivery } from '../products/image';
@@ -127,7 +127,8 @@ export async function loadCatalogPage(
     options.searchParams.get('sort'),
     options.searchParams.get('dir'),
   );
-  const order = orderByClause(sort, dir);
+  // listProducts reads FROM products unaliased; price sorts by card price.
+  const order = storeOrderByClause(sort, dir, 'products');
 
   const [total, categories] = await Promise.all([countProducts(db), listCategories(db)]);
   const visibleCategories = categoriesWithProducts(categories);

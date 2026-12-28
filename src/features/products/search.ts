@@ -19,6 +19,67 @@ function exclusionSql(ids: number[]): string {
   return ids.length > 0 ? ` AND p.id NOT IN (${ids.map(() => '?').join(',')})` : '';
 }
 
+/**
+ * Substring fallback for what FTS cannot see: the index covers only the
+ * English name + description, and toFtsQuery drops every non-[a-z0-9]
+ * character, so a Chinese query (手链) or a tag-only term matched nothing
+ * even when name_zh/tags contain it verbatim. The whole normalized phrase
+ * is matched as a substring of name, name_zh, short_description, tags, or
+ * slug — no tokenization, so it stays predictable for CJK. Returns null
+ * when there is nothing to match.
+ */
+export function likeSearchPattern(raw: string): string | null {
+  const term = normalizeSearchQuery(raw);
+  if (!term) return null;
+  return `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+const LIKE_WHERE = `p.active = 1 AND (
+  p.name LIKE ? ESCAPE '\\' COLLATE NOCASE
+  OR p.name_zh LIKE ? ESCAPE '\\'
+  OR p.short_description LIKE ? ESCAPE '\\' COLLATE NOCASE
+  OR p.tags LIKE ? ESCAPE '\\' COLLATE NOCASE
+  OR p.slug LIKE ? ESCAPE '\\' COLLATE NOCASE
+)`;
+
+/** Count active substring matches (see likeSearchPattern). */
+export async function countLikeSearchProducts(
+  db: D1Database,
+  raw: string,
+  excludeIds: number[] = [],
+): Promise<number> {
+  const pattern = likeSearchPattern(raw);
+  if (!pattern) return 0;
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM products p WHERE ${LIKE_WHERE}${exclusionSql(excludeIds)}`,
+    )
+    .bind(pattern, pattern, pattern, pattern, pattern, ...excludeIds)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
+/** One page of active substring matches, newest first. */
+export async function likeSearchProducts(
+  db: D1Database,
+  raw: string,
+  limit = 50,
+  offset = 0,
+  excludeIds: number[] = [],
+): Promise<Product[]> {
+  const pattern = likeSearchPattern(raw);
+  if (!pattern || limit <= 0) return [];
+  const { results } = await db
+    .prepare(
+      `SELECT p.* FROM products p WHERE ${LIKE_WHERE}${exclusionSql(excludeIds)}
+        ORDER BY p.created_at DESC, p.id DESC
+        LIMIT ? OFFSET ?`,
+    )
+    .bind(pattern, pattern, pattern, pattern, pattern, ...excludeIds, limit, offset)
+    .all<Product>();
+  return results ?? [];
+}
+
 /** Count active FTS matches, optionally excluding results supplied elsewhere. */
 export async function countSearchProducts(
   db: D1Database,
