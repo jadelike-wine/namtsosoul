@@ -19,7 +19,7 @@ import {
 } from '../features/orders/guestAccess';
 import { lineUnitPriceCents } from '../features/cart/key';
 import { quoteShipping, allowedCountries, hasCatchAllZone, shippingZoneFor, FREE_SHIPPING_LABEL } from '../features/shipping/calculator';
-import { countryOptions, countryName, isCountryCode } from '../features/shipping/countries';
+import { countryOptions, countryName, isCountryCode, POSTAL_FORMATS, POSTAL_REQUIRED, REGION_REQUIRED } from '../features/shipping/countries';
 import { shippingFor } from '../features/shipping/effective';
 import { shipmentWeightFor } from '../features/shipping/lines';
 import { getLightningBackend } from '../features/payments/lightning';
@@ -256,7 +256,9 @@ const DEMO_ADDRESS = {
   line1: '123 Example Street',
   line2: '',
   city: 'Springfield',
-  state: '',
+  // A state is required for US destinations (REGION_REQUIRED) — the sample
+  // address must pass the same validation a shopper's would.
+  state: 'IL',
   postal: '12345',
   country: (geoDefault || knownCountries[0] || 'US').toUpperCase(),
 };
@@ -280,17 +282,29 @@ const addr = {
 let stage: 'address' | 'shipping' = 'address';
 let options: { label: string; amountCents: number; pickup?: boolean }[] = [];
 const errors: string[] = [];
+// Per-field messages so each input can carry aria-invalid + aria-describedby
+// pointing at its own error, not just the summary list at the top.
+const fieldErrors: Record<string, string> = {};
+const fieldError = (field: string, message: string) => {
+  fieldErrors[field] = message;
+  errors.push(message);
+};
 
 // Demo submits itself: the sample address on the first GET, no typing.
 const submitted = !editingAddress && (isPost && !fromExpress || rail === 'demo');
 if (submitted) {
-  if (orderNote === null) errors.push(tr('The order note must be 500 characters or fewer.', '订单备注不能超过 500 个字符。'));
-  if (!/.+@.+\..+/.test(addr.email)) errors.push(tr('A valid email is required.', '请输入有效的电子邮箱。'));
-  if (!addr.name) errors.push(tr('Name is required.', '请输入姓名。'));
-  if (!addr.line1) errors.push(tr('Address is required.', '请输入地址。'));
-  if (!addr.city) errors.push(tr('City is required.', '请输入城市。'));
-  if (!addr.postal) errors.push(tr('Postal code is required.', '请输入邮政编码。'));
-  if (addr.country.length !== 2) errors.push(tr('Use a 2-letter country code (e.g. US).', '请输入两位国家代码（例如 US）。'));
+  if (orderNote === null) fieldError('order_note', tr('The order note must be 500 characters or fewer.', '订单备注不能超过 500 个字符。'));
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr.email) || addr.email.length > 254) fieldError('email', tr('A valid email is required.', '请输入有效的电子邮箱。'));
+  if (!addr.name) fieldError('name', tr('Name is required.', '请输入姓名。'));
+  if (!addr.line1) fieldError('line1', tr('Address is required.', '请输入地址。'));
+  if (!addr.city) fieldError('city', tr('City is required.', '请输入城市。'));
+  // Region/postal requirements follow the destination (same lists as the
+  // PayPal checkout): forcing a postal code for destinations that do not use
+  // one only blocks a deliverable order.
+  if (REGION_REQUIRED.includes(addr.country) && !addr.state) fieldError('state', tr('State / Province is required for this destination.', '该目的地需要填写省 / 州。'));
+  if (POSTAL_REQUIRED.includes(addr.country) && !addr.postal) fieldError('postal', tr('Postal code is required.', '请输入邮政编码。'));
+  else if (addr.postal && POSTAL_FORMATS[addr.country] && !POSTAL_FORMATS[addr.country].test(addr.postal)) fieldError('postal', tr('Enter a valid ZIP or postal code for this destination.', '请输入该目的地有效的邮政编码。'));
+  if (!isCountryCode(addr.country)) fieldError('country', tr('Please choose a country or region.', '请选择国家或地区。'));
 
   if (errors.length === 0) {
     const quote = quoteShipping(effectiveShipping, {
@@ -474,16 +488,39 @@ const hasErrors = errors.length > 0;
       )
     }
     <h1 class="mb-1 font-serif text-3xl tracking-tight sm:text-4xl">{tr('Checkout', '结账')}</h1>
-    <p class="mb-6 text-sm text-muted">
+    <p class="mb-2 text-sm text-muted">
       {tr('Subtotal', '小计')} {formatPrice(subtotalCents, currency)} · {tr(
         `${totalQuantity(lines)} item${totalQuantity(lines) === 1 ? '' : 's'}`,
         `${totalQuantity(lines)} 件商品`,
       )}
     </p>
+    <p class="mb-6 text-xs text-faint">
+      {tr('No account needed — order updates go to your email.', '无需注册账户，订单通知将发送到您的邮箱。')}
+    </p>
+
+    <div class="mb-6 rounded-lg border border-line bg-surface p-4 text-sm" aria-label={tr('Order summary', '订单摘要')}>
+      <ul class="space-y-1.5">
+        {lines.map((l) => (
+          <li class="flex items-baseline justify-between gap-3">
+            <span class="min-w-0">{l.name} <span class="text-muted">× {l.qty}</span></span>
+            <span class="whitespace-nowrap tabular-nums">{formatPrice(l.unitPriceCents * l.qty, currency)}</span>
+          </li>
+        ))}
+      </ul>
+      <div class="mt-3 flex items-baseline justify-between gap-3 border-t border-line pt-3">
+        <span>{tr('Subtotal', '小计')}</span>
+        <span class="tabular-nums">{formatPrice(subtotalCents, currency)}</span>
+      </div>
+      <p class="mt-1 text-xs text-faint">
+        {showShipping
+          ? tr('Shipping is included in each option total below.', '下方每个配送选项的合计已含运费。')
+          : tr('Shipping is calculated in the next step.', '运费将在下一步计算。')}
+      </p>
+    </div>
 
     {
       hasErrors && (
-        <ul class="mb-4 rounded-md border border-red-400/40 bg-red-950/50 p-3 text-sm text-red-200">
+        <ul role="alert" class="mb-4 rounded-md border border-red-400/40 bg-red-950/50 p-3 text-sm text-red-200">
           {errors.map((e) => (
             <li>{e}</li>
           ))}
@@ -507,9 +544,13 @@ const hasErrors = errors.length > 0;
           ))}
           <input type="hidden" name="email" value={addr.email} />
           <input type="hidden" name="name" value={addr.name} />
+            {fieldErrors.name && <span id="checkout-error-name" class="mt-1 block text-xs text-red-300">{fieldErrors.name}</span>}
           <input type="hidden" name="line1" value={addr.line1} />
+            {fieldErrors.line1 && <span id="checkout-error-line1" class="mt-1 block text-xs text-red-300">{fieldErrors.line1}</span>}
           <input type="hidden" name="line2" value={addr.line2} />
+            {fieldErrors.line2 && <span id="checkout-error-line2" class="mt-1 block text-xs text-red-300">{fieldErrors.line2}</span>}
           <input type="hidden" name="city" value={addr.city} />
+            {fieldErrors.city && <span id="checkout-error-city" class="mt-1 block text-xs text-red-300">{fieldErrors.city}</span>}
           <input type="hidden" name="state" value={addr.state} />
           <input type="hidden" name="postal" value={addr.postal} />
           <input type="hidden" name="country" value={addr.country} />
@@ -565,7 +606,8 @@ const hasErrors = errors.length > 0;
           {carry && carryNote && <input type="hidden" name="item_note" value={carryNote} />}
           <label class="block text-sm">
             <span class="mb-1 block font-medium">{tr('Order note', '订单备注')}{tr(' (optional)', '（选填）')}</span>
-            <textarea name="order_note" rows="3" maxlength="500" class="w-full rounded-md border border-line px-3 py-2" placeholder={tr('Optional — instructions for the whole order. A wrist size goes on the product page, not here.', '选填 — 针对整个订单的说明。手围尺寸请在商品页填写，不要写在这里。')}>{noteValue}</textarea>
+            <textarea name="order_note" rows="3" maxlength="500" aria-invalid={fieldErrors.order_note ? 'true' : undefined} aria-describedby={fieldErrors.order_note ? 'checkout-error-order_note' : undefined} class="w-full rounded-md border border-line px-3 py-2" placeholder={tr('Optional — instructions for the whole order. A wrist size goes on the product page, not here.', '选填 — 针对整个订单的说明。手围尺寸请在商品页填写，不要写在这里。')}>{noteValue}</textarea>
+            {fieldErrors.order_note && <span id="checkout-error-order_note" class="mt-1 block text-xs text-red-300">{fieldErrors.order_note}</span>}
           </label>
           {carryExtraIds.map((id) => (
             <input type="hidden" name="extra" value={id} />
@@ -577,35 +619,45 @@ const hasErrors = errors.length > 0;
               name="email"
               value={addr.email}
               required
+              autocomplete="email"
+              inputmode="email"
+              autocapitalize="none"
+              spellcheck="false"
+              maxlength="254"
+              aria-invalid={fieldErrors.email ? 'true' : undefined}
+              aria-describedby={fieldErrors.email ? 'checkout-error-email' : undefined}
               class="w-full rounded-md border border-line px-3 py-2"
             />
+            {fieldErrors.email && <span id="checkout-error-email" class="mt-1 block text-xs text-red-300">{fieldErrors.email}</span>}
           </label>
           <label class="block text-sm">
             <span class="mb-1 block font-medium">{tr('Full name', '姓名')}</span>
-            <input type="text" name="name" value={addr.name} required class="w-full rounded-md border border-line px-3 py-2" />
+            <input type="text" name="name" value={addr.name} autocomplete="shipping name" maxlength="120" aria-invalid={fieldErrors.name ? 'true' : undefined} aria-describedby={fieldErrors.name ? 'checkout-error-name' : undefined} required class="w-full rounded-md border border-line px-3 py-2" />
           </label>
           <label class="block text-sm">
             <span class="mb-1 block font-medium">{tr('Address', '地址')}</span>
-            <input type="text" name="line1" value={addr.line1} required class="w-full rounded-md border border-line px-3 py-2" />
+            <input type="text" name="line1" value={addr.line1} autocomplete="shipping address-line1" maxlength="100" aria-invalid={fieldErrors.line1 ? 'true' : undefined} aria-describedby={fieldErrors.line1 ? 'checkout-error-line1' : undefined} required class="w-full rounded-md border border-line px-3 py-2" />
           </label>
           <label class="block text-sm">
             <span class="mb-1 block font-medium">{tr('Apartment, suite, etc. (optional)', '公寓、楼层等（选填）')}</span>
-            <input type="text" name="line2" value={addr.line2} class="w-full rounded-md border border-line px-3 py-2" />
+            <input type="text" name="line2" value={addr.line2} autocomplete="shipping address-line2" maxlength="100" aria-invalid={fieldErrors.line2 ? 'true' : undefined} aria-describedby={fieldErrors.line2 ? 'checkout-error-line2' : undefined} class="w-full rounded-md border border-line px-3 py-2" />
           </label>
           <div class="grid grid-cols-2 gap-3">
             <label class="block text-sm">
               <span class="mb-1 block font-medium">{tr('City', '城市')}</span>
-              <input type="text" name="city" value={addr.city} required class="w-full rounded-md border border-line px-3 py-2" />
+              <input type="text" name="city" value={addr.city} autocomplete="shipping address-level2" maxlength="60" aria-invalid={fieldErrors.city ? 'true' : undefined} aria-describedby={fieldErrors.city ? 'checkout-error-city' : undefined} required class="w-full rounded-md border border-line px-3 py-2" />
             </label>
             <label class="block text-sm">
-              <span class="mb-1 block font-medium">{tr('State / Province', '省 / 州')}</span>
-              <input type="text" name="state" value={addr.state} class="w-full rounded-md border border-line px-3 py-2" />
+              <span class="mb-1 block font-medium" data-checkout-label="state">{tr('State / Province', '省 / 州')}{REGION_REQUIRED.includes(addr.country) ? '' : tr(' (optional)', '（选填）')}</span>
+              <input type="text" name="state" value={addr.state} autocomplete="shipping address-level1" maxlength="60" required={REGION_REQUIRED.includes(addr.country)} aria-invalid={fieldErrors.state ? 'true' : undefined} aria-describedby={fieldErrors.state ? 'checkout-error-state' : undefined} class="w-full rounded-md border border-line px-3 py-2" />
+              {fieldErrors.state && <span id="checkout-error-state" class="mt-1 block text-xs text-red-300">{fieldErrors.state}</span>}
             </label>
           </div>
           <div class="grid grid-cols-2 gap-3">
             <label class="block text-sm">
-              <span class="mb-1 block font-medium">{tr('Postal code', '邮政编码')}</span>
-              <input type="text" name="postal" value={addr.postal} required class="w-full rounded-md border border-line px-3 py-2" />
+              <span class="mb-1 block font-medium" data-checkout-label="postal">{tr('Postal code', '邮政编码')}{POSTAL_REQUIRED.includes(addr.country) ? '' : tr(' (optional)', '（选填）')}</span>
+              <input type="text" name="postal" value={addr.postal} autocomplete="shipping postal-code" maxlength="20" required={POSTAL_REQUIRED.includes(addr.country)} aria-invalid={fieldErrors.postal ? 'true' : undefined} aria-describedby={fieldErrors.postal ? 'checkout-error-postal' : undefined} class="w-full rounded-md border border-line px-3 py-2" />
+              {fieldErrors.postal && <span id="checkout-error-postal" class="mt-1 block text-xs text-red-300">{fieldErrors.postal}</span>}
             </label>
             <label class="block text-sm">
               <span class="mb-1 block font-medium">{tr('Country', '国家或地区')}</span>
@@ -615,6 +667,12 @@ const hasErrors = errors.length > 0;
               <select
                 name="country"
                 required
+                autocomplete="shipping country"
+                data-region-required={REGION_REQUIRED.join(',')}
+                data-postal-required={POSTAL_REQUIRED.join(',')}
+                data-optional-suffix={tr(' (optional)', '（选填）')}
+                aria-invalid={fieldErrors.country ? 'true' : undefined}
+                aria-describedby={fieldErrors.country ? 'checkout-error-country' : undefined}
                 class="w-full rounded-md border border-line px-3 py-2 bg-surface"
               >
                 {destinationChoices.map((c) => (
@@ -623,6 +681,7 @@ const hasErrors = errors.length > 0;
                   </option>
                 ))}
               </select>
+              {fieldErrors.country && <span id="checkout-error-country" class="mt-1 block text-xs text-red-300">{fieldErrors.country}</span>}
             </label>
           </div>
           {
@@ -641,6 +700,22 @@ const hasErrors = errors.length > 0;
     }
   </div>
   <script>
+    // Region/postal requirements follow the destination; keep the form honest
+    // when the country changes without a reload (server re-validates anyway).
+    const countrySelect = document.querySelector('select[name="country"]') as unknown as HTMLSelectElement | null;
+    countrySelect?.addEventListener('change', () => {
+      for (const [name, list] of [
+        ['state', countrySelect.dataset.regionRequired],
+        ['postal', countrySelect.dataset.postalRequired],
+      ] as const) {
+        const input = document.querySelector(`input[name="${name}"]`) as unknown as HTMLInputElement | null;
+        const label = document.querySelector(`[data-checkout-label="${name}"]`) as unknown as HTMLElement | null;
+        if (!input || !label) continue;
+        input.required = list?.split(',').includes(countrySelect.value) ?? false;
+        const suffix = countrySelect.dataset.optionalSuffix ?? '';
+        label.textContent = label.textContent.replace(suffix, '') + (input.required ? '' : suffix);
+      }
+    });
     // A double-tap while the order post is in flight must not submit twice.
     // Disable on the next tick so the submitter's name/value still posts.
     for (const form of document.querySelectorAll<HTMLFormElement>('form[action="/checkout"]')) {

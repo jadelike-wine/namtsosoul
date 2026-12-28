@@ -45,6 +45,26 @@ export function countryName(code: string, locale: CountryLocale = 'en'): string 
   return displayNames.get(locale)?.of(cc) ?? cc;
 }
 
+/**
+ * Address-field requirements by destination, shared by every checkout that
+ * collects an address itself (PayPal page, in-app Lightning/OpenNode/Demo).
+ * Explicit rules for major destinations; elsewhere region/postal stay optional
+ * because many local address formats do not use them — requiring a postal
+ * code for e.g. Hong Kong only blocks a deliverable order.
+ */
+export const REGION_REQUIRED = ['US', 'CA', 'AU', 'CN', 'JP', 'IN', 'BR', 'MX', 'IT'];
+export const POSTAL_REQUIRED = [
+  'US', 'CA', 'AU', 'CN', 'JP', 'IN', 'BR', 'MX', 'GB', 'DE', 'FR', 'IT', 'ES',
+  'PT', 'NL', 'BE', 'CH', 'AT', 'NZ', 'KR', 'SG', 'TW', 'RU', 'PL', 'SE', 'NO', 'DK', 'FI',
+];
+/** Format checks only where the format is unambiguous; absence is not an error. */
+export const POSTAL_FORMATS: Record<string, RegExp> = {
+  US: /^\d{5}(-\d{4})?$/,
+  CA: /^[A-Z]\d[A-Z] ?\d[A-Z]\d$/i,
+  AU: /^\d{4}$/,
+  JP: /^\d{3}-?\d{4}$/,
+};
+
 /** Keep the existing English ordering so locale does not change default destinations. */
 export function countryOptions(locale: CountryLocale = 'en'): Array<{ code: string; name: string }> {
   return COUNTRY_CODES.map((code) => ({ code, name: countryName(code, locale) })).sort((a, b) =>
