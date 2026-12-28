@@ -249,7 +249,7 @@ const carrierLabel = (code: string | null) =>
         <div><dt class="text-muted">PayPal Order ID</dt><dd class="break-all">{paypal.order_id}</dd></div>
         <div><dt class="text-muted">PayPal Capture ID</dt><dd class="break-all">{paypal.capture_id}</dd></div>
         <div><dt class="text-muted">Paid amount</dt><dd>{formatPrice(paypal.amount_cents, paypal.currency)} {paypal.currency}</dd></div>
-        <div><dt class="text-muted">Payment date</dt><dd>{paypal.paid_at ? formatDate(paypal.paid_at, undefined, timeZone) : '—'}</dd></div>
+        <div><dt class="text-muted">Payment date</dt><dd>{paypal.paid_at ? formatDate(paypal.paid_at, undefined, timeZone, adminChinese ? 'zh-CN' : 'en') : '—'}</dd></div>
       </dl>
     </section>
   )}
@@ -261,7 +261,7 @@ const carrierLabel = (code: string | null) =>
     </div>
     <div>
       <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '下单时间' : 'Placed'}</dt>
-      <dd>{formatDate(order.created_at, undefined, timeZone)}</dd>
+      <dd>{formatDate(order.created_at, undefined, timeZone, adminChinese ? 'zh-CN' : 'en')}</dd>
     </div>
     <div>
       <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '电子邮箱' : 'Email'}</dt>
@@ -403,7 +403,7 @@ const carrierLabel = (code: string | null) =>
         <div class="space-y-2 text-sm">
           <p>
             <span class="font-medium text-green-700">{adminChinese ? '已履约' : 'Fulfilled'}</span>
-            {order.fulfilled_at && <span class="text-gray-400"> · {formatDate(order.fulfilled_at, undefined, timeZone)}</span>}
+            {order.fulfilled_at && <span class="text-gray-400"> · {formatDate(order.fulfilled_at, undefined, timeZone, adminChinese ? 'zh-CN' : 'en')}</span>}
           </p>
           {order.tracking_number && (
             <p>
@@ -664,7 +664,7 @@ const carrierLabel = (code: string | null) =>
                     {labelOutcomeLabel(attempt.outcome)}
                   </span>
                   <time datetime={`${attempt.settled_at.replace(' ', 'T')}Z`}>
-                    {formatDate(attempt.settled_at, undefined, timeZone)}
+                    {formatDate(attempt.settled_at, undefined, timeZone, adminChinese ? 'zh-CN' : 'en')}
                   </time>
                 </div>
                 {(attempt.provider || attempt.service || attempt.amount_cents != null) && (

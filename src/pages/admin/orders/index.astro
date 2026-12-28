@@ -161,7 +161,7 @@ const refundErrorLabel = (code: string) =>
               <span class="tabular-nums">
                 {formatPrice(e.cumulative_refunded_cents, e.currency ?? undefined)}
               </span>
-              <span>{formatDate(e.created_at, undefined, timeZone)}</span>
+              <span>{formatDate(e.created_at, undefined, timeZone, adminChinese ? 'zh-CN' : 'en')}</span>
               {/* Two different problems wear the same badge otherwise. An
                   uncorrelated event can still be matched, so it gets Retry. A
                   conflicting one already found its order, so retrying would
@@ -375,7 +375,7 @@ const refundErrorLabel = (code: string) =>
                 {adminChinese ? orderStatus('zh-CN', o.fulfillment_status === 'fulfilled' ? 'fulfilled' : 'unfulfilled') : (o.fulfillment_status === 'fulfilled' ? 'Fulfilled' : 'Unfulfilled')}
               </span>
             </td>
-            <td data-label={adminChinese ? '时间' : 'When'} class="py-3 text-gray-500">{formatDate(o.created_at, undefined, timeZone)}</td>
+            <td data-label={adminChinese ? '时间' : 'When'} class="py-3 text-gray-500">{formatDate(o.created_at, undefined, timeZone, adminChinese ? 'zh-CN' : 'en')}</td>
           </tr>
         ))
       }
