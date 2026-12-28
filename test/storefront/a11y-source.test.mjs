@@ -30,6 +30,13 @@ describe('storefront accessibility hooks', () => {
     expect(base).toContain('outline: 2px solid var(--color-brand');
   });
 
+  it('cart drawer thumbnail link has an accessible name', () => {
+    // The thumbnail image is decorative (alt=""), so the link itself must
+    // carry the product name or it is announced as an unnamed link.
+    const drawer = readFileSync('src/pages/partials/cart.astro', 'utf8');
+    expect(drawer).toContain('aria-label={l.product.name}');
+  });
+
   it('cart line controls name the product they act on', () => {
     for (const file of ['src/pages/cart.astro', 'src/pages/partials/cart.astro']) {
       const source = readFileSync(file, 'utf8');

@@ -44,7 +44,7 @@ const freeOver = shipmentWeightFor(lines).shippingRequired
         <ul class="divide-y divide-line">
           {lines.map((l) => (
             <li class="flex gap-4 py-4">
-              <a href={`/products/${l.product.slug}`} class="shrink-0">
+              <a href={`/products/${l.product.slug}`} class="shrink-0" aria-label={l.product.name}>
                 <ProductImage
                   imageKey={l.imageKey}
                   alt=""
