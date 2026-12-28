@@ -18,6 +18,7 @@ import { CART_QTY_MAX, parseAddQuantity } from '../cart/cart';
 import { MAX_ITEM_NOTE_LENGTH, parseItemNote } from '../orders/itemNote.ts';
 import { catalogPath } from '../settings/home';
 import { formatMoney, toMajorUnits, currencyDecimals } from '../../money';
+import { productOgPrice, serializeJsonLd } from '../seo/meta';
 import { requirePublicId } from '../catalog/serialize';
 import { loadProductCards } from './productCard';
 import { buildBrandValues } from './brandValues';
@@ -275,8 +276,9 @@ export async function loadProductDetail(
       // Meta/og description: plain text, truncated on a word boundary.
       description: product.description ? markdownExcerpt(product.description, 160) : null,
       imagePath,
-      // Escape "<" so a product name can't break out of the <script> tag.
-      jsonLd: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+      ogPrice: productOgPrice(displayPriceCents, options.currency),
+      // Escaped so a product name can't break out of the <script> tag.
+      jsonLd: serializeJsonLd(jsonLd),
     },
     model: {
       id: requirePublicId(product.public_id, product.id, 'product'),

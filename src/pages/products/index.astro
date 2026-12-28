@@ -1,28 +1,31 @@
 ---
-import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import ProductList from '../../features/products/ProductList.astro';
-import { publicOrigin } from '../../features/http/origin';
 import { localeFromCookie } from '../../features/i18n/locale';
 
 /**
  * The catalog's own URL.
  *
- * `/` shows the catalog by default, but a store can point the home page at a
- * page or a single product — and then the product list had no address at all,
- * reachable only through search or a category. This is that address, and the
- * header links to it whenever the home page has been taken over.
- *
- * When `/` IS the catalog the two render the same thing, so this one canonicals
- * to `/` rather than competing with it for the same content.
+ * `/` is the brand home and `/products` is the catalog — different pages,
+ * so this page canonicals to itself (Layout's default). It previously
+ * canonicalled to `/` on the assumption that `/` rendered the catalog,
+ * which told search engines the catalog was a duplicate of the homepage.
  */
 const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
-const homeIsOverridden = !!Astro.locals.settings?.homePage;
-const canonical = homeIsOverridden
-  ? undefined
-  : new URL('/', publicOrigin(Astro.url.origin, env.CANONICAL_ORIGIN)).href;
+const zh = locale === 'zh-CN';
 ---
 
-<Layout title={locale === 'zh-CN' ? '全部商品' : 'All products'} canonical={canonical}>
+<Layout
+  title={zh ? '全部商品' : 'All products'}
+  description={
+    zh
+      ? '浏览全系列——安静的设计，诚实的材料，值得长久陪伴的物件。'
+      : 'Shop the collection — quiet design, honest materials, and pieces that stay with you.'
+  }
+  breadcrumb={[
+    { name: zh ? '首页' : 'Home', path: '/' },
+    { name: zh ? '全部商品' : 'All products', path: '/products' },
+  ]}
+>
   <ProductList />
 </Layout>

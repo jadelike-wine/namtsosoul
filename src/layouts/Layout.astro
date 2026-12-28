@@ -8,6 +8,7 @@ import { EMPTY_MENUS, visibleItems } from '../features/navigation/db';
 import { customerAuthEmail } from '../features/auth/customer';
 import { COUNT_COOKIE } from '../features/cart/cart';
 import { buildShellModel } from '../features/storefront/shell';
+import { breadcrumbJsonLd, organizationJsonLd } from '../features/seo/meta';
 import StoreHeader from '../design/Header.astro';
 import StoreFooter from '../design/Footer.astro';
 import Analytics from '../features/analytics/Analytics.astro';
@@ -18,9 +19,24 @@ interface Props {
   description?: string;
   /** Root-relative or absolute image for social cards (made absolute below). */
   image?: string;
-  /** Override the canonical URL. Used where two routes render the same content
-   *  — the catalog is at both / and /products — so only one is indexable. */
+  /** Override the canonical URL. Only where two routes render the same
+   *  content, so only one is indexable. The default is self-referencing
+   *  (this page's own path) — / and /products are different pages (brand
+   *  home vs catalog) and each canonicals to itself. */
   canonical?: string;
+  /** Open Graph type. Product pages pass 'product'; everything else is a
+   *  plain website page. */
+  ogType?: string;
+  /** og:price:amount/currency for product pages, already converted to
+   *  major units by the route's price model. */
+  ogPrice?: { amount: string; currency: string };
+  /** Emit Organization JSON-LD (homepage). Built here from the resolved
+   *  store name, canonical origin, and logo — confirmed fields only. */
+  organization?: boolean;
+  /** Breadcrumb hierarchy for BreadcrumbList JSON-LD, root first.
+   *  Paths are root-relative; they are made absolute on the canonical
+   *  origin here so a page cannot publish a dev-host URL. */
+  breadcrumb?: { name: string; path: string }[];
   /** Full-bleed body: <main> drops the page-shell column so the page's own root
    *  element (e.g. the product detail's dark canvas) can run edge-to-edge under
    *  the header and down to the footer, and the design renders its own content
@@ -41,6 +57,10 @@ const {
   description,
   image,
   canonical: canonicalOverride,
+  ogType = 'website',
+  ogPrice,
+  organization,
+  breadcrumb,
   fullBleed,
   headerOverHero,
   accountsEnabled,
@@ -115,6 +135,30 @@ const shell = buildShellModel({
   cartCount,
   accountsEnabled: accountsOn,
 });
+
+// Structured data the route asked for, serialized (and script-escaped)
+// by the pure builders in features/seo/meta.
+const jsonLdScripts = [
+  ...(organization
+    ? [
+        organizationJsonLd({
+          name: storeName,
+          url: new URL('/', origin).href,
+          logoUrl: shell.logo ? new URL(shell.logo.src, origin).href : null,
+        }),
+      ]
+    : []),
+  ...(breadcrumb && breadcrumb.length > 0
+    ? [
+        breadcrumbJsonLd(
+          breadcrumb.map((item) => ({
+            name: item.name,
+            url: new URL(item.path, origin).href,
+          })),
+        ),
+      ]
+    : []),
+];
 ---
 
 <!doctype html>
@@ -135,12 +179,21 @@ const shell = buildShellModel({
     <link rel="canonical" href={canonical} />
     {noindex && <meta name="robots" content="noindex" />}
 
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content={storeName} />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={desc} />
     <meta property="og:url" content={canonical} />
     {ogImage && <meta property="og:image" content={ogImage} />}
+    {
+      ogPrice && (
+        <>
+          <meta property="og:price:amount" content={ogPrice.amount} />
+          <meta property="og:price:currency" content={ogPrice.currency} />
+        </>
+      )
+    }
+    {jsonLdScripts.map((jsonLd) => <script is:inline type="application/ld+json" set:html={jsonLd} />)}
 
     <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
     <meta name="twitter:title" content={pageTitle} />

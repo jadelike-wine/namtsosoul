@@ -28,7 +28,6 @@ import {
 import Pagination from '../../components/Pagination.astro';
 import CatalogSort from '../../features/storefront/controls/CatalogSort.astro';
 import { buildSortModel } from '../../features/storefront/catalog';
-import { catalogPath } from '../../features/settings/home';
 import { addCacheTags, productCacheTags } from '../../features/cache/tags';
 
 const { slug } = Astro.params;
@@ -93,11 +92,21 @@ const hrefFor = (p: number) =>
     dir: dir === 'desc' ? undefined : dir,
     page: p > 1 ? p : undefined,
   });
-// The catalog is at / until the home page is pointed elsewhere.
-const shopHref = catalogPath(Astro.locals.settings?.homePage);
+// `/` is the brand home; the catalog (this breadcrumb's Shop level)
+// lives at /products.
+const shopHref = '/products';
 ---
 
-<Layout title={category.name} description={description ?? undefined}>
+<Layout
+  title={category.name}
+  description={description ?? undefined}
+  image={heroImage?.src}
+  breadcrumb={[
+    { name: storeChinese ? '首页' : 'Home', path: '/' },
+    { name: storeChinese ? '商店' : 'Shop', path: shopHref },
+    ...trail.map((c) => ({ name: c.name, path: `/categories/${c.slug}` })),
+  ]}
+>
   <div class="category-page">
     <nav
       class="category-breadcrumb flex flex-wrap items-center gap-x-2 gap-y-1 text-xs uppercase tracking-widest text-faint"
