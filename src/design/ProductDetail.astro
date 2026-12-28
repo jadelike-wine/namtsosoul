@@ -173,6 +173,45 @@ const shippingFaq: InfoFaq[] = [
 
         <div class="product-commerce"><ProductPurchaseForm model={purchase} /></div>
 
+        {/* Blessing add-on bar: one-tap service add-ons under the buy buttons.
+            Each row is its own plain cart form (no JS needed); the script at
+            the foot of this file only paints the already-added state, which
+            the server cannot render into this shared page. */}
+        {(model.addonServices ?? []).length > 0 && (
+          <section class="addon-bar" aria-label={zh ? '加购祝福服务' : 'Add a blessing service'}>
+            <h2 class="addon-bar__title"><Localized en="Complete the Blessing" zh="完成这份祝福" /></h2>
+            <ul class="addon-bar__list" role="list">
+              {(model.addonServices ?? []).map((service) => (
+                <li class="addon-bar__item" data-addon-item data-addon-slug={service.slug}>
+                  <a class="addon-bar__thumb" href={service.href} tabindex="-1" aria-hidden="true">
+                    <StoreImage image={service.image} class="addon-bar__image" fade />
+                  </a>
+                  <div class="addon-bar__text">
+                    <a class="addon-bar__name" href={service.href}>{service.name}</a>
+                    {service.subtitle && <p class="addon-bar__subtitle">{service.subtitle}</p>}
+                  </div>
+                  <span class="addon-bar__price">+{service.formattedPrice}</span>
+                  <form method="POST" action="/api/cart" data-addon-form>
+                    <input type="hidden" name="_action" value="add" />
+                    <input type="hidden" name="product_id" value={service.id} />
+                    <input type="hidden" name="qty" value="1" />
+                    <button
+                      type="submit"
+                      class="addon-bar__add"
+                      data-addon-add
+                      aria-label={zh ? `将${service.name}加入购物车` : `Add ${service.name} to cart`}
+                    >
+                      <span data-addon-plus aria-hidden="true">+</span>
+                      <span data-addon-added hidden><Localized en="Added" zh="已加入" /></span>
+                    </button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+            <p class="addon-bar__error" data-addon-error role="alert" hidden></p>
+          </section>
+        )}
+
         {/* Reference-style info tabs (SIZE GUIDE / Guarantee / Shipping &
             Return): an icon row in the buy column. With script each opens a
             right-hand modal drawer. The anchors still target server-rendered
@@ -435,6 +474,75 @@ const shippingFaq: InfoFaq[] = [
   }
 </script>
 
+<script>
+  // Blessing add-on bar: paint the already-added state and add without a
+  // page reload. The forms still post natively with no script; the server
+  // also refuses a duplicate service add, so this state is presentation only.
+  const addonBar = document.querySelector('.addon-bar');
+  if (addonBar instanceof HTMLElement) {
+    const markAdded = (item: Element) => {
+      const button = item.querySelector('[data-addon-add]');
+      if (!(button instanceof HTMLButtonElement)) return;
+      button.disabled = true;
+      button.querySelector('[data-addon-plus]')?.setAttribute('hidden', '');
+      button.querySelector('[data-addon-added]')?.removeAttribute('hidden');
+    };
+    const items = Array.from(addonBar.querySelectorAll('[data-addon-item]'));
+    // The cart cookie is httpOnly; the drawer partial is the readable truth.
+    // Only ask when the script-readable count says the cart holds anything.
+    const count = Number(document.cookie.match(/(?:^|; )cart_n=(\d+)/)?.[1] ?? 0);
+    if (count > 0) {
+      fetch('/partials/cart', { headers: { 'X-Partial': '1' } })
+        .then((response) => (response.ok ? response.text() : ''))
+        .then((html) => {
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          const inCart = new Set(
+            Array.from(doc.querySelectorAll('a[href^="/products/"]')).map((a) =>
+              a.getAttribute('href')?.slice('/products/'.length),
+            ),
+          );
+          for (const item of items) {
+            if (inCart.has(item.getAttribute('data-addon-slug') ?? '')) markAdded(item);
+          }
+        })
+        .catch(() => {});
+    }
+    for (const form of addonBar.querySelectorAll('[data-addon-form]')) {
+      form.addEventListener('submit', async (event) => {
+        // Take over from the shell's drawer interceptor so the row can flip
+        // to Added only after the server accepts; then open the drawer the
+        // same way the header cart link does.
+        event.preventDefault();
+        event.stopPropagation();
+        const item = form.closest('[data-addon-item]');
+        const error = addonBar.querySelector('[data-addon-error]');
+        try {
+          const response = await fetch('/api/cart', {
+            method: 'POST',
+            headers: { 'X-Partial': '1' },
+            body: new URLSearchParams(
+              [...new FormData(form as HTMLFormElement).entries()] as [string, string][],
+            ),
+          });
+          if (!response.ok) throw new Error(await response.text());
+          if (item) markAdded(item);
+          document.querySelector('[data-cart-open]')?.dispatchEvent(
+            new MouseEvent('click', { bubbles: true, cancelable: true }),
+          );
+        } catch (err) {
+          if (error instanceof HTMLElement) {
+            error.textContent =
+              err instanceof Error && err.message
+                ? err.message
+                : 'Could not add this service. Please try again.';
+            error.hidden = false;
+          }
+        }
+      });
+    }
+  }
+</script>
+
 <style>
   /* The page renders full-bleed (Layout `fullBleed`): this article IS the dark
      canvas, running edge-to-edge under the header and down to the footer (the
@@ -598,6 +706,31 @@ const shippingFaq: InfoFaq[] = [
   .product-commerce :global(.item-note textarea::placeholder) { color: #9a8f80; }
   .product-commerce :global(.item-note-hint) { color: #c8b79f; }
   .product-commerce :global(span.cursor-not-allowed) { color: #d8c5aa; border-color: #766958; border-radius: 0; }
+  /* Blessing add-on bar under the buy buttons: thumbnail, name + one-line
+     subtitle, +price, and a square one-tap add button in the buy column's
+     existing hairline/gold language. Rows wrap their text, never the page. */
+  .addon-bar { margin-top: 1.4rem; padding-top: 1.1rem; border-top: 1px solid var(--rule); }
+  .addon-bar__title { margin: 0 0 .8rem; font-size: .72rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: #e2d4c0; }
+  .addon-bar__list { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+  .addon-bar__item { display: flex; align-items: center; gap: .85rem; min-width: 0; padding: .65rem .75rem; border: 1px solid #766958; }
+  .addon-bar__thumb { flex: none; width: 3.5rem; height: 3.5rem; overflow: hidden; background: var(--panel); }
+  .addon-bar__image { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .addon-bar__text { flex: 1; min-width: 0; }
+  .addon-bar__name { display: block; color: var(--color-ink); font-size: .9rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+  .addon-bar__name:hover { color: var(--gold); }
+  .addon-bar__name:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .addon-bar__subtitle { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: .25rem 0 0; color: var(--muted-ink); font-size: .78rem; line-height: 1.45; }
+  .addon-bar__price { flex: none; color: var(--amber); font-size: .95rem; font-variant-numeric: tabular-nums; }
+  .addon-bar__add { flex: none; min-width: 2.75rem; min-height: 2.75rem; padding: .4rem .6rem; border: 1px solid var(--gold); border-radius: 0; background: transparent; color: var(--color-ink); font-size: 1.25rem; line-height: 1; cursor: pointer; transition: background-color .18s ease, color .18s ease; }
+  .addon-bar__add:hover:not(:disabled) { background: var(--gold); color: var(--color-on-brand); }
+  .addon-bar__add:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
+  .addon-bar__add:disabled { cursor: default; border-color: #766958; color: var(--gold); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .addon-bar__error { margin: .6rem 0 0; color: #e8a0a0; font-size: .82rem; }
+  @media (max-width: 420px) {
+    .addon-bar__item { gap: .65rem; padding: .6rem; }
+    .addon-bar__thumb { width: 3rem; height: 3rem; }
+    .addon-bar__price { font-size: .88rem; }
+  }
   /* Reference info tabs: the icon+label row under the buy form. The triggers
      open the right-hand drawer with script and fall back to the disclosures
      below without it; the row wraps on narrow screens. */

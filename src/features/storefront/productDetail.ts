@@ -1,7 +1,8 @@
 import { isProductVideoKey } from '../media/url';
 import type { D1Database } from '@cloudflare/workers-types';
 import type { StoreSettings } from '../settings/db';
-import { getProductBySlug, listProductImages, type Product } from '../products/db';
+import { getProductBySlug, getProductsBySlugs, listProductImages, type Product } from '../products/db';
+import { ADDON_SERVICE_SLUGS, addonSubtitle, selectAddonServices } from './addonServices';
 import { localizedSpecs, materialTagList, parseSpecsJson } from '../products/form';
 import { listProductOptions, listExtras } from '../products/variants';
 import { styleImages } from '../products/styles';
@@ -141,7 +142,7 @@ export async function loadProductDetail(
 
   // Independent once the product is known. Run together so an uncached render
   // pays one concurrent wait instead of a serial chain.
-  const [categories, categoryTree, storedRelated, { variants, styles }, extras, fullGallery] = await Promise.all([
+  const [categories, categoryTree, storedRelated, { variants, styles }, extras, fullGallery, addonRows] = await Promise.all([
     categoriesForProduct(db, product.id),
     // One read of the whole tree: the intent-root walk needs the ancestors of
     // each assigned category, and the related cards reuse it for leaf ranking.
@@ -150,6 +151,7 @@ export async function loadProductDetail(
     listProductOptions(db, product.id),
     listExtras(db, product.id),
     listProductImages(db, product.id),
+    getProductsBySlugs(db, ADDON_SERVICE_SLUGS),
   ]);
   const intentAssigned = intentCategories(categoryTree, categories, options.intentRoot);
 
@@ -259,7 +261,13 @@ export async function loadProductDetail(
 
   return {
     status: 'ok',
-    cacheTagIds: [product.public_id, ...related.map((candidate) => candidate.public_id)],
+    cacheTagIds: [
+      product.public_id,
+      ...related.map((candidate) => candidate.public_id),
+      // The add-on bar renders service prices on this page, so a service edit
+      // must purge it too.
+      ...addonRows.map((service) => service.public_id),
+    ],
     backfillRelated:
       storedRelated === null ? () => storeRelatedIds(product.id, RELATED_TARGET) : null,
     seo: {
@@ -273,6 +281,31 @@ export async function loadProductDetail(
     model: {
       id: requirePublicId(product.public_id, product.id, 'product'),
       name: options.locale === 'zh-CN' ? product.name_zh?.trim() || product.name : product.name,
+      // Blessing-service add-on bar under the buy buttons. Prices, names and
+      // images come from the service rows; a service never offers itself, and
+      // the bar disappears entirely when the cart is switched off.
+      addonServices: cartEnabled
+        ? selectAddonServices(addonRows, product.slug).map((service) => {
+            const sources = productImageSources(service.image_key, {
+              baseUrl: options.imageBaseUrl,
+              delivery: options.delivery,
+              usage: 'thumbnail',
+              sizes: '96px',
+            });
+            return {
+              id: requirePublicId(service.public_id, service.id, 'product'),
+              slug: service.slug,
+              name:
+                options.locale === 'zh-CN'
+                  ? service.name_zh?.trim() || service.name
+                  : service.name,
+              subtitle: addonSubtitle(service),
+              formattedPrice: formatMoney(service.price_cents, options.currency),
+              image: { ...sources, alt: '', priority: false },
+              href: `/products/${service.slug}`,
+            };
+          })
+        : [],
       // The authored short intro wins; otherwise the description excerpt the
       // page has always shown, so an old product keeps its intro.
       summary:

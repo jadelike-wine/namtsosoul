@@ -335,9 +335,31 @@ export interface ProductSeoModel {
   jsonLd: string;
 }
 
+/**
+ * One blessing service in the product page's add-on bar. Price and copy are
+ * resolved from the service product row upstream; the template only renders
+ * the row and its one-tap add form. `slug` is the public handle the client
+ * script matches against the cart drawer to show the already-added state.
+ */
+export interface AddonServiceModel {
+  /** `prod_` public ID, submitted by the add form. */
+  id: string;
+  slug: string;
+  name: string;
+  /** One plain-text sentence; empty = render no subtitle. */
+  subtitle: string;
+  /** Server-formatted price, shown with a leading + by the template. */
+  formattedPrice: string;
+  image: StorefrontImage;
+  /** Root-relative product URL for shoppers who want the full story first. */
+  href: string;
+}
+
 export interface ProductDetailModel {
   id: string;
   name: string;
+  /** Blessing services offered under the buy buttons; empty/absent = no bar. */
+  addonServices?: AddonServiceModel[];
   /** Short plain-text introduction, published policy links, material tags, and
    *  spec rows — each empty/absent value means "render nothing for it". */
   summary?: string | null;
