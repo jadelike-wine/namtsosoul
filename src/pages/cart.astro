@@ -2,7 +2,7 @@
 import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
 import { localeFromCookie } from '../features/i18n/locale';
-import { formatPrice } from '../config';
+import { formatPrice, getConfig } from '../config';
 import { hasStockShortage, readCart, resolveCart } from '../features/cart/cart';
 import { shippingFor } from '../features/shipping/effective';
 import { freeShippingThreshold } from '../features/shipping/calculator';
@@ -81,6 +81,12 @@ const stockShortage = hasStockShortage(lines);
 const freeOver = shipmentWeightFor(lines).shippingRequired
   ? freeShippingThreshold(effectiveShipping)
   : null;
+// Promo codes live on Stripe's hosted page only — there is no in-store field,
+// so say where the code goes before the shopper hunts for one. Shown only
+// when codes are enabled AND card checkout can actually take one.
+const promoHint =
+  (settings?.discountsEnabled ?? getConfig().discounts.enabled) &&
+  methodRows.some((r) => r.m === 'stripe' && r.ready);
 ---
 
 <Layout title={tr('Cart', '购物车')}>
@@ -233,6 +239,14 @@ const freeOver = shipmentWeightFor(lines).shippingRequired
                       `Add ${formatPrice(freeOver - subtotalCents)} more for free shipping.`,
                       `再买 ${formatPrice(freeOver - subtotalCents)} 即可免邮。`,
                     )}
+              </p>
+            )}
+            {promoHint && (
+              <p class="mt-1 text-right text-xs text-muted">
+                {tr(
+                  'Have a promo code? Enter it on the card payment page — codes cannot be used with other payment methods.',
+                  '有优惠码？请在银行卡支付页输入；其他支付方式不支持优惠码。',
+                )}
               </p>
             )}
             {stockShortage && (

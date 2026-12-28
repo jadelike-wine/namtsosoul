@@ -504,8 +504,8 @@ const baseFeatureRows: { key: string; label: string; desc: string; on: boolean }
     key: 'discounts_enabled',
     label: adminChinese ? '优惠码' : 'Discount codes',
     desc: adminChinese
-      ? '在结账时显示优惠码输入框。优惠码在 Stripe 控制台中创建。'
-      : 'Show the promo-code field at checkout. Codes are created in the Stripe Dashboard.',
+      ? '仅 Stripe 银行卡结账页显示优惠码输入框（PayPal、闪电网络、OpenNode、演示结账不支持）。优惠码在 Stripe 控制台 Products → Coupons → Promotion codes 中创建。'
+      : 'Shows the promo-code field on the Stripe card checkout page only (PayPal / Lightning / OpenNode / demo checkout cannot take codes). Create codes in the Stripe Dashboard under Products → Coupons → Promotion codes.',
     on: settings.discountsEnabled ?? cfg.discounts.enabled,
   },
   {
