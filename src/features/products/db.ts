@@ -416,6 +416,17 @@ export async function getProductBySlug(db: D1Database, slug: string): Promise<Pr
   return db.prepare('SELECT * FROM products WHERE slug = ?').bind(slug).first<Product>();
 }
 
+/** Active products for a list of slugs (the add-on bar's blessing services). */
+export async function getProductsBySlugs(db: D1Database, slugs: readonly string[]): Promise<Product[]> {
+  if (slugs.length === 0) return [];
+  const placeholders = slugs.map(() => '?').join(',');
+  const { results } = await db
+    .prepare(`SELECT * FROM products WHERE slug IN (${placeholders}) AND active = 1`)
+    .bind(...slugs)
+    .all<Product>();
+  return results ?? [];
+}
+
 /** Insert a product and return its new id (needed for category links). */
 export async function createProduct(db: D1Database, p: ProductInput): Promise<number> {
   return withPublicId('product', async (publicId) => {

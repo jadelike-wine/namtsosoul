@@ -1171,3 +1171,38 @@ describe('the product detail layout variants', () => {
     expect(loader).toContain('heroImage(product, options, gallerySizes)');
   });
 });
+
+describe('the blessing add-on bar', () => {
+  const service = {
+    id: 'prod_aaaaaaaaaa',
+    slug: 'himalayan-dedication-ritual-for-your-jewelry',
+    name: 'Himalayan Dedication Ritual for Your Jewelry',
+    subtitle: 'One blessing covers every item in your order.',
+    formattedPrice: '$38.00',
+    image: image('/images/ritual.jpg', ''),
+    href: '/products/himalayan-dedication-ritual-for-your-jewelry',
+  };
+
+  it('renders each service with thumbnail, subtitle, +price and a one-tap add form', async () => {
+    const html = await render(ProductDetail, {
+      model: detail({ addonServices: [service] }),
+      purchase: purchase(),
+    });
+    expect(html).toContain('Complete the Blessing');
+    expect(html).toContain('Himalayan Dedication Ritual for Your Jewelry');
+    expect(html).toContain('One blessing covers every item in your order.');
+    expect(html).toContain('+$38.00');
+    expect(html).toContain('data-addon-slug="himalayan-dedication-ritual-for-your-jewelry"');
+    expect(html).toContain('name="product_id" value="prod_aaaaaaaaaa"');
+    expect(html).toContain('aria-label="Add Himalayan Dedication Ritual for Your Jewelry to cart"');
+  });
+
+  it('renders no bar when there are no services to offer', async () => {
+    const html = await render(ProductDetail, {
+      model: detail({ addonServices: [] }),
+      purchase: purchase(),
+    });
+    expect(html).not.toContain('Complete the Blessing');
+    expect(html).not.toContain('data-addon-item');
+  });
+});

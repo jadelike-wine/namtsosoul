@@ -36,10 +36,12 @@ const rows = {
   variants: [] as Array<Record<string, unknown>>,
   extras: [] as Array<Record<string, unknown>>,
   images: [] as Array<Record<string, unknown>>,
+  addons: [] as Array<Record<string, unknown>>,
 };
 
 vi.mock('../../src/features/products/db', () => ({
   getProductBySlug: vi.fn(async () => rows.product),
+  getProductsBySlugs: vi.fn(async () => rows.addons),
   listProductImages: vi.fn(async () => rows.images),
 }));
 vi.mock('../../src/features/products/variants', () => ({
@@ -119,6 +121,7 @@ beforeEach(() => {
   rows.variants = [];
   rows.extras = [];
   rows.images = [];
+  rows.addons = [];
 });
 
 describe('loadProductDetail content fields (phase 3)', () => {
@@ -348,5 +351,57 @@ describe('loadProductDetail intent categories', () => {
     if (loaded.status !== 'ok') throw new Error('expected ok');
 
     expect(loaded.model.intentCategories).toEqual([]);
+  });
+});
+
+describe('loadProductDetail blessing add-on bar', () => {
+  const service = (overrides: Record<string, unknown> = {}) => ({
+    id: 51,
+    public_id: 'prod_aaaaaaaaaa',
+    name: 'Himalayan Dedication Ritual for Your Jewelry',
+    name_zh: null,
+    slug: 'himalayan-dedication-ritual-for-your-jewelry',
+    description: null,
+    short_description: 'One blessing covers every item. More detail follows.',
+    price_cents: 3800,
+    image_key: 'media/ritual.jpg',
+    stock: 10,
+    active: 1,
+    ...overrides,
+  });
+
+  it('resolves service name, subtitle and price from the rows', async () => {
+    rows.addons = [
+      service({
+        id: 52,
+        public_id: 'prod_bbbbbbbbbb',
+        name: 'Butter Lamps Offered at Jokhang Temple',
+        slug: 'butter-lamps-offered-at-jokhang-temple',
+        short_description: 'One hundred lamps lit in Lhasa.',
+        price_cents: 6000,
+      }),
+      service(),
+    ];
+    const loaded = await load();
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+    expect(loaded.model.addonServices?.map((s) => [s.slug, s.formattedPrice])).toEqual([
+      ['himalayan-dedication-ritual-for-your-jewelry', '$38.00'],
+      ['butter-lamps-offered-at-jokhang-temple', '$60.00'],
+    ]);
+    expect(loaded.model.addonServices?.[0]?.subtitle).toBe(
+      'One blessing covers every item.',
+    );
+    expect(loaded.cacheTagIds).toContain('prod_aaaaaaaaaa');
+  });
+
+  it('never offers a service on its own page', async () => {
+    rows.product = {
+      ...rows.product,
+      slug: 'himalayan-dedication-ritual-for-your-jewelry',
+    };
+    rows.addons = [service()];
+    const loaded = await load();
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+    expect(loaded.model.addonServices).toEqual([]);
   });
 });

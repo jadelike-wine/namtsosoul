@@ -16,6 +16,7 @@ import { getStoreSettings } from '../../features/settings/db';
 import { localeFromCookie, localized } from '../../features/i18n/locale';
 import { MAX_ITEM_NOTE_LENGTH, parseItemNote } from '../../features/orders/itemNote.ts';
 import { isCustomSizeVariant, parseCustomSizeField } from '../../features/products/braceletSize';
+import { cartHasProduct, isAddonServiceSlug } from '../../features/storefront/addonServices';
 
 export const prerender = false;
 
@@ -94,6 +95,12 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   const productPublicId = parsePublicId(form.get('product_id'), 'product');
   const product = productPublicId ? await getProductByPublicId(env.DB, productPublicId) : null;
   if (!product || !product.active || !product.public_id) return done();
+  // A blessing service is bought once per order (one dedication covers every
+  // item), so a repeat add — double tap, stale page, no-JS revisit — is a
+  // no-op rather than a second copy in the cart.
+  if (isAddonServiceSlug(product.slug) && cartHasProduct(cart.items, product.public_id)) {
+    return done();
+  }
   const backTo = productSelectionHref(product.slug!, form.get('style_id'), form.get('variant_id'));
 
   // The quantity is the shopper's own claim about the order, so it is validated

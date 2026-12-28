@@ -1,0 +1,74 @@
+import { parseCartKey } from '../cart/key';
+
+/**
+ * The blessing services offered in the product page's add-on bar, in display
+ * order. Identified by slug because that is the stable merchant-facing handle;
+ * name, price, image and subtitle all come from the product row at render time,
+ * so editing the service in the admin updates the bar with no deploy. Renaming
+ * a slug in the admin removes it from the bar rather than breaking the page.
+ */
+export const ADDON_SERVICE_SLUGS = [
+  'himalayan-dedication-ritual-for-your-jewelry',
+  'butter-lamps-offered-at-jokhang-temple',
+] as const;
+
+export function isAddonServiceSlug(slug: string): boolean {
+  return (ADDON_SERVICE_SLUGS as readonly string[]).includes(slug);
+}
+
+/** The slice of a product row the add-on bar selection needs. */
+export interface AddonServiceRow {
+  slug: string;
+  name: string;
+  name_zh?: string | null;
+  short_description: string | null;
+  description: string | null;
+  price_cents: number;
+  image_key: string | null;
+  stock: number;
+  public_id: string | null;
+}
+
+/**
+ * Order service rows for the bar and drop the one whose page is being viewed:
+ * a service's own detail page never offers itself (the other service still
+ * shows, so the bar is not empty there). Out-of-stock rows are dropped too —
+ * the bar's one-tap add has no variant picker to fall back on.
+ */
+export function selectAddonServices<T extends AddonServiceRow>(
+  rows: readonly T[],
+  currentSlug: string,
+): T[] {
+  const bySlug = new Map(rows.map((row) => [row.slug, row]));
+  return ADDON_SERVICE_SLUGS.filter((slug) => slug !== currentSlug)
+    .map((slug) => bySlug.get(slug))
+    .filter((row): row is T => row !== undefined && row.stock > 0 && !!row.public_id);
+}
+
+/**
+ * One subtitle sentence for the bar: the first sentence of the authored short
+ * description, else of the description. Plain text only — the bar never renders
+ * Markdown, so authored markup is stripped rather than interpreted.
+ */
+export function addonSubtitle(row: AddonServiceRow): string {
+  const source = (row.short_description?.trim() || row.description?.trim() || '')
+    .replace(/\s+/g, ' ')
+    .replace(/[*_`#>]/g, '');
+  const firstSentence = source.match(/^.*?[.!?。！？](?=\s|$)/)?.[0] ?? source;
+  return firstSentence.trim();
+}
+
+/**
+ * True when any cart line already holds this product (any variant/note).
+ * A blessing service is bought once per order — one dedication covers every
+ * item in the order — so the bar shows it as added instead of stacking a
+ * second copy, and the cart route refuses a duplicate add the same way.
+ */
+export function cartHasProduct(
+  items: Readonly<Record<string, number>>,
+  productPublicId: string,
+): boolean {
+  return Object.keys(items).some(
+    (key) => parseCartKey(key)?.productPublicId === productPublicId,
+  );
+}
