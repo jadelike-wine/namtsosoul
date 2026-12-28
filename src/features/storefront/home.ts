@@ -3,7 +3,7 @@ import { listProducts, listNewDropsImages, listSelectionCandidates, type Product
 import { variantSummaries, type VariantSummary } from '../products/styles';
 import { isAddonServiceSlug } from './addonServices';
 import { formatMoney } from '../../money';
-import { materialTagList } from '../products/form';
+import { localizedSpecs, materialTagList, parseSpecsJson } from '../products/form';
 import { categoriesWithProducts, listCategories, childrenOf, type Category } from '../categories/db';
 import { getPublishedPageBySlug } from '../pages/db';
 import type { ImageDelivery } from '../products/image';
@@ -68,6 +68,61 @@ const SELECTION_TAGS = new Set(['featured', 'selection', '精选']);
 
 function isSelectionTagged(product: Product): boolean {
   return materialTagList(product.tags).some((tag) => SELECTION_TAGS.has(tag.toLowerCase()));
+}
+
+/**
+ * NEW DROPS badge window. Restrained by design: only section items listed
+ * within this many days carry a badge, so a slow catalog does not badge the
+ * whole rail forever. Assumption (B 定稿 asks for restraint, no number):
+ * 30 days from `created_at`.
+ */
+export const NEW_BADGE_DAYS = 30;
+
+/** Localized new-arrival badge for a NEW DROPS item, or undefined. */
+export function selectorBadge(
+  product: Pick<Product, 'created_at'>,
+  locale: 'en' | 'zh-CN' | undefined,
+  now: Date = new Date(),
+): string | undefined {
+  // D1 stores `datetime('now')` as 'YYYY-MM-DD HH:MM:SS' (UTC, no zone).
+  const raw = product.created_at?.trim();
+  if (!raw) return undefined;
+  const listed = Date.parse(raw.includes('T') ? raw : `${raw.replace(' ', 'T')}Z`);
+  if (!Number.isFinite(listed)) return undefined;
+  const ageMs = now.getTime() - listed;
+  if (ageMs < 0 || ageMs > NEW_BADGE_DAYS * 24 * 60 * 60 * 1000) return undefined;
+  return locale === 'zh-CN' ? '新品' : 'New';
+}
+
+/** Spec names that carry a material/craft curation reason. */
+const REASON_SPEC_NAMES = new Set([
+  'material', 'materials', 'craft', 'craftsmanship', 'technique', 'making',
+  '材质', '材料', '工艺', '制作', '制作工艺',
+]);
+/** Tags that are curation markers, not material copy. */
+const NON_MATERIAL_TAGS = new Set([...SELECTION_TAGS, 'new', '新品', 'new arrival', 'new arrivals']);
+
+/**
+ * SELECTION curation reason from the product's own data only: material/craft
+ * spec values first, else up to two material tags. No reliable source =
+ * undefined (render nothing) — copy is never invented here.
+ */
+export function selectionReason(
+  product: Pick<Product, 'tags' | 'specs_json'>,
+  locale: 'en' | 'zh-CN' | undefined,
+): string | undefined {
+  const specs = localizedSpecs(parseSpecsJson(product.specs_json), locale ?? 'en')
+    .filter((spec) => REASON_SPEC_NAMES.has(spec.name.trim().toLowerCase()))
+    .map((spec) => spec.value.trim())
+    .filter(Boolean);
+  const parts = specs.length > 0
+    ? specs.slice(0, 2)
+    : materialTagList(product.tags)
+        .filter((tag) => !NON_MATERIAL_TAGS.has(tag.toLowerCase()))
+        .slice(0, 2);
+  const reason = [...new Set(parts)].join(' · ').trim();
+  if (!reason) return undefined;
+  return reason.length > 60 ? `${reason.slice(0, 59).trimEnd()}…` : reason;
 }
 
 /**
@@ -288,9 +343,15 @@ export async function loadHomeModel(
       delivery: options.delivery,
       priority: card.image.priority,
     };
+    // Badge is a NEW DROPS signal; the curation reason is SELECTION-only.
+    // Both optional: absent means the component renders nothing.
+    const badge = index < products.length ? selectorBadge(product, options.locale) : undefined;
+    const reason = index >= products.length ? selectionReason(product, options.locale) : undefined;
     return {
       ...card,
       price,
+      ...(badge ? { badge } : {}),
+      ...(reason ? { selectionReason: reason } : {}),
       drops: {
         large: buildStorefrontImage(
           selectedImage?.image_key ?? product.image_key,

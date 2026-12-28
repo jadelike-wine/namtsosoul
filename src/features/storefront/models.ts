@@ -237,11 +237,20 @@ export type SelectorItem = ProductCardModel & {
     thumbnail: StorefrontImage;
   };
   price: SelectorPrice;
+  /** Restrained new-arrival badge (NEW DROPS only, recently listed).
+   *  Absent = render no badge. Copy is already localized. */
+  badge?: string;
+  /** Material/craft curation reason (SELECTION only), sourced from the
+   *  product's own specs/material tags. Absent = render nothing; the
+   *  loader never invents copy. */
+  selectionReason?: string;
 };
 
 export type HomeProductModel = ProductCardModel & {
   drops?: SelectorItem['drops'];
   price?: SelectorPrice;
+  badge?: string;
+  selectionReason?: string;
 };
 
 /**
