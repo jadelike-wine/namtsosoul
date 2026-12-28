@@ -394,6 +394,22 @@ describe('loadProductDetail blessing add-on bar', () => {
     expect(loaded.cacheTagIds).toContain('prod_aaaaaaaaaa');
   });
 
+  it('flags service products so jewelry information tabs hide', async () => {
+    rows.product = {
+      ...rows.product,
+      slug: 'butter-lamps-offered-at-jokhang-temple',
+      requires_shipping: 1,
+    };
+    const service = await load();
+    if (service.status !== 'ok') throw new Error('expected ok');
+    expect(service.model.serviceProduct).toBe(true);
+
+    rows.product = { ...rows.product, slug: 'sample-tee', requires_shipping: 1 };
+    const physical = await load();
+    if (physical.status !== 'ok') throw new Error('expected ok');
+    expect(physical.model.serviceProduct).toBe(false);
+  });
+
   it('never offers a service on its own page', async () => {
     rows.product = {
       ...rows.product,

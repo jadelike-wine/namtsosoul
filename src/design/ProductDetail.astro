@@ -15,7 +15,15 @@ interface Props {
 
 const { model, purchase } = Astro.props;
 const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
-const hasJewelrySizeGuide = !model.digitalDelivery;
+// Service products (blessing rituals, lamp offerings) have no jewelry to
+// size, warrant, or ship, so all three shared information tabs hide for
+// them; digital downloads keep the guarantee. See isServiceProduct for the
+// classification rule and its requires_shipping caveat.
+const isService = model.serviceProduct === true;
+const hasJewelrySizeGuide = !model.digitalDelivery && !isService;
+const showGuarantee = !isService;
+const showShipping = !model.digitalDelivery && !isService;
+const hasInfoTabs = hasJewelrySizeGuide || showGuarantee || showShipping;
 // Guarantee links to warranty policies; Shipping & returns collects all policy
 // links into one section, including tracking and returns.
 const isReturnPolicy = (link: { text: string; href: string }) =>
@@ -216,7 +224,9 @@ const shippingFaq: InfoFaq[] = [
             Return): an icon row in the buy column. With script each opens a
             right-hand modal drawer. The anchors still target server-rendered
             inline disclosures, which remain the no-JS fallback. Size guide is
-            for jewelry, and shipping is hidden for digital downloads. */}
+            for jewelry, shipping is hidden for digital downloads, and all
+            three tabs hide for service products. */}
+        {hasInfoTabs && (
         <nav class="product-info-tabs" aria-label={zh ? '商品信息' : 'Product information'}>
           {hasJewelrySizeGuide && (
             <a href="#size-guide" data-info-drawer-trigger="size-guide" aria-haspopup="dialog" aria-controls="product-info-drawer">
@@ -227,6 +237,7 @@ const shippingFaq: InfoFaq[] = [
               <Localized en="Size guide" zh="尺寸指南" />
             </a>
           )}
+          {showGuarantee && (
           <a href="#guarantee" data-info-drawer-trigger="guarantee" aria-haspopup="dialog" aria-controls="product-info-drawer">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
               <rect x="5.5" y="4.5" width="13" height="17" rx="1" />
@@ -235,7 +246,8 @@ const shippingFaq: InfoFaq[] = [
             </svg>
             <Localized en="Guarantee" zh="保证" />
           </a>
-          {!model.digitalDelivery && (
+          )}
+          {showShipping && (
             <a href="#shipping-returns" data-info-drawer-trigger="shipping-returns" aria-haspopup="dialog" aria-controls="product-info-drawer">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
@@ -246,6 +258,7 @@ const shippingFaq: InfoFaq[] = [
             </a>
           )}
         </nav>
+        )}
 
         <div class="product-disclosures">
           {hasJewelrySizeGuide && (
@@ -256,6 +269,7 @@ const shippingFaq: InfoFaq[] = [
               </div>
             </details>
           )}
+          {showGuarantee && (
           <details id="guarantee" data-info-fallback="guarantee">
             <summary><Localized en="Guarantee" zh="保证" /><span aria-hidden="true">+</span></summary>
             <div class="disclosure-body" data-info-source="guarantee">
@@ -278,7 +292,8 @@ const shippingFaq: InfoFaq[] = [
               )}
             </div>
           </details>
-          {!model.digitalDelivery && (
+          )}
+          {showShipping && (
             <details id="shipping-returns" data-info-fallback="shipping-returns">
               <summary><Localized en="Shipping & returns" zh="运输与退货" /><span aria-hidden="true">+</span></summary>
               <div class="disclosure-body" data-info-source="shipping-returns">
@@ -343,6 +358,7 @@ const shippingFaq: InfoFaq[] = [
             dimmed backdrop, Escape-to-close, and focus containment of the real
             top-layer dialog. The route script fills each panel's slot from its
             server-rendered fallback and removes those inline copies. */}
+        {hasInfoTabs && (
         <dialog
           id="product-info-drawer"
           class="product-info-drawer"
@@ -364,8 +380,8 @@ const shippingFaq: InfoFaq[] = [
           </header>
           <nav class="info-drawer__nav" aria-label={zh ? '产品信息分类' : 'Product information sections'}>
             {hasJewelrySizeGuide && <button type="button" data-info-switch="size-guide"><Localized en="Size guide" zh="尺寸指南" /></button>}
-            <button type="button" data-info-switch="guarantee"><Localized en="Guarantee" zh="保证" /></button>
-            {!model.digitalDelivery && <button type="button" data-info-switch="shipping-returns"><Localized en="Shipping & returns" zh="运输与退货" /></button>}
+            {showGuarantee && <button type="button" data-info-switch="guarantee"><Localized en="Guarantee" zh="保证" /></button>}
+            {showShipping && <button type="button" data-info-switch="shipping-returns"><Localized en="Shipping & returns" zh="运输与退货" /></button>}
           </nav>
           <div class="product-info-drawer__body">
             {hasJewelrySizeGuide && (
@@ -374,11 +390,13 @@ const shippingFaq: InfoFaq[] = [
                 <div data-info-slot />
               </section>
             )}
+            {showGuarantee && (
             <section class="info-drawer__panel" data-info-panel="guarantee" hidden>
               <h3><Localized en="Guarantee" zh="保证" /></h3>
               <div data-info-slot />
             </section>
-            {!model.digitalDelivery && (
+            )}
+            {showShipping && (
               <section class="info-drawer__panel" data-info-panel="shipping-returns" hidden>
                 <h3><Localized en="Shipping & returns" zh="运输与退货" /></h3>
                 <div data-info-slot />
@@ -386,6 +404,7 @@ const shippingFaq: InfoFaq[] = [
             )}
           </div>
         </dialog>
+        )}
 
         <button type="button" data-share data-share-title={model.name} class="product-share hidden">
           <span aria-hidden="true">↗</span> <span data-share-label><Localized en="Share" zh="分享" /></span>
