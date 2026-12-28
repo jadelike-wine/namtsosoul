@@ -37,6 +37,7 @@ const rows = {
   extras: [] as Array<Record<string, unknown>>,
   images: [] as Array<Record<string, unknown>>,
   addons: [] as Array<Record<string, unknown>>,
+  related: [] as Array<Record<string, unknown>>,
 };
 
 vi.mock('../../src/features/products/db', () => ({
@@ -54,8 +55,17 @@ vi.mock('../../src/features/categories/db', async (importOriginal) => {
   return {
     ...actual,
     categoriesForProduct: vi.fn(async () => []),
-    relatedProducts: vi.fn(async () => []),
+    categoriesForProducts: vi.fn(async () => new Map()),
+    relatedProducts: vi.fn(async () => rows.related),
     listCategories: vi.fn(async () => []),
+  };
+});
+vi.mock('../../src/features/products/styles', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/features/products/styles')>();
+  return {
+    ...actual,
+    styleImages: vi.fn(async () => []),
+    variantSummaries: vi.fn(async () => new Map()),
   };
 });
 vi.mock('../../src/features/search', () => ({
@@ -123,6 +133,7 @@ beforeEach(() => {
   rows.extras = [];
   rows.images = [];
   rows.addons = [];
+  rows.related = [];
 });
 
 describe('loadProductDetail content fields (phase 3)', () => {
@@ -243,7 +254,7 @@ describe('loadProductDetail public-ID policy', () => {
 });
 
 describe('loadProductDetail image renditions', () => {
-  it('serves the original object as the viewer rendition while the inline frame stays on the delivery ladder', async () => {
+  it('caps the viewer rendition at 1536w while the inline frame stays on the delivery ladder', async () => {
     rows.images = [galleryRow()];
     const loaded = await load(undefined, {
       imageBaseUrl: 'https://images.example.com',
@@ -254,15 +265,39 @@ describe('loadProductDetail image renditions', () => {
     const frame = loaded.model.images[0];
     expect(frame.hero.src).toContain('/cdn-cgi/image/width=768,');
     expect(frame.hero.srcset).toContain('width=1024,');
-    // Zoom opens the stored object, not the largest ladder step: 1024w is
-    // below what a full-screen viewer needs at 2x.
-    expect(frame.full.src).toBe('https://images.example.com/media/tee-front.jpg');
-    expect(frame.full.srcset).toBeUndefined();
+    // Zoom needs more than the 1024w ladder top at 2x, but not the multi-MB
+    // stored original: the zoom usage caps it at 1536w.
+    expect(frame.full.src).toContain('/cdn-cgi/image/width=1536,');
+    expect(frame.full.src).toContain('https://images.example.com/media/tee-front.jpg');
+    expect(frame.full.srcset).toContain('1536w');
     expect(frame.full.alt).toBe('Sample Tee');
 
     expect(loaded.model.heroImage.src).toContain('/cdn-cgi/image/width=768,');
-    expect(loaded.model.heroFullImage?.src).toBe('https://images.example.com/media/tee.jpg');
-    expect(loaded.model.heroFullImage?.srcset).toBeUndefined();
+    expect(loaded.model.heroFullImage?.src).toContain('/cdn-cgi/image/width=1536,');
+    expect(loaded.model.heroFullImage?.src).toContain('https://images.example.com/media/tee.jpg');
+  });
+
+  it('scoped delivery transforms the gallery and related rail on the product page', async () => {
+    rows.images = [galleryRow()];
+    rows.related = [
+      { ...rows.product, id: 43, public_id: 'prod_related1', slug: 'related-tee', image_key: 'media/related.jpg' },
+    ];
+    const loaded = await load(undefined, {
+      imageBaseUrl: 'https://images.example.com',
+      delivery: 'cloudflare-home',
+    });
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+
+    const frame = loaded.model.images[0];
+    expect(frame.hero.src).toContain('/cdn-cgi/image/width=768,');
+    expect(frame.hero.priority).toBe(true);
+    expect(frame.thumbnail.src).toContain('/cdn-cgi/image/width=128,');
+    expect(frame.thumbnail.alt).toBe('');
+    expect(frame.full.src).toContain('/cdn-cgi/image/width=1536,');
+    for (const card of loaded.model.related) {
+      expect(card.image.src).toContain('/cdn-cgi/image/width=384,');
+      expect(card.image.srcset).toBeDefined();
+    }
   });
 
   it('omits the viewer rendition when the product has no stored photo', async () => {

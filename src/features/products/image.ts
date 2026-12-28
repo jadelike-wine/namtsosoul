@@ -4,8 +4,10 @@ import { validateUpload } from '../media/upload';
 export type ImageDelivery = 'original' | 'cloudflare' | 'cloudflare-home';
 export type ProductImageUsage =
   | 'card'
+  | 'related-card'
   | 'detail'
   | 'thumbnail'
+  | 'zoom'
   | 'home-hero'
   | 'drops-large'
   | 'drops-thumbnail';
@@ -20,6 +22,13 @@ const USAGE_DEFAULTS: Record<
     fallbackWidth: 384,
     sizes: '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 384px',
   },
+  // Same ladder as `card` on purpose: the related rail reuses the exact
+  // transform URLs a catalog card would emit, so it adds no unique
+  // transformations beyond the widths already counted for that image.
+  'related-card': {
+    fallbackWidth: 384,
+    sizes: '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 384px',
+  },
   detail: {
     fallbackWidth: 768,
     sizes: '(max-width: 768px) 100vw, 50vw',
@@ -27,6 +36,13 @@ const USAGE_DEFAULTS: Record<
   thumbnail: {
     fallbackWidth: 128,
     sizes: '128px',
+  },
+  // Full-screen viewer: capped at 1536w instead of the multi-MB original.
+  // The browser only requests it after the shopper opens the viewer.
+  zoom: {
+    fallbackWidth: 1536,
+    widths: [768, 1024, 1536],
+    sizes: '100vw',
   },
   'home-hero': {
     fallbackWidth: 768,
@@ -142,15 +158,31 @@ export function productImageSources(
   const baseUrl = options.baseUrl ?? '';
   const original = productImageUrl(imageKey, baseUrl);
   const usage = options.usage ?? 'card';
-  const isHomeSlot = usage === 'home-hero' || usage === 'drops-large' || usage === 'drops-thumbnail';
-  const resizes = options.delivery === 'cloudflare' || (isHomeSlot && options.delivery === 'cloudflare-home');
+  // The scoped mode (`cloudflare-home`, kept as the stored value) transforms
+  // the homepage slots plus the whole product page — gallery, thumbnails,
+  // add-on/story images, the related rail, and the zoom viewer — while
+  // catalog/category/search cards stay on originals. That bounds unique
+  // transformations to the shared width ladder per image (card/detail/
+  // thumbnail/related reuse the same URLs), far inside the free tier for a
+  // catalog of this size, and fixes the product page serving multi-MB
+  // originals as its LCP image.
+  const isScopedSlot =
+    usage === 'home-hero' ||
+    usage === 'drops-large' ||
+    usage === 'drops-thumbnail' ||
+    usage === 'detail' ||
+    usage === 'thumbnail' ||
+    usage === 'related-card' ||
+    usage === 'zoom';
+  const resizes =
+    options.delivery === 'cloudflare' || (isScopedSlot && options.delivery === 'cloudflare-home');
   if (!imageKey || !resizes || !baseUrl) {
     return { src: original };
   }
 
-  // Cloudflare Images Free can't decode AVIF input. Avoid a redirect on the hero
-  // when an existing AVIF is already available at the original URL.
-  if (isHomeSlot && /\.avif$/i.test(imageKey)) return { src: original };
+  // Cloudflare Images Free can't decode AVIF input. Avoid a redirect when an
+  // existing AVIF is already available at the original URL.
+  if (isScopedSlot && /\.avif$/i.test(imageKey)) return { src: original };
 
   const source = versionedTransformSource(imageKey, baseUrl);
   if (!source) return { src: original };

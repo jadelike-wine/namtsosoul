@@ -120,21 +120,29 @@ function heroImage(
 }
 
 /**
- * Original-resolution rendition for the zoom viewer.
+ * Large rendition for the zoom viewer.
  *
  * The inline hero is sized for its tile and, under on-demand delivery, capped
- * by the shared width ladder (max 1024w). A full-screen viewer needs the
- * stored object, not that thumbnail ladder — and the browser only requests
- * this URL after the shopper opens the viewer, so the page's initial payload
- * is unchanged.
+ * by the shared width ladder (max 1024w). A full-screen viewer needs more
+ * than that ladder, but not the multi-MB stored original: the `zoom` usage
+ * caps it at 1536w, and the browser only requests it after the shopper opens
+ * the viewer, so the page's initial payload is unchanged. Without on-demand
+ * delivery this stays the original, byte-for-byte.
  */
 function fullImage(
   imageKey: string,
   alt: string,
   options: ProductDetailOptions,
 ): StorefrontImage {
+  const sources = productImageSources(imageKey, {
+    baseUrl: options.imageBaseUrl,
+    delivery: options.delivery,
+    usage: 'zoom',
+  });
   return {
-    src: productImageUrl(imageKey, options.imageBaseUrl),
+    src: sources.src,
+    ...(sources.srcset ? { srcset: sources.srcset } : {}),
+    ...(sources.sizes ? { sizes: sources.sizes } : {}),
     alt,
     priority: false,
   };
@@ -382,6 +390,10 @@ export async function loadProductDetail(
         baseUrl: options.imageBaseUrl,
         delivery: options.delivery,
         currency: options.currency,
+        // Distinct usage so the scoped delivery mode transforms the related
+        // rail (part of the product page) without transforming every
+        // catalog card; same ladder/sizes as a card.
+        usage: 'related-card',
         sizes: RELATED_CARD_SIZES,
         categoryTree,
       }),
