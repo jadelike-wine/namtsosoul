@@ -36,7 +36,9 @@ function setupCheckout(form: HTMLFormElement) {
   const total = document.querySelector<HTMLElement>('#checkout-total')!;
   const estimate = document.querySelector<HTMLElement>('#shipping-estimate');
   const quoteStatus = document.querySelector<HTMLElement>('#shipping-update');
-  const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  const zh = form.dataset.locale === 'zh-CN';
+  const tr = (en: string, cn: string) => (zh ? cn : en);
+  const money = new Intl.NumberFormat(zh ? 'zh-CN' : 'en-US', { style: 'currency', currency: 'USD' });
   const format = (cents: number) => money.format(cents / 100);
   let quoteRequest: AbortController | undefined;
 
@@ -45,21 +47,21 @@ function setupCheckout(form: HTMLFormElement) {
     const amount = shipping ? selected?.dataset.cost : '0';
     const cents = Number(totals.dataset.subtotal);
     subtotal.textContent = format(cents);
-    shippingCost.textContent = amount === undefined ? 'Unavailable' : format(Number(amount));
+    shippingCost.textContent = amount === undefined ? tr('Unavailable', '暂不可用') : format(Number(amount));
     total.textContent = amount === undefined ? '—' : format(cents + Number(amount));
     if (estimate) estimate.hidden = !/standard|^free shipping$/i.test(selected?.value ?? '');
   }
 
   const addressRules = () => {
     for (const [name, label, requiredCountries] of [
-      ['state', 'State / Province', form.dataset.regionRequired],
-      ['postal', 'ZIP / Postal code', form.dataset.postalRequired],
+      ['state', tr('State / Province', '省 / 州'), form.dataset.regionRequired],
+      ['postal', tr('ZIP / Postal code', '邮政编码'), form.dataset.postalRequired],
     ]) {
       const input = form.querySelector<HTMLInputElement>(`[name="${name}"]`);
       const caption = form.querySelector<HTMLElement>(`[data-field-label="${name}"]`);
       if (input && caption) {
         input.required = requiredCountries?.split(',').includes(country?.value ?? '') ?? false;
-        caption.textContent = label + (input.required ? '' : ' (optional)');
+        caption.textContent = label + (input.required ? '' : tr(' (optional)', '（选填）'));
       }
     }
   };
@@ -71,7 +73,7 @@ function setupCheckout(form: HTMLFormElement) {
     const controller = new AbortController();
     quoteRequest = controller;
     shipping.disabled = true;
-    shipping.replaceChildren(new Option('Checking delivery options…', ''));
+    shipping.replaceChildren(new Option(tr('Checking delivery options…', '正在查询配送选项…'), ''));
     quoteStatus.textContent = '';
     updateTotal();
     const body = new FormData();
@@ -88,11 +90,11 @@ function setupCheckout(form: HTMLFormElement) {
         return option;
       }));
       shipping.disabled = !quote.options.length;
-      if (shipping.disabled) shipping.add(new Option('No delivery method available', ''));
+      if (shipping.disabled) shipping.add(new Option(tr('No delivery method available', '暂无可用配送方式'), ''));
     } catch {
       if (controller.signal.aborted) return;
-      shipping.replaceChildren(new Option('Unavailable', ''));
-      quoteStatus.textContent = 'Shipping could not be updated. Select your country again or reload checkout.';
+      shipping.replaceChildren(new Option(tr('Unavailable', '暂不可用'), ''));
+      quoteStatus.textContent = tr('Shipping could not be updated. Select your country again or reload checkout.', '运费更新失败，请重新选择国家或刷新结账页。');
     }
     updateTotal();
   });
@@ -111,8 +113,8 @@ function setupCheckout(form: HTMLFormElement) {
   let busy = false;
   let needsCheck = !!form.dataset.existing && form.dataset.existing !== 'pending';
   let orderId: string | undefined;
-  const unknown = 'We could not confirm the payment. Check its status before trying again.';
-  const incomplete = 'Your payment was not completed. Your cart and checkout details are still here.';
+  const unknown = tr('We could not confirm the payment. Check its status before trying again.', '无法确认支付结果，请先查询状态再重试。');
+  const incomplete = tr('Your payment was not completed. Your cart and checkout details are still here.', '支付未完成，购物车和结账信息已保留。');
 
   const setBusy = (value: boolean) => {
     busy = value;
@@ -144,16 +146,16 @@ function setupCheckout(form: HTMLFormElement) {
     recover.hidden = result.status !== 'pending' && !needsCheck;
     cancel.hidden = result.status !== 'pending';
     show(needsCheck
-      ? 'PayPal is processing the payment. Check its status before starting another payment.'
+      ? tr('PayPal is processing the payment. Check its status before starting another payment.', 'PayPal 正在处理支付，请先确认状态再发起新支付。')
       : result.status === 'pending'
-        ? 'Payment has not been completed. Continue with PayPal or cancel the pending payment.'
+        ? tr('Payment has not been completed. Continue with PayPal or cancel the pending payment.', '支付尚未完成，请继续 PayPal 支付或取消待处理支付。')
         : result.status === 'failed'
-          ? 'PayPal did not complete this payment. Your cart and delivery details are saved. You can try again.'
+          ? tr('PayPal did not complete this payment. Your cart and delivery details are saved. You can try again.', 'PayPal 未完成此支付，购物车和配送信息已保存，可重试。')
           : incomplete);
   }
 
   async function checkPayment(id?: string) {
-    show('Checking your payment with PayPal…');
+    show(tr('Checking your payment with PayPal…', '正在向 PayPal 查询支付状态…'));
     const body = new FormData();
     if (id) body.set('orderId', id);
     try {
@@ -205,18 +207,18 @@ function setupCheckout(form: HTMLFormElement) {
     element.addEventListener('click', async () => {
       if (busy || needsCheck || !form.reportValidity()) return;
       if (shipping && (shipping.disabled || !shipping.value)) {
-        show('Choose an available delivery method before paying.');
+        show(tr('Choose an available delivery method before paying.', '请先选择可用的配送方式再支付。'));
         message.focus();
         return;
       }
       setBusy(true);
-      show('Opening PayPal checkout…');
+      show(tr('Opening PayPal checkout…', '正在打开 PayPal 结账…'));
       const order = send('create-order', new FormData(form)).then((result) => {
         if (result.confirmation || result.status === 'processing') {
           updatePayment(result);
-          throw new Error('This checkout already has a payment.');
+          throw new Error(tr('This checkout already has a payment.', '此结账已有一笔支付。'));
         }
-        if (!result.orderId) throw new Error('PayPal checkout is temporarily unavailable.');
+        if (!result.orderId) throw new Error(tr('PayPal checkout is temporarily unavailable.', 'PayPal 结账暂时不可用。'));
         orderId = result.orderId;
         recover.hidden = false;
         cancel.hidden = false;
@@ -235,7 +237,7 @@ function setupCheckout(form: HTMLFormElement) {
 
   const script = document.createElement('script');
   script.src = sdkUrl;
-  script.onerror = () => show('PayPal could not load. Please reload checkout to try again.');
+  script.onerror = () => show(tr('PayPal could not load. Please reload checkout to try again.', 'PayPal 加载失败，请刷新结账页重试。'));
   script.onload = async () => {
     try {
       const paypal = (window as Window & { paypal?: PayPalSdk }).paypal;
@@ -255,10 +257,10 @@ function setupCheckout(form: HTMLFormElement) {
         card.hidden = false;
       }
       setBusy(false);
-      if (!walletAvailable && !cardAvailable) show('PayPal is unavailable for this checkout.');
+      if (!walletAvailable && !cardAvailable) show(tr('PayPal is unavailable for this checkout.', '此结账无法使用 PayPal。'));
       else if (!form.dataset.existing) show('');
     } catch {
-      show('PayPal could not load. Please reload checkout to try again.');
+      show(tr('PayPal could not load. Please reload checkout to try again.', 'PayPal 加载失败，请刷新结账页重试。'));
     }
   };
   document.head.appendChild(script);
