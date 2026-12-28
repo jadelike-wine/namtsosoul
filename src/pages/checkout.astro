@@ -6,7 +6,7 @@ import { localeFromCookie, shippingOptionLabel } from '../features/i18n/locale';
 const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 const tr = (en: string, cn: string) => zh ? cn : en;
 import { getConfig, formatPrice } from '../config';
-import { CART_QTY_MAX, firstMissingCustomSize, readCart, parseAddQuantity, resolveCart } from '../features/cart/cart';
+import { CART_QTY_MAX, firstMissingCustomSize, readCart, parseAddQuantity, resolveCart, totalQuantity } from '../features/cart/cart';
 import { readExpressNote } from '../features/cart/expressNote.ts';
 import { MAX_ITEM_NOTE_LENGTH, parseItemNote } from '../features/orders/itemNote.ts';
 import { getProductByPublicId, type Product } from '../features/products/db';
@@ -476,8 +476,8 @@ const hasErrors = errors.length > 0;
     <h1 class="mb-1 font-serif text-3xl tracking-tight sm:text-4xl">{tr('Checkout', '结账')}</h1>
     <p class="mb-6 text-sm text-muted">
       {tr('Subtotal', '小计')} {formatPrice(subtotalCents, currency)} · {tr(
-        `${lines.length} item${lines.length === 1 ? '' : 's'}`,
-        `${lines.length} 件商品`,
+        `${totalQuantity(lines)} item${totalQuantity(lines) === 1 ? '' : 's'}`,
+        `${totalQuantity(lines)} 件商品`,
       )}
     </p>
 

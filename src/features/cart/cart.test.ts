@@ -8,8 +8,12 @@ import {
   cartCount,
   clearCart,
   emptyCart,
+  hasStockShortage,
   MAX_CART_COOKIE_BYTES,
   parseAddQuantity,
+  poolQuantity,
+  stockPoolId,
+  totalQuantity,
   readCart,
   writeCart,
   type Cart,
@@ -383,5 +387,42 @@ describe('parseAddQuantity', () => {
     // Only text is accepted: a crafted multipart field is not a number.
     expect(parseAddQuantity(3)).toBeNull();
     expect(parseAddQuantity(true)).toBeNull();
+  });
+});
+
+describe('stock pools (add/update validation)', () => {
+  const line = (key: string, qty: number, availableStock: number, extra: object = {}) => ({
+    key,
+    qty,
+    availableStock,
+    product: { public_id: P } as never,
+    style: null,
+    variant: null,
+    ...extra,
+  });
+
+  it('styles and non-shared variants get their own pools; shared draws on the product', () => {
+    expect(stockPoolId(P, { public_id: 'var_a' }, null)).not.toBe(stockPoolId(P, { public_id: 'var_b' }, null));
+    expect(stockPoolId(P, null, { public_id: 'var_a', stock_shared: 0 })).not.toBe(stockPoolId(P, null, null));
+    expect(stockPoolId(P, null, { public_id: 'var_a', stock_shared: 1 })).toBe(stockPoolId(P, null, null));
+  });
+
+  it('poolQuantity sums competing lines and can exclude the line being updated', () => {
+    const lines = [line('a', 2, 5), line('b', 3, 5), line('c', 4, 5, { style: { public_id: 'var_s' } })];
+    const pool = stockPoolId(P, null, null);
+    expect(poolQuantity(lines, pool)).toBe(5);
+    expect(poolQuantity(lines, pool, 'a')).toBe(3);
+  });
+
+  it('hasStockShortage catches sold-out and pooled over-stock, not exact fits', () => {
+    expect(hasStockShortage([line('a', 1, 0)])).toBe(true);
+    expect(hasStockShortage([line('a', 3, 5), line('b', 3, 5)])).toBe(true);
+    expect(hasStockShortage([line('a', 3, 5), line('b', 2, 5)])).toBe(false);
+    expect(hasStockShortage([])).toBe(false);
+  });
+
+  it('totalQuantity counts units, not lines', () => {
+    expect(totalQuantity([{ qty: 2 }, { qty: 3 }])).toBe(5);
+    expect(totalQuantity([])).toBe(0);
   });
 });

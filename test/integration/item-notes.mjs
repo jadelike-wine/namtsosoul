@@ -393,9 +393,17 @@ try {
 
   await step('adding again adds onto the same line; other options are other lines', async () => {
     assert.equal((await addToCart({ variant_id: SMALL, qty: '2' })).status, 303);
-    assert.equal((await addToCart({ variant_id: SMALL, qty: '99' })).status, 303, 'the cap clamps, it does not fail');
-    // 3 + 2 + 99, clamped to the 99-per-line maximum.
-    assert.equal(await cartCount(), '{"count":99}');
+    // Stock is checked against the pool including what the cart already
+    // holds: Small has 10, the cart holds 5, so 99 more is refused (303 back
+    // to the product page with the message), not clamped into the cart.
+    const overStock = await addToCart({ variant_id: SMALL, qty: '99' });
+    assert.equal(overStock.status, 303);
+    assert.match(errorOf(overStock.location, origin), /Only 10 available/);
+    assert.equal(await cartCount(), '{"count":5}', 'a refused add leaves the cart untouched');
+    // The sold-out size cannot enter the cart at all.
+    const soldOut = await addToCart({ variant_id: SOLD_OUT, qty: '1' });
+    assert.match(errorOf(soldOut.location, origin), /sold out/);
+    assert.equal(await cartCount(), '{"count":5}');
     // Start over with a cart whose numbers are easy to follow.
     shopper.cookies.delete('cart');
     shopper.cookies.delete('cart_n');

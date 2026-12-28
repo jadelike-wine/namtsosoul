@@ -7,6 +7,7 @@ import {
   allowedCountries,
   hasCatchAllZone,
   FREE_SHIPPING_LABEL,
+  freeShippingThreshold,
   type ShippingConfig,
   type WeightBand,
 } from './calculator';
@@ -341,5 +342,16 @@ describe('allowedCountries', () => {
   it('reports a catch-all zone so providers can expand it', () => {
     expect(hasCatchAllZone(cfg)).toBe(true);
     expect(hasCatchAllZone(weightCfg)).toBe(false);
+  });
+});
+
+describe('freeShippingThreshold', () => {
+  const zone = (freeOverCents: number | null) => ({ countries: ['US'], rates: [], freeOverCents });
+  it('promises only when every zone shares one threshold', () => {
+    expect(freeShippingThreshold({ enabled: true, zones: [zone(5000), zone(5000)] })).toBe(5000);
+    expect(freeShippingThreshold({ enabled: true, zones: [zone(5000), zone(8000)] })).toBeNull();
+    expect(freeShippingThreshold({ enabled: true, zones: [zone(5000), zone(null)] })).toBeNull();
+    expect(freeShippingThreshold({ enabled: false, zones: [zone(5000)] })).toBeNull();
+    expect(freeShippingThreshold({ enabled: true, zones: [] })).toBeNull();
   });
 });
