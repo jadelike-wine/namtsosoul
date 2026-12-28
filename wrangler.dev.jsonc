@@ -51,8 +51,6 @@
 		"CANONICAL_ORIGIN": "https://dev.kailashorigin.com",
 		"IMAGE_BASE_URL": "https://images.kailashorigin.com",
 		"GA_MEASUREMENT_ID": "G-LYJPQVLKPY",
-		"CF_ACCESS_TEAM_DOMAIN": "https://fragrant-sky-292c.cloudflareaccess.com",
-		"CF_ACCESS_AUD": "c512b15b53b656bddc1c8e6bb63ea7146e4a6c803257a27fe5f07185f3f036f7",
 		"CACHE_ENABLED": "false",
 		"PAYPAL_ENABLED": "false",
 		"PAYPAL_MODE": "sandbox"
@@ -147,7 +145,7 @@
 	//      live 403s every /admin and /api/admin request.
 	//
 	//   "vars": {
-	//     "CF_ACCESS_TEAM_DOMAIN": "https://<team>.cloudflareaccess.com",
+	//
 	//     "CF_ACCESS_AUD": "<your Access application's AUD tag>"
 	//   }
 }
