@@ -24,8 +24,7 @@ import { groupedNavigation } from './navigation';
  *   Shop/商店 link takes its place and no empty disclosure is created.
  * - If the merchant's menu does not already link to /products, Shop/商店 is
  *   added to the same nav links so it appears inline on desktop and inside the
- *   mobile disclosure. It deliberately targets /products, not catalogPath()
- *   (which may point at a custom home page).
+ *   mobile disclosure. It targets /products: / is the brand home, not the catalog.
  */
 interface Props {
   model: StorefrontShellModel;
