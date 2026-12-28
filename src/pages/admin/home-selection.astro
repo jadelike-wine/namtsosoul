@@ -7,6 +7,10 @@ import { listAllProducts, type Product } from '../../features/products/db';
 import { variantSummaries } from '../../features/products/styles';
 import { isAddonServiceSlug } from '../../features/storefront/addonServices';
 import { getHomeSelectionProductIds, setHomeSelectionProductIds } from '../../features/settings/db';
+import {
+  HOME_SELECTION_MAX,
+  validateHomeSelectionPicks,
+} from '../../features/settings/homeSelection';
 import { CACHE_TAG } from '../../features/cache/tags';
 import { invalidateCacheTags } from '../../features/cache/purge';
 import { cacheWarningCodes, withAdminWarnings } from '../../features/admin/notices';
@@ -22,7 +26,7 @@ const saved = Astro.url.searchParams.get('saved') === '1';
 // section shows 6, the rest are backfill for sold-out / service / NEW
 // DROPS-overlap skips. Storage shape and the parse/serialize/get/set
 // contract live there (D data group); this page only calls them.
-const MAX_PICKS = 60;
+const MAX_PICKS = HOME_SELECTION_MAX;
 
 type Eligibility = 'eligible' | 'inactive' | 'service' | 'sold-out';
 
@@ -52,26 +56,11 @@ if (Astro.request.method === 'POST') {
   const submitted = form
     .getAll('pick_id')
     .map((value) => (typeof value === 'string' ? value : ''));
-  const seen = new Set<number>();
-  pickIds = [];
-  for (const value of submitted) {
-    const id = Number(value);
-    if (!Number.isInteger(id) || id <= 0 || String(id) !== value.trim()) {
-      errors.push(`Invalid product id: ${value}`);
-    } else if (!byId.has(id)) {
-      errors.push(`Product ${id} no longer exists; remove it and save again.`);
-    } else if (seen.has(id)) {
-      errors.push(`Product ${id} is listed more than once.`);
-    } else {
-      seen.add(id);
-      pickIds.push(id);
-    }
-  }
-  if (pickIds.length > MAX_PICKS) {
-    errors.push(
-      `At most ${MAX_PICKS} picks can be saved (the section shows 6; the rest are backfill).`,
-    );
-  }
+  // Shared storage-layer validation (cap HOME_SELECTION_MAX = 60).
+  ({ pickIds, errors } = validateHomeSelectionPicks(
+    submitted,
+    new Set(byId.keys()),
+  ));
   if (!errors.length) {
     try {
       await setHomeSelectionProductIds(env.DB, pickIds);

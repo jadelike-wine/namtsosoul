@@ -3,6 +3,7 @@ import {
   HOME_SELECTION_MAX,
   parseHomeSelectionIds,
   serializeHomeSelectionIds,
+  validateHomeSelectionPicks,
 } from './homeSelection';
 
 describe('home selection picks storage', () => {
@@ -32,5 +33,45 @@ describe('home selection picks storage', () => {
     expect(serializeHomeSelectionIds([4, 4, 7])).toBe('[4,7]');
     expect(serializeHomeSelectionIds([])).toBeNull();
     expect(serializeHomeSelectionIds([0, -2])).toBeNull();
+  });
+});
+
+describe('validateHomeSelectionPicks (admin save validation)', () => {
+  const known = new Set([1, 2, 3]);
+
+  it('accepts ordered known ids; empty clears the picks', () => {
+    expect(validateHomeSelectionPicks(['3', '1'], known)).toEqual({
+      pickIds: [3, 1],
+      errors: [],
+    });
+    expect(validateHomeSelectionPicks([], known)).toEqual({ pickIds: [], errors: [] });
+  });
+
+  it('errors on malformed, unknown and duplicate ids, keeping valid picks', () => {
+    const result = validateHomeSelectionPicks(['1', 'x', '99', '1', ' 2', '0', '1.5'], known);
+    expect(result.pickIds).toEqual([1, 2]);
+    expect(result.errors).toEqual([
+      'Invalid product id: x',
+      'Product 99 no longer exists; remove it and save again.',
+      'Product 1 is listed more than once.',
+      'Invalid product id: 0',
+      'Invalid product id: 1.5',
+    ]);
+  });
+
+  it('caps at HOME_SELECTION_MAX (60), not the display count (6)', () => {
+    const ids = Array.from({ length: HOME_SELECTION_MAX }, (_, i) => i + 1);
+    const knownMany = new Set([...ids, HOME_SELECTION_MAX + 1]);
+    expect(
+      validateHomeSelectionPicks(ids.map(String), knownMany).errors,
+    ).toEqual([]);
+    const over = validateHomeSelectionPicks(
+      [...ids, HOME_SELECTION_MAX + 1].map(String),
+      knownMany,
+    );
+    expect(over.pickIds).toHaveLength(HOME_SELECTION_MAX + 1);
+    expect(over.errors).toEqual([
+      `At most ${HOME_SELECTION_MAX} picks can be saved (the section shows 6; the rest are backfill).`,
+    ]);
   });
 });

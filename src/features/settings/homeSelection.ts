@@ -7,8 +7,9 @@
  *
  * Absent and malformed both parse to an empty list: the section then falls
  * back to featured/selection tags and newest backfill, which is always safe
- * to render. The admin configuration page is a separate task; this module is
- * the storage contract it will write through.
+ * to render. The admin page (/admin/home-selection) writes through this
+ * contract; its save validation lives here too (validateHomeSelectionPicks)
+ * so the page and any future endpoint share one rule set.
  */
 export const HOME_SELECTION_KEY = 'home_selection_product_ids';
 
@@ -42,4 +43,42 @@ export function parseHomeSelectionIds(raw: string | null | undefined): number[] 
 export function serializeHomeSelectionIds(ids: readonly number[]): string | null {
   const clean = parseHomeSelectionIds(JSON.stringify(ids));
   return clean.length ? JSON.stringify(clean) : null;
+}
+
+/**
+ * Validate admin save input: ordered `pick_id` form values (numeric row
+ * ids, as the admin page submits them). Strict, unlike the storage
+ * parser: malformed, unknown, duplicate and over-cap picks are errors
+ * the merchant sees, never silent drops. Valid picks are still returned
+ * in order so the page can re-render what would have saved. The cap is
+ * HOME_SELECTION_MAX (60) — the section shows 6, the rest are backfill.
+ * Inactive/sold-out/service picks are NOT errors: they stay configured
+ * and the home loader skips them.
+ */
+export function validateHomeSelectionPicks(
+  submitted: readonly string[],
+  knownIds: ReadonlySet<number>,
+): { pickIds: number[]; errors: string[] } {
+  const seen = new Set<number>();
+  const pickIds: number[] = [];
+  const errors: string[] = [];
+  for (const value of submitted) {
+    const id = Number(value);
+    if (!Number.isInteger(id) || id <= 0 || String(id) !== value.trim()) {
+      errors.push(`Invalid product id: ${value}`);
+    } else if (!knownIds.has(id)) {
+      errors.push(`Product ${id} no longer exists; remove it and save again.`);
+    } else if (seen.has(id)) {
+      errors.push(`Product ${id} is listed more than once.`);
+    } else {
+      seen.add(id);
+      pickIds.push(id);
+    }
+  }
+  if (pickIds.length > HOME_SELECTION_MAX) {
+    errors.push(
+      `At most ${HOME_SELECTION_MAX} picks can be saved (the section shows 6; the rest are backfill).`,
+    );
+  }
+  return { pickIds, errors };
 }
