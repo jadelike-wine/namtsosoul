@@ -172,6 +172,32 @@ describe('productImageSources', () => {
     ).toEqual({ src: 'https://images.example.com/media/abc.png' });
   });
 
+  // The banner/carousel hero is truly full-bleed, so sizes stays 100vw; the
+  // ladder's intermediate rungs (640/896/1280) are what stop a 1280px
+  // desktop or 390px DPR-2 phone from overshooting to 1536w/1024w.
+  it('home-hero keeps 100vw sizes with intermediate ladder rungs', () => {
+    const hero = productImageSources('media/abc.png', {
+      baseUrl: 'https://images.example.com',
+      delivery: 'cloudflare-home',
+      usage: 'home-hero',
+    });
+    expect(hero.sizes).toBe('100vw');
+    expect(hero.src).toContain('width=768');
+    for (const width of [384, 512, 640, 768, 896, 1024, 1280, 1536]) {
+      expect(hero.srcset).toContain(`${width}w`);
+    }
+    // Split-hero callers override sizes with their capped slot; the ladder
+    // (and its retina headroom) is unchanged.
+    const split = productImageSources('media/abc.png', {
+      baseUrl: 'https://images.example.com',
+      delivery: 'cloudflare-home',
+      usage: 'home-hero',
+      sizes: '(min-width: 72rem) 466px, calc(100vw - 50px)',
+    });
+    expect(split.sizes).toBe('(min-width: 72rem) 466px, calc(100vw - 50px)');
+    expect(split.srcset).toContain('1536w');
+  });
+
   it('scoped delivery serves AVIF originals directly (free tier cannot decode them)', () => {
     for (const usage of ['detail', 'related-card', 'zoom'] as const) {
       expect(
