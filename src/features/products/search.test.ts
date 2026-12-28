@@ -39,3 +39,21 @@ describe('editDistance', () => {
     expect(editDistance('abc', '')).toBe(3);
   });
 });
+
+import { likeSearchPattern } from './search';
+
+describe('likeSearchPattern', () => {
+  it('keeps CJK terms FTS would drop', () => {
+    expect(toFtsQuery('手链')).toBeNull();
+    expect(likeSearchPattern('手链')).toBe('%手链%');
+  });
+
+  it('escapes LIKE wildcards and normalizes whitespace', () => {
+    expect(likeSearchPattern('  50%_off \\ ')).toBe('%50\\%\\_off \\\\%');
+    expect(likeSearchPattern('tiger   eye')).toBe('%tiger eye%');
+  });
+
+  it('returns null for empty input', () => {
+    expect(likeSearchPattern('   ')).toBeNull();
+  });
+});

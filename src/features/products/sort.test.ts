@@ -53,3 +53,30 @@ describe('products orderByClause', () => {
     expect(parseStoreSortQuery('name', 'sideways')).toEqual({ sort: 'name', dir: 'desc' });
   });
 });
+
+import { cardPriceOrderExpr, storeOrderByClause } from './sort';
+
+describe('storeOrderByClause', () => {
+  it('sorts price by the card-price expression, qualified by alias', () => {
+    const clause = storeOrderByClause('price', 'asc', 'p');
+    expect(clause).toContain('MIN(v.price_cents)');
+    expect(clause).toContain('v.product_id = p.id');
+    expect(clause.endsWith(', p.id ASC')).toBe(true);
+    expect(storeOrderByClause('price', 'desc', 'products')).toContain(
+      'v.product_id = products.id',
+    );
+  });
+
+  it('keeps newest/name on the plain whitelisted columns', () => {
+    expect(storeOrderByClause('newest', 'desc', 'p')).toBe('created_at DESC, id DESC');
+    expect(storeOrderByClause('name', 'asc', 'p')).toBe('name COLLATE NOCASE ASC, id ASC');
+    expect(storeOrderByClause('bogus', null, 'p')).toBe('created_at DESC, id DESC');
+  });
+
+  it('card price falls back purchasable → active → product row', () => {
+    const expr = cardPriceOrderExpr('p');
+    expect(expr.startsWith('COALESCE(')).toBe(true);
+    expect(expr).toContain('stock_shared');
+    expect(expr.trimEnd().endsWith('p.price_cents)')).toBe(true);
+  });
+});

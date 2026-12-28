@@ -47,6 +47,46 @@ export interface StoreSortQuery {
 }
 
 /**
+ * The price a shopper sees on the card, as an ORDER BY expression: the
+ * cheapest purchasable variant (styles pool when the product has styles,
+ * shared stock drawn on the product row), falling back to the cheapest
+ * active variant when none is purchasable, then the product row itself.
+ * Mirrors summarizeVariants() in styles.ts — sorting by the raw
+ * products.price_cents put a "From $88" card wherever its base price fell,
+ * so the grid visibly disagreed with its own price order whenever variant
+ * prices differed from the base. `alias` is the products table alias in
+ * the caller's query ('products' unaliased, 'p' in category reads).
+ */
+export function cardPriceOrderExpr(alias: string): string {
+  const pool = `v.product_id = ${alias}.id AND v.active = 1
+      AND (v.is_style = 1 OR NOT EXISTS (
+        SELECT 1 FROM product_variants s
+         WHERE s.product_id = ${alias}.id AND s.is_style = 1))`;
+  return `COALESCE(
+    (SELECT MIN(v.price_cents) FROM product_variants v
+      WHERE ${pool}
+        AND (CASE WHEN v.stock_shared = 1 THEN ${alias}.stock ELSE v.stock END) > 0),
+    (SELECT MIN(v.price_cents) FROM product_variants v WHERE ${pool}),
+    ${alias}.price_cents)`;
+}
+
+/**
+ * Storefront ORDER BY: like orderByClause, except price sorts by the card
+ * price (above) instead of the base column. Admin keeps the base column —
+ * its list shows base prices, so its sort matches what it displays.
+ */
+export function storeOrderByClause(
+  sort: string | null,
+  dir: string | null,
+  alias: string,
+): string {
+  const { sort: field, dir: direction } = parseStoreSortQuery(sort, dir);
+  const d = direction === 'asc' ? 'ASC' : 'DESC';
+  if (field === 'price') return `${cardPriceOrderExpr(alias)} ${d}, ${alias}.id ${d}`;
+  return orderByClause(field, direction);
+}
+
+/**
  * Canonical storefront sorting. Admin-only columns such as stock/sold stay
  * unavailable on public pages, and equivalent invalid/default query strings
  * collapse to one edge-cache key.

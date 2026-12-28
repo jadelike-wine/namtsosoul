@@ -19,7 +19,7 @@ import StoreImage from '../../features/storefront/controls/StoreImage.astro';
 import Localized from '../../features/storefront/controls/Localized.astro';
 import { buildStorefrontImage, loadProductCards } from '../../features/storefront/productCard';
 import { getConfig } from '../../config';
-import { orderByClause, parseStoreSortQuery } from '../../features/products/sort';
+import { parseStoreSortQuery, storeOrderByClause } from '../../features/products/sort';
 import {
   MAX_PUBLIC_PAGE,
   paginate,
@@ -42,7 +42,8 @@ const { sort, dir } = parseStoreSortQuery(
   Astro.url.searchParams.get('sort'),
   Astro.url.searchParams.get('dir'),
 );
-const order = orderByClause(sort, dir);
+// productsInCategory aliases products as p; price sorts by card price.
+const order = storeOrderByClause(sort, dir, 'p');
 const config = getConfig();
 const description = category.description?.trim() || null;
 
@@ -385,7 +386,7 @@ const shopHref = '/products';
   }
   .category-bar :global(.category-sort a) {
     display: inline-block;
-    padding-block: 0.35rem;
+    padding-block: 0.7rem;
     text-underline-offset: 5px;
     transition: color 0.2s ease;
   }
