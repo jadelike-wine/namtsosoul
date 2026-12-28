@@ -38,3 +38,30 @@ describe('storefront accessibility hooks', () => {
     }
   });
 });
+
+describe('account auth form hooks', () => {
+  const login = readFileSync('src/pages/account/login.astro', 'utf8');
+  const passwordForm = readFileSync('src/features/auth/CustomerPasswordForm.astro', 'utf8');
+  const passwordLogic = readFileSync('src/features/auth/customerPasswordForm.ts', 'utf8');
+  const account = readFileSync('src/pages/account/index.astro', 'utf8');
+
+  it('login preserves a same-origin returnTo and announces expired sessions', () => {
+    expect(login).toContain('safeReturnPath');
+    expect(login).toContain('name="returnTo"');
+    expect(login).toContain("notice') === 'expired'");
+    expect(account).toContain('notice=expired');
+  });
+
+  it('auth errors are tied to their fields and submits are single-flight', () => {
+    expect(login).toContain('id="login-error"');
+    expect(login).toContain('aria-invalid');
+    expect(passwordForm).toContain('id="auth-error"');
+    expect(passwordLogic).toContain('errorField');
+    expect(login).toContain('data-auth-form');
+    expect(passwordForm).toContain('data-auth-form');
+    expect(login).toContain('data-password-toggle');
+    expect(passwordForm).toContain('data-password-toggle');
+    expect(login).toContain('inputmode="email"');
+    expect(passwordForm).toContain('inputmode="email"');
+  });
+});

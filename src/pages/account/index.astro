@@ -24,7 +24,13 @@ import {
 
 if (!(await customerAuthEmail(Astro.locals.settings))) return Astro.redirect('/', 303);
 const email = await getCustomerEmail(Astro.cookies);
-if (!email) return Astro.redirect('/account/login', 303);
+if (!email) {
+  // A present-but-invalid session cookie means expiry/revocation, not a first
+  // visit: say so on the login page and resume this tab after sign-in.
+  const hadSession = Boolean(Astro.cookies.get('customer_session')?.value);
+  const back = encodeURIComponent(`${Astro.url.pathname}${Astro.url.search}`);
+  return Astro.redirect(`/account/login?returnTo=${back}${hadSession ? '&notice=expired' : ''}`, 303);
+}
 
 // This page carries the signed-in email and tokenized order links: keep them
 // out of referrers and out of search indexes. Middleware already forces
