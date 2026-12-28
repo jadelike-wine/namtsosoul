@@ -539,6 +539,14 @@ const hasErrors = errors.length > 0;
             ))}
           </fieldset>
 
+          <p class="text-xs leading-5 text-faint">
+            {tr('By placing this order you agree to our', '提交订单即表示您同意我们的')}{' '}
+            <a href="/pages/terms-of-service" class="underline underline-offset-2 hover:text-brand">{tr('Terms of Service', '服务条款')}</a>
+            {tr(' and', '与')}{' '}
+            <a href="/pages/privacy-policy" class="underline underline-offset-2 hover:text-brand">{tr('Privacy Policy', '隐私政策')}</a>
+            {tr('.', '。')}
+          </p>
+
           <button
             type="submit"
             class="w-full rounded-md bg-brand px-4 py-2.5 font-medium text-on-brand hover:bg-brand-hover"
