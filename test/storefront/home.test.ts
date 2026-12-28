@@ -37,7 +37,7 @@ vi.mock('../../src/features/pages/db', () => ({
   getPublishedPageBySlug: mocks.getPublishedPageBySlug,
 }));
 
-const { loadHomeModel } = await import('../../src/features/storefront/home');
+const { loadHomeModel, selectorBadge, selectionReason } = await import('../../src/features/storefront/home');
 const { buildProductCard } = await import('../../src/features/storefront/productCard');
 
 const product = (n: number, overrides: Partial<Product> = {}): Product => ({
@@ -265,6 +265,51 @@ describe('loadHomeModel', () => {
     });
     expect(model.products[1]?.price).toEqual({ formatted: '$20.00', fromPrice: false });
     expect(model.products[0]?.drops?.large.src).toBe('/images/media/home-1.jpg');
+  });
+
+  it('badges only recent NEW DROPS and reasons only SELECTION from product data', async () => {
+    const recent = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+    const rows = Array.from({ length: 12 }, (_, i) => product(i + 1));
+    rows[0] = product(1, { created_at: recent });
+    rows[1] = product(2, { created_at: '2020-01-01 00:00:00' });
+    rows[6] = product(7, {
+      created_at: recent,
+      tags: 'featured, Turquoise',
+      specs_json: JSON.stringify([
+        { name: 'Material', value: 'Turquoise' },
+        { name: 'Craft', value: 'Handwoven' },
+        { name: 'Size', value: 'Adjustable' },
+      ]),
+    });
+    rows[7] = product(8, { tags: 'selection, Cotton Cord, Lava Stone, Extra' });
+    rows[8] = product(9, { tags: 'featured' });
+    mocks.listProducts.mockResolvedValue(rows);
+    const model = await loadHomeModel({} as D1Database, options);
+    expect(model.products[0]?.badge).toBe('New');
+    expect(model.products[0]?.selectionReason).toBeUndefined();
+    expect(model.products[1]?.badge).toBeUndefined();
+    // Recent but in SELECTION: no badge; reason from material/craft specs.
+    expect(model.selection[0]?.badge).toBeUndefined();
+    expect(model.selection[0]?.selectionReason).toBe('Turquoise · Handwoven');
+    // No specs: up to two material tags, curation tags excluded.
+    expect(model.selection[1]?.selectionReason).toBe('Cotton Cord · Lava Stone');
+    // Only a curation tag: no reliable source, nothing invented.
+    expect(model.selection[2]?.selectionReason).toBeUndefined();
+  });
+
+  it('badge/reason helpers handle boundaries and bad data', () => {
+    const now = new Date('2026-12-28T00:00:00Z');
+    expect(selectorBadge({ created_at: '2026-11-28 00:00:00' }, 'en', now)).toBe('New');
+    expect(selectorBadge({ created_at: '2026-11-27 23:59:59' }, 'en', now)).toBeUndefined();
+    expect(selectorBadge({ created_at: '2026-12-27T00:00:00Z' }, 'zh-CN', now)).toBe('新品');
+    expect(selectorBadge({ created_at: 'not-a-date' }, 'en', now)).toBeUndefined();
+    expect(selectorBadge({ created_at: '2027-01-01 00:00:00' }, 'en', now)).toBeUndefined();
+    expect(selectionReason({ tags: null, specs_json: 'not json' }, 'en')).toBeUndefined();
+    expect(selectionReason({ tags: '精选', specs_json: null }, 'zh-CN')).toBeUndefined();
+    expect(selectionReason({
+      tags: null,
+      specs_json: JSON.stringify([{ name: '材质', value: '绿松石', value_zh: '绿松石' }]),
+    }, 'zh-CN')).toBe('绿松石');
   });
 
   it('resolves view-all hrefs from collections and hides them without one', async () => {
