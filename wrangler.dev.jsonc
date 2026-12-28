@@ -114,9 +114,12 @@
 			"bucket_name": "kailashorigin-dev-files"
 		}
 	],
+	// Upload-side WebP optimization (features/products/imageOptimize.ts).
+	// Dev only for now: production wrangler.jsonc gets the same binding when
+	// the captain merges to main; until then prod uploads store originals.
+	"images": { "binding": "IMAGES" },
 	// Optional integrations — uncomment + redeploy to enable (see README → Search,
 	// Settings). Each is just a binding; the code checks for it and falls back.
-	//   "images": { "binding": "IMAGES" },
 	//   "ai": { "binding": "AI" },
 	//   "vectorize": [{ "binding": "VECTORIZE", "index_name": "minshop-products" }],
 	//   "send_email": [{ "name": "EMAIL" }],
