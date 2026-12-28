@@ -18,6 +18,8 @@ export interface Product {
   /** Markdown for the "About the design" disclosure; NULL = not authored. */
   design_story: string | null;
   price_cents: number;
+  /** Product-level compare-at price; variant rows override it. Display only. */
+  compare_at_cents?: number | null;
   currency: string;
   image_key: string | null;
   stock: number;
@@ -73,6 +75,35 @@ export async function listProducts(
       `SELECT * FROM products WHERE active = 1 ORDER BY ${orderBy} LIMIT ? OFFSET ?`,
     )
     .bind(limit, offset)
+    .all<Product>();
+  return results ?? [];
+}
+
+/**
+ * KAILASH SELECTION candidates, newest first: every admin-configured pick and
+ * every featured/selection-tagged product in the whole catalog (however old),
+ * plus the newest `fillLimit` active products as backfill. Ordering into
+ * configured → tagged → backfill, and the sold-out/service/duplicate filters,
+ * are the home loader's job; this read only guarantees the pool is complete.
+ */
+export async function listSelectionCandidates(
+  db: D1Database,
+  configuredIds: readonly number[],
+  fillLimit: number,
+): Promise<Product[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM products
+       WHERE active = 1 AND (
+         id IN (SELECT value FROM json_each(?))
+         OR ',' || replace(lower(coalesce(tags, '')), ' ', '') || ',' LIKE '%,featured,%'
+         OR ',' || replace(lower(coalesce(tags, '')), ' ', '') || ',' LIKE '%,selection,%'
+         OR ',' || replace(coalesce(tags, ''), ' ', '') || ',' LIKE '%,精选,%'
+         OR id IN (SELECT id FROM products WHERE active = 1 ORDER BY created_at DESC, id DESC LIMIT ?)
+       )
+       ORDER BY created_at DESC, id DESC`,
+    )
+    .bind(JSON.stringify(configuredIds), fillLimit)
     .all<Product>();
   return results ?? [];
 }

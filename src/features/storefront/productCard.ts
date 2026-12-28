@@ -3,7 +3,7 @@ import type { Product } from '../products/db';
 import { productImageSources, type ImageDelivery, type ProductImageUsage } from '../products/image';
 import { requirePublicId } from '../catalog/serialize';
 import { stockState } from '../products/stock';
-import { styleSummaries } from '../products/styles';
+import { variantSummaries, type VariantSummary } from '../products/styles';
 import { materialTagList } from '../products/form';
 import {
   cardCategoryNames,
@@ -79,6 +79,9 @@ export interface ProductCardOptions extends StorefrontImageOptions {
   /** The full category list, so chip selection can prefer leaf categories.
    *  Falls back to `categories` when omitted. */
   categoryTree?: Category[];
+  /** Precomputed variant price/stock summary; omitted = derive from the row
+   *  alone (no variants), which is what pure fixtures exercise. */
+  variantSummary?: VariantSummary;
 }
 
 /** Options for a whole page's card grid, built from one bulk category read. */
@@ -91,6 +94,9 @@ export interface ProductCardListOptions extends StorefrontImageOptions {
   categoryTree?: Category[];
   /** The homepage carousel omits category chips. Defaults to true. */
   includeCategoryChips?: boolean;
+  /** Variant summaries the caller already read (e.g. the home loader, which
+   *  filters sections by the same purchasability rule); omitted = read here. */
+  variantSummaries?: Map<number, VariantSummary>;
 }
 
 /**
@@ -126,6 +132,9 @@ export function buildProductCard(
   product: Product,
   options: ProductCardOptions,
 ): ProductCardModel {
+  const summary = options.variantSummary;
+  const priceCents = summary?.price_cents ?? product.price_cents;
+  const compareAtCents = summary?.compare_at_cents ?? product.compare_at_cents ?? null;
   return {
     id: requirePublicId(product.public_id, product.id, 'product'),
     name: options.locale === 'zh-CN' ? product.name_zh?.trim() || product.name : product.name,
@@ -133,10 +142,16 @@ export function buildProductCard(
     image: buildStorefrontImage(product.image_key, product.name, options),
     // The store's currency, not the row's: a product row can carry a legacy
     // currency, and the catalog has always displayed one consistent currency.
-    formattedPrice: formatMoney(product.price_cents, options.currency),
-    // Availability only — never the count. `stockState` is the authoritative
-    // classification; re-deriving `stock > 0` here would fork that rule.
-    inStock: stockState(product.stock) !== 'out',
+    // Lowest purchasable variant price when a summary was read, else the
+    // product price. Never a compare-at/strikethrough derivation here.
+    formattedPrice: formatMoney(priceCents, options.currency),
+    priceCents,
+    compareAtCents: compareAtCents != null && compareAtCents > priceCents ? compareAtCents : null,
+    priceVaries: summary?.price_varies ?? false,
+    // Availability only — never the count. With a summary this is the same
+    // purchasability rule the home sections filter by; without one it is the
+    // product row's own stock bucket.
+    inStock: summary ? summary.in_stock : stockState(product.stock) !== 'out',
     // The detail page's parser, so both surfaces read one tags column the same way.
     chips: productCardChips(
       cardCategoryNamesFor(options),
@@ -158,19 +173,16 @@ export async function loadProductCards(
 ): Promise<ProductCardModel[]> {
   if (products.length === 0) return [];
   const includeCategoryChips = options.includeCategoryChips ?? true;
-  const [byProduct, fetchedTree, styles] = await Promise.all([
+  const [byProduct, fetchedTree, summaries] = await Promise.all([
     includeCategoryChips ? categoriesForProducts(db, products.map((product) => product.id)) : null,
     options.categoryTree ?? (includeCategoryChips ? listCategories(db) : undefined),
-    styleSummaries(db, products.map((product) => product.id)),
+    options.variantSummaries ?? variantSummaries(db, products),
   ]);
   const categoryTree = options.categoryTree ?? fetchedTree;
   const priorityCount = options.priorityCount ?? 0;
   return products.map((product, index) =>
-    buildProductCard(styles.has(product.id) ? {
-      ...product,
-      price_cents: styles.get(product.id)?.price_cents ?? product.price_cents,
-      stock: styles.get(product.id)?.in_stock ?? 0,
-    } : product, {
+    buildProductCard(product, {
+      variantSummary: summaries.get(product.id),
       baseUrl: options.baseUrl,
       locale: options.locale,
       delivery: options.delivery,

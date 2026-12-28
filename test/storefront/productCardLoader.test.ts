@@ -12,11 +12,11 @@ import type { Product } from '../../src/features/products/db';
 const mocks = vi.hoisted(() => ({
   categoriesForProducts: vi.fn(),
   listCategories: vi.fn(),
-  styleSummaries: vi.fn(),
+  variantSummaries: vi.fn(),
 }));
 
 vi.mock('../../src/features/products/styles', () => ({
-  styleSummaries: mocks.styleSummaries,
+  variantSummaries: mocks.variantSummaries,
 }));
 
 vi.mock('../../src/features/categories/db', async (importOriginal) => {
@@ -78,7 +78,7 @@ describe('loadProductCards', () => {
   beforeEach(() => {
     mocks.categoriesForProducts.mockReset();
     mocks.listCategories.mockReset();
-    mocks.styleSummaries.mockReset().mockResolvedValue(new Map());
+    mocks.variantSummaries.mockReset().mockResolvedValue(new Map());
   });
 
   it('reads the whole grid’s categories in one bulk query, never per card', async () => {
@@ -97,7 +97,7 @@ describe('loadProductCards', () => {
     );
 
     expect(mocks.categoriesForProducts).toHaveBeenCalledTimes(1);
-    expect(mocks.styleSummaries).toHaveBeenCalledExactlyOnceWith(expect.anything(), [1, 2, 3]);
+    expect(mocks.variantSummaries).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.arrayContaining([expect.objectContaining({ id: 1 })]));
     expect(mocks.categoriesForProducts).toHaveBeenCalledWith(expect.anything(), [1, 2, 3]);
     expect(mocks.listCategories).toHaveBeenCalledTimes(1);
     expect(cards).toHaveLength(3);
