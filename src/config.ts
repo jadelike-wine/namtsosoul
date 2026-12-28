@@ -45,7 +45,8 @@ export interface SiteConfig {
   };
   /**
    * Downscale + recompress uploaded product images to WebP on upload via the
-   * Cloudflare Images binding. OFF by default. Free up to 5,000 transforms/mo
+   * Cloudflare Images binding. ON by default (no-op without the binding;
+   * Admin toggle overrides). Free up to 5,000 transforms/mo
    * (one per uploaded image), then usage-billed — separate from the Workers plan,
    * works on Workers Free. Transforms in local dev too (miniflare's offline binding
    * handles width + format; verified). On = smaller images served from R2.
@@ -194,8 +195,12 @@ function defaultConfig(): SiteConfig {
       accounts: false, // customer login; needs AUTH_SECRET + email
     },
     images: {
-      optimizeOnUpload: false, // set true after enabling Transformations (free ≤5k/mo)
-      maxWidth: 1000,
+      // On by default: without the IMAGES binding this is a no-op fallback,
+      // and Admin → Settings can turn it off. Free ≤5k transforms/mo.
+      optimizeOnUpload: true,
+      // Stored-original cap: covers the widest delivery rungs (hero/zoom
+      // 1536w) without upscaling, stops multi-MB camera files landing raw.
+      maxWidth: 1600,
       baseUrl: (env.IMAGE_BASE_URL ?? '').replace(/\/+$/, ''),
     },
     shipping: {
