@@ -5,7 +5,7 @@ import StoreSearch from '../features/storefront/controls/StoreSearch.astro';
 import StoreCartControl from '../features/storefront/controls/StoreCartControl.astro';
 import StoreAccountControl from '../features/storefront/controls/StoreAccountControl.astro';
 import KailashWordmark from './KailashWordmark.astro';
-import { groupedNavigation } from './navigation';
+import { groupedNavigation, isCurrentPath } from './navigation';
 
 /**
  * STORE-OWNED. Edit freely — this file belongs to your store.
@@ -33,6 +33,8 @@ interface Props {
 
 const { model, overHero = false } = Astro.props;
 const zh = model.locale === 'zh-CN';
+/** Current pathname (returnTo is path+query) for aria-current on nav links. */
+const currentPath = model.returnTo.split(/[?#]/)[0] || '/';
 const isKailashOrigin = model.storeName.trim().toLowerCase().replace(/\s+/g, '') === 'kailashorigin';
 
 const SHOP_HREF = '/products';
@@ -105,6 +107,7 @@ const quickLinks = QUICK_LINKS.flatMap((item) => {
       <a
         href="/"
         aria-label={model.storeName}
+        aria-current={isCurrentPath('/', currentPath) ? 'page' : undefined}
         class="brand-link min-w-0 rounded-sm font-serif text-xl tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:text-2xl"
       >
         {
@@ -136,13 +139,18 @@ const quickLinks = QUICK_LINKS.flatMap((item) => {
           hasMerchantLinks ? (
             <StoreNav
               links={navLinks}
+              currentPath={currentPath}
               class="hidden min-w-0 flex-wrap items-center justify-center gap-x-5 gap-y-2 xl:flex xl:gap-x-7"
               disclosureClass="xl:hidden"
             />
           ) : (
             <a
               href={SHOP_HREF}
-              class="header-shop-link inline-flex h-11 items-center gap-1.5 rounded-md px-2 text-xs uppercase tracking-widest text-muted transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+              aria-current={isCurrentPath(SHOP_HREF, currentPath) ? 'page' : undefined}
+              class:list={[
+                'header-shop-link inline-flex h-11 items-center gap-1.5 rounded-md px-2 text-xs uppercase tracking-widest transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper',
+                isCurrentPath(SHOP_HREF, currentPath) ? 'font-semibold text-brand' : 'text-muted',
+              ]}
             >
               {zh ? '商店' : 'Shop'}
               <span class="header-shop-arrow" aria-hidden="true">→</span>
@@ -174,7 +182,11 @@ const quickLinks = QUICK_LINKS.flatMap((item) => {
               <li>
                 <a
                   href={link.href}
-                  class="inline-block rounded-sm py-1 transition-colors hover:text-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-paper"
+                  aria-current={isCurrentPath(link.href, currentPath) ? 'page' : undefined}
+                  class:list={[
+                    'inline-block rounded-sm py-1 transition-colors hover:text-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-paper',
+                    isCurrentPath(link.href, currentPath) && 'font-semibold underline underline-offset-4',
+                  ]}
                 >
                   {link.label}
                 </a>

@@ -48,6 +48,20 @@ const groups: { en: string; zh: string; entries: Entry[] }[] = [
   ] },
 ];
 
+/**
+ * Exact-path current-page test for `aria-current="page"` on nav/footer links.
+ * Only same-site paths can be current; query/hash never participate, and a
+ * section prefix (e.g. /products on a product page) is NOT the current page.
+ */
+export function isCurrentPath(href: string, pathname: string): boolean {
+  if (!href.startsWith('/') || href.startsWith('//')) return false;
+  const normalize = (value: string): string => {
+    const path = value.split(/[?#]/)[0] || '/';
+    return path.length > 1 ? path.replace(/\/+$/, '') : path;
+  };
+  return normalize(href) === normalize(pathname);
+}
+
 /** This is a menu vocabulary, not catalog seed data. Every destination must
  * arrive from the server's product-backed category list; missing/empty branches
  * never acquire a speculative URL. Adding products to a category reveals it. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildShellModel, type ShellInput } from '../../src/features/storefront/shell';
 import type { Category } from '../../src/features/categories/db';
-import { groupedNavigation } from '../../src/design/navigation';
+import { groupedNavigation, isCurrentPath } from '../../src/design/navigation';
 
 const category = (slug: string, count: number, id = 1, parent: number | null = null): Category => ({
   id, slug, name: slug, parent_id: parent, product_count: count,
@@ -51,5 +51,27 @@ describe('reference navigation with product-backed visibility', () => {
     expect(navigation([unknownCount])).toEqual([]);
     expect(navigation([category('new-collection', 1)])[1].dropdown?.columns[0].links[1].href)
       .toBe('/categories/new-collection');
+  });
+});
+
+describe('isCurrentPath (aria-current matching)', () => {
+  it('matches exact same-site paths, ignoring query and hash', () => {
+    expect(isCurrentPath('/products', '/products')).toBe(true);
+    expect(isCurrentPath('/products', '/products?sort=price')).toBe(true);
+    expect(isCurrentPath('/pages/about#team', '/pages/about')).toBe(true);
+    expect(isCurrentPath('/', '/')).toBe(true);
+    expect(isCurrentPath('/products/', '/products')).toBe(true);
+  });
+
+  it('does not treat a section prefix as the current page', () => {
+    expect(isCurrentPath('/products', '/products/some-bracelet')).toBe(false);
+    expect(isCurrentPath('/', '/products')).toBe(false);
+    expect(isCurrentPath('/categories/bracelets', '/categories/rings')).toBe(false);
+  });
+
+  it('never marks external or protocol-relative hrefs current', () => {
+    expect(isCurrentPath('https://example.com/products', '/products')).toBe(false);
+    expect(isCurrentPath('//example.com/products', '/products')).toBe(false);
+    expect(isCurrentPath('mailto:service@kailashorigin.com', '/')).toBe(false);
   });
 });
