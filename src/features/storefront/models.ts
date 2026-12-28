@@ -485,6 +485,12 @@ export interface ProductDetailModel {
    * jewelry warranty, and parcel-shipping copy do not apply, so the product
    * page hides those information tabs. Absent = physical product. */
   serviceProduct?: boolean;
+  /** Which size-guide body to render (see sizeGuideKind): earrings/charms
+   *  get a category note, everything else the full jewelry guide. */
+  sizeGuideKind?: 'jewelry' | 'earrings' | 'charm';
+  /** This piece's recorded measurement spec rows, shown in the earrings/
+   *  charm size-guide note. Empty/absent = none recorded. */
+  sizeGuideDimensions?: Array<{ name: string; value: string }>;
   categories: StorefrontLink[];
   /** More than one image means the gallery renderer; one or none is the single
    *  hero. The distinction is the template's to make. */

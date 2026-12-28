@@ -1093,6 +1093,32 @@ describe('the product info drawer', () => {
     expect(html).toContain('Service type');
   });
 
+  it('shows a category note instead of sizing tables for earrings and charms', async () => {
+    for (const [kind, heading] of [['earrings', 'Earring sizing'], ['charm', 'Charm sizing']] as const) {
+      const html = await render(ProductDetail, {
+        model: detail({
+          sizeGuideKind: kind,
+          sizeGuideDimensions: [{ name: 'Dimensions', value: '4 cm' }],
+          specs: [
+            { name: 'Item Type', value: kind === 'earrings' ? 'Earrings' : 'Charm' },
+            { name: 'Dimensions', value: '4 cm' },
+          ],
+        }),
+        purchase: purchase(),
+      });
+      // The tab stays; only the irrelevant tables go.
+      expect(html).toContain('data-info-drawer-trigger="size-guide"');
+      expect(html).toContain(heading);
+      expect(html).toContain('4 cm');
+      expect(html).not.toContain('Bracelet size guide');
+      expect(html).not.toContain('Ring size guide');
+      expect(html).not.toContain('Necklace length guide');
+      // Guarantee and shipping are unaffected.
+      expect(html).toContain('data-info-drawer-trigger="guarantee"');
+      expect(html).toContain('data-info-drawer-trigger="shipping-returns"');
+    }
+  });
+
   it('keeps the server-rendered disclosures as the closed no-JS fallback', async () => {
     const html = await render(ProductDetail, {
       model: braceletDetail({ policyLinks }),

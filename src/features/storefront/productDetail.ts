@@ -8,6 +8,7 @@ import {
   isServiceProduct,
   selectAddonServices,
 } from './addonServices';
+import { dimensionSpecs, sizeGuideKind } from './sizeGuide';
 import { localizedSpecs, materialTagList, parseSpecsJson } from '../products/form';
 import { listProductOptions, listExtras } from '../products/variants';
 import { styleImages } from '../products/styles';
@@ -351,6 +352,13 @@ export async function loadProductDetail(
       styleStock: selectedStyle?.stock,
       digitalDelivery: Boolean(product.file_key),
       serviceProduct: isServiceProduct(product),
+      sizeGuideKind: sizeGuideKind({
+        specs: parseSpecsJson(product.specs_json),
+        categorySlugs: categories.map((category) => category.slug),
+      }),
+      sizeGuideDimensions: dimensionSpecs(
+        localizedSpecs(parseSpecsJson(product.specs_json), options.locale ?? 'en'),
+      ),
       categories: categories.map((category) => ({
         text: category.name,
         href: `/categories/${category.slug}`,
