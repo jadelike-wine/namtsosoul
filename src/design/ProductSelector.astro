@@ -1,0 +1,724 @@
+---
+import type { HomeProductModel, StorefrontImage } from '../features/storefront/models';
+import Localized from '../features/storefront/controls/Localized.astro';
+import StoreImage from '../features/storefront/controls/StoreImage.astro';
+
+/**
+ * STORE-OWNED generic product selector section (NEW DROPS / KAILASH
+ * SELECTION share it). Props-only: items arrive fully resolved from the
+ * data layer — this component never queries the DB, computes money, or
+ * builds URLs. Optional item fields render only when present, so the data
+ * group can add priceFrom / selectionReason / badge later without a
+ * template change.
+ *
+ * Layout: desktop stage ~60% (large 3:2 photo, small 1:1 cover + centred
+ * name/price below) beside a ~40% 2×3 thumbnail chooser; mobile stacks the
+ * stage (large 3:4) over a 3×2 chooser. Without JS every panel is expanded
+ * vertically with working product links and no chooser; the inline script
+ * enhances in place (one shared logic block, instances isolated by root).
+ */
+export type ProductSelectorItem = HomeProductModel & {
+  /** Price is a "from" price (variants differ): prefix the formatted price. */
+  priceFrom?: boolean;
+  /** One short editorial line under the price, e.g. why it was selected. */
+  selectionReason?: string;
+  /** Short overlay chip on the large photo, e.g. "New". */
+  badge?: string;
+};
+
+type Copy = string | { en: string; zh: string };
+
+interface Props {
+  id: string;
+  eyebrow: Copy;
+  title: Copy;
+  viewAllHref?: string;
+  viewAllLabel?: Copy;
+  items: ProductSelectorItem[];
+  /** Auto-rotate interval; 0 disables rotation. Default 5000. */
+  autoRotateMs?: number;
+  /** Phase offset before the first rotation, so two instances alternate. */
+  startOffsetMs?: number;
+  /** Accessible label for the thumbnail chooser group. */
+  chooserLabel?: string;
+  initialIndex?: number;
+}
+
+const {
+  id,
+  eyebrow,
+  title,
+  viewAllHref,
+  viewAllLabel = { en: 'View all products', zh: '查看全部商品' },
+  items: allItems,
+  autoRotateMs = 5000,
+  startOffsetMs = 0,
+  chooserLabel,
+  initialIndex = 0,
+} = Astro.props;
+
+const items = allItems.slice(0, 6);
+const initial = items.length === 0
+  ? 0
+  : Math.min(Math.max(initialIndex, 0), items.length - 1);
+const hasReason = items.some((item) => item.selectionReason);
+const titleText = typeof title === 'string' ? title : title.en;
+
+// Slot widths for this layout inside Home's 72rem container / 1.5rem page
+// padding: stage is 3fr of (container − 1rem gap), chooser 2fr. The data
+// layer's drops sizes predate the stacked mobile layout, so the component
+// re-derives `sizes` here (srcset ladders are reused unchanged) and forces
+// lazy/non-priority so a section never competes with the hero LCP image.
+const LARGE_SIZES =
+  'auto, (scripting: none) min(69rem, calc(100vw - 3rem)), ' +
+  '(min-width: 72rem) 653px, (min-width: 900px) calc(60vw - 38px), calc(100vw - 3rem)';
+const SMALL_SIZES =
+  'auto, (scripting: none) min(363px, calc(33.33vw - 20px)), ' +
+  '(min-width: 72rem) 212px, (min-width: 900px) calc(20vw - 18px), calc(33.33vw - 21px)';
+const THUMB_SIZES =
+  'auto, (min-width: 72rem) 210px, (min-width: 900px) calc(20vw - 21px), calc(33.33vw - 24px)';
+
+const slot = (image: StorefrontImage, sizes: string): StorefrontImage => ({
+  ...image,
+  sizes,
+  priority: false,
+});
+---
+
+{
+  items.length > 0 && (
+    <section
+      class="ps"
+      id={id}
+      aria-labelledby={`${id}-title`}
+      data-product-selector
+      data-auto-rotate-ms={autoRotateMs}
+      data-start-offset-ms={startOffsetMs}
+      data-initial-index={initial}
+    >
+      <div class="ps-head">
+        <div>
+          <p class="ps-kicker">
+            {typeof eyebrow === 'string' ? eyebrow : <Localized en={eyebrow.en} zh={eyebrow.zh} />}
+          </p>
+          <h2 id={`${id}-title`} class="ps-title">
+            {typeof title === 'string' ? title : <Localized en={title.en} zh={title.zh} />}
+          </h2>
+        </div>
+        {viewAllHref && (
+          <a href={viewAllHref} class="ps-view-all">
+            {typeof viewAllLabel === 'string'
+              ? viewAllLabel
+              : <Localized en={viewAllLabel.en} zh={viewAllLabel.zh} />}
+            <span aria-hidden="true">→</span>
+          </a>
+        )}
+      </div>
+
+      <div class:list={['ps-body', items.length === 1 && 'ps-body--single']}>
+        <div class="ps-stage">
+          {items.map((item, index) => (
+            <article
+              class="ps-panel"
+              data-ps-panel
+              data-ps-active={index === initial ? '' : undefined}
+            >
+              <a class="ps-large" href={item.href} aria-label={item.name}>
+                <StoreImage image={slot(item.drops?.large ?? item.image, LARGE_SIZES)} />
+                {item.badge && <span class="ps-badge">{item.badge}</span>}
+                {!item.inStock && (
+                  <span class="ps-badge ps-badge--soldout">
+                    <Localized en="Sold out" zh="已售罄" />
+                  </span>
+                )}
+              </a>
+              <div class="ps-lower">
+                <button
+                  type="button"
+                  class="ps-small"
+                  data-ps-select={index}
+                  aria-label={item.name}
+                  tabindex="-1"
+                >
+                  <StoreImage
+                    image={{ ...slot(item.drops?.small ?? item.image, SMALL_SIZES), alt: '' }}
+                  />
+                </button>
+                <a class="ps-info" href={item.href}>
+                  <h3>{item.name}</h3>
+                  <p class="ps-price">
+                    {item.priceFrom && <Localized en="from " zh="起价 " />}
+                    {item.formattedPrice}
+                  </p>
+                  {hasReason && <p class="ps-reason">{item.selectionReason ?? ' '}</p>}
+                </a>
+              </div>
+            </article>
+          ))}
+        </div>
+
+        {items.length > 1 && (
+          <div
+            class="ps-chooser"
+            role="group"
+            aria-label={chooserLabel ?? titleText}
+            data-ps-chooser
+          >
+            {items.map((item, index) => (
+              <button
+                type="button"
+                class="ps-choice"
+                data-ps-choice
+                data-ps-select={index}
+                aria-label={item.name}
+                aria-current={index === initial ? 'true' : undefined}
+              >
+                <StoreImage
+                  image={{ ...slot(item.drops?.thumbnail ?? item.image, THUMB_SIZES), alt: '' }}
+                />
+                <span class="ps-check" aria-hidden="true">✓</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <p class="ps-live" aria-live="polite" aria-atomic="true" data-ps-live></p>
+    </section>
+  )
+}
+
+<script>
+  // One shared enhancement for every selector instance on the page; each
+  // root keeps its own state closure, so instances never interfere.
+  document.querySelectorAll<HTMLElement>('[data-product-selector]').forEach((root) => {
+    if (root.dataset.enhanced !== undefined) return;
+    const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-ps-panel]'));
+    const choices = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-ps-choice]'));
+    const live = root.querySelector<HTMLElement>('[data-ps-live]');
+    const count = panels.length;
+    if (count === 0) return;
+
+    const autoRotateMs = Number(root.dataset.autoRotateMs ?? 5000);
+    const startOffsetMs = Number(root.dataset.startOffsetMs ?? 0);
+    let index = Math.min(Math.max(Number(root.dataset.initialIndex ?? 0), 0), count - 1);
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    // ── Rotation clock ──────────────────────────────────────────────────
+    // dueAt is when the next automatic switch fires. Entering any pause
+    // reason freezes the remaining time; leaving the last one resumes it.
+    // A manual selection resets the clock to a full 8s of quiet before
+    // rotation resumes with the next item.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let dueAt = performance.now() + startOffsetMs + autoRotateMs;
+    let remaining = startOffsetMs + autoRotateMs;
+    const pauses = new Set<string>();
+
+    const canRotate = () =>
+      count > 1 && autoRotateMs > 0 && !reduced.matches && pauses.size === 0 && !document.hidden;
+
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!canRotate()) return;
+      timer = setTimeout(tick, Math.max(0, dueAt - performance.now()));
+    };
+    const tick = () => {
+      if (!canRotate()) return;
+      select((index + 1) % count, false);
+      dueAt = performance.now() + autoRotateMs;
+      schedule();
+    };
+    const setPause = (reason: string, on: boolean) => {
+      const was = pauses.size;
+      if (on) pauses.add(reason);
+      else pauses.delete(reason);
+      if (was === 0 && pauses.size > 0) remaining = Math.max(0, dueAt - performance.now());
+      if (was > 0 && pauses.size === 0) dueAt = performance.now() + remaining;
+      schedule();
+    };
+
+    // ── Selection ───────────────────────────────────────────────────────
+    let announceTimer: ReturnType<typeof setTimeout> | undefined;
+    const announce = (name: string) => {
+      if (!live) return;
+      clearTimeout(announceTimer);
+      live.textContent = '';
+      announceTimer = setTimeout(() => { live.textContent = name; }, 40);
+    };
+
+    function select(next: number, manual: boolean) {
+      const target = ((next % count) + count) % count;
+      if (manual) {
+        // Every manual selection fully resets the quiet period, even
+        // re-selecting the current item (which itself does not animate,
+        // announce, or navigate).
+        remaining = 8000;
+        dueAt = performance.now() + 8000;
+        schedule();
+      }
+      if (target === index) return;
+      const leaving = panels[index];
+      const entering = panels[target];
+      index = target;
+
+      // Interrupt any in-flight crossfade: the last selection wins and
+      // nothing queues behind it.
+      panels.forEach((panel) => {
+        panel.getAnimations().forEach((animation) => animation.cancel());
+        if (panel !== entering && panel !== leaving) {
+          panel.hidden = true;
+          panel.removeAttribute('data-ps-active');
+          panel.removeAttribute('data-ps-leaving');
+        }
+      });
+      entering.hidden = false;
+      entering.setAttribute('data-ps-active', '');
+      entering.removeAttribute('aria-hidden');
+      choices.forEach((choice, i) => {
+        if (i === index) choice.setAttribute('aria-current', 'true');
+        else choice.removeAttribute('aria-current');
+      });
+
+      if (reduced.matches) {
+        leaving.hidden = true;
+        leaving.removeAttribute('data-ps-active');
+        leaving.removeAttribute('data-ps-leaving');
+      } else {
+        leaving.setAttribute('aria-hidden', 'true');
+        leaving.setAttribute('data-ps-leaving', '');
+        leaving.removeAttribute('data-ps-active');
+        const fade = leaving.animate(
+          [{ opacity: 1 }, { opacity: 0 }],
+          { duration: 300, easing: 'ease-out' },
+        );
+        entering.animate(
+          [
+            { opacity: 0, transform: 'translateY(8px)' },
+            { opacity: 1, transform: 'translateY(0)' },
+          ],
+          { duration: 300, easing: 'ease-out' },
+        );
+        fade.onfinish = () => {
+          if (panels[index] !== leaving) {
+            leaving.hidden = true;
+            leaving.removeAttribute('data-ps-leaving');
+          }
+        };
+      }
+      if (manual) announce(choices[index]?.getAttribute('aria-label') ?? '');
+    }
+
+    // ── Input ───────────────────────────────────────────────────────────
+    root.querySelectorAll<HTMLElement>('[data-ps-select]').forEach((el) => {
+      el.addEventListener('click', () => select(Number(el.dataset.psSelect), true));
+    });
+    const chooser = root.querySelector<HTMLElement>('[data-ps-chooser]');
+    chooser?.addEventListener('keydown', (event) => {
+      const cols = window.matchMedia('(max-width: 899px)').matches ? 3 : 2;
+      const delta = {
+        ArrowRight: 1,
+        ArrowLeft: -1,
+        ArrowDown: cols,
+        ArrowUp: -cols,
+      }[event.key];
+      let target: number | undefined;
+      if (delta !== undefined) target = index + delta;
+      else if (event.key === 'Home') target = 0;
+      else if (event.key === 'End') target = count - 1;
+      if (target === undefined) return;
+      event.preventDefault();
+      select(target, true);
+      choices[index]?.focus();
+    });
+
+    // ── Pause reasons ───────────────────────────────────────────────────
+    root.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse') setPause('hover', true);
+    });
+    root.addEventListener('pointerleave', (event) => {
+      if (event.pointerType === 'mouse') setPause('hover', false);
+    });
+    root.addEventListener('focusin', () => setPause('focus', true));
+    root.addEventListener('focusout', (event) => {
+      if (!root.contains(event.relatedTarget as Node | null)) setPause('focus', false);
+    });
+    document.addEventListener('visibilitychange', schedule);
+    reduced.addEventListener('change', schedule);
+
+    // Off-screen modules neither rotate nor preload. Once the module first
+    // enters the viewport, idle-preload the remaining large photos so a
+    // manual tap never lands on a grey frame.
+    let preloaded = false;
+    const preload = () => {
+      if (preloaded) return;
+      preloaded = true;
+      const run = () => {
+        panels.forEach((panel, i) => {
+          if (i === index) return;
+          const img = panel.querySelector<HTMLImageElement>('.ps-large img');
+          if (!img || img.complete) return;
+          const pre = new Image();
+          if (img.srcset) pre.srcset = img.srcset;
+          if (img.sizes) pre.sizes = img.sizes;
+          pre.src = img.src;
+        });
+      };
+      if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 2000 });
+      else setTimeout(run, 200);
+    };
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries[0].isIntersecting;
+        setPause('offscreen', !visible);
+        if (visible) preload();
+      },
+      { threshold: 0.1 },
+    );
+
+    // ── Enhance ─────────────────────────────────────────────────────────
+    panels.forEach((panel, i) => { panel.hidden = i !== index; });
+    root.dataset.enhanced = '';
+    setPause('offscreen', true);
+    observer.observe(root);
+    schedule();
+  });
+</script>
+
+<style>
+  .ps {
+    width: 100%;
+    max-width: var(--page-max, 72rem);
+    margin-inline: auto;
+    padding: clamp(2.5rem, 5vw, 4rem) var(--page-pad-x, 1.5rem) clamp(2.5rem, 5vw, 4.5rem);
+    color: var(--color-ink);
+  }
+  .ps-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem 2rem;
+  }
+  .ps-kicker {
+    margin: 0;
+    color: var(--color-brand);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+  }
+  .ps-title {
+    margin: 0.55rem 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(2rem, 3.4vw, 2.85rem);
+    font-weight: 400;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+  }
+  .ps-view-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: 44px;
+    color: var(--color-brand);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+  .ps-view-all:hover {
+    color: var(--color-brand-hover);
+  }
+  .ps-view-all span {
+    display: inline-block;
+    transition: transform 0.2s ease;
+  }
+  .ps-view-all:hover span {
+    transform: translateX(3px);
+  }
+
+  /* No-JS: panels expand vertically, chooser hidden, links work. */
+  .ps-body {
+    margin-top: clamp(1.4rem, 2.5vw, 2.1rem);
+  }
+  .ps-stage {
+    position: relative;
+    display: grid;
+    gap: 2rem;
+    min-width: 0;
+  }
+  .ps-chooser {
+    display: none;
+  }
+
+  /* Enhanced (or scripting available, pre-enhancement — same geometry, so
+     no layout jump): stage ~60%, chooser ~40%. */
+  @media (scripting: enabled) {
+    .ps-body {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      gap: 1rem;
+      align-items: start;
+    }
+    .ps-body--single {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .ps-body--single .ps-stage {
+      width: min(100%, 60%);
+      margin-inline: auto;
+    }
+    .ps-stage {
+      gap: 0;
+    }
+    .ps-panel:not([data-ps-active]):not([data-ps-leaving]) {
+      display: none;
+    }
+    .ps-chooser {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      align-content: start;
+    }
+  }
+  .ps[data-enhanced] .ps-body {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 1rem;
+    align-items: start;
+  }
+  .ps[data-enhanced] .ps-body--single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ps[data-enhanced] .ps-body--single .ps-stage {
+    width: min(100%, 60%);
+    margin-inline: auto;
+  }
+  .ps[data-enhanced] .ps-stage {
+    gap: 0;
+  }
+  .ps[data-enhanced] .ps-chooser {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    align-content: start;
+  }
+
+  .ps-panel {
+    display: grid;
+    gap: 0.9rem;
+    min-width: 0;
+  }
+  .ps-panel[hidden] {
+    display: none;
+  }
+  /* The leaving panel overlays the stage during the 300ms crossfade. */
+  .ps-panel[data-ps-leaving] {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .ps-large {
+    position: relative;
+    display: block;
+    aspect-ratio: 3 / 2;
+    overflow: hidden;
+    border-radius: var(--radius-md, 0.375rem);
+    background: var(--color-surface);
+  }
+  .ps :global(img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .ps-badge {
+    position: absolute;
+    top: 0.75rem;
+    left: 0.75rem;
+    padding: 0.3rem 0.6rem;
+    border-radius: 999px;
+    background: var(--color-brand);
+    color: var(--color-on-brand);
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .ps-badge--soldout {
+    left: auto;
+    right: 0.75rem;
+    background: var(--color-ink);
+    color: var(--color-paper);
+  }
+  .ps-lower {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 1rem;
+    align-items: center;
+  }
+  .ps-small {
+    display: block;
+    aspect-ratio: 1;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md, 0.375rem);
+    overflow: hidden;
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+  .ps-info {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    padding: 0.5rem;
+    color: var(--color-ink);
+    text-align: center;
+    text-decoration: none;
+  }
+  .ps-info h3 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: clamp(1rem, 1.6vw, 1.45rem);
+    font-weight: 400;
+    line-height: 1.25;
+    /* Reserve two lines so switching never changes the stage height. */
+    min-height: 2.5em;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .ps-price {
+    margin: 0;
+    font-size: clamp(0.95rem, 1.3vw, 1.1rem);
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .ps-reason {
+    margin: 0;
+    min-height: 1.45em;
+    color: var(--color-muted);
+    font-size: 0.85rem;
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .ps-choice {
+    position: relative;
+    display: block;
+    aspect-ratio: 1;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md, 0.375rem);
+    overflow: hidden;
+    background: var(--color-surface);
+    cursor: pointer;
+  }
+  /* Selected state is outline + corner check, never colour alone. */
+  .ps-choice[aria-current='true'] {
+    box-shadow: inset 0 0 0 3px var(--color-brand);
+  }
+  .ps-check {
+    position: absolute;
+    top: 0.45rem;
+    right: 0.45rem;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 999px;
+    background: var(--color-brand);
+    color: var(--color-on-brand);
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .ps-choice[aria-current='true'] .ps-check {
+    display: inline-flex;
+  }
+  .ps-large:focus-visible,
+  .ps-small:focus-visible,
+  .ps-info:focus-visible,
+  .ps-choice:focus-visible,
+  .ps-view-all:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 3px;
+  }
+  .ps-live {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  @media (max-width: 899px) {
+    .ps-title {
+      font-size: clamp(1.8rem, 7vw, 2.25rem);
+    }
+    .ps-large {
+      aspect-ratio: 3 / 4;
+    }
+    .ps[data-enhanced] .ps-body {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.9rem;
+    }
+    .ps[data-enhanced] .ps-body--single .ps-stage {
+      width: 100%;
+    }
+    .ps[data-enhanced] .ps-chooser {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+    .ps-lower {
+      gap: 0.75rem;
+    }
+    .ps-info h3 {
+      font-size: 0.95rem;
+    }
+    .ps-price {
+      font-size: 0.9rem;
+    }
+  }
+
+  @media (max-width: 899px) and (scripting: enabled) {
+    .ps-body {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.9rem;
+    }
+    .ps-body--single .ps-stage {
+      width: 100%;
+    }
+    .ps-chooser {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ps-view-all,
+    .ps-view-all span {
+      transition: none;
+    }
+    .ps-view-all:hover span {
+      transform: none;
+    }
+  }
+</style>

@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+import { experimental_AstroContainer as AstroContainer } from 'astro/container';
+import ProductSelector from '../../src/design/ProductSelector.astro';
+import type { HomeProductModel } from '../../src/features/storefront/models';
+
+const item = (n: number, overrides: Partial<HomeProductModel> = {}): HomeProductModel => ({
+  id: `prod_selector000${n}`,
+  name: `Selector Product ${n}`,
+  href: `/products/selector-product-${n}`,
+  image: { src: `/images/media/selector-${n}.jpg`, alt: `Selector Product ${n}`, priority: true },
+  formattedPrice: `$${20 + n}.00`,
+  inStock: true,
+  drops: {
+    large: { src: `/images/media/worn-${n}.jpg`, alt: `Worn ${n}`, priority: true },
+    small: { src: `/images/media/selector-${n}.jpg`, alt: `Selector Product ${n}`, priority: false },
+    thumbnail: { src: `/images/media/selector-${n}.jpg`, alt: `Selector Product ${n}`, priority: false },
+  },
+  ...overrides,
+});
+
+const render = async (props: Record<string, unknown>) => {
+  const container = await AstroContainer.create();
+  return container.renderToString(ProductSelector as never, {
+    props: { id: 'test-selector', eyebrow: 'Eyebrow', title: 'Title', items: [], ...props },
+  });
+};
+
+describe('ProductSelector', () => {
+  it('renders nothing for zero items', async () => {
+    const html = await render({ items: [] });
+    expect(html).not.toContain('data-product-selector');
+  });
+
+  it('renders one item without a chooser', async () => {
+    const html = await render({ items: [item(1)] });
+    expect(html).toContain('ps-body--single');
+    expect(html).not.toContain('data-ps-chooser');
+    expect(html.match(/data-ps-panel/g)).toHaveLength(1);
+    expect(html).toContain('href="/products/selector-product-1"');
+  });
+
+  it('truncates to six and marks only the initial choice current', async () => {
+    const html = await render({
+      items: Array.from({ length: 8 }, (_, i) => item(i + 1)),
+      initialIndex: 2,
+      chooserLabel: 'Pick one',
+    });
+    expect(html.match(/class="ps-choice"/g)).toHaveLength(6);
+    expect(html.match(/aria-current="true"/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Pick one"');
+    expect(html).not.toContain('Selector Product 7');
+  });
+
+  it('keeps every image lazy and non-priority, whatever the model says', async () => {
+    const html = await render({ items: [item(1), item(2)] });
+    expect(html).not.toContain('loading="eager"');
+    expect(html).not.toContain('fetchpriority="high"');
+    expect(html.match(/loading="lazy"/g)).toHaveLength(6);
+  });
+
+  it('shows optional priceFrom / badge / selectionReason only when present', async () => {
+    const html = await render({
+      items: [
+        { ...item(1), priceFrom: true, badge: 'New', selectionReason: 'Hand-finished' },
+        item(2),
+      ],
+    });
+    expect(html).toContain('from $21.00');
+    expect(html).toContain('>New</span>');
+    expect(html).toContain('Hand-finished');
+    expect(html.match(/class="ps-badge"/g)).toHaveLength(1);
+  });
+
+  it('marks sold-out items and carries rotation phase in data attributes', async () => {
+    const html = await render({
+      items: [item(1, { inStock: false }), item(2)],
+      autoRotateMs: 5000,
+      startOffsetMs: 2500,
+    });
+    expect(html).toContain('Sold out');
+    expect(html).toContain('data-auto-rotate-ms="5000"');
+    expect(html).toContain('data-start-offset-ms="2500"');
+  });
+});

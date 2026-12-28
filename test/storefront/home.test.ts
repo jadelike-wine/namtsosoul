@@ -119,8 +119,8 @@ describe('loadHomeModel', () => {
     expect(model.products[0].drops?.large).toMatchObject({ src: '/images/media/worn.jpg', alt: 'Worn bracelet' });
     expect(model.products[1].drops?.large.src).toBe('/images/media/home-2.jpg');
     const html = await renderHome(model);
-    expect(html).toMatch(/class="drops-hero"[^>]*>[\s\S]*?src="\/images\/media\/worn.jpg"/);
-    expect(html).toMatch(/class="drops-small"[^>]*>[\s\S]*?src="\/images\/media\/home-1.jpg"/);
+    expect(html).toMatch(/class="ps-large"[^>]*>[\s\S]*?src="\/images\/media\/worn.jpg"/);
+    expect(html).toMatch(/class="ps-small"[^>]*>[\s\S]*?src="\/images\/media\/home-1.jpg"/);
   });
 
   it('resizes the priority hero and all carousel slots in home-only delivery', async () => {
@@ -157,7 +157,7 @@ describe('loadHomeModel', () => {
     expect(first.thumbnail.srcset).not.toContain('1536w');
 
     const html = await renderHome(model);
-    expect(html.match(/class="drops-choice"/g)).toHaveLength(6);
+    expect(html.match(/class="ps-choice"/g)).toHaveLength(6);
     expect(html.match(/loading="lazy"/g)).toHaveLength(18);
     expect(html.match(/loading="eager" fetchpriority="high"/g)).toHaveLength(1);
     expect(html).toMatch(/<img[^>]*\/cdn-cgi\/image\/width=768,[^>]*class="hero-img"[^>]*loading="eager" fetchpriority="high"/);
@@ -183,10 +183,11 @@ describe('loadHomeModel', () => {
       'Home Product 10', 'Home Product 12', 'Home Product 8',
     ]);
     const html = await renderHome(model);
-    expect(html).toContain('data-home-new-drops');
-    expect(html).toContain('data-home-selection');
+    expect(html).toContain('id="home-new-drops"');
+    expect(html).toContain('id="home-selection"');
     expect(html).toContain('Kailash selection');
-    expect(html.match(/class="selection-card"/g)).toHaveLength(5);
+    // Both sections are ProductSelector instances: 6 chooser thumbs each.
+    expect(html.match(/class="ps-choice"/g)).toHaveLength(12);
     expect(html).toContain('href="/products/home-product-11"');
   });
 
@@ -195,7 +196,7 @@ describe('loadHomeModel', () => {
     const model = await loadHomeModel({} as D1Database, options);
     expect(model.selection).toEqual([]);
     const html = await renderHome(model);
-    expect(html).not.toContain('data-home-selection');
+    expect(html).not.toContain('id="home-selection"');
     expect(html).not.toContain('Kailash selection');
   });
 
@@ -338,7 +339,7 @@ describe('the store-owned homepage', () => {
       }),
     );
 
-    const order = ['data-home', 'data-hero', 'home-collections', 'home-featured', 'home-brand'].map(
+    const order = ['data-home', 'data-hero', 'home-collections', 'home-new-drops', 'home-brand'].map(
       (marker) => html.indexOf(marker),
     );
     for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThan(order[i - 1]!);
@@ -394,27 +395,14 @@ describe('the store-owned homepage', () => {
     expect(html).not.toContain('collection-card--text');
   });
 
-  it('keeps the single-product featured row compact only when the split hero uses that photo', async () => {
-    const compact = await renderHome(homeModel());
-    expect(compact).toContain('home-featured--compact');
-    expect(compact).toContain('Home Product 1');
-    expect(compact).toContain('$10.01');
-    expect(compact).toContain('href="/products/home-product-1"');
-
-    const banner = await renderHome(
-      homeModel({
-        hero: {
-          image: { src: '/images/media/banner.jpg', alt: '', priority: true },
-          layout: 'full-bleed',
-        },
-      }),
-    );
-    expect(banner).not.toContain('home-featured--compact');
-
-    const many = await renderHome(
-      homeModel({ products: [cardFor(product(1)), cardFor(product(2))] }),
-    );
-    expect(many).not.toContain('home-featured--compact');
+  it('renders a single product as a chooser-less selector section', async () => {
+    const html = await renderHome(homeModel());
+    expect(html).toContain('id="home-new-drops"');
+    expect(html).toContain('ps-body--single');
+    expect(html).not.toContain('data-ps-chooser');
+    expect(html).toContain('Home Product 1');
+    expect(html).toContain('$10.01');
+    expect(html).toContain('href="/products/home-product-1"');
   });
 
   it('drops the hero image entirely in the no-photo state and stays compact', async () => {
@@ -423,7 +411,6 @@ describe('the store-owned homepage', () => {
     expect(html).toContain('home-hero--none');
     expect(html).toContain('data-hero="none"');
     expect(html).not.toContain('hero-media');
-    expect(html).not.toContain('home-featured--compact');
   });
 
   it('renders a brand link only when the model carries a published page', async () => {

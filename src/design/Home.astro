@@ -1,8 +1,6 @@
 ---
 import type { HomeModel } from '../features/storefront/models';
-import ProductCard from './ProductCard.astro';
-import NewDrops from './NewDrops.astro';
-import HomeSelection from './HomeSelection.astro';
+import ProductSelector from './ProductSelector.astro';
 import Localized from '../features/storefront/controls/Localized.astro';
 import StoreImage from '../features/storefront/controls/StoreImage.astro';
 import OrnamentBand from './OrnamentBand.astro';
@@ -26,7 +24,6 @@ const slides = model.heroSlides ?? [];
 const collectionCount = collections.length;
 const imageCollections = collections.filter((collection) => collection.image !== null);
 const textCollections = collections.filter((collection) => collection.image === null);
-const featuredIsCompact = products.length === 1 && hero?.layout === 'split';
 const collectionLabel =
   collectionCount === 1
     ? 'One collection'
@@ -191,69 +188,32 @@ const collectionLabel =
     )
   }
 
-  {/* ── NEW DROPS: newest products in the carousel ────────────────────── */}
+  {/* ── NEW DROPS + KAILASH SELECTION: one generic selector, two phases ── */}
+  <ProductSelector
+    id="home-new-drops"
+    eyebrow={{ en: 'Latest arrivals', zh: '最新上架' }}
+    title={{ en: 'New drops', zh: '新品上架' }}
+    viewAllHref="/products"
+    items={products}
+    autoRotateMs={5000}
+    startOffsetMs={0}
+    chooserLabel="Choose a new drop"
+  />
+
   {
-    products.length > 0 && (
-      <section
-        class:list={['home-featured', featuredIsCompact && 'home-featured--compact']}
-        aria-labelledby="home-featured-title"
-        data-home-new-drops
-      >
-        <div class="section-head section-head--row">
-          <div>
-            <p class="section-kicker">
-              <Localized en="Latest arrivals" zh="最新上架" />
-            </p>
-            <h2 id="home-featured-title" class="section-title">
-              <Localized en="New drops" zh="新品上架" />
-            </h2>
-          </div>
-          <a href="/products" class="featured-all">
-            <Localized en="View all products" zh="查看全部商品" />
-            <span aria-hidden="true">→</span>
-          </a>
-        </div>
-        {products.length > 1 ? (
-          <NewDrops products={products} />
-        ) : (
-          <ul class="featured-grid" role="list">
-            {products.map((card, i) => (
-              <ProductCard card={card} index={i} headingLevel="h3" />
-            ))}
-          </ul>
-        )}
-      </section>
-    )
+    products.length > 0 && selection.length > 0 && <OrnamentBand />
   }
 
-  {/* ── KAILASH SELECTION: curated products, large photo + grid ───────── */}
-  {
-    selection.length > 0 && (
-      <section
-        class="home-selection"
-        aria-labelledby="home-selection-title"
-        data-home-selection
-      >
-        <div class="section-head section-head--row">
-          <div>
-            <p class="section-kicker">
-              <Localized en="Curated pieces" zh="精选之作" />
-            </p>
-            <h2 id="home-selection-title" class="section-title">
-              <Localized en="Kailash selection" zh="冈仁波齐精选" />
-            </h2>
-          </div>
-          <a href="/products" class="featured-all">
-            <Localized en="View all products" zh="查看全部商品" />
-            <span aria-hidden="true">→</span>
-          </a>
-        </div>
-        <div class="selection-body">
-          <HomeSelection products={selection} />
-        </div>
-      </section>
-    )
-  }
+  <ProductSelector
+    id="home-selection"
+    eyebrow={{ en: 'Curated pieces', zh: '精选之作' }}
+    title={{ en: 'Kailash selection', zh: '冈仁波齐精选' }}
+    viewAllHref="/products"
+    items={selection}
+    autoRotateMs={5000}
+    startOffsetMs={2500}
+    chooserLabel="Choose a curated piece"
+  />
 
   {/* ── Brand note ────────────────────────────────────────────────────── */}
   <section class="home-brand" aria-labelledby="home-brand-title">
@@ -380,37 +340,6 @@ const collectionLabel =
     letter-spacing: -0.02em;
     color: var(--color-ink);
   }
-  .section-head--row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 1rem 2rem;
-  }
-  .featured-all {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.55rem;
-    min-height: 44px;
-    color: var(--color-brand);
-    font-size: 0.68rem;
-    font-weight: 600;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    text-decoration: none;
-    transition: color 0.2s ease;
-  }
-  .featured-all:hover {
-    color: var(--color-brand-hover);
-  }
-  .featured-all :global(span) {
-    display: inline-block;
-    transition: transform 0.2s ease;
-  }
-  .featured-all:hover :global(span) {
-    transform: translateX(3px);
-  }
-
   /* ── Hero: no photo — compact text lead-in, never 68vh of empty space ── */
   .home-hero--none {
     max-width: var(--page-max, 72rem);
@@ -858,51 +787,6 @@ const collectionLabel =
     outline-offset: 3px;
   }
 
-  /* ── Featured ───────────────────────────────────────────────────────── */
-  .home-featured {
-    width: 100%;
-    max-width: var(--page-max, 72rem);
-    margin-inline: auto;
-    padding: clamp(2.5rem, 5vw, 4rem) var(--page-pad-x, 1.5rem) clamp(2.5rem, 5vw, 4.5rem);
-  }
-
-  /* ── Kailash selection ──────────────────────────────────────────────── */
-  .home-selection {
-    width: 100%;
-    max-width: var(--page-max, 72rem);
-    margin-inline: auto;
-    padding: 0 var(--page-pad-x, 1.5rem) clamp(2.5rem, 5vw, 4.5rem);
-  }
-  .selection-body {
-    margin-top: clamp(1.4rem, 2.5vw, 2.1rem);
-  }
-  .featured-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: clamp(1rem, 2vw, 1.5rem);
-    row-gap: clamp(2rem, 3.5vw, 3rem);
-    margin: clamp(1.4rem, 2.5vw, 2.1rem) 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  /* One product whose own photo already leads the hero: keep the featured
-     row deliberately modest, centred, and still a real ProductCard. */
-  .home-featured--compact {
-    padding-top: clamp(1rem, 2.5vw, 2rem);
-    padding-bottom: clamp(2rem, 4vw, 3.25rem);
-  }
-  .home-featured--compact .section-head--row {
-    align-items: center;
-  }
-  .home-featured--compact .featured-grid {
-    grid-template-columns: minmax(0, 17rem);
-    justify-content: center;
-    margin-top: 1.35rem;
-  }
-  .home-featured--compact .featured-all {
-    min-height: 36px;
-  }
-
   /* ── Brand note ─────────────────────────────────────────────────────── */
   .home-brand {
     margin-top: auto;
@@ -956,15 +840,6 @@ const collectionLabel =
   }
   .brand-link:hover {
     color: var(--color-brand-hover);
-  }
-
-  @media (min-width: 1024px) {
-    .featured-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-    .home-featured--compact .featured-grid {
-      grid-template-columns: minmax(0, 17rem);
-    }
   }
 
   @media (max-width: 1023px) {
@@ -1089,7 +964,6 @@ const collectionLabel =
     .collection-media :global(img),
     .collection-arrow,
     .collection-name,
-    .featured-all :global(span),
     .hero-cta {
       transition: none;
     }
