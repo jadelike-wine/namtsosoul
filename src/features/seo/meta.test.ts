@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   breadcrumbJsonLd,
+  categoryMetaDescription,
   homeMetaDescription,
   organizationJsonLd,
   productOgPrice,
@@ -89,5 +90,15 @@ describe('homeMetaDescription', () => {
     expect(homeMetaDescription('en')).not.toMatch(/^Shop /);
     // Layout truncates meta descriptions at 160 chars; stay inside it.
     expect(homeMetaDescription('en').length).toBeLessThanOrEqual(160);
+  });
+});
+
+
+describe('categoryMetaDescription', () => {
+  it('slots the category name into the catalog brand wording, both locales', () => {
+    expect(categoryMetaDescription('Bracelets', 'en')).toBe(
+      'Shop Bracelets — quiet design, honest materials, and pieces that stay with you.',
+    );
+    expect(categoryMetaDescription('手链', 'zh-CN')).toContain('浏览手链');
   });
 });
