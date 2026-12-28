@@ -58,6 +58,18 @@ describe('ProductSelector', () => {
     expect(html.match(/loading="lazy"/g)).toHaveLength(6);
   });
 
+
+  it('gives thumbnail and small images empty alt, keeping button labels', async () => {
+    const html = await render({ items: [item(1), item(2)] });
+    const imgs = html.match(/<img[^>]*>/g) ?? [];
+    // Per item: large (meaningful alt), small + chooser thumbnail (decorative,
+    // the button carries aria-label) — every img must carry an alt attribute.
+    expect(imgs).toHaveLength(6);
+    for (const img of imgs) expect(img).toMatch(/\salt="/);
+    expect(imgs.filter((img) => img.includes('alt=""'))).toHaveLength(4);
+    expect(html).toContain('aria-label="Selector Product 1"');
+  });
+
   it('shows selector price / badge / selectionReason only when present', async () => {
     const html = await render({
       items: [

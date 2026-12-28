@@ -29,16 +29,35 @@ const { image, class: className = '', fade = false } = Astro.props;
     candidate, so fading would hold the paint back until the load event, an
     attribute flip and a 180ms transition — undoing the head start. Enforced here
     rather than at the call sites so the two can't be combined by mistake. */}
-<img
-  src={image.src}
-  srcset={image.srcset}
-  alt={image.alt}
-  class={className}
-  width="600"
-  height="600"
-  loading={image.priority ? 'eager' : 'lazy'}
-  fetchpriority={image.priority ? 'high' : 'auto'}
-  decoding="async"
-  sizes={image.sizes}
-  data-image-fade={fade && !image.priority ? '' : undefined}
-/>
+{/* Astro renders a dynamic empty string as a bare `alt` attribute;
+    decorative images need a literal alt="" so audits/screen readers
+    see an explicitly empty alt (the labelled control carries the name). */}
+{image.alt ? (
+  <img
+    src={image.src}
+    srcset={image.srcset}
+    alt={image.alt}
+    class={className}
+    width="600"
+    height="600"
+    loading={image.priority ? 'eager' : 'lazy'}
+    fetchpriority={image.priority ? 'high' : 'auto'}
+    decoding="async"
+    sizes={image.sizes}
+    data-image-fade={fade && !image.priority ? '' : undefined}
+  />
+) : (
+  <img
+    src={image.src}
+    srcset={image.srcset}
+    alt=""
+    class={className}
+    width="600"
+    height="600"
+    loading={image.priority ? 'eager' : 'lazy'}
+    fetchpriority={image.priority ? 'high' : 'auto'}
+    decoding="async"
+    sizes={image.sizes}
+    data-image-fade={fade && !image.priority ? '' : undefined}
+  />
+)}
