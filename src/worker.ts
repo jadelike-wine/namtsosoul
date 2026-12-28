@@ -83,8 +83,20 @@ async function runScheduledSweeps(): Promise<void> {
 }
 
 export default {
-  fetch(request, env, ctx) {
-    return redirectStoreHost(request) ?? handle(request, env, ctx);
+  async fetch(request, env, ctx) {
+    const response = await (redirectStoreHost(request) ?? handle(request, env, ctx));
+    // Dev environment: keep every page out of search indexes, on top of
+    // the disallow-all robots.txt. Production hostnames are untouched.
+    if (new URL(request.url).hostname.startsWith('dev.')) {
+      const headers = new Headers(response.headers);
+      headers.set('x-robots-tag', 'noindex, nofollow');
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
+    }
+    return response;
   },
 
   // Each sweep catches its own errors, so one failing job never strands the

@@ -148,7 +148,9 @@ jobs:
       - name: Install storefront dependencies
         run: npm ci
 
-      - name: Build
+      - name: Build with dev Wrangler config
+        env:
+          MINSHOP_WRANGLER_CONFIG: wrangler.dev.jsonc
         run: npx astro build
 
       - name: Migrate dev D1 and deploy dev Worker
@@ -157,4 +159,4 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           npx wrangler d1 migrations apply DB --remote --config wrangler.dev.jsonc
-          npx wrangler deploy --config wrangler.dev.jsonc
+          npx wrangler deploy --config dist/server/wrangler.json
