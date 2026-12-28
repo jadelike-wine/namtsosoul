@@ -44,9 +44,16 @@ const USAGE_DEFAULTS: Record<
     widths: [768, 1024, 1536],
     sizes: '100vw',
   },
+  // The banner/carousel hero really is full-bleed (inset: 0, no container
+  // cap), so sizes=100vw is the layout truth — tightening it would upscale
+  // and blur. The saving is in the ladder instead: intermediate rungs stop
+  // the browser overshooting to the next size up (a 1280px desktop or a
+  // 390px DPR-2 phone previously fetched 1536w/1024w). The 1536w top rung
+  // stays for wide/retina viewports. Split-hero callers pass their own
+  // capped sizes and simply never select the upper rungs.
   'home-hero': {
     fallbackWidth: 768,
-    widths: [384, 512, 768, 1024, 1536],
+    widths: [384, 512, 640, 768, 896, 1024, 1280, 1536],
     sizes: '100vw',
   },
   'drops-large': {

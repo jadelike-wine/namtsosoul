@@ -46,7 +46,11 @@ const COMPACT_CARD_SIZES = '272px';
 /** The split hero paints one portrait frame beside its copy (~45% of the row). */
 const HERO_SPLIT_SIZES =
   '(min-width: 72rem) 466px, (min-width: 768px) calc(42.5vw - 24px), calc(100vw - 50px)';
-/** A full-bleed banner covers the viewport edge to edge. */
+/**
+ * A full-bleed banner/carousel covers the viewport edge to edge (inset: 0,
+ * no max-width in Home.astro), so 100vw is exact; the home-hero width ladder
+ * carries the intermediate rungs that keep the browser from overshooting.
+ */
 const HERO_BANNER_SIZES = '100vw';
 /** NEW DROPS window: the newest purchasable physical products. */
 const FEATURED_COUNT = 6;
