@@ -1,5 +1,6 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { productStoryImageKeys } from '../settings/productStory.ts';
+import { heroSlideImageKeys } from '../settings/heroSlides.ts';
 
 /** Everywhere one media item is currently used. Empty everywhere = deletable. */
 export interface MediaUsage {
@@ -11,6 +12,8 @@ export interface MediaUsage {
   logo: boolean;
   /** Used by a store-wide product-page story block. */
   story: boolean;
+  /** Used by a homepage hero carousel slide. */
+  hero?: boolean;
 }
 
 export function emptyUsage(): MediaUsage {
@@ -25,7 +28,8 @@ export function isUnused(usage: MediaUsage): boolean {
     !(usage.blocks?.length) &&
     !(usage.faqs?.length) &&
     !usage.logo &&
-    !usage.story
+    !usage.story &&
+    !usage.hero
   );
 }
 
@@ -80,12 +84,13 @@ export async function mediaUsageForIds(
   if (ids.length === 0) return usage;
 
   const placeholders = ids.map(() => '?').join(', ');
-  const [products, pages, categories, logo, story] = await db.batch<Record<string, unknown>>([
+  const [products, pages, categories, logo, story, hero] = await db.batch<Record<string, unknown>>([
     db.prepare(PRODUCT_USAGE_SQL.replace('%IDS%', placeholders)).bind(...ids),
     db.prepare(PAGE_USAGE_SQL.replace('%IDS%', placeholders)).bind(...ids),
     db.prepare(CATEGORY_USAGE_SQL.replace('%IDS%', placeholders)).bind(...ids),
     db.prepare("SELECT value FROM settings WHERE key = 'logo_image_key'"),
     db.prepare("SELECT value FROM settings WHERE key = 'product_story'"),
+    db.prepare("SELECT value FROM settings WHERE key = 'home_hero_slides'"),
   ]);
 
   for (const row of (products.results ?? []) as Array<{
@@ -147,6 +152,20 @@ export async function mediaUsageForIds(
     for (const row of rows.results ?? []) {
       const entry = usage.get(row.id);
       if (entry) entry.story = true;
+    }
+  }
+
+  const heroKeys = heroSlideImageKeys(
+    ((hero.results ?? []) as Array<{ value: string }>)[0]?.value,
+  );
+  if (heroKeys.length > 0) {
+    const rows = await db
+      .prepare(`SELECT id FROM media WHERE image_key IN (${heroKeys.map(() => '?').join(', ')})`)
+      .bind(...heroKeys)
+      .all<{ id: number }>();
+    for (const row of rows.results ?? []) {
+      const entry = usage.get(row.id);
+      if (entry) entry.hero = true;
     }
   }
 
@@ -212,6 +231,19 @@ export function usageLinks(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'): Us
           },
         ]
       : []),
+    ...(usage.hero
+      ? [
+          {
+            href: '/admin/hero-carousel',
+            label: locale === 'zh-CN' ? '首页 Hero 走马灯' : 'Hero carousel',
+            kind: 'story' as const,
+            title:
+              locale === 'zh-CN'
+                ? '在 Hero 走马灯中更换图片'
+                : 'Change the image in the hero carousel',
+          },
+        ]
+      : []),
     // The story blocks are one setting document, so this links to its editor.
     ...(usage.story
       ? [
@@ -238,6 +270,7 @@ export function describeUsage(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'):
     if (usage.categories.length) parts.push(`${usage.categories.length} 个分类（${usage.categories.map(c => c.name).join('、')}）`);
     if (usage.logo) parts.push('商店标志');
     if (usage.story) parts.push('商品故事');
+    if (usage.hero) parts.push('首页 Hero 走马灯');
     return parts.join('和');
   }
   const parts: string[] = (usage.blocks ?? []).map(b => b.name);
@@ -264,5 +297,6 @@ export function describeUsage(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'):
   }
   if (usage.logo) parts.push('the store logo');
   if (usage.story) parts.push('the product story');
+  if (usage.hero) parts.push('the hero carousel');
   return parts.join(' and ');
 }

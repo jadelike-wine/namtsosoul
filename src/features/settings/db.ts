@@ -8,6 +8,7 @@ import {
 import { defaultWeightUnit, isWeightUnit, type WeightUnit } from '../shipping/weight';
 import { parseBrandValues, type ParsedBrandValues } from './brandValues';
 import { parseProductStory, type ParsedProductStory } from './productStory';
+import { parseHeroSlides, type ParsedHeroSlides } from './heroSlides';
 import type { ImageDelivery } from '../products/image';
 
 /**
@@ -49,6 +50,7 @@ export type SettingKey =
   | 'home_page' // what / renders: 'page:<id>' | 'product:<id>'; absent = the catalog list
   | 'announcement' // storefront announcement bar text; absent/empty = bar hidden
   | 'announcement_href' // optional link for the announcement bar
+  | 'home_hero_slides' // homepage hero carousel slides (JSON; see features/settings/heroSlides.ts)
   | 'email_from' // sender address; absent = build-time default
   | 'store_url' // origin last seen serving a settlement, so the cron can build order links
   | 'email_from_name' // sender display name; absent = store name
@@ -105,6 +107,8 @@ export interface StoreSettings {
   announcement: string | null;
   /** Optional destination making the whole announcement bar clickable. */
   announcementHref: string | null;
+  /** Homepage hero carousel. Absent = placeholder slides; empty/disabled = classic hero. */
+  heroSlides: ParsedHeroSlides;
   emailFrom: string | null;
   emailFromName: string | null;
   emailNotifyTo: string | null;
@@ -216,6 +220,7 @@ export function parseStoreSettings(
     homePage: map.get('home_page') ?? null,
     announcement: map.get('announcement') ?? null,
     announcementHref: map.get('announcement_href') ?? null,
+    heroSlides: parseHeroSlides(map.get('home_hero_slides')),
     emailFrom: map.get('email_from') ?? null,
     emailFromName: map.get('email_from_name') ?? null,
     emailNotifyTo: map.get('email_notify_to') ?? null,

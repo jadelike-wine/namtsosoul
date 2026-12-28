@@ -22,6 +22,7 @@ interface Props {
 
 const { model } = Astro.props;
 const { hero, collections, products, selection } = model;
+const slides = model.heroSlides ?? [];
 const collectionCount = collections.length;
 const imageCollections = collections.filter((collection) => collection.image !== null);
 const textCollections = collections.filter((collection) => collection.image === null);
@@ -32,8 +33,66 @@ const collectionLabel =
     : `${collectionCount} collections`;
 ---
 
-<div class="home flex flex-1 flex-col" data-home data-hero={hero?.layout ?? 'none'}>
+<div class="home flex flex-1 flex-col" data-home data-hero={slides.length > 0 ? 'carousel' : (hero?.layout ?? 'none')}>
   {/* ── Hero ─────────────────────────────────────────────────────────── */}
+  {slides.length > 0 ? (
+    <section
+      class="home-hero home-hero--carousel"
+      aria-labelledby="home-title"
+      aria-roledescription="carousel"
+      aria-label="Featured"
+      data-hero-carousel
+    >
+      <div class="hero-track" data-hero-track>
+        {slides.map((slide, index) => (
+          <article
+            class:list={['hero-slide', index === 0 && 'is-active']}
+            data-hero-slide
+            aria-roledescription="slide"
+            aria-label={`${index + 1} of ${slides.length}`}
+            aria-hidden={index === 0 ? undefined : 'true'}
+          >
+            <div class="hero-media">
+              <StoreImage image={slide.image} class="hero-img" />
+              <div class="hero-shade" aria-hidden="true" />
+            </div>
+            <div class="hero-copy">
+              <p class="hero-eyebrow">kailashorigin{slide.placeholder ? ' · placeholder' : ''}</p>
+              {index === 0 ? (
+                <h1 id="home-title" class="hero-title">{slide.title}</h1>
+              ) : (
+                <p class="hero-title">{slide.title}</p>
+              )}
+              {slide.subtitle && <p class="hero-lede">{slide.subtitle}</p>}
+              {slide.ctaLabel && slide.ctaHref && (
+                <a href={slide.ctaHref} class="hero-cta" tabindex={index === 0 ? undefined : -1}>
+                  {slide.ctaLabel}
+                  <span aria-hidden="true">→</span>
+                </a>
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
+      {slides.length > 1 && (
+        <>
+          <button type="button" class="hero-arrow hero-arrow--prev" data-hero-prev aria-label="Previous slide">←</button>
+          <button type="button" class="hero-arrow hero-arrow--next" data-hero-next aria-label="Next slide">→</button>
+          <div class="hero-dots" role="group" aria-label="Choose slide">
+            {slides.map((_, index) => (
+              <button
+                type="button"
+                class:list={['hero-dot', index === 0 && 'is-active']}
+                data-hero-dot
+                aria-label={`Go to slide ${index + 1}`}
+                aria-current={index === 0 ? 'true' : undefined}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  ) : (
   <section
     class:list={[
       'home-hero',
@@ -69,6 +128,7 @@ const collectionLabel =
       </a>
     </div>
   </section>
+  )}
 
   <OrnamentBand />
 
@@ -234,6 +294,67 @@ const collectionLabel =
     </div>
   </section>
 </div>
+
+<script>
+  // Hero carousel: ~5s autoplay, dots/arrows/swipe, paused on hover, focus,
+  // touch and hidden tab; never autoplays under prefers-reduced-motion.
+  const carousel = document.querySelector<HTMLElement>('[data-hero-carousel]');
+  if (carousel) {
+    const slides = [...carousel.querySelectorAll('[data-hero-slide]')];
+    const dots = [...carousel.querySelectorAll('[data-hero-dot]')];
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let index = 0;
+    let timer: number | undefined;
+    const show = (next: number) => {
+      index = (next + slides.length) % slides.length;
+      slides.forEach((slide, i) => {
+        const active = i === index;
+        slide.classList.toggle('is-active', active);
+        if (active) slide.removeAttribute('aria-hidden');
+        else slide.setAttribute('aria-hidden', 'true');
+        slide.querySelectorAll('a').forEach((link) => {
+          if (active) link.removeAttribute('tabindex');
+          else link.setAttribute('tabindex', '-1');
+        });
+      });
+      dots.forEach((dot, i) => {
+        dot.classList.toggle('is-active', i === index);
+        if (i === index) dot.setAttribute('aria-current', 'true');
+        else dot.removeAttribute('aria-current');
+      });
+    };
+    const stop = () => { window.clearInterval(timer); timer = undefined; };
+    const start = () => {
+      stop();
+      if (slides.length > 1 && !reduced.matches && !document.hidden) {
+        timer = window.setInterval(() => show(index + 1), 5000);
+      }
+    };
+    carousel.querySelector('[data-hero-prev]')?.addEventListener('click', () => { show(index - 1); start(); });
+    carousel.querySelector('[data-hero-next]')?.addEventListener('click', () => { show(index + 1); start(); });
+    dots.forEach((dot, i) => dot.addEventListener('click', () => { show(i); start(); }));
+    carousel.addEventListener('pointerenter', stop);
+    carousel.addEventListener('pointerleave', start);
+    carousel.addEventListener('focusin', stop);
+    carousel.addEventListener('focusout', start);
+    document.addEventListener('visibilitychange', start);
+    reduced.addEventListener?.('change', start);
+    let startX: number | null = null;
+    carousel.addEventListener('touchstart', (event) => {
+      startX = event.touches[0]?.clientX ?? null;
+      stop();
+    }, { passive: true });
+    carousel.addEventListener('touchend', (event) => {
+      const endX = event.changedTouches[0]?.clientX;
+      if (startX !== null && endX !== undefined && Math.abs(endX - startX) > 40) {
+        show(index + (endX < startX ? 1 : -1));
+      }
+      startX = null;
+      start();
+    }, { passive: true });
+    start();
+  }
+</script>
 
 <style>
   .home {
@@ -476,6 +597,143 @@ const collectionLabel =
     font-size: clamp(1.05rem, 1.5vw, 1.25rem);
     font-style: italic;
     line-height: 1.6;
+  }
+
+
+  /* ── Hero: carousel (admin-configured slides) ───────────────────────── */
+  .home-hero--carousel {
+    position: relative;
+    min-height: clamp(440px, 42vw, 660px);
+    overflow: hidden;
+    background: #1d1a15;
+    touch-action: pan-y;
+  }
+  .hero-track { position: absolute; inset: 0; }
+  .hero-slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.7s ease, visibility 0s linear 0.7s;
+  }
+  .hero-slide.is-active {
+    opacity: 1;
+    visibility: visible;
+    z-index: 1;
+    transition: opacity 0.7s ease;
+  }
+  .home-hero--carousel .hero-media {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .home-hero--carousel .hero-media :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 42%;
+  }
+  .home-hero--carousel .hero-shade {
+    background: linear-gradient(
+      90deg,
+      rgba(21, 18, 14, 0.9) 0%,
+      rgba(21, 18, 14, 0.72) 30%,
+      rgba(21, 18, 14, 0.3) 52%,
+      rgba(21, 18, 14, 0) 72%
+    );
+  }
+  .home-hero--carousel .hero-copy {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: min(100%, 46rem);
+    padding: clamp(2.5rem, 6vw, 5rem) clamp(1.5rem, 6vw, 5.5rem) clamp(3.5rem, 6vw, 5rem);
+    color: var(--color-ink);
+  }
+  .home-hero--carousel .hero-title {
+    margin: 0.85rem 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(2.65rem, 4.9vw, 4.4rem);
+    font-weight: 400;
+    line-height: 1.04;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  .home-hero--carousel .hero-lede {
+    margin: 1.15rem 0 0;
+    max-width: 31rem;
+    color: #eadfce;
+    font-family: var(--font-serif);
+    font-size: clamp(1.05rem, 1.5vw, 1.3rem);
+    font-style: italic;
+    line-height: 1.55;
+  }
+  .hero-arrow {
+    position: absolute;
+    top: 50%;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    transform: translateY(-50%);
+    border: 1px solid rgba(234, 223, 206, 0.55);
+    border-radius: 999px;
+    background: rgba(21, 18, 14, 0.35);
+    color: #eadfce;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  .hero-arrow:hover { background: rgba(21, 18, 14, 0.6); }
+  .hero-arrow:focus-visible, .hero-dot:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 3px;
+  }
+  .hero-arrow--prev { left: clamp(0.75rem, 2vw, 1.5rem); }
+  .hero-arrow--next { right: clamp(0.75rem, 2vw, 1.5rem); }
+  .hero-dots {
+    position: absolute;
+    left: 50%;
+    bottom: 1.25rem;
+    z-index: 2;
+    display: flex;
+    gap: 0.5rem;
+    transform: translateX(-50%);
+  }
+  .hero-dot {
+    width: 10px;
+    height: 10px;
+    padding: 0;
+    border: 1px solid rgba(234, 223, 206, 0.8);
+    border-radius: 999px;
+    background: transparent;
+    cursor: pointer;
+  }
+  .hero-dot.is-active { background: #eadfce; }
+  @media (max-width: 767px) {
+    .home-hero--carousel { min-height: clamp(500px, 78svh, 670px); }
+    .home-hero--carousel .hero-media :global(img) { object-position: 58% center; }
+    .home-hero--carousel .hero-shade {
+      background: linear-gradient(
+        180deg,
+        rgba(21, 18, 14, 0.12) 0%,
+        rgba(21, 18, 14, 0.22) 34%,
+        rgba(21, 18, 14, 0.78) 66%,
+        rgba(21, 18, 14, 0.95) 100%
+      );
+    }
+    .home-hero--carousel .hero-copy {
+      max-width: none;
+      padding: clamp(2rem, 9vw, 3rem) var(--page-pad-x, 1.5rem) clamp(3.25rem, 9vw, 4rem);
+    }
+    .home-hero--carousel .hero-title { font-size: clamp(2.2rem, 10.2vw, 3.1rem); line-height: 1.07; }
+    .home-hero--carousel .hero-lede { margin-top: 0.9rem; font-size: 1rem; }
+    .hero-arrow { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hero-slide { transition: none; }
   }
 
   /* ── Collections ────────────────────────────────────────────────────── */
