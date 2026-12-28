@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   listSelectionCandidates: vi.fn(),
   variantSummaries: vi.fn(),
   listNewDropsImages: vi.fn(),
+  listCardImageAlts: vi.fn(),
   listCategories: vi.fn(),
   categoriesForProducts: vi.fn(),
   getPublishedPageBySlug: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock('../../src/features/products/db', () => ({
   listProducts: mocks.listProducts,
   listSelectionCandidates: mocks.listSelectionCandidates,
   listNewDropsImages: mocks.listNewDropsImages,
+  listCardImageAlts: mocks.listCardImageAlts,
 }));
 vi.mock('../../src/features/products/styles', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/features/products/styles')>();
@@ -115,6 +117,8 @@ describe('loadHomeModel', () => {
     );
     mocks.listNewDropsImages.mockReset();
     mocks.listNewDropsImages.mockResolvedValue(new Map());
+    mocks.listCardImageAlts.mockReset();
+    mocks.listCardImageAlts.mockResolvedValue(new Map());
     mocks.listCategories.mockReset();
     mocks.categoriesForProducts.mockReset();
     mocks.getPublishedPageBySlug.mockReset();

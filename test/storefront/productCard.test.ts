@@ -6,7 +6,8 @@ import {
   buildProductCard,
   type ProductCardOptions,
 } from '../../src/features/storefront/productCard';
-import type { Product } from '../../src/features/products/db';
+import { listCardImageAlts, type Product } from '../../src/features/products/db';
+import type { D1Database } from '@cloudflare/workers-types';
 import type { Category } from '../../src/features/categories/db';
 
 const product = (overrides: Partial<Product> = {}): Product => ({
@@ -94,6 +95,19 @@ describe('buildProductCard', () => {
     expect(image.src).not.toBe('media/sample-tee.jpg');
   });
 
+  it('uses the authored card image alt when the loader read one', () => {
+    expect(cardFor(product(), { imageAlt: '  Woven bracelet on slate  ' }).image.alt).toBe(
+      'Woven bracelet on slate',
+    );
+  });
+
+  it('falls back to the localized product name when alt is missing or blank', () => {
+    const zh = product({ name_zh: '样品手链' });
+    expect(cardFor(zh, { locale: 'zh-CN' }).image.alt).toBe('样品手链');
+    expect(cardFor(zh, { locale: 'zh-CN', imageAlt: '   ' }).image.alt).toBe('样品手链');
+    expect(cardFor(product(), { imageAlt: null }).image.alt).toBe('Sample Tee');
+  });
+
   it('falls back to the placeholder when a product has no image', () => {
     expect(cardFor(product({ image_key: null })).image.src).toBe('/placeholder.png');
   });
@@ -106,6 +120,41 @@ describe('buildProductCard', () => {
     expect(lazy.src).toContain('width=384');
     expect(lcp.src).toContain('width=768');
     expect(lcp.priority).toBe(true);
+  });
+});
+
+describe('listCardImageAlts', () => {
+  it('matches the card image key, keeps the first authored alt, skips the rest', async () => {
+    const queries: string[] = [];
+    const db = {
+      prepare: (sql: string) => {
+        queries.push(sql);
+        return {
+          bind: () => ({
+            all: async () => ({
+              results: [
+                { product_id: 1, alt: ' First ' },
+                { product_id: 1, alt: 'Duplicate row' },
+                { product_id: 2, alt: 'Second product' },
+              ],
+            }),
+          }),
+        };
+      },
+    } as unknown as D1Database;
+
+    const alts = await listCardImageAlts(db, [1, 2, 3]);
+
+    expect(alts).toEqual(new Map([[1, 'First'], [2, 'Second product']]));
+    expect(alts.has(3)).toBe(false); // no gallery row / no authored alt
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).toContain('pi.image_key = p.image_key');
+    expect(queries[0]).toContain("TRIM(pi.alt) <> ''");
+  });
+
+  it('makes no query for an empty product list', async () => {
+    const db = { prepare: () => { throw new Error('must not query'); } } as unknown as D1Database;
+    await expect(listCardImageAlts(db, [])).resolves.toEqual(new Map());
   });
 });
 
