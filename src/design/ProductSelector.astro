@@ -7,19 +7,18 @@ import StoreImage from '../features/storefront/controls/StoreImage.astro';
  * STORE-OWNED generic product selector section (NEW DROPS / KAILASH
  * SELECTION share it). Props-only: items arrive fully resolved from the
  * data layer — this component never queries the DB, computes money, or
- * builds URLs. Optional item fields render only when present, so the data
- * group can add priceFrom / selectionReason / badge later without a
- * template change.
+ * builds URLs. Price comes from the data layer's SelectorPrice
+ * (`item.price.formatted`, From marker already localized; compare-at is
+ * deliberately not rendered). Optional selectionReason / badge fields
+ * render only when present.
  *
  * Layout: desktop stage ~60% (large 3:2 photo, small 1:1 cover + centred
- * name/price below) beside a ~40% 2×3 thumbnail chooser; mobile stacks the
- * stage (large 3:4) over a 3×2 chooser. Without JS every panel is expanded
+ * name/price below) beside a ~40% 2×3 thumbnail chooser; mobile keeps stage
+ * (large 3:4) 3fr beside a single-column scrolling chooser 1fr. Without JS every panel is expanded
  * vertically with working product links and no chooser; the inline script
  * enhances in place (one shared logic block, instances isolated by root).
  */
 export type ProductSelectorItem = HomeProductModel & {
-  /** Price is a "from" price (variants differ): prefix the formatted price. */
-  priceFrom?: boolean;
   /** One short editorial line under the price, e.g. why it was selected. */
   selectionReason?: string;
   /** Short overlay chip on the large photo, e.g. "New". */
@@ -35,7 +34,7 @@ interface Props {
   viewAllHref?: string;
   viewAllLabel?: Copy;
   items: ProductSelectorItem[];
-  /** Auto-rotate interval; 0 disables rotation. Default 5000. */
+  /** Auto-rotate interval; 0 disables rotation. Default 3000 (B spec; product choice, not competitor-measured). */
   autoRotateMs?: number;
   /** Phase offset before the first rotation, so two instances alternate. */
   startOffsetMs?: number;
@@ -51,7 +50,7 @@ const {
   viewAllHref,
   viewAllLabel = { en: 'View all products', zh: '查看全部商品' },
   items: allItems,
-  autoRotateMs = 5000,
+  autoRotateMs = 3000,
   startOffsetMs = 0,
   chooserLabel,
   initialIndex = 0,
@@ -64,23 +63,11 @@ const initial = items.length === 0
 const hasReason = items.some((item) => item.selectionReason);
 const titleText = typeof title === 'string' ? title : title.en;
 
-// Slot widths for this layout inside Home's 72rem container / 1.5rem page
-// padding: stage is 3fr of (container − 1rem gap), chooser 2fr. The data
-// layer's drops sizes predate the stacked mobile layout, so the component
-// re-derives `sizes` here (srcset ladders are reused unchanged) and forces
-// lazy/non-priority so a section never competes with the hero LCP image.
-const LARGE_SIZES =
-  'auto, (scripting: none) min(69rem, calc(100vw - 3rem)), ' +
-  '(min-width: 72rem) 653px, (min-width: 900px) calc(60vw - 38px), calc(100vw - 3rem)';
-const SMALL_SIZES =
-  'auto, (scripting: none) min(363px, calc(33.33vw - 20px)), ' +
-  '(min-width: 72rem) 212px, (min-width: 900px) calc(20vw - 18px), calc(33.33vw - 21px)';
-const THUMB_SIZES =
-  'auto, (min-width: 72rem) 210px, (min-width: 900px) calc(20vw - 21px), calc(33.33vw - 24px)';
-
-const slot = (image: StorefrontImage, sizes: string): StorefrontImage => ({
+// Slot `sizes` are owned by the data layer (home.ts DROPS_*_SIZES, matched
+// to this layout); the component only forces lazy/non-priority so a section
+// never competes with the hero LCP image.
+const slot = (image: StorefrontImage): StorefrontImage => ({
   ...image,
-  sizes,
   priority: false,
 });
 ---
@@ -124,7 +111,7 @@ const slot = (image: StorefrontImage, sizes: string): StorefrontImage => ({
               data-ps-active={index === initial ? '' : undefined}
             >
               <a class="ps-large" href={item.href} aria-label={item.name}>
-                <StoreImage image={slot(item.drops?.large ?? item.image, LARGE_SIZES)} />
+                <StoreImage image={slot(item.drops?.large ?? item.image)} />
                 {item.badge && <span class="ps-badge">{item.badge}</span>}
                 {!item.inStock && (
                   <span class="ps-badge ps-badge--soldout">
@@ -141,14 +128,13 @@ const slot = (image: StorefrontImage, sizes: string): StorefrontImage => ({
                   tabindex="-1"
                 >
                   <StoreImage
-                    image={{ ...slot(item.drops?.small ?? item.image, SMALL_SIZES), alt: '' }}
+                    image={{ ...slot(item.drops?.small ?? item.image), alt: '' }}
                   />
                 </button>
                 <a class="ps-info" href={item.href}>
                   <h3>{item.name}</h3>
                   <p class="ps-price">
-                    {item.priceFrom && <Localized en="from " zh="起价 " />}
-                    {item.formattedPrice}
+                    {item.price?.formatted ?? item.formattedPrice}
                   </p>
                   {hasReason && <p class="ps-reason">{item.selectionReason ?? ' '}</p>}
                 </a>
@@ -174,7 +160,7 @@ const slot = (image: StorefrontImage, sizes: string): StorefrontImage => ({
                 aria-current={index === initial ? 'true' : undefined}
               >
                 <StoreImage
-                  image={{ ...slot(item.drops?.thumbnail ?? item.image, THUMB_SIZES), alt: '' }}
+                  image={{ ...slot(item.drops?.thumbnail ?? item.image), alt: '' }}
                 />
                 <span class="ps-check" aria-hidden="true">✓</span>
               </button>
@@ -199,19 +185,22 @@ const slot = (image: StorefrontImage, sizes: string): StorefrontImage => ({
     const count = panels.length;
     if (count === 0) return;
 
-    const autoRotateMs = Number(root.dataset.autoRotateMs ?? 5000);
+    const autoRotateMs = Number(root.dataset.autoRotateMs ?? 3000);
     const startOffsetMs = Number(root.dataset.startOffsetMs ?? 0);
     let index = Math.min(Math.max(Number(root.dataset.initialIndex ?? 0), 0), count - 1);
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     // ── Rotation clock ──────────────────────────────────────────────────
-    // dueAt is when the next automatic switch fires. Entering any pause
-    // reason freezes the remaining time; leaving the last one resumes it.
-    // A manual selection resets the clock to a full 8s of quiet before
-    // rotation resumes with the next item.
+    // dueAt is when the next automatic switch fires. B spec: every manual
+    // selection and every pause recovery fully resets the clock (no
+    // resuming a partial interval); manual selection means a full 10s of
+    // quiet before rotation resumes with the next item. The phase offset
+    // is preserved until rotation first starts.
     let timer: ReturnType<typeof setTimeout> | undefined;
     let dueAt = performance.now() + startOffsetMs + autoRotateMs;
     let remaining = startOffsetMs + autoRotateMs;
+    let started = false;
+    let manualDueAt = 0;
     const pauses = new Set<string>();
 
     const canRotate = () =>
@@ -224,6 +213,7 @@ const slot = (image: StorefrontImage, sizes: string): StorefrontImage => ({
     };
     const tick = () => {
       if (!canRotate()) return;
+      started = true;
       select((index + 1) % count, false);
       dueAt = performance.now() + autoRotateMs;
       schedule();
@@ -233,7 +223,12 @@ const slot = (image: StorefrontImage, sizes: string): StorefrontImage => ({
       if (on) pauses.add(reason);
       else pauses.delete(reason);
       if (was === 0 && pauses.size > 0) remaining = Math.max(0, dueAt - performance.now());
-      if (was > 0 && pauses.size === 0) dueAt = performance.now() + remaining;
+      if (was > 0 && pauses.size === 0) {
+        dueAt = Math.max(
+          performance.now() + (started ? autoRotateMs : remaining),
+          manualDueAt,
+        );
+      }
       schedule();
     };
 
@@ -252,8 +247,9 @@ const slot = (image: StorefrontImage, sizes: string): StorefrontImage => ({
         // Every manual selection fully resets the quiet period, even
         // re-selecting the current item (which itself does not animate,
         // announce, or navigate).
-        remaining = 8000;
-        dueAt = performance.now() + 8000;
+        remaining = 10000;
+        manualDueAt = performance.now() + 10000;
+        dueAt = manualDueAt;
         schedule();
       }
       if (target === index) return;
@@ -314,7 +310,7 @@ const slot = (image: StorefrontImage, sizes: string): StorefrontImage => ({
     });
     const chooser = root.querySelector<HTMLElement>('[data-ps-chooser]');
     chooser?.addEventListener('keydown', (event) => {
-      const cols = window.matchMedia('(max-width: 899px)').matches ? 3 : 2;
+      const cols = window.matchMedia('(max-width: 899px)').matches ? 1 : 2;
       const delta = {
         ArrowRight: 1,
         ArrowLeft: -1,
@@ -676,16 +672,33 @@ const slot = (image: StorefrontImage, sizes: string): StorefrontImage => ({
     .ps-large {
       aspect-ratio: 3 / 4;
     }
+    /* B spec mobile: stage 3fr beside a single-column chooser 1fr. The
+       chooser is height-capped by the stage row and scrolls internally;
+       overscroll chains to the page so it never traps page scrolling.
+       At 390px the column is ~82px wide, well over the 40px tap target. */
     .ps[data-enhanced] .ps-body {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+      gap: 0.75rem;
+      align-items: stretch;
+    }
+    .ps[data-enhanced] .ps-body--single {
       grid-template-columns: minmax(0, 1fr);
-      gap: 0.9rem;
     }
     .ps[data-enhanced] .ps-body--single .ps-stage {
       width: 100%;
     }
     .ps[data-enhanced] .ps-chooser {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr);
       gap: 0.75rem;
+      align-content: start;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior-y: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .ps[data-enhanced] .ps-chooser::-webkit-scrollbar {
+      display: none;
     }
     .ps-lower {
       gap: 0.75rem;
@@ -700,15 +713,28 @@ const slot = (image: StorefrontImage, sizes: string): StorefrontImage => ({
 
   @media (max-width: 899px) and (scripting: enabled) {
     .ps-body {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+      gap: 0.75rem;
+      align-items: stretch;
+    }
+    .ps-body--single {
       grid-template-columns: minmax(0, 1fr);
-      gap: 0.9rem;
     }
     .ps-body--single .ps-stage {
       width: 100%;
     }
     .ps-chooser {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr);
       gap: 0.75rem;
+      align-content: start;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior-y: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .ps-chooser::-webkit-scrollbar {
+      display: none;
     }
   }
 

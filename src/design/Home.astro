@@ -20,6 +20,8 @@ interface Props {
 
 const { model } = Astro.props;
 const { hero, collections, products, selection } = model;
+const productsViewAllHref = model.productsViewAllHref ?? null;
+const selectionViewAllHref = model.selectionViewAllHref ?? null;
 const slides = model.heroSlides ?? [];
 const collectionCount = collections.length;
 const imageCollections = collections.filter((collection) => collection.image !== null);
@@ -193,9 +195,10 @@ const collectionLabel =
     id="home-new-drops"
     eyebrow={{ en: 'Latest arrivals', zh: '最新上架' }}
     title={{ en: 'New drops', zh: '新品上架' }}
-    viewAllHref="/products"
+    viewAllHref={productsViewAllHref ?? undefined}
+    viewAllLabel={{ en: 'View all', zh: '查看全部' }}
     items={products}
-    autoRotateMs={5000}
+    autoRotateMs={3000}
     startOffsetMs={0}
     chooserLabel="Choose a new drop"
   />
@@ -208,10 +211,11 @@ const collectionLabel =
     id="home-selection"
     eyebrow={{ en: 'Curated pieces', zh: '精选之作' }}
     title={{ en: 'Kailash selection', zh: '冈仁波齐精选' }}
-    viewAllHref="/products"
+    viewAllHref={selectionViewAllHref ?? undefined}
+    viewAllLabel={{ en: 'View all', zh: '查看全部' }}
     items={selection}
-    autoRotateMs={5000}
-    startOffsetMs={2500}
+    autoRotateMs={3000}
+    startOffsetMs={1500}
     chooserLabel="Choose a curated piece"
   />
 

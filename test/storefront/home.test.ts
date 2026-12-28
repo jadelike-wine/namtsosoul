@@ -8,6 +8,8 @@ import type { HomeModel } from '../../src/features/storefront/models';
 
 const mocks = vi.hoisted(() => ({
   listProducts: vi.fn(),
+  listSelectionCandidates: vi.fn(),
+  variantSummaries: vi.fn(),
   listNewDropsImages: vi.fn(),
   listCategories: vi.fn(),
   categoriesForProducts: vi.fn(),
@@ -16,11 +18,13 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../src/features/products/db', () => ({
   listProducts: mocks.listProducts,
+  listSelectionCandidates: mocks.listSelectionCandidates,
   listNewDropsImages: mocks.listNewDropsImages,
 }));
-vi.mock('../../src/features/products/styles', () => ({
-  styleSummaries: vi.fn(async () => new Map()),
-}));
+vi.mock('../../src/features/products/styles', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/features/products/styles')>();
+  return { ...actual, variantSummaries: mocks.variantSummaries };
+});
 vi.mock('../../src/features/categories/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/features/categories/db')>();
   return {
@@ -97,6 +101,18 @@ const homeModel = (overrides: Partial<HomeModel> = {}): HomeModel => ({
 describe('loadHomeModel', () => {
   beforeEach(() => {
     mocks.listProducts.mockReset();
+    mocks.listSelectionCandidates.mockReset();
+    mocks.listSelectionCandidates.mockImplementation(async () => (await mocks.listProducts.mock.results.at(-1)?.value) ?? []);
+    mocks.variantSummaries.mockReset();
+    mocks.variantSummaries.mockImplementation(async (_db: unknown, products: Product[]) =>
+      new Map(products.map((p) => [p.id, {
+        product_id: p.id,
+        price_cents: p.price_cents,
+        compare_at_cents: p.compare_at_cents ?? null,
+        price_varies: false,
+        in_stock: p.stock > 0,
+      }])),
+    );
     mocks.listNewDropsImages.mockReset();
     mocks.listNewDropsImages.mockResolvedValue(new Map());
     mocks.listCategories.mockReset();
@@ -165,22 +181,23 @@ describe('loadHomeModel', () => {
   });
 
   it('splits NEW DROPS from KAILASH SELECTION with featured tags first', async () => {
-    // Newest-first read of 14: first 6 are NEW DROPS, the next window is the
-    // selection pool. A featured-tagged older product leads the selection;
-    // no product appears in both sections.
+    // Independent pools: NEW DROPS is the newest six; SELECTION is queried
+    // separately, featured-tagged first, then newest backfill, excluding
+    // NEW DROPS and the sold-out row 8. No product appears in both sections.
     const rows = Array.from({ length: 14 }, (_, i) => product(i + 1));
     rows[10] = product(11, { tags: 'turquoise, featured' });
     rows[7] = product(8, { stock: 0 });
-    mocks.listProducts.mockResolvedValue(rows.slice(0, 12));
+    mocks.listProducts.mockResolvedValue(rows);
     const model = await loadHomeModel({} as D1Database, options);
-    expect(mocks.listProducts).toHaveBeenCalledWith(expect.anything(), 12);
+    expect(mocks.listProducts).toHaveBeenCalledWith(expect.anything(), 60);
+    expect(mocks.listSelectionCandidates).toHaveBeenCalledWith(expect.anything(), [], 60);
     expect(model.products.map((card) => card.name)).toEqual([
       'Home Product 1', 'Home Product 2', 'Home Product 3',
       'Home Product 4', 'Home Product 5', 'Home Product 6',
     ]);
     expect(model.selection.map((card) => card.name)).toEqual([
       'Home Product 11', 'Home Product 7', 'Home Product 9',
-      'Home Product 10', 'Home Product 12', 'Home Product 8',
+      'Home Product 10', 'Home Product 12', 'Home Product 13',
     ]);
     const html = await renderHome(model);
     expect(html).toContain('id="home-new-drops"');
@@ -189,6 +206,83 @@ describe('loadHomeModel', () => {
     // Both sections are ProductSelector instances: 6 chooser thumbs each.
     expect(html.match(/class="ps-choice"/g)).toHaveLength(12);
     expect(html).toContain('href="/products/home-product-11"');
+  });
+
+  it('orders SELECTION configured picks, then tagged, then newest backfill', async () => {
+    const rows = Array.from({ length: 16 }, (_, i) => product(i + 1));
+    rows[12] = product(13, { tags: 'selection' });
+    rows[14] = product(15, { tags: '精选' });
+    mocks.listProducts.mockResolvedValue(rows);
+    const model = await loadHomeModel({} as D1Database, {
+      ...options,
+      selectionProductIds: [16, 2, 14],
+    });
+    // 16 and 14 are configured (2 is already in NEW DROPS, excluded);
+    // tagged 13/15 follow in newest-first order; backfill is newest-first.
+    expect(mocks.listSelectionCandidates).toHaveBeenCalledWith(expect.anything(), [16, 2, 14], 60);
+    expect(model.selection.map((card) => card.name)).toEqual([
+      'Home Product 16', 'Home Product 14', 'Home Product 13',
+      'Home Product 15', 'Home Product 7', 'Home Product 8',
+    ]);
+  });
+
+  it('skips sold-out and service products in both sections and backfills', async () => {
+    const rows = Array.from({ length: 16 }, (_, i) => product(i + 1));
+    rows[0] = product(1, { stock: 0 });
+    rows[1] = product(2, { slug: 'butter-lamps-offered-at-jokhang-temple' });
+    rows[2] = product(3, { requires_shipping: 0 });
+    rows[8] = product(9, { stock: 0, tags: 'featured' });
+    mocks.listProducts.mockResolvedValue(rows);
+    const model = await loadHomeModel({} as D1Database, options);
+    expect(model.products.map((card) => card.name)).toEqual([
+      'Home Product 4', 'Home Product 5', 'Home Product 6',
+      'Home Product 7', 'Home Product 8', 'Home Product 10',
+    ]);
+    // Featured-but-sold-out 9 is skipped, not padded in.
+    expect(model.selection.map((card) => card.name)).toEqual([
+      'Home Product 11', 'Home Product 12', 'Home Product 13',
+      'Home Product 14', 'Home Product 15', 'Home Product 16',
+    ]);
+    expect(model.products.every((card) => card.inStock)).toBe(true);
+    expect(model.selection.every((card) => card.inStock)).toBe(true);
+  });
+
+  it('passes through lowest purchasable price, From marker, and compare-at', async () => {
+    const rows = [product(1), product(2)];
+    mocks.listProducts.mockResolvedValue(rows);
+    mocks.variantSummaries.mockImplementation(async (_db: unknown, products: Product[]) =>
+      new Map(products.map((p) => [p.id, p.id === 1
+        ? { product_id: 1, price_cents: 3800, compare_at_cents: 5000, price_varies: true, in_stock: true }
+        : { product_id: 2, price_cents: 2000, compare_at_cents: null, price_varies: false, in_stock: true }])),
+    );
+    const model = await loadHomeModel({} as D1Database, options);
+    expect(model.products[0]).toMatchObject({
+      formattedPrice: '$38.00',
+      priceCents: 3800,
+      compareAtCents: 5000,
+      priceVaries: true,
+      price: { formatted: 'From $38.00', compareAtFormatted: '$50.00', fromPrice: true },
+    });
+    expect(model.products[1]?.price).toEqual({ formatted: '$20.00', fromPrice: false });
+    expect(model.products[0]?.drops?.large.src).toBe('/images/media/home-1.jpg');
+  });
+
+  it('resolves view-all hrefs from collections and hides them without one', async () => {
+    mocks.listProducts.mockResolvedValue([product(1), product(2)]);
+    mocks.listCategories.mockResolvedValue([
+      category({ id: 1, name: 'New Drops', slug: 'new-drops', product_count: 3 }),
+      category({ id: 2, name: 'Featured', slug: 'featured', product_count: 2 }),
+    ]);
+    const withCollections = await loadHomeModel({} as D1Database, options);
+    expect(withCollections.productsViewAllHref).toBe('/categories/new-drops');
+    expect(withCollections.selectionViewAllHref).toBe('/categories/featured');
+
+    mocks.listCategories.mockResolvedValue([]);
+    const without = await loadHomeModel({} as D1Database, options);
+    expect(without.productsViewAllHref).toBeNull();
+    expect(without.selectionViewAllHref).toBeNull();
+    const html = await renderHome(without);
+    expect(html).not.toContain('featured-all');
   });
 
   it('renders no selection section when the catalog fits in NEW DROPS', async () => {

@@ -54,6 +54,17 @@ export interface ProductCardModel {
   /** Server-formatted price in the store's currency. Display only — money is
    *  never posted back from a template as authority. */
   formattedPrice: string;
+  /** Lowest purchasable variant price in minor units (product price when the
+   *  product has no variants). `formattedPrice` is this value formatted.
+   *  Display only — the server recomputes every total. */
+  priceCents?: number;
+  /** Compare-at price in minor units when authored above `priceCents`, else
+   *  null/absent. Pass-through for surfaces that show a strikethrough; the
+   *  home selector sections deliberately do not render it. */
+  compareAtCents?: number | null;
+  /** True when purchasable variant prices differ, so `formattedPrice` is a
+   *  starting ("From") price rather than the only price. */
+  priceVaries?: boolean;
   /** Availability as a boolean, deliberately not a quantity: exact stock counts
    *  stay private, and bucket-level changes avoid cache invalidation. */
   inStock: boolean;
@@ -203,12 +214,34 @@ export interface HomeCollectionModel {
  * cover beside it, and the cover thumbnail for grids. Absent when the section
  * renders plain cards instead.
  */
-export type HomeProductModel = ProductCardModel & {
-  drops?: {
+/** Resolved selector price: lowest purchasable variant price, formatted.
+ *  `fromPrice` marks the starting-price case (variant prices differ) and
+ *  `formatted` already carries the localized From marker. Compare-at is
+ *  passed through for completeness; home selector sections do not render it. */
+export interface SelectorPrice {
+  formatted: string;
+  compareAtFormatted?: string;
+  fromPrice: boolean;
+}
+
+/**
+ * One item of a home selector section (NEW DROPS / KAILASH SELECTION): a card
+ * plus its three editorial image slots and resolved selector price. This is
+ * the contract the shared selector component consumes; the home loader always
+ * fills `drops` and `price` for section items.
+ */
+export type SelectorItem = ProductCardModel & {
+  drops: {
     large: StorefrontImage;
     small: StorefrontImage;
     thumbnail: StorefrontImage;
   };
+  price: SelectorPrice;
+};
+
+export type HomeProductModel = ProductCardModel & {
+  drops?: SelectorItem['drops'];
+  price?: SelectorPrice;
 };
 
 /**
@@ -224,13 +257,22 @@ export interface HomeModel {
   /** Carousel slides; when non-empty they replace the classic hero. */
   heroSlides?: HomeHeroSlideModel[];
   collections: HomeCollectionModel[];
-  /** NEW DROPS: the newest active products, newest first. */
-  products: HomeProductModel[];
   /**
-   * KAILASH SELECTION: curated products after the NEW DROPS window, featured-
-   * tagged first. Empty = render no selection section.
+   * NEW DROPS: the newest purchasable physical products, newest first
+   * (sold-out and ritual/service products are skipped and backfilled).
+   */
+  products: HomeProductModel[];
+  /** NEW DROPS "view all" target (the new-arrivals collection), or null to
+   *  hide the link when no such collection exists. */
+  productsViewAllHref?: string | null;
+  /**
+   * KAILASH SELECTION: admin-configured picks first, then featured/selection-
+   * tagged, then newest backfill — never repeating a NEW DROPS product, never
+   * sold-out or service. Empty = render no selection section.
    */
   selection: HomeProductModel[];
+  /** SELECTION "view all" target (the curated collection), or null to hide. */
+  selectionViewAllHref?: string | null;
   /** Published brand/about page link, or null when none is available. */
   brandLink?: StorefrontLink | null;
 }

@@ -58,14 +58,20 @@ describe('ProductSelector', () => {
     expect(html.match(/loading="lazy"/g)).toHaveLength(6);
   });
 
-  it('shows optional priceFrom / badge / selectionReason only when present', async () => {
+  it('shows selector price / badge / selectionReason only when present', async () => {
     const html = await render({
       items: [
-        { ...item(1), priceFrom: true, badge: 'New', selectionReason: 'Hand-finished' },
+        {
+          ...item(1),
+          price: { formatted: 'From $21.00', compareAtFormatted: '$30.00', fromPrice: true },
+          badge: 'New',
+          selectionReason: 'Hand-finished',
+        },
         item(2),
       ],
     });
-    expect(html).toContain('from $21.00');
+    expect(html).toContain('From $21.00');
+    expect(html).not.toContain('$30.00');
     expect(html).toContain('>New</span>');
     expect(html).toContain('Hand-finished');
     expect(html.match(/class="ps-badge"/g)).toHaveLength(1);
@@ -74,11 +80,11 @@ describe('ProductSelector', () => {
   it('marks sold-out items and carries rotation phase in data attributes', async () => {
     const html = await render({
       items: [item(1, { inStock: false }), item(2)],
-      autoRotateMs: 5000,
-      startOffsetMs: 2500,
+      autoRotateMs: 3000,
+      startOffsetMs: 1500,
     });
     expect(html).toContain('Sold out');
-    expect(html).toContain('data-auto-rotate-ms="5000"');
-    expect(html).toContain('data-start-offset-ms="2500"');
+    expect(html).toContain('data-auto-rotate-ms="3000"');
+    expect(html).toContain('data-start-offset-ms="1500"');
   });
 });
