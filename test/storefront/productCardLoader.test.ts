@@ -13,7 +13,13 @@ const mocks = vi.hoisted(() => ({
   categoriesForProducts: vi.fn(),
   listCategories: vi.fn(),
   variantSummaries: vi.fn(),
+  listCardImageAlts: vi.fn(),
 }));
+
+vi.mock('../../src/features/products/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/features/products/db')>();
+  return { ...actual, listCardImageAlts: mocks.listCardImageAlts };
+});
 
 vi.mock('../../src/features/products/styles', () => ({
   variantSummaries: mocks.variantSummaries,
@@ -79,6 +85,7 @@ describe('loadProductCards', () => {
     mocks.categoriesForProducts.mockReset();
     mocks.listCategories.mockReset();
     mocks.variantSummaries.mockReset().mockResolvedValue(new Map());
+    mocks.listCardImageAlts.mockReset().mockResolvedValue(new Map());
   });
 
   it('reads the whole grid’s categories in one bulk query, never per card', async () => {
@@ -144,6 +151,21 @@ describe('loadProductCards', () => {
     );
 
     expect(cards.map((card) => card.image.priority)).toEqual([true, false, false]);
+  });
+
+  it('reads card image alts in one bulk query and falls back to the name', async () => {
+    mocks.categoriesForProducts.mockResolvedValue(new Map());
+    mocks.listCategories.mockResolvedValue(tree);
+    mocks.listCardImageAlts.mockResolvedValue(new Map([[1, 'Authored alt']]));
+
+    const cards = await loadProductCards({} as D1Database, [product(1), product(2)], {
+      currency: 'usd',
+    });
+
+    expect(mocks.listCardImageAlts).toHaveBeenCalledTimes(1);
+    expect(mocks.listCardImageAlts).toHaveBeenCalledWith(expect.anything(), [1, 2]);
+    expect(cards[0]!.image.alt).toBe('Authored alt');
+    expect(cards[1]!.image.alt).toBe('Item 2');
   });
 
   it('still exposes tags alone when a product has no categories', async () => {

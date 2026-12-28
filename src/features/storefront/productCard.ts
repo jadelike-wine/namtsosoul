@@ -1,5 +1,5 @@
 import type { D1Database } from '@cloudflare/workers-types';
-import type { Product } from '../products/db';
+import { listCardImageAlts, type Product } from '../products/db';
 import { productImageSources, type ImageDelivery, type ProductImageUsage } from '../products/image';
 import { requirePublicId } from '../catalog/serialize';
 import { stockState } from '../products/stock';
@@ -82,6 +82,10 @@ export interface ProductCardOptions extends StorefrontImageOptions {
   /** Precomputed variant price/stock summary; omitted = derive from the row
    *  alone (no variants), which is what pure fixtures exercise. */
   variantSummary?: VariantSummary;
+  /** Authored alt for the card image (product_images.alt for the row whose
+   *  key the card shows), from the batched listCardImageAlts read. Omitted or
+   *  blank = fall back to the localized product name. */
+  imageAlt?: string | null;
 }
 
 /** Options for a whole page's card grid, built from one bulk category read. */
@@ -97,6 +101,8 @@ export interface ProductCardListOptions extends StorefrontImageOptions {
   /** Variant summaries the caller already read (e.g. the home loader, which
    *  filters sections by the same purchasability rule); omitted = read here. */
   variantSummaries?: Map<number, VariantSummary>;
+  /** Card image alts the caller already read; omitted = read here, batched. */
+  imageAlts?: Map<number, string>;
 }
 
 /**
@@ -141,10 +147,11 @@ export function buildProductCard(
     href: `/products/${product.slug}`,
     image: buildStorefrontImage(
       product.image_key,
-      // Alt fallback is the (localized) product name: product_images.alt is
-      // gallery data the card loader does not read, and an empty alt on a
-      // product photo is worse than the name.
-      options.locale === 'zh-CN' ? product.name_zh?.trim() || product.name : product.name,
+      // Authored product_images.alt when the loader read one; otherwise the
+      // (localized) product name — an empty alt on a product photo is worse
+      // than the name. Decorative slots override this to '' in the template.
+      options.imageAlt?.trim() ||
+        (options.locale === 'zh-CN' ? product.name_zh?.trim() || product.name : product.name),
       options,
     ),
     // The store's currency, not the row's: a product row can carry a legacy
@@ -180,16 +187,18 @@ export async function loadProductCards(
 ): Promise<ProductCardModel[]> {
   if (products.length === 0) return [];
   const includeCategoryChips = options.includeCategoryChips ?? true;
-  const [byProduct, fetchedTree, summaries] = await Promise.all([
+  const [byProduct, fetchedTree, summaries, imageAlts] = await Promise.all([
     includeCategoryChips ? categoriesForProducts(db, products.map((product) => product.id)) : null,
     options.categoryTree ?? (includeCategoryChips ? listCategories(db) : undefined),
     options.variantSummaries ?? variantSummaries(db, products),
+    options.imageAlts ?? listCardImageAlts(db, products.map((product) => product.id)),
   ]);
   const categoryTree = options.categoryTree ?? fetchedTree;
   const priorityCount = options.priorityCount ?? 0;
   return products.map((product, index) =>
     buildProductCard(product, {
       variantSummary: summaries.get(product.id),
+      imageAlt: imageAlts.get(product.id),
       baseUrl: options.baseUrl,
       locale: options.locale,
       delivery: options.delivery,

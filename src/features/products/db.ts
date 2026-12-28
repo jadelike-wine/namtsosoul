@@ -303,6 +303,34 @@ export async function listNewDropsImages(db: D1Database, productIds: number[]): 
   return new Map((results ?? []).map((image) => [image.product_id, image]));
 }
 
+/**
+ * Card image alt text for a bounded product list, in one query. The card
+ * shows the denormalized `products.image_key`, so the alt must come from the
+ * gallery row for that same key — not merely the first gallery row, whose
+ * photo the card may not be showing. Empty/whitespace alts are skipped (a
+ * later duplicate row for the same key with real alt still counts); products
+ * with no matching row or no authored alt are absent from the map, and the
+ * caller falls back to the product name.
+ */
+export async function listCardImageAlts(
+  db: D1Database,
+  productIds: number[],
+): Promise<Map<number, string>> {
+  if (productIds.length === 0) return new Map();
+  const placeholders = productIds.map(() => '?').join(', ');
+  const { results } = await db.prepare(
+    `SELECT pi.product_id, pi.alt FROM products p
+     JOIN product_images pi ON pi.product_id = p.id AND pi.image_key = p.image_key
+     WHERE p.id IN (${placeholders}) AND pi.alt IS NOT NULL AND TRIM(pi.alt) <> ''
+     ORDER BY pi.position, pi.id`,
+  ).bind(...productIds).all<{ product_id: number; alt: string }>();
+  const alts = new Map<number, string>();
+  for (const row of results ?? []) {
+    if (!alts.has(row.product_id)) alts.set(row.product_id, row.alt.trim());
+  }
+  return alts;
+}
+
 /** Only an image still belonging to this product may be selected. */
 export async function setNewDropsImage(db: D1Database, productId: number, imageId: number): Promise<boolean> {
   const row = await db.prepare(
