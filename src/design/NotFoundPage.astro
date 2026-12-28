@@ -40,6 +40,22 @@ const { storeChinese = false } = Astro.props;
       </a>
     </div>
 
+    <form class="not-found-page__search" method="GET" action="/search" role="search">
+      <label class="not-found-page__search-label" for="not-found-q">
+        {storeChinese ? '或者搜索商品' : 'Or search the collection'}
+      </label>
+      <div class="not-found-page__search-row">
+        <input
+          id="not-found-q"
+          name="q"
+          type="search"
+          placeholder={storeChinese ? '手链、绿东陵…' : 'Bracelet, aventurine…'}
+          autocomplete="off"
+        />
+        <button type="submit">{storeChinese ? '搜索' : 'Search'}</button>
+      </div>
+    </form>
+
     <div class="not-found-page__rule" aria-hidden="true">
       <span></span><i></i><span></span>
     </div>
@@ -205,6 +221,40 @@ const { storeChinese = false } = Astro.props;
   .not-found-page__secondary:hover {
     border-color: var(--color-brand, #d2a668);
     color: var(--color-brand-hover, #e0b980);
+  }
+
+  .not-found-page__search { margin-top: 2.25rem; }
+  .not-found-page__search-label {
+    display: block;
+    margin-bottom: 0.75rem;
+    color: var(--color-muted, #c8b79f);
+    font-size: 0.72rem;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+  }
+  .not-found-page__search-row { display: flex; justify-content: center; gap: 0.5rem; }
+  .not-found-page__search-row input {
+    min-height: 44px;
+    width: min(100%, 18rem);
+    padding: 0.65rem 0.9rem;
+    border: 1px solid rgb(200 183 159 / 0.45);
+    background: transparent;
+    color: var(--color-ink, #f6f0e6);
+  }
+  .not-found-page__search-row button {
+    min-height: 44px;
+    padding: 0.65rem 1.1rem;
+    border: 1px solid var(--color-brand, #d2a668);
+    color: var(--color-brand-hover, #e0b980);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .not-found-page__search-row input:focus-visible,
+  .not-found-page__search-row button:focus-visible {
+    outline: 2px solid var(--color-brand, #d2a668);
+    outline-offset: 3px;
   }
 
   .not-found-page__rule {

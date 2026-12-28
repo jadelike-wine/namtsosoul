@@ -45,6 +45,7 @@ const { image, class: className = '', fade = false } = Astro.props;
     decoding="async"
     sizes={image.sizes}
     data-image-fade={fade && !image.priority ? '' : undefined}
+    onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.removeAttribute('srcset');this.src='/placeholder.png';}"
   />
 ) : (
   <img
@@ -59,5 +60,6 @@ const { image, class: className = '', fade = false } = Astro.props;
     decoding="async"
     sizes={image.sizes}
     data-image-fade={fade && !image.priority ? '' : undefined}
+    onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.removeAttribute('srcset');this.src='/placeholder.png';}"
   />
 )}

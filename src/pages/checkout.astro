@@ -640,4 +640,23 @@ const hasErrors = errors.length > 0;
       )
     }
   </div>
+  <script>
+    // A double-tap while the order post is in flight must not submit twice.
+    // Disable on the next tick so the submitter's name/value still posts.
+    for (const form of document.querySelectorAll<HTMLFormElement>('form[action="/checkout"]')) {
+      form.addEventListener('submit', (event) => {
+        if (form.dataset.checkoutBusy) {
+          event.preventDefault();
+          return;
+        }
+        form.dataset.checkoutBusy = '1';
+        setTimeout(() => {
+          for (const button of form.querySelectorAll<HTMLButtonElement>('button[type="submit"]')) {
+            button.disabled = true;
+            button.setAttribute('aria-busy', 'true');
+          }
+        }, 0);
+      });
+    }
+  </script>
 </Layout>
