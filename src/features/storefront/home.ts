@@ -4,7 +4,12 @@ import { categoriesWithProducts, listCategories, childrenOf, type Category } fro
 import { getPublishedPageBySlug } from '../pages/db';
 import type { ImageDelivery } from '../products/image';
 import { buildStorefrontImage, loadProductCards } from './productCard';
-import type { HomeCollectionModel, HomeHeroModel, HomeModel } from './models';
+import type { HomeCollectionModel, HomeHeroModel, HomeHeroSlideModel, HomeModel } from './models';
+import {
+  activeHeroSlides,
+  HERO_PLACEHOLDER_COPY,
+  type ParsedHeroSlides,
+} from '../settings/heroSlides';
 
 /**
  * The brand-homepage loader.
@@ -64,6 +69,9 @@ export interface HomeModelOptions {
   /** An R2 image key for an owned editorial banner. Empty or null = look for a
    *  product photo instead. */
   heroImageKey?: string | null;
+  /** Parsed hero carousel setting. Absent = placeholder slides from product
+   *  photos; configured empty/disabled/invalid = classic hero fallback. */
+  heroSlides?: ParsedHeroSlides;
 }
 
 export async function loadHomeModel(
@@ -101,6 +109,36 @@ export async function loadHomeModel(
       layout: 'split',
     };
   }
+  const slideImage = (imageKey: string, alt: string, priority: boolean) =>
+    buildStorefrontImage(imageKey, alt, {
+      baseUrl: options.imageBaseUrl,
+      delivery: options.delivery,
+      usage: 'home-hero',
+      sizes: HERO_BANNER_SIZES,
+      priority,
+    });
+  let heroSlides: HomeHeroSlideModel[] = [];
+  if (options.heroSlides?.status === 'absent') {
+    // Not configured yet: placeholder slides over existing product photos so
+    // the carousel can be reviewed on dev before banner art is uploaded.
+    heroSlides = products
+      .filter((product) => product.image_key?.trim())
+      .slice(0, HERO_PLACEHOLDER_COPY.length)
+      .map((product, index) => ({
+        image: slideImage(product.image_key!, product.name, index === 0),
+        ...HERO_PLACEHOLDER_COPY[index]!,
+        placeholder: true,
+      }));
+  } else if (options.heroSlides) {
+    heroSlides = activeHeroSlides(options.heroSlides).map((slide, index) => ({
+      image: slideImage(slide.imageKey, slide.title, index === 0),
+      title: slide.title,
+      subtitle: slide.subtitle,
+      ctaLabel: slide.ctaLabel,
+      ctaHref: slide.ctaHref,
+      placeholder: false,
+    }));
+  }
   const [cards, dropsImages] = await Promise.all([
     loadProductCards(db, products, {
       locale: options.locale,
@@ -108,7 +146,7 @@ export async function loadHomeModel(
       delivery: options.delivery,
       currency: options.currency,
       sizes: hero?.layout === 'split' && products.length === 1 ? COMPACT_CARD_SIZES : CARD_SIZES,
-      priorityCount: hero ? 0 : 1,
+      priorityCount: hero || heroSlides.length > 0 ? 0 : 1,
       categoryTree: categories,
       includeCategoryChips: products.length === 1,
     }),
@@ -159,6 +197,7 @@ export async function loadHomeModel(
 
   return {
     hero,
+    heroSlides,
     collections,
     products: homeProducts,
     brandLink: brandPage ? { text: brandPage.title, href: `/pages/${brandPage.slug}` } : null,

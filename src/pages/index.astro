@@ -30,12 +30,13 @@ const [model, accountsEnabled] = await Promise.all([
     currency: config.currency,
     delivery: settings?.imageDelivery,
     categoryTree: Astro.locals.categories,
+    heroSlides: settings?.heroSlides,
   }),
   // Email provider readiness can read the vault. Resolve it alongside the catalog.
   settings ? customerAuthEmail(settings).then(Boolean) : false,
 ]);
 ---
 
-<Layout fullBleed headerOverHero={model.hero?.layout === 'full-bleed'} accountsEnabled={accountsEnabled}>
+<Layout fullBleed headerOverHero={(model.heroSlides?.length ?? 0) > 0 || model.hero?.layout === 'full-bleed'} accountsEnabled={accountsEnabled}>
   <Home model={model} />
 </Layout>

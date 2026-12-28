@@ -179,6 +179,17 @@ export interface HomeHeroModel {
   layout: 'full-bleed' | 'split';
 }
 
+/** One hero carousel slide, copy already resolved for rendering. */
+export interface HomeHeroSlideModel {
+  image: StorefrontImage;
+  title: string;
+  subtitle: string;
+  ctaLabel: string;
+  ctaHref: string;
+  /** True for the pre-configuration placeholder slides. */
+  placeholder: boolean;
+}
+
 /** One top-level collection entry, with its resolved category photo if any. */
 export interface HomeCollectionModel {
   text: string;
@@ -195,6 +206,8 @@ export interface HomeCollectionModel {
 export interface HomeModel {
   /** Resolved hero, or null when there is no usable banner or product photo. */
   hero: HomeHeroModel | null;
+  /** Carousel slides; when non-empty they replace the classic hero. */
+  heroSlides?: HomeHeroSlideModel[];
   collections: HomeCollectionModel[];
   products: (ProductCardModel & {
     drops?: {

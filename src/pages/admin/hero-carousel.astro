@@ -1,0 +1,238 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import MediaPicker from '../../features/media/MediaPicker.astro';
+import { mediaUrl } from '../../features/media/url';
+import { getConfig } from '../../config';
+import { setSetting } from '../../features/settings/db';
+import {
+  HERO_PLACEHOLDER_COPY,
+  HERO_SLIDES_KEY,
+  HERO_SLIDES_LIMITS,
+  HERO_SLIDES_MAX,
+  readHeroSlidesForm,
+  serializeHeroSlides,
+  type HeroSlide,
+  type HeroSlidesDocument,
+  type HeroSlidesValidationError,
+} from '../../features/settings/heroSlides';
+import { CACHE_TAG } from '../../features/cache/tags';
+import { invalidateCacheTags } from '../../features/cache/purge';
+import { cacheWarningCodes, withAdminWarnings } from '../../features/admin/notices';
+import { formError, localeFromCookie } from '../../features/i18n/locale';
+
+export const prerender = false;
+const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
+const zh = locale === 'zh-CN';
+const base = getConfig().images.baseUrl;
+const parsed = Astro.locals.settings?.heroSlides ?? { status: 'absent' as const };
+
+// Before first configuration the homepage shows placeholder slides over
+// product photos; prefill the example copy so saving here replaces them.
+const placeholderDoc: HeroSlidesDocument = {
+  schema: 1,
+  enabled: true,
+  slides: HERO_PLACEHOLDER_COPY.map((copy) => ({ imageKey: '', ...copy })),
+};
+let model: HeroSlidesDocument =
+  parsed.status === 'valid' ? parsed.config : placeholderDoc;
+let errors: HeroSlidesValidationError[] = [];
+let notice: string | null = null;
+const saved = Astro.url.searchParams.get('saved') === '1';
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const result = readHeroSlidesForm(
+    (name) => form.getAll(name).map((value) => (typeof value === 'string' ? value : '')),
+    form.has('enabled'),
+  );
+  model = result.document;
+  errors = result.errors;
+  if (!errors.length) {
+    try {
+      // Always write the document (even when empty) so "configured empty"
+      // stays distinct from "never configured" and the classic hero returns.
+      await setSetting(env.DB, HERO_SLIDES_KEY, serializeHeroSlides(model));
+      const cache = await invalidateCacheTags([CACHE_TAG.shell, CACHE_TAG.catalog]);
+      return Astro.redirect(
+        withAdminWarnings('/admin/hero-carousel?saved=1', cacheWarningCodes(cache.status)),
+        303,
+      );
+    } catch (error) {
+      notice = error instanceof Error ? error.message : 'Unable to save hero slides.';
+    }
+  }
+}
+
+const blank: HeroSlide = { imageKey: '', title: '', subtitle: '', ctaLabel: '', ctaHref: '' };
+// Render every slot so each row's MediaPicker is bound on load; rows past
+// the current slides stay hidden until "Add slide" reveals them, and blank
+// rows are dropped on save.
+const rows: HeroSlide[] = Array.from(
+  { length: HERO_SLIDES_MAX },
+  (_, index) => model.slides[index] ?? blank,
+);
+const visibleCount = Math.min(HERO_SLIDES_MAX, Math.max(1, model.slides.length + (errors.length ? 0 : 1)));
+const fieldClass =
+  'mt-1 w-full rounded-md border border-line px-3 py-2 text-sm focus:border-brand focus:outline-none';
+const rowErrors = (index: number) => errors.filter((error) => error.index === index);
+---
+
+<AdminLayout title={zh ? '首页 Hero 走马灯' : 'Hero Carousel'} active="hero-carousel">
+  <h1 class="mb-2 font-serif text-3xl tracking-tight">{zh ? '首页 Hero 走马灯' : 'Hero Carousel'}</h1>
+  <p class="mb-6 max-w-2xl text-sm text-gray-500">
+    {zh
+      ? '首页顶部的全屏走马灯。每张 slide 配置背景图、主标题、副标题和按钮；约 5 秒自动轮播，底部圆点可点选，移动端可滑动。未保存过配置时首页先显示占位 slide；保存为空或关闭开关则恢复经典 hero。'
+      : 'The full-bleed homepage carousel. Each slide has a background image, title, subtitle and button; it auto-advances about every 5 seconds with dots, arrows and swipe. Before first save the homepage shows placeholder slides; saving empty or switching off restores the classic hero.'}
+  </p>
+  {parsed.status === 'invalid' && (
+    <p class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+      {formError(locale, parsed.error)}
+    </p>
+  )}
+  {saved && (
+    <p data-flash class="mb-6 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
+      {zh ? 'Hero 走马灯已保存。' : 'Hero carousel saved.'}
+    </p>
+  )}
+  {notice && (
+    <p class="mb-6 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+      {formError(locale, notice)}
+    </p>
+  )}
+  {errors.filter((error) => error.index == null).length > 0 && (
+    <ul class="mb-6 list-disc rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+      {errors.filter((error) => error.index == null).map((error) => (
+        <li>{formError(locale, error.message)}</li>
+      ))}
+    </ul>
+  )}
+
+  <form method="POST" class="space-y-6" data-hero-form>
+    <label class="flex items-start gap-3 rounded-md border border-line bg-white/60 p-3">
+      <input type="checkbox" name="enabled" checked={model.enabled} class="mt-1 h-4 w-4 accent-brand" />
+      <span>
+        <span class="block font-medium">{zh ? '启用走马灯' : 'Enable carousel'}</span>
+        <span class="block text-xs text-gray-500">
+          {zh ? '关闭后保留 slide 内容，首页恢复经典 hero。' : 'Off keeps the slides but restores the classic hero.'}
+        </span>
+      </span>
+    </label>
+
+    <div class="space-y-4" data-hero-rows>
+      {rows.map((slide, index) => (
+        <fieldset
+          data-hero-row
+          hidden={index >= visibleCount}
+          class="rounded-lg border border-gray-200 bg-white p-4"
+        >
+          <div class="mb-3 flex items-center justify-between gap-3">
+            <legend class="text-sm font-bold">{zh ? `Slide ${index + 1}` : `Slide ${index + 1}`}</legend>
+            <span class="flex gap-2">
+              <button type="button" data-hero-up class="border border-line px-2 py-1 text-xs" aria-label={zh ? '上移' : 'Move up'}>↑</button>
+              <button type="button" data-hero-down class="border border-line px-2 py-1 text-xs" aria-label={zh ? '下移' : 'Move down'}>↓</button>
+              <button type="button" data-hero-remove class="border border-line px-2 py-1 text-xs">{zh ? '删除' : 'Remove'}</button>
+            </span>
+          </div>
+          {rowErrors(index).length > 0 && (
+            <p class="mb-3 text-xs text-red-600">
+              {rowErrors(index).map((error) => formError(locale, error.message)).join(' ')}
+            </p>
+          )}
+          <input type="hidden" name="slide_image_key" value={slide.imageKey} data-hero-image-key />
+          <div class="mb-3 flex items-center gap-4">
+            <div data-hero-preview>
+              {slide.imageKey ? (
+                <img src={mediaUrl(slide.imageKey, base)} alt={zh ? '当前背景图' : 'Current background'} width="160" class="rounded" />
+              ) : (
+                <p class="text-sm text-gray-500">{zh ? '待选择背景图（无图 slide 不会显示）' : 'No background yet (slides without an image are skipped)'}</p>
+              )}
+            </div>
+            <MediaPicker id={`hero-slide-${index}`} />
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="block text-sm font-medium">
+              {zh ? '主标题' : 'Title'}
+              <input name="slide_title" value={slide.title} maxlength={HERO_SLIDES_LIMITS.title} class={fieldClass} />
+            </label>
+            <label class="block text-sm font-medium">
+              {zh ? '副标题' : 'Subtitle'}
+              <input name="slide_subtitle" value={slide.subtitle} maxlength={HERO_SLIDES_LIMITS.subtitle} class={fieldClass} />
+            </label>
+            <label class="block text-sm font-medium">
+              {zh ? '按钮文案' : 'Button label'}
+              <input name="slide_cta_label" value={slide.ctaLabel} maxlength={HERO_SLIDES_LIMITS.ctaLabel} class={fieldClass} />
+            </label>
+            <label class="block text-sm font-medium">
+              {zh ? '按钮链接（站内路径或 https://）' : 'Button link (site path or https://)'}
+              <input name="slide_cta_href" value={slide.ctaHref} maxlength={HERO_SLIDES_LIMITS.ctaHref} placeholder="/products" class={fieldClass} />
+            </label>
+          </div>
+        </fieldset>
+      ))}
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <button type="button" data-hero-add class="rounded-md border border-line px-5 py-2 hover:bg-surface">
+        {zh ? '新增 slide' : 'Add slide'}
+      </button>
+      <button type="submit" class="rounded-md bg-brand px-5 py-2 font-medium text-on-brand hover:bg-brand-hover">
+        {zh ? '保存' : 'Save'}
+      </button>
+      <a href="/" class="rounded-md border border-line px-5 py-2 hover:bg-surface">
+        {zh ? '查看首页' : 'View homepage'}
+      </a>
+    </div>
+  </form>
+</AdminLayout>
+
+<script>
+  const form = document.querySelector('[data-hero-form]');
+  const rowsEl = form?.querySelector('[data-hero-rows]');
+  const rows = () => [...(rowsEl?.querySelectorAll('[data-hero-row]') ?? [])] as HTMLElement[];
+  const visibleRows = () => rows().filter((row) => !row.hidden);
+
+  form?.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest('button');
+    if (!button || !rowsEl) return;
+    if (button.hasAttribute('data-hero-add')) {
+      const next = rows().find((row) => row.hidden);
+      if (next) next.hidden = false;
+      return;
+    }
+    const row = button.closest('[data-hero-row]') as HTMLElement | null;
+    if (!row) return;
+    if (button.hasAttribute('data-hero-remove')) {
+      row.querySelectorAll('input').forEach((input) => { input.value = ''; });
+      const preview = row.querySelector('[data-hero-preview]');
+      if (preview) preview.textContent = '';
+      // Keep at least one visible row; move the cleared row to the end.
+      rowsEl.appendChild(row);
+      row.hidden = visibleRows().length > 1;
+    }
+    if (button.hasAttribute('data-hero-up') && row.previousElementSibling) {
+      rowsEl.insertBefore(row, row.previousElementSibling);
+    }
+    if (button.hasAttribute('data-hero-down') && row.nextElementSibling) {
+      rowsEl.insertBefore(row.nextElementSibling, row);
+    }
+  });
+
+  // Each row's picker reports through its dialog; route the choice back to
+  // that row's hidden key and preview.
+  rows().forEach((row) => {
+    row.querySelector('dialog')?.addEventListener('media:selected', ((event: CustomEvent) => {
+      const input = row.querySelector<HTMLInputElement>('[data-hero-image-key]');
+      if (input) input.value = event.detail.imageKey;
+      const preview = row.querySelector('[data-hero-preview]');
+      if (preview) {
+        const img = document.createElement('img');
+        img.src = event.detail.url;
+        img.alt = '';
+        img.width = 160;
+        img.className = 'rounded';
+        preview.replaceChildren(img);
+      }
+    }) as EventListener);
+  });
+</script>
