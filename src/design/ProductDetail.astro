@@ -538,6 +538,11 @@ const shippingFaq: InfoFaq[] = [
         event.stopPropagation();
         const item = form.closest('[data-addon-item]');
         const error = addonBar.querySelector('[data-addon-error]');
+        const button = item?.querySelector('[data-addon-add]');
+        if (button instanceof HTMLButtonElement) {
+          if (button.disabled) return;
+          button.disabled = true;
+        }
         try {
           const response = await fetch('/api/cart', {
             method: 'POST',
@@ -552,6 +557,7 @@ const shippingFaq: InfoFaq[] = [
             new MouseEvent('click', { bubbles: true, cancelable: true }),
           );
         } catch (err) {
+          if (button instanceof HTMLButtonElement) button.disabled = false;
           if (error instanceof HTMLElement) {
             error.textContent =
               err instanceof Error && err.message

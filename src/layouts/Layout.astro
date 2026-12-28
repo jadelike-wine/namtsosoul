@@ -415,11 +415,39 @@ const jsonLdScripts = [
             return;
           if (location.pathname === '/cart') return;
           e.preventDefault();
-          const response = await fetch('/api/cart', {
-            method: 'POST',
-            headers: { 'X-Partial': '1' },
-            body: new URLSearchParams(new FormData(form)),
-          });
+          // One in-flight post per form: a double-tap on a slow connection
+          // must not add the quantity twice.
+          if (form.dataset.cartBusy) return;
+          form.dataset.cartBusy = '1';
+          const submitter = e.submitter instanceof HTMLButtonElement ? e.submitter : null;
+          if (submitter) submitter.disabled = true;
+          let response;
+          try {
+            response = await fetch('/api/cart', {
+              method: 'POST',
+              headers: { 'X-Partial': '1' },
+              body: new URLSearchParams(new FormData(form)),
+            });
+          } catch {
+            // Offline / dropped connection: say so instead of failing silent.
+            delete form.dataset.cartBusy;
+            if (submitter) submitter.disabled = false;
+            const zh = document.documentElement.lang.startsWith('zh');
+            const field = form.querySelector('[name="custom_size"], [name="item_note"], [name="qty"]');
+            const message = zh
+              ? '网络连接失败，购物车未更新，请检查连接后重试。'
+              : 'Network error — your cart was not updated. Check your connection and try again.';
+            if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+              field.setCustomValidity(message);
+              field.reportValidity();
+              field.addEventListener('input', () => field.setCustomValidity(''), { once: true });
+            } else if (submitter) {
+              submitter.setCustomValidity(message);
+              submitter.reportValidity();
+              submitter.addEventListener('click', () => submitter.setCustomValidity(''), { once: true });
+            }
+            return;
+          }
           if (!response.ok) {
             // A refused add is never silent. The server names the field at fault
             // (`x-cart-field`: the quantity or the item note) so its message
@@ -438,9 +466,13 @@ const jsonLdScripts = [
               field.reportValidity();
               field.addEventListener('input', () => field.setCustomValidity(''), { once: true });
             }
+            delete form.dataset.cartBusy;
+            if (submitter) submitter.disabled = false;
             return;
           }
           await refresh();
+          delete form.dataset.cartBusy;
+          if (submitter) submitter.disabled = false;
           open();
         });
       }
