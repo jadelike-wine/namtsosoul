@@ -491,7 +491,7 @@ export interface ProductDetailModel {
    *  the product has no stored photo; the viewer then stays closed. */
   heroFullImage?: StorefrontImage;
   related: ProductCardModel[];
-  /** Where "back to shop" goes — the catalog, wherever the merchant put it. */
+  /** Where "back to shop" goes — the catalog at /products. */
   backHref: string;
   /** Validated message from ?error=, or null. */
   error: string | null;

@@ -172,9 +172,8 @@ ORDER BY mi.location, COALESCE(parent.position, mi.position), COALESCE(parent.id
          CASE WHEN mi.parent_id IS NULL THEN 0 ELSE 1 END, mi.position, mi.id`;
 
 /**
- * Where an item points. Resolved in code, not SQL, because 'catalog' depends on
- * a store setting: the catalog lives at `/` normally and at `/products` once the
- * home page has been pointed elsewhere.
+ * Where an item points. Resolved in code, not SQL: 'home' is `/` (the brand
+ * home) and 'catalog' is `/products`, wherever the home page was pointed.
  */
 export function resolveMenuHref(
   targetType: MenuTargetType,
