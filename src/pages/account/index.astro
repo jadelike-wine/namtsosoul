@@ -65,7 +65,7 @@ const orderLinks = new Map(
 const rows = orders.map((o) => ({
   id: o.id,
   reference: orderReference(o.public_id),
-  date: formatDate(o.created_at, undefined, timeZone),
+  date: formatDate(o.created_at, undefined, timeZone, locale),
   total: formatPrice(o.amount_total_cents, o.currency),
   status: accountOrderStatus(o, locale),
   href: orderLinks.get(o.id) ?? null,
@@ -82,7 +82,7 @@ const storeCurrency = getConfig().currency;
 const summaryOrders = summary?.orders ?? 0;
 const lifetimeSpend = formatPrice(summary?.lifetime_cents ?? 0, storeCurrency);
 const lastOrder = summary?.last_order
-  ? formatDate(summary.last_order, undefined, timeZone)
+  ? formatDate(summary.last_order, undefined, timeZone, locale)
   : storeChinese
     ? '暂无'
     : 'None yet';

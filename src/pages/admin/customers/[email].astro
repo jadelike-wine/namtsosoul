@@ -67,7 +67,7 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
             </td>
             <td data-label={adminChinese ? '总计' : 'Total'} class="py-3 pr-4 tabular-nums">{formatPrice(o.amount_total_cents, o.currency)}</td>
             <td data-label={adminChinese ? '状态' : 'Status'} class="py-3 pr-4">{orderStatus(adminChinese ? 'zh-CN' : 'en', o.status)}</td>
-            <td data-label={adminChinese ? '时间' : 'When'} class="py-3 text-gray-500">{formatDate(o.created_at, undefined, timeZone)}</td>
+            <td data-label={adminChinese ? '时间' : 'When'} class="py-3 text-gray-500">{formatDate(o.created_at, undefined, timeZone, adminChinese ? 'zh-CN' : 'en')}</td>
           </tr>
         ))
       }

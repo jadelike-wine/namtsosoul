@@ -67,7 +67,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
             </td>
             <td data-label={adminChinese ? '订单数' : 'Orders'} class="py-3 pr-4 tabular-nums">{c.orders}</td>
             <td data-label={adminChinese ? '累计消费' : 'Lifetime value'} class="py-3 pr-4 tabular-nums">{formatPrice(c.lifetime_cents)}</td>
-            <td data-label={adminChinese ? '最近下单' : 'Last order'} class="py-3 text-gray-500">{formatDate(c.last_order, { dateStyle: 'medium' }, timeZone)}</td>
+            <td data-label={adminChinese ? '最近下单' : 'Last order'} class="py-3 text-gray-500">{formatDate(c.last_order, { dateStyle: 'medium' }, timeZone, adminChinese ? 'zh-CN' : 'en')}</td>
           </tr>
         ))
       }

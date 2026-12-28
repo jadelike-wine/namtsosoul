@@ -15,7 +15,7 @@ const menuRefs = await menuReferencesFor(
   'page',
   pages.map((p) => p.id),
 );
-const dateFmt = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' });
+const dateFmt = new Intl.DateTimeFormat(adminChinese ? 'zh-CN' : 'en-US', { dateStyle: 'medium', timeZone: Astro.locals.settings?.timeZone ?? undefined });
 const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 'T')}Z`));
 ---
 

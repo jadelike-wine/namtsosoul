@@ -161,7 +161,7 @@ const dollars = (cents: number) => (cents / 100).toFixed(2);
             <span class="text-xs uppercase tracking-widest text-faint">
               {KIND_LABEL[r.kind] ?? r.kind}
             </span>
-            <span class="text-xs text-muted">{formatDate(r.created_at, undefined, timeZone)}</span>
+            <span class="text-xs text-muted">{formatDate(r.created_at, undefined, timeZone, localeFromCookie(Astro.cookies.get('locale')?.value))}</span>
             {r.created_by && <span class="text-xs text-muted">{r.created_by}</span>}
             {r.provider_refund_id && (
               <span class="font-mono text-xs text-faint">{r.provider_refund_id}</span>

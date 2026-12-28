@@ -297,7 +297,9 @@ export function formatDate(
   value: string | null | undefined,
   opts: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' },
   timeZone: string = getConfig().timeZone,
+  locale: string = 'en',
 ): string {
+  const intlLocale = locale === 'zh-CN' ? 'zh-CN' : 'en-US';
   if (!value) return '';
   // SQLite stores UTC without a zone marker; make it explicit so it isn't parsed
   // as local time. (Our timestamps never contain 'T' or 'Z'.)
@@ -305,9 +307,9 @@ export function formatDate(
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return value;
   try {
-    return new Intl.DateTimeFormat('en-US', { timeZone, ...opts }).format(d);
+    return new Intl.DateTimeFormat(intlLocale, { timeZone, ...opts }).format(d);
   } catch {
     // A bad deployment override should never break an order/admin page.
-    return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...opts }).format(d);
+    return new Intl.DateTimeFormat(intlLocale, { timeZone: 'UTC', ...opts }).format(d);
   }
 }
