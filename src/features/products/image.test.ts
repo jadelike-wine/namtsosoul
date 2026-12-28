@@ -126,6 +126,65 @@ describe('productImageSources', () => {
     }
   });
 
+  // The scoped mode is what dev/prod run to stay inside the free tier: it
+  // must cover the whole product page (the multi-MB-original LCP problem)
+  // while catalog cards stay on originals.
+  it('scoped delivery transforms product-page usages but not catalog cards', () => {
+    const base = { baseUrl: 'https://images.example.com', delivery: 'cloudflare-home' as const };
+    for (const usage of ['detail', 'thumbnail', 'related-card', 'home-hero', 'drops-large'] as const) {
+      const sources = productImageSources('media/abc.png', { ...base, usage });
+      // drops-large has no fallback width: src stays the original and the
+      // browser picks from srcset. Every other usage's src is a transform.
+      if (usage !== 'drops-large') {
+        expect(sources.src, usage).toContain('/cdn-cgi/image/width=');
+      }
+      expect(sources.srcset, usage).toContain('/cdn-cgi/image/width=');
+      expect(sources.sizes, usage).toBeDefined();
+    }
+    expect(productImageSources('media/abc.png', { ...base, usage: 'card' })).toEqual({
+      src: 'https://images.example.com/media/abc.png',
+    });
+    // Detail fallback is the 768w rung, not the original.
+    expect(productImageSources('media/abc.png', { ...base, usage: 'detail' }).src).toContain(
+      'width=768',
+    );
+    expect(
+      productImageSources('media/abc.png', { ...base, usage: 'thumbnail', sizes: '64px' }).src,
+    ).toContain('width=128');
+  });
+
+  it('caps the zoom viewer at 1536w instead of the original', () => {
+    const zoom = productImageSources('media/abc.png', {
+      baseUrl: 'https://images.example.com',
+      delivery: 'cloudflare-home',
+      usage: 'zoom',
+    });
+    expect(zoom.src).toContain('width=1536');
+    expect(zoom.srcset).toContain('1536w');
+    expect(zoom.sizes).toBe('100vw');
+    // Original delivery keeps the stored object byte-for-byte.
+    expect(
+      productImageSources('media/abc.png', {
+        baseUrl: 'https://images.example.com',
+        delivery: 'original',
+        usage: 'zoom',
+      }),
+    ).toEqual({ src: 'https://images.example.com/media/abc.png' });
+  });
+
+  it('scoped delivery serves AVIF originals directly (free tier cannot decode them)', () => {
+    for (const usage of ['detail', 'related-card', 'zoom'] as const) {
+      expect(
+        productImageSources('media/cover.avif', {
+          baseUrl: 'https://images.example.com',
+          delivery: 'cloudflare-home',
+          usage,
+        }),
+        usage,
+      ).toEqual({ src: 'https://images.example.com/media/cover.avif' });
+    }
+  });
+
   it('requires an HTTPS image base before the dashboard can offer on-demand delivery', () => {
     expect(onDemandImageDeliveryAvailable('https://images.example.com')).toBe(true);
     expect(onDemandImageDeliveryAvailable('http://images.example.com')).toBe(false);
