@@ -2,24 +2,26 @@
 import type { HomeModel } from '../features/storefront/models';
 import ProductCard from './ProductCard.astro';
 import NewDrops from './NewDrops.astro';
+import HomeSelection from './HomeSelection.astro';
 import Localized from '../features/storefront/controls/Localized.astro';
 import StoreImage from '../features/storefront/controls/StoreImage.astro';
 import OrnamentBand from './OrnamentBand.astro';
 
 /**
- * STORE-OWNED brand homepage. Order: hero → themed collections → featured
- * products → a short brand note. The catalog itself stays at /products.
+ * STORE-OWNED brand homepage. Order: hero → themed collections → NEW DROPS
+ * → KAILASH SELECTION → a short brand note. The catalog itself stays at
+ * /products.
  *
  * Copy lives here on purpose; the model (features/storefront/home.ts) carries
- * the resolved hero, top-level category photos, featured cards and the brand
- * link. This component renders from props alone.
+ * the resolved hero, top-level category photos, the two product sections and
+ * the brand link. This component renders from props alone.
  */
 interface Props {
   model: HomeModel;
 }
 
 const { model } = Astro.props;
-const { hero, collections, products } = model;
+const { hero, collections, products, selection } = model;
 const collectionCount = collections.length;
 const imageCollections = collections.filter((collection) => collection.image !== null);
 const textCollections = collections.filter((collection) => collection.image === null);
@@ -129,17 +131,18 @@ const collectionLabel =
     )
   }
 
-  {/* ── Featured products ─────────────────────────────────────────────── */}
+  {/* ── NEW DROPS: newest products in the carousel ────────────────────── */}
   {
     products.length > 0 && (
       <section
         class:list={['home-featured', featuredIsCompact && 'home-featured--compact']}
         aria-labelledby="home-featured-title"
+        data-home-new-drops
       >
         <div class="section-head section-head--row">
           <div>
             <p class="section-kicker">
-              <Localized en="Selected pieces" zh="精选之作" />
+              <Localized en="Latest arrivals" zh="最新上架" />
             </p>
             <h2 id="home-featured-title" class="section-title">
               <Localized en="New drops" zh="新品上架" />
@@ -159,6 +162,35 @@ const collectionLabel =
             ))}
           </ul>
         )}
+      </section>
+    )
+  }
+
+  {/* ── KAILASH SELECTION: curated products, large photo + grid ───────── */}
+  {
+    selection.length > 0 && (
+      <section
+        class="home-selection"
+        aria-labelledby="home-selection-title"
+        data-home-selection
+      >
+        <div class="section-head section-head--row">
+          <div>
+            <p class="section-kicker">
+              <Localized en="Curated pieces" zh="精选之作" />
+            </p>
+            <h2 id="home-selection-title" class="section-title">
+              <Localized en="Kailash selection" zh="冈仁波齐精选" />
+            </h2>
+          </div>
+          <a href="/products" class="featured-all">
+            <Localized en="View all products" zh="查看全部商品" />
+            <span aria-hidden="true">→</span>
+          </a>
+        </div>
+        <div class="selection-body">
+          <HomeSelection products={selection} />
+        </div>
       </section>
     )
   }
@@ -574,6 +606,17 @@ const collectionLabel =
     max-width: var(--page-max, 72rem);
     margin-inline: auto;
     padding: clamp(2.5rem, 5vw, 4rem) var(--page-pad-x, 1.5rem) clamp(2.5rem, 5vw, 4.5rem);
+  }
+
+  /* ── Kailash selection ──────────────────────────────────────────────── */
+  .home-selection {
+    width: 100%;
+    max-width: var(--page-max, 72rem);
+    margin-inline: auto;
+    padding: 0 var(--page-pad-x, 1.5rem) clamp(2.5rem, 5vw, 4.5rem);
+  }
+  .selection-body {
+    margin-top: clamp(1.4rem, 2.5vw, 2.1rem);
   }
   .featured-grid {
     display: grid;
