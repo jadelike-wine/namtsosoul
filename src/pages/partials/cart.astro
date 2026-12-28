@@ -3,7 +3,8 @@ import { localeFromCookie as storeLocaleFromCookie } from '../../features/i18n/l
 const storeChinese = storeLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 
 import { env } from 'cloudflare:workers';
-import { formatPrice } from '../../config';
+import { formatPrice, getConfig } from '../../config';
+import { enabledMethods, isMethodAvailable } from '../../features/payments';
 import { hasStockShortage, readCart, resolveCart, cartCount } from '../../features/cart/cart';
 import ProductImage from '../../features/products/ProductImage.astro';
 import { getSetting, getStoreSettings } from '../../features/settings/db';
@@ -25,9 +26,16 @@ const [{ lines, subtotalCents, unavailableStyleLines }, imageDeliverySetting] = 
 const imageDelivery = imageDeliverySetting === 'cloudflare' ? 'cloudflare' : 'original';
 const count = cartCount(cart);
 const stockShortage = hasStockShortage(lines);
+const storeSettings = await getStoreSettings(env.DB);
 const freeOver = shipmentWeightFor(lines).shippingRequired
-  ? freeShippingThreshold(shippingFor(await getStoreSettings(env.DB)).config)
+  ? freeShippingThreshold(shippingFor(storeSettings).config)
   : null;
+// Same promo-code hint as the cart page: codes are entered on Stripe's
+// hosted card page, never in-store; only promise it when that rail is live.
+const promoHint =
+  (storeSettings.discountsEnabled ?? getConfig().discounts.enabled) &&
+  enabledMethods(storeSettings).includes('stripe') &&
+  isMethodAvailable('stripe', storeSettings);
 ---
 
 <div data-cart-count={count}>
@@ -141,6 +149,13 @@ const freeOver = shipmentWeightFor(lines).shippingRequired
                 : storeChinese
                   ? `再买 ${formatPrice(freeOver - subtotalCents)} 即可免邮。`
                   : `Add ${formatPrice(freeOver - subtotalCents)} more for free shipping.`}
+            </p>
+          )}
+          {promoHint && (
+            <p class="mt-1 text-right text-xs text-muted">
+              {storeChinese
+                ? '有优惠码？请在银行卡支付页输入；其他支付方式不支持优惠码。'
+                : 'Have a promo code? Enter it on the card payment page — codes cannot be used with other payment methods.'}
             </p>
           )}
           {stockShortage && (

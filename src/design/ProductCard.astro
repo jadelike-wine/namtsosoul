@@ -50,7 +50,9 @@ const chips = card.chips ?? [];
     </div>
     <div class="card-body">
       <Heading class="card-name">{card.name}</Heading>
-      <p class="card-price">{card.formattedPrice}</p>
+      <p class="card-price">
+        {card.priceVaries && <span class="card-price-from"><Localized en="From " zh="起价 " /></span>}{card.formattedPrice}
+      </p>
       {
         chips.length > 0 && (
           <ul

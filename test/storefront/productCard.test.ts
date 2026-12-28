@@ -193,6 +193,27 @@ describe('the store-owned product card', () => {
     expect(lcp).toContain('fetchpriority="high"');
   });
 
+  it('renders the From prefix only when variant prices vary', async () => {
+    const plain = await render(ProductCard, cardFor(product()));
+    expect(plain).not.toContain('From ');
+    expect(plain).toContain('$24.00');
+
+    const varying = await render(
+      ProductCard,
+      cardFor(product(), {
+        variantSummary: {
+          product_id: 42,
+          price_cents: 2400,
+          compare_at_cents: null,
+          price_varies: true,
+          in_stock: true,
+        },
+      }),
+    );
+    expect(varying).toContain('From ');
+    expect(varying).toContain('$24.00');
+  });
+
   it('never fades the LCP image', async () => {
     // An opacity:0 element is not a valid LCP candidate, so fading a priority
     // image would undo the head start `priority` just bought.
