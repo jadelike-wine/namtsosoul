@@ -1,0 +1,295 @@
+---
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getConfig } from '../../config';
+import { mediaUrl } from '../../features/media/url';
+import { listAllProducts, type Product } from '../../features/products/db';
+import { variantSummaries } from '../../features/products/styles';
+import { isAddonServiceSlug } from '../../features/storefront/addonServices';
+import { getHomeSelectionProductIds, setHomeSelectionProductIds } from '../../features/settings/db';
+import { CACHE_TAG } from '../../features/cache/tags';
+import { invalidateCacheTags } from '../../features/cache/purge';
+import { cacheWarningCodes, withAdminWarnings } from '../../features/admin/notices';
+import { formError, localeFromCookie } from '../../features/i18n/locale';
+
+export const prerender = false;
+const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
+const zh = locale === 'zh-CN';
+const base = getConfig().images.baseUrl;
+const saved = Astro.url.searchParams.get('saved') === '1';
+
+// Cap matches HOME_SELECTION_MAX in features/settings/homeSelection.ts: the
+// section shows 6, the rest are backfill for sold-out / service / NEW
+// DROPS-overlap skips. Storage shape and the parse/serialize/get/set
+// contract live there (D data group); this page only calls them.
+const MAX_PICKS = 60;
+
+type Eligibility = 'eligible' | 'inactive' | 'service' | 'sold-out';
+
+// The whole catalog (this shop is small): current picks must render even when
+// inactive/sold out so they can be removed, and the add list shows every
+// active product with the same eligibility hints the homepage applies.
+const products = await listAllProducts(env.DB, 1000, 0, 'created_at DESC, id DESC');
+const byId = new Map(products.map((product) => [product.id, product]));
+const summaries = await variantSummaries(env.DB, products);
+
+// Mirrors the home loader's filters so hints match what renders.
+const eligibility = (product: Product): Eligibility => {
+  if (product.active !== 1) return 'inactive';
+  if (isAddonServiceSlug(product.slug) || product.requires_shipping === 0) return 'service';
+  const inStock = summaries.get(product.id)?.in_stock ?? product.stock > 0;
+  return inStock ? 'eligible' : 'sold-out';
+};
+
+let pickIds = await getHomeSelectionProductIds(env.DB);
+let errors: string[] = [];
+let notice: string | null = null;
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  // Ordered pick_id values; unknown/duplicate/over-cap are errors, not
+  // silent drops, so the merchant sees what would not save.
+  const submitted = form
+    .getAll('pick_id')
+    .map((value) => (typeof value === 'string' ? value : ''));
+  const seen = new Set<number>();
+  pickIds = [];
+  for (const value of submitted) {
+    const id = Number(value);
+    if (!Number.isInteger(id) || id <= 0 || String(id) !== value.trim()) {
+      errors.push(`Invalid product id: ${value}`);
+    } else if (!byId.has(id)) {
+      errors.push(`Product ${id} no longer exists; remove it and save again.`);
+    } else if (seen.has(id)) {
+      errors.push(`Product ${id} is listed more than once.`);
+    } else {
+      seen.add(id);
+      pickIds.push(id);
+    }
+  }
+  if (pickIds.length > MAX_PICKS) {
+    errors.push(
+      `At most ${MAX_PICKS} picks can be saved (the section shows 6; the rest are backfill).`,
+    );
+  }
+  if (!errors.length) {
+    try {
+      await setHomeSelectionProductIds(env.DB, pickIds);
+      const cache = await invalidateCacheTags([CACHE_TAG.shell, CACHE_TAG.catalog]);
+      return Astro.redirect(
+        withAdminWarnings('/admin/home-selection?saved=1', cacheWarningCodes(cache.status)),
+        303,
+      );
+    } catch (error) {
+      notice = error instanceof Error ? error.message : 'Unable to save home selection picks.';
+    }
+  }
+}
+
+const picked = pickIds
+  .map((id) => byId.get(id))
+  .filter((product) => product !== undefined);
+const pickedIds = new Set(picked.map((product) => product.id));
+const candidates = products.filter(
+  (product) => product.active === 1 && !pickedIds.has(product.id),
+);
+
+const displayName = (product: Product) =>
+  zh && product.name_zh?.trim() ? product.name_zh : product.name;
+
+const badge = (product: Product): { label: string; className: string } | null => {
+  switch (eligibility(product)) {
+    case 'inactive':
+      return { label: zh ? '已下架 · 前台不显示' : 'Inactive · hidden on homepage', className: 'bg-gray-100 text-gray-600' };
+    case 'service':
+      return { label: zh ? '服务类 · 前台会过滤' : 'Service · filtered on homepage', className: 'bg-amber-50 text-amber-800' };
+    case 'sold-out':
+      return { label: zh ? '售罄 · 前台跳过补位' : 'Sold out · skipped, backfilled', className: 'bg-amber-50 text-amber-800' };
+    default:
+      return null;
+  }
+};
+---
+
+<AdminLayout title={zh ? '首页精选位' : 'Home Selection'} active="home-selection">
+  <h1 class="mb-2 font-serif text-3xl tracking-tight">{zh ? '首页精选位' : 'Home Selection'}</h1>
+  <p class="mb-6 max-w-2xl text-sm text-gray-500">
+    {zh
+      ? `配置首页 KAILASH SELECTION 的精选商品，按下面顺序优先展示（前台显示 6 件，可保存最多 ${MAX_PICKS} 件作候补）。精选位之后依次用 featured/selection/精选标签商品和最新商品补齐；已进 NEW DROPS、售罄、服务类商品会被前台跳过并自动补位。清空精选位则完全回退到标签 + 最新补齐。`
+      : `Curate the homepage KAILASH SELECTION picks in display order (the section shows 6; save up to ${MAX_PICKS} as backfill). After these picks, featured/selection-tagged products and then the newest products fill the section; anything already in NEW DROPS, sold out, or a service product is skipped and backfilled. Clearing the list falls back to tags + newest backfill.`}
+  </p>
+  {saved && (
+    <p data-flash class="mb-6 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
+      {zh ? '首页精选位已保存。' : 'Home selection picks saved.'}
+    </p>
+  )}
+  {notice && (
+    <p class="mb-6 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+      {formError(locale, notice)}
+    </p>
+  )}
+  {errors.length > 0 && (
+    <ul class="mb-6 list-disc rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+      {errors.map((error) => <li>{formError(locale, error)}</li>)}
+    </ul>
+  )}
+
+  <form method="POST" class="space-y-8" data-selection-form>
+    <section>
+      <h2 class="mb-3 text-sm font-bold">
+        {zh ? '当前精选位（顺序即展示顺序）' : 'Current picks (in display order)'}
+      </h2>
+      <ol data-picked-list class="space-y-2">
+        {picked.map((product, index) => (
+          <li
+            data-product-row
+            data-product-id={product.id}
+            data-candidate={product.active === 1 ? '1' : '0'}
+            class="flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-3"
+          >
+            <input type="hidden" name="pick_id" value={product.id} />
+            <span data-position class="w-6 shrink-0 text-center text-sm font-bold text-gray-500">{index + 1}</span>
+            {product.image_key ? (
+              <img src={mediaUrl(product.image_key, base)} alt="" width="48" height="48" class="h-12 w-12 shrink-0 rounded object-cover" />
+            ) : (
+              <span class="h-12 w-12 shrink-0 rounded bg-gray-100" aria-hidden="true" />
+            )}
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-medium">{displayName(product)}</span>
+              <span class="block truncate text-xs text-gray-500">{product.slug}</span>
+              {badge(product) && (
+                <span class={`mt-1 inline-block rounded px-1.5 py-0.5 text-xs ${badge(product)!.className}`}>
+                  {badge(product)!.label}
+                </span>
+              )}
+            </span>
+            <span class="flex shrink-0 gap-2">
+              <button type="button" data-move-up class="border border-line px-2 py-1 text-xs" aria-label={zh ? '上移' : 'Move up'}>↑</button>
+              <button type="button" data-move-down class="border border-line px-2 py-1 text-xs" aria-label={zh ? '下移' : 'Move down'}>↓</button>
+              <button type="button" data-remove class="border border-line px-2 py-1 text-xs">{zh ? '移除' : 'Remove'}</button>
+              <button type="button" data-add hidden class="border border-line px-2 py-1 text-xs">{zh ? '添加' : 'Add'}</button>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <p data-empty-note hidden={picked.length > 0} class="rounded-md border border-line bg-white/60 px-3 py-2 text-sm text-gray-500">
+        {zh
+          ? '未配置精选位：首页 SELECTION 按 featured/selection/精选标签 + 最新商品补齐。'
+          : 'No picks configured: the homepage SELECTION uses featured/selection tags + newest backfill.'}
+      </p>
+    </section>
+
+    <section>
+      <h2 class="mb-3 text-sm font-bold">{zh ? '添加商品（仅上架商品）' : 'Add products (active only)'}</h2>
+      <ul data-candidate-list class="space-y-2">
+        {candidates.map((product) => (
+          <li
+            data-product-row
+            data-product-id={product.id}
+            data-candidate="1"
+            class="flex items-center gap-3 rounded-lg border border-gray-200 bg-white p-3"
+          >
+            <input type="hidden" name="pick_id" value={product.id} disabled />
+            <span data-position class="w-6 shrink-0 text-center text-sm font-bold text-gray-500" aria-hidden="true" />
+            {product.image_key ? (
+              <img src={mediaUrl(product.image_key, base)} alt="" width="48" height="48" class="h-12 w-12 shrink-0 rounded object-cover" />
+            ) : (
+              <span class="h-12 w-12 shrink-0 rounded bg-gray-100" aria-hidden="true" />
+            )}
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-sm font-medium">{displayName(product)}</span>
+              <span class="block truncate text-xs text-gray-500">{product.slug}</span>
+              {badge(product) && (
+                <span class={`mt-1 inline-block rounded px-1.5 py-0.5 text-xs ${badge(product)!.className}`}>
+                  {badge(product)!.label}
+                </span>
+              )}
+            </span>
+            <span class="flex shrink-0 gap-2">
+              <button type="button" data-move-up hidden class="border border-line px-2 py-1 text-xs" aria-label={zh ? '上移' : 'Move up'}>↑</button>
+              <button type="button" data-move-down hidden class="border border-line px-2 py-1 text-xs" aria-label={zh ? '下移' : 'Move down'}>↓</button>
+              <button type="button" data-remove hidden class="border border-line px-2 py-1 text-xs">{zh ? '移除' : 'Remove'}</button>
+              <button type="button" data-add class="border border-line px-2 py-1 text-xs">{zh ? '添加' : 'Add'}</button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {candidates.length === 0 && (
+        <p class="text-sm text-gray-500">
+          {zh ? '没有可添加的上架商品。' : 'No active products left to add.'}
+        </p>
+      )}
+    </section>
+
+    <div class="flex flex-wrap items-center gap-3">
+      <button type="submit" class="rounded-md bg-brand px-5 py-2 font-medium text-on-brand hover:bg-brand-hover">
+        {zh ? '保存' : 'Save'}
+      </button>
+      <a href="/" class="rounded-md border border-line px-5 py-2 hover:bg-surface">
+        {zh ? '查看首页' : 'View homepage'}
+      </a>
+      <span data-limit-note class="text-xs text-gray-500" />
+    </div>
+  </form>
+</AdminLayout>
+
+<script define:vars={{ maxPicks: MAX_PICKS }}>
+  const form = document.querySelector('[data-selection-form]');
+  const pickedList = form?.querySelector('[data-picked-list]');
+  const candidateList = form?.querySelector('[data-candidate-list]');
+  const emptyNote = form?.querySelector('[data-empty-note]');
+  const limitNote = form?.querySelector('[data-limit-note]');
+
+  const pickedRows = () =>
+    [...(pickedList?.querySelectorAll('[data-product-row]') ?? [])];
+
+  // One row element travels between the two lists; only rows in the picked
+  // list carry an enabled pick_id input, so submission order = visual order.
+  const sync = () => {
+    const rows = pickedRows();
+    rows.forEach((row, index) => {
+      row.querySelector('[data-position]').textContent = String(index + 1);
+      row.querySelector('input[name="pick_id"]').disabled = false;
+      row.querySelector('[data-move-up]').hidden = index === 0;
+      row.querySelector('[data-move-down]').hidden = index === rows.length - 1;
+      row.querySelector('[data-remove]').hidden = false;
+      row.querySelector('[data-add]').hidden = true;
+    });
+    candidateList?.querySelectorAll('[data-product-row]').forEach((row) => {
+      row.querySelector('[data-position]').textContent = '';
+      row.querySelector('input[name="pick_id"]').disabled = true;
+      row.querySelector('[data-move-up]').hidden = true;
+      row.querySelector('[data-move-down]').hidden = true;
+      row.querySelector('[data-remove]').hidden = true;
+      row.querySelector('[data-add]').hidden = false;
+    });
+    if (emptyNote) emptyNote.hidden = rows.length > 0;
+    if (limitNote) {
+      limitNote.textContent =
+        rows.length >= maxPicks ? `${rows.length} / ${maxPicks}` : '';
+    }
+  };
+
+  form?.addEventListener('click', (event) => {
+    const button = event.target.closest('button');
+    const row = button?.closest('[data-product-row]');
+    if (!button || !row || !pickedList || !candidateList) return;
+    if (button.hasAttribute('data-add')) {
+      if (pickedRows().length >= maxPicks) return;
+      pickedList.appendChild(row);
+    } else if (button.hasAttribute('data-remove')) {
+      // Inactive picks have no candidate row to return to; they just leave.
+      if (row.dataset.candidate === '1') candidateList.appendChild(row);
+      else row.remove();
+    } else if (button.hasAttribute('data-move-up') && row.previousElementSibling) {
+      pickedList.insertBefore(row, row.previousElementSibling);
+    } else if (button.hasAttribute('data-move-down') && row.nextElementSibling) {
+      pickedList.insertBefore(row.nextElementSibling, row);
+    } else {
+      return;
+    }
+    sync();
+  });
+
+  sync();
+</script>
