@@ -58,7 +58,10 @@ async function runScheduledSweeps(): Promise<void> {
   // anyway, so skipping is correct rather than merely safe. Never guess here —
   // a wrong origin sends real customers dead links.
   try {
-    const origin = await getSetting(db, 'store_url');
+    // Canonical origin first (same as the PayPal sweep above): store_url is
+    // learned from whichever host last settled, which may be a preview or
+    // alternate host whose links should not reach customers.
+    const origin = env.CANONICAL_ORIGIN ?? (await getSetting(db, 'store_url'));
     if (origin) {
       await sweepStaleNotifications(db, origin);
     }

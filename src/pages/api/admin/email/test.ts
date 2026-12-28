@@ -31,11 +31,12 @@ export const POST: APIRoute = async ({ request, redirect, cookies }) => {
     return done(false, tr('Email isn’t configured — pick a provider, add its key, and Save first.', '邮件尚未配置，请先选择服务商、添加密钥并保存。'));
   }
   const storeName = (await getStoreSettings(env.DB)).storeName ?? tr('your store', '你的商店');
+  const storeNameHtml = storeName.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
   try {
     await provider.send({
       to,
       subject: tr(`Test email from ${storeName}`, `来自 ${storeName} 的测试邮件`),
-      html: tr(`<p>This is a test email from your ${storeName} admin. Email delivery is working ✅</p>`, `<p>这是来自 ${storeName} 管理后台的测试邮件。邮件发送功能正常 ✅</p>`),
+      html: tr(`<p>This is a test email from your ${storeNameHtml} admin. Email delivery is working ✅</p>`, `<p>这是来自 ${storeNameHtml} 管理后台的测试邮件。邮件发送功能正常 ✅</p>`),
       text: tr(`This is a test email from your ${storeName} admin. Email delivery is working.`, `这是来自 ${storeName} 管理后台的测试邮件。邮件发送功能正常。`),
     });
     return done(true, tr(`Test email sent to ${to}.`, `测试邮件已发送至 ${to}。`));

@@ -1,4 +1,4 @@
-import type { EmailProvider, EmailMessage } from './provider';
+import { isPlausibleEmail, sanitizeHeader, type EmailProvider, type EmailMessage } from './provider';
 
 /**
  * Resend adapter — a plain HTTPS call to the Resend API, so it works on the
@@ -9,7 +9,8 @@ export function createResendEmail(
   apiKey: string,
   from: { email: string; name: string },
 ): EmailProvider {
-  const fromHeader = from.name ? `${from.name} <${from.email}>` : from.email;
+  const fromName = sanitizeHeader(from.name);
+  const fromHeader = fromName ? `${fromName} <${from.email}>` : from.email;
   return {
     async send(msg: EmailMessage): Promise<void> {
       const res = await fetch('https://api.resend.com/emails', {
@@ -24,7 +25,8 @@ export function createResendEmail(
         body: JSON.stringify({
           from: fromHeader,
           to: [msg.to],
-          subject: msg.subject,
+          ...(isPlausibleEmail(msg.replyTo) ? { reply_to: msg.replyTo.trim() } : {}),
+          subject: sanitizeHeader(msg.subject),
           html: msg.html,
           text: msg.text,
         }),

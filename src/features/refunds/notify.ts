@@ -37,10 +37,15 @@ export async function sendRefundNotice(
   if (!emailer) return;
   try {
     const storeName = (await getSetting(env.DB, 'store_name')) || getConfig().storeName;
-    await emailer.send(
-      orderRefundedEmail(order, deltaCents, order.refunded_cents, storeName,
+    await emailer.send({
+      ...orderRefundedEmail(order, deltaCents, order.refunded_cents, storeName,
         await guestOrderUrl(env.DB, order.public_id, origin)),
-    );
+      // Refund mail is not in the outbox, so this key is its only dedupe:
+      // a reconciliation retry that re-recognises the same running total
+      // replays as a provider no-op instead of a second notice. A later
+      // partial moves the total, so it mints a fresh key and still sends.
+      idempotencyKey: `order-refunded/${order.public_id}/${order.refunded_cents}`,
+    });
   } catch (err) {
     console.error('Refund email failed:', err);
   }

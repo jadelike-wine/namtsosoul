@@ -57,6 +57,7 @@ export type SettingKey =
   | 'store_url' // origin last seen serving a settlement, so the cron can build order links
   | 'email_from_name' // sender display name; absent = store name
   | 'email_notify_to' // owner "new order" alert recipient; absent = store.config.ts notifyTo
+  | 'email_reply_to' // customer-reply inbox; absent = email_notify_to, then store.config.ts replyTo
   | 'turnstile_enabled' // '1' = bot challenge on (admin login + customer sign-in); absent = off
   | 'turnstile_site_key' // Turnstile public sitekey
   | 'payment_provider' // 'stripe' | 'lightning' | 'opennode' | 'demo'; absent = stripe
@@ -116,6 +117,7 @@ export interface StoreSettings {
   emailFrom: string | null;
   emailFromName: string | null;
   emailNotifyTo: string | null;
+  emailReplyTo: string | null;
   // Nullable = inherit the build-time config default (resolve at the consumer).
   discountsEnabled: boolean | null;
   taxEnabled: boolean | null;
@@ -229,6 +231,7 @@ export function parseStoreSettings(
     emailFrom: map.get('email_from') ?? null,
     emailFromName: map.get('email_from_name') ?? null,
     emailNotifyTo: map.get('email_notify_to') ?? null,
+    emailReplyTo: map.get('email_reply_to') ?? null,
     discountsEnabled: map.get('discounts_enabled') == null ? null : map.get('discounts_enabled') === '1',
     taxEnabled: map.get('tax_enabled') == null ? null : map.get('tax_enabled') === '1',
     accountsEnabled: map.get('accounts_enabled') == null ? null : map.get('accounts_enabled') === '1',
