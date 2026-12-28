@@ -77,6 +77,28 @@ describe('ProductSelector', () => {
     expect(html.match(/class="ps-badge"/g)).toHaveLength(1);
   });
 
+  // H retest FAILs (F derivative): the inline script cannot run under
+  // AstroContainer, so these pin the two regression-prone wirings at source
+  // level; timing behaviour itself is verified with a fake-clock harness.
+  it('routes background/reduced-motion through the pause set, not a bare reschedule', async () => {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync('src/design/ProductSelector.astro', 'utf8');
+    // Recovery must full-reset the clock via setPause; a bare schedule()
+    // kept the pre-background dueAt and switched the instant the tab returned.
+    expect(source).toContain("setPause('hidden', document.hidden)");
+    expect(source).toContain("setPause('reduced', reduced.matches)");
+    expect(source).not.toContain("addEventListener('visibilitychange', schedule)");
+    expect(source).not.toContain("addEventListener('change', schedule)");
+  });
+
+  it('preloads only the next large photo, never the remaining five (F9)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const source = readFileSync('src/design/ProductSelector.astro', 'utf8');
+    expect(source).toContain('panels[(index + 1) % count]');
+    expect(source).not.toContain('requestIdleCallback');
+    expect(source).not.toMatch(/panels\.forEach\(\(panel, i\) => \{\s*if \(i === index\) return;/);
+  });
+
   it('marks sold-out items and carries rotation phase in data attributes', async () => {
     const html = await render({
       items: [item(1, { inStock: false }), item(2)],
