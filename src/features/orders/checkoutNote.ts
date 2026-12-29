@@ -43,3 +43,30 @@ export async function getCheckoutNotes(
     .all<{ order_public_id: string; note: string }>();
   return new Map((results ?? []).map((row) => [row.order_public_id, row.note]));
 }
+
+/**
+ * Which of a page of orders carry a buyer note at either level — the
+ * order-level checkout note or any line note (gift messages live in both).
+ * The admin order list badges these so a gift/custom order is visible
+ * without opening every detail page (audit ㊱). Two bounded queries.
+ */
+export async function orderPublicIdsWithNotes(
+  db: D1Database,
+  orders: readonly { id: number; public_id: string | null }[],
+): Promise<Set<string>> {
+  const noted = new Set((await getCheckoutNotes(db, orders.map((o) => o.public_id))).keys());
+  const ids = [...new Set(orders.map((o) => o.id))];
+  if (ids.length) {
+    const { results } = await db
+      .prepare(
+        `SELECT DISTINCT o.public_id AS public_id FROM order_items i
+         JOIN orders o ON o.id = i.order_id
+         WHERE i.order_id IN (${ids.map(() => '?').join(', ')})
+           AND i.note IS NOT NULL AND TRIM(i.note) <> '' AND o.public_id IS NOT NULL`,
+      )
+      .bind(...ids)
+      .all<{ public_id: string }>();
+    for (const row of results ?? []) noted.add(row.public_id);
+  }
+  return noted;
+}

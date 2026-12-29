@@ -27,6 +27,7 @@ import {
   ORDER_EXPORT_ROW_LIMIT,
 } from '../../../features/orders/filter';
 import { listUnmatchedRefundEvents } from '../../../features/refunds/db';
+import { orderPublicIdsWithNotes } from '../../../features/orders/checkoutNote';
 import { parsePublicId, PUBLIC_ID_TOKEN_LENGTH } from '../../../features/ids/publicId';
 
 // Order lookup: a bare 10-char token or the full ord_<token> public ID. A hit
@@ -98,6 +99,9 @@ const conflictOrders = new Map(
       .map(async (e) => [e.order_id!, await getOrder(env.DB, e.order_id!)] as const),
   ),
 );
+// Buyer notes (gift messages, custom requests) badge the row so they are
+// visible in the list, not only after opening each order.
+const notedOrders = await orderPublicIdsWithNotes(env.DB, orders);
 const listError = Astro.url.searchParams.get('error');
 // Stored refund-event diagnostics are codes. Show a translated label for the
 // ones our own sync writes; keep anything unfamiliar visible.
@@ -384,6 +388,14 @@ const refundErrorLabel = (code: string) =>
               <a href={`/admin/orders/${o.public_id}`} class="text-accent tabular-nums hover:underline">
                 #{o.id}
               </a>
+              {o.public_id && notedOrders.has(o.public_id) && (
+                <span
+                  class="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-700 ring-1 ring-amber-200"
+                  title={adminChinese ? '买家留了备注（可能含赠言/定制要求），点订单号查看' : 'The buyer left a note (may include a gift message or custom request) — open the order to read it'}
+                >
+                  {adminChinese ? '备注' : 'Note'}
+                </span>
+              )}
             </td>
             <td data-label={adminChinese ? '公开 ID' : 'Public ID'} class="py-3 pr-4 font-mono text-xs">
               <a

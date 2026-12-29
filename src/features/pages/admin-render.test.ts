@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
   getStoreSettings: vi.fn(),
   getSetting: vi.fn(),
   getCheckoutNote: vi.fn(),
+  orderPublicIdsWithNotes: vi.fn(),
   getLabelRecord: vi.fn(),
   isPurchaseStale: vi.fn(),
   listLabelAttempts: vi.fn(),
@@ -76,7 +77,10 @@ vi.mock('../settings/db', () => ({
   getStoreSettings: mocks.getStoreSettings,
   getSetting: mocks.getSetting,
 }));
-vi.mock('../orders/checkoutNote', () => ({ getCheckoutNote: mocks.getCheckoutNote }));
+vi.mock('../orders/checkoutNote', () => ({
+  getCheckoutNote: mocks.getCheckoutNote,
+  orderPublicIdsWithNotes: mocks.orderPublicIdsWithNotes,
+}));
 vi.mock('../email/outboxStore', () => ({ listOrderNotifications: mocks.listOrderNotifications }));
 vi.mock('../shipping/labelStore', () => ({
   getLabelRecord: mocks.getLabelRecord,
@@ -193,6 +197,7 @@ beforeEach(() => {
   mocks.getStoreSettings.mockResolvedValue({});
   mocks.getSetting.mockResolvedValue(null);
   mocks.getCheckoutNote.mockResolvedValue(null);
+  mocks.orderPublicIdsWithNotes.mockResolvedValue(new Set([ORDER_PUBLIC_ID]));
   mocks.getLabelRecord.mockResolvedValue(null);
   mocks.isPurchaseStale.mockReturnValue(false);
   mocks.listLabelAttempts.mockResolvedValue([]);
@@ -259,6 +264,9 @@ describe('orders list', () => {
       expect(html).not.toContain(english);
     }
     expect(html).toContain('buyer@example.com');
+    // The noted order is badged in the list; the other row is not.
+    expect(html).toContain('买家留了备注');
+    expect(html.match(/>备注</g)).toHaveLength(1);
   });
 
   it('keeps the English wording for en', async () => {

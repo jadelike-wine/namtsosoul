@@ -137,7 +137,17 @@ export const POST: APIRoute = async ({ request, redirect, locals, cookies }) => 
   // single-statement guard as the per-item delete, so a file that gained a
   // reference after the grid rendered is skipped, never force-deleted.
   if (String(form.get('_action')) === 'batch_delete') {
-    const ids = [...new Set(form.getAll('ids').map(String))].slice(0, MEDIA_PAGE_SIZE);
+    const ids = [...new Set(form.getAll('ids').map(String))];
+    // Over the page cap is an explicit refusal, never a silent slice: the
+    // operator must know the tail was not deleted (audit ㉑).
+    if (ids.length > MEDIA_PAGE_SIZE) {
+      return fail(
+        tr(
+          `Delete at most ${MEDIA_PAGE_SIZE} files at a time; ${ids.length} were selected and nothing was deleted.`,
+          `一次最多删除 ${MEDIA_PAGE_SIZE} 个文件；本次勾选了 ${ids.length} 个，未删除任何文件。`,
+        ),
+      );
+    }
     if (ids.length === 0) return fail(tr('Select at least one unused file.', '请至少勾选一个未引用文件。'));
     const deleted: string[] = [];
     const skipped: Array<{ name: string; error: string }> = [];
