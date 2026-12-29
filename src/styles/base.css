@@ -156,6 +156,31 @@
   }
 }
 
+/* Reduced-motion floor for BOTH entries (storefront + Admin share this
+   file). Component blocks above/below already opt their own animations out
+   (hero, selector, drawers, reveal); this catches everything that never
+   declared one — Tailwind transition utilities (cart drawer slide, toggles,
+   hover colours), catalog/category/purchase-form transitions, and inline
+   style transitions — so a new component cannot silently reintroduce motion
+   for shoppers who asked the OS to remove it. Near-zero duration rather than
+   `none` keeps transition/animation end states (and any code waiting on
+   them) intact; delays are zeroed too so a staggered reveal cannot leave
+   content invisible while it waits. Hover end-state transforms are NOT
+   undone here — components that move on hover (cards, arrows) already
+   cancel their own transform under reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* ── Responsive admin tables ──────────────────────────────────────────────
    A real <table> at sm+; on mobile each row collapses into a stacked card of
    label/value pairs, so wide admin tables never need horizontal scrolling.
