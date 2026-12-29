@@ -14,7 +14,9 @@ interface Props {
 }
 
 const { model, class: className = 'mt-14 flex items-center justify-center gap-1' } = Astro.props;
-const linkCls = 'px-3 py-1.5 text-xs uppercase tracking-widest text-muted hover:text-brand';
+// min-h-11: pagination links are a primary mobile tap target; py-1.5 alone
+// gave a ~28px hit area, under the 44px floor the rest of the storefront uses.
+const linkCls = 'inline-flex min-h-11 items-center px-3 text-xs uppercase tracking-widest text-muted hover:text-brand';
 ---
 
 {

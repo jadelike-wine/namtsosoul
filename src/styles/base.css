@@ -395,7 +395,14 @@
   margin: 2.5rem 0;
 }
 .markdown-content table {
+  /* Wide tables (policy pages) scroll inside the column instead of
+     squeezing cells or pushing the page sideways on a phone. display:block
+     turns the table into its own scroll container; max-width keeps the
+     usual full-column width for tables that fit. */
+  display: block;
   width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
   border-collapse: collapse;
   font-size: 0.875rem;
 }
@@ -417,4 +424,26 @@
   height: auto;
   border-radius: 0.375rem;
   margin: 1.5rem auto;
+}
+
+/* Safe areas (viewport-fit=cover): keep the header row, footer and cart
+   drawer clear of notches and the home-indicator bar. These rules are
+   unlayered, so they win over Tailwind utilities — the header padding
+   therefore re-states the px-4 / sm:px-6 steps it replaces, taking the
+   larger of the design padding and the device inset on each side. */
+.header-row {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+@media (min-width: 640px) {
+  .header-row {
+    padding-left: max(1.5rem, env(safe-area-inset-left));
+    padding-right: max(1.5rem, env(safe-area-inset-right));
+  }
+}
+footer {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+[data-cart-panel] {
+  padding-bottom: env(safe-area-inset-bottom);
 }
