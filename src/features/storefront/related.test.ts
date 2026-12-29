@@ -17,7 +17,7 @@ const summary = (productId: number, inStock: boolean): VariantSummary => ({
   price_cents: 1000,
   compare_at_cents: null,
   price_varies: false,
-  in_stock: inStock,
+  in_stock: inStock, low_stock: false,
 });
 
 describe('selectRelated', () => {

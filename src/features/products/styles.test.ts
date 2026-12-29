@@ -17,7 +17,7 @@ describe('summarizeVariants', () => {
   it('uses the product row when there are no variants', () => {
     expect(summarizeVariants(product, [])).toEqual({
       product_id: 1, price_cents: 1000, compare_at_cents: 1500,
-      price_varies: false, in_stock: true,
+      price_varies: false, in_stock: true, low_stock: true,
     });
     expect(summarizeVariants({ ...product, stock: 0 }, []).in_stock).toBe(false);
   });
@@ -30,7 +30,7 @@ describe('summarizeVariants', () => {
     ]);
     expect(summary).toEqual({
       product_id: 1, price_cents: 1400, compare_at_cents: 1800,
-      price_varies: true, in_stock: true,
+      price_varies: true, in_stock: true, low_stock: false,
     });
   });
 
