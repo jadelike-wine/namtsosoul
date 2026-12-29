@@ -9,6 +9,8 @@ import { getConfig } from '../../config';
 import { publicOrigin } from '../../features/http/origin';
 import { addCacheTags, productCacheTags } from '../../features/cache/tags';
 import { EMPTY_MENUS, visibleItems } from '../../features/navigation/db';
+import { resolveUrlAlias } from '../../features/aliases/db';
+import { getProductBySlug } from '../../features/products/db';
 
 const styleForm = Astro.request.method === 'POST' ? await Astro.request.formData() : undefined;
 const loaded = await loadProductDetail(env.DB, {
@@ -30,6 +32,18 @@ const loaded = await loadProductDetail(env.DB, {
 // Status, metadata, JSON-LD, and cache tagging stay with the route: none of
 // them is a presentation decision, and all of them are easy to break silently.
 if (loaded.status === 'not_found') {
+  // Renamed/deleted slug: 301 the old URL instead of 404ing it.
+  if ((Astro.request.method === 'GET' || Astro.request.method === 'HEAD') && Astro.params.slug) {
+    // A draft/inactive product reusing the slug owns the URL: never 301 it
+    // to the previous owner's alias target.
+    const exists = await getProductBySlug(env.DB, Astro.params.slug).catch(() => null);
+    if (!exists) {
+      const target = await resolveUrlAlias(env.DB, `/products/${Astro.params.slug}`).catch(() => null);
+      if (target) {
+        return Astro.redirect(`${target}${target.includes('?') ? '' : Astro.url.search}`, 301);
+      }
+    }
+  }
   return Astro.rewrite('/404');
 }
 

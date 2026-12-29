@@ -132,6 +132,18 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
     // media library — they may be used by other products or pages, and the
     // library is the only place an object is deleted.
     await deleteProduct(env.DB, id);
+    // Old URL 301s to the catalog (aliases that pointed here converge too),
+    // matching category→parent and page→home on delete.
+    try {
+      await recordUrlAlias(env.DB, {
+        resource_kind: 'product',
+        resource_id: id,
+        old_url: `/products/${existing.slug}`,
+        new_url: '/products',
+      });
+    } catch (err) {
+      console.error('Record product delete URL alias failed:', err);
+    }
     try {
       await unindexProduct(id); // no-op unless vector search is on
     } catch (err) {
