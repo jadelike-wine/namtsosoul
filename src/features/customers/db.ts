@@ -37,11 +37,20 @@ export async function listCustomers(
   return results ?? [];
 }
 
-/** Distinct customer count (for the dashboard). */
-export async function countCustomers(db: D1Database): Promise<number> {
+/**
+ * Distinct customer count. The dashboard passes `excludeDemo` so demo
+ * checkout simulations don't inflate the customer card; the customers page
+ * counts everyone its list can show.
+ */
+export async function countCustomers(
+  db: D1Database,
+  { excludeDemo = false }: { excludeDemo?: boolean } = {},
+): Promise<number> {
   const row = await db
     .prepare(
-      "SELECT COUNT(DISTINCT email) AS n FROM orders WHERE email IS NOT NULL AND email != ''",
+      `SELECT COUNT(DISTINCT email) AS n FROM orders
+        WHERE email IS NOT NULL AND email != ''
+        ${excludeDemo ? "AND (payment_method IS NULL OR payment_method != 'demo')" : ''}`,
     )
     .first<{ n: number }>();
   return row?.n ?? 0;

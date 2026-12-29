@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   listOrderInventoryExceptions: vi.fn(),
   orderStats: vi.fn(),
   dailyOrderTotals: vi.fn(),
+  dashboardTodoCounts: vi.fn(),
   listUnmatchedRefundEvents: vi.fn(),
   getCustomerSummary: vi.fn(),
   getCustomerOrders: vi.fn(),
@@ -52,6 +53,7 @@ vi.mock('../orders/db', () => ({
   listOrderInventoryExceptions: mocks.listOrderInventoryExceptions,
   orderStats: mocks.orderStats,
   dailyOrderTotals: mocks.dailyOrderTotals,
+  dashboardTodoCounts: mocks.dashboardTodoCounts,
 }));
 vi.mock('../refunds/db', () => ({ listUnmatchedRefundEvents: mocks.listUnmatchedRefundEvents }));
 vi.mock('../customers/db', () => ({
@@ -166,7 +168,8 @@ beforeEach(() => {
     },
   ]);
   mocks.listOrderInventoryExceptions.mockResolvedValue([]);
-  mocks.orderStats.mockResolvedValue({ revenue_cents: 11850, refunded_cents: 500, count: 2 });
+  mocks.orderStats.mockResolvedValue({ revenue_cents: 11850, refunded_cents: 500, count: 2, demo_count: 0 });
+  mocks.dashboardTodoCounts.mockResolvedValue({ unfulfilled: 0, refundReview: 0, deadNotifications: 0 });
   mocks.dailyOrderTotals.mockResolvedValue([]);
   mocks.listUnmatchedRefundEvents.mockResolvedValue([]);
   mocks.getCustomerSummary.mockResolvedValue({ orders: 2, lifetime_cents: 17345 });
@@ -452,6 +455,27 @@ describe('dashboard', () => {
     expect(html).toContain('库存紧张');
     expect(html).toContain('剩 2 件');
     expect(html).not.toContain('2 left');
+  });
+
+  it('shows the todo strip and demo-exclusion note', async () => {
+    mocks.orderStats.mockResolvedValue({
+      revenue_cents: 11850,
+      refunded_cents: 500,
+      count: 2,
+      demo_count: 3,
+    });
+    mocks.dashboardTodoCounts.mockResolvedValue({
+      unfulfilled: 2,
+      refundReview: 1,
+      deadNotifications: 1,
+    });
+    const html = await render(Dashboard, { path: '/admin', locale: 'en' });
+    expect(html).toContain('Needs attention');
+    expect(html).toContain('2 orders to fulfill');
+    expect(html).toContain('1 refund to review');
+    expect(html).toContain('1 order email failed to send');
+    expect(html).toContain('Excludes 3 demo orders');
+    expect(html).toContain('Demo checkout is still on');
   });
 
   it('keeps the English low-stock count for en', async () => {

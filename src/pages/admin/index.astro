@@ -4,9 +4,14 @@ const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) =
 
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../layouts/AdminLayout.astro';
-import { formatPrice } from '../../config';
+import { formatPrice, getConfig } from '../../config';
 import { countAllProducts, lowStockProducts } from '../../features/products/db';
-import { listOrders, orderStats, dailyOrderTotals } from '../../features/orders/db';
+import {
+  listOrders,
+  orderStats,
+  dailyOrderTotals,
+  dashboardTodoCounts,
+} from '../../features/orders/db';
 import { countCustomers } from '../../features/customers/db';
 import { orderReference } from '../../features/orders/number';
 import RevenueChart from '../../components/RevenueChart.astro';
@@ -15,32 +20,97 @@ import RevenueChart from '../../components/RevenueChart.astro';
 // (settings is populated by middleware; absent/incomplete → wizard.)
 if (!Astro.locals.settings?.setupComplete) return Astro.redirect('/admin/setup', 302);
 
+const settings = Astro.locals.settings;
+// Chart days cut on the store calendar, same zone the order list displays.
+const timeZone = settings?.timeZone ?? getConfig().timeZone;
+// Demo checkout is offered unless explicitly disabled in Settings → Payments.
+const demoEnabled = !(settings?.disabledPaymentMethods ?? []).includes('demo');
+
 const stats = await orderStats(env.DB);
 const productCount = await countAllProducts(env.DB);
-const customerCount = await countCustomers(env.DB);
-const daily = await dailyOrderTotals(env.DB, 14);
+const customerCount = await countCustomers(env.DB, { excludeDemo: true });
+const daily = await dailyOrderTotals(env.DB, 14, timeZone);
 const recent = await listOrders(env.DB, 5);
 const lowStock = await lowStockProducts(env.DB, 5, 8);
+const todo = await dashboardTodoCounts(env.DB);
+
+// Aggregates exclude demo orders; say so on the cards when any exist so the
+// exclusion is a stated caliber, not a silent discrepancy vs the order list.
+const demoNote =
+  stats.demo_count > 0
+    ? adminChinese
+      ? `不含 ${stats.demo_count} 笔演示订单`
+      : `Excludes ${stats.demo_count} demo ${stats.demo_count === 1 ? 'order' : 'orders'}`
+    : null;
+const refundNote =
+  stats.refunded_cents > 0
+    ? adminChinese
+      ? `已退款 ${formatPrice(stats.refunded_cents)}`
+      : `${formatPrice(stats.refunded_cents)} refunded`
+    : null;
 
 const cards = [
   {
     label: adminChinese ? '净收入' : 'Net revenue',
     value: formatPrice(stats.revenue_cents),
-    sub:
-      stats.refunded_cents > 0
-        ? adminChinese
-          ? `已退款 ${formatPrice(stats.refunded_cents)}`
-          : `${formatPrice(stats.refunded_cents)} refunded`
-        : null,
+    sub: [refundNote, demoNote].filter(Boolean).join(' · ') || null,
   },
-  { label: adminChinese ? '订单' : 'Orders', value: String(stats.count), sub: null },
+  { label: adminChinese ? '订单' : 'Orders', value: String(stats.count), sub: demoNote },
   { label: adminChinese ? '商品' : 'Products', value: String(productCount), sub: null },
-  { label: adminChinese ? '客户' : 'Customers', value: String(customerCount), sub: null },
+  { label: adminChinese ? '客户' : 'Customers', value: String(customerCount), sub: demoNote },
 ];
+
+// Action-needed strip: only items that need a human, each linking to where
+// it is handled. Demo checkout still on is a standing warning, not a count.
+const todoItems = [
+  todo.unfulfilled > 0 && {
+    href: '/admin/orders?fulfillment=unfulfilled',
+    text: adminChinese
+      ? `${todo.unfulfilled} 笔订单待发货`
+      : `${todo.unfulfilled} ${todo.unfulfilled === 1 ? 'order' : 'orders'} to fulfill`,
+  },
+  todo.refundReview > 0 && {
+    href: '/admin/orders?review=1',
+    text: adminChinese
+      ? `${todo.refundReview} 笔退款待复核`
+      : `${todo.refundReview} ${todo.refundReview === 1 ? 'refund' : 'refunds'} to review`,
+  },
+  todo.deadNotifications > 0 && {
+    href: '/admin/orders',
+    text: adminChinese
+      ? `${todo.deadNotifications} 封订单邮件发送失败`
+      : `${todo.deadNotifications} order ${todo.deadNotifications === 1 ? 'email' : 'emails'} failed to send`,
+  },
+  demoEnabled && {
+    href: '/admin/settings',
+    text: adminChinese
+      ? '演示结账仍开启，正式营业前请在设置中关闭'
+      : 'Demo checkout is still on — turn it off in Settings before real trading',
+  },
+].filter(Boolean) as Array<{ href: string; text: string }>;
 ---
 
 <AdminLayout title={adminChinese ? '仪表盘' : 'Dashboard'} active="dashboard">
   <h1 class="mb-8 font-serif text-3xl tracking-tight">{adminChinese ? '仪表盘' : 'Dashboard'}</h1>
+
+  {
+    todoItems.length > 0 && (
+      <div class="mb-8 rounded-lg border border-amber-300 bg-amber-50 p-5">
+        <h2 class="text-xs uppercase tracking-widest text-amber-800">
+          {adminChinese ? '待处理' : 'Needs attention'}
+        </h2>
+        <ul class="mt-2 space-y-1 text-sm text-amber-900">
+          {todoItems.map((item) => (
+            <li>
+              <a href={item.href} class="underline decoration-amber-300 underline-offset-2 hover:decoration-amber-700">
+                {item.text}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
 
   <div class="mb-12 grid grid-cols-2 gap-4 sm:grid-cols-4">
     {
@@ -80,6 +150,24 @@ const cards = [
                   </a>
                 </td>
                 <td class="py-2 pr-4 text-gray-500">{o.email ?? '—'}</td>
+                <td class="py-2 pr-4 whitespace-nowrap">
+                  {o.payment_method === 'demo' ? (
+                    <span class="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800">
+                      {adminChinese ? '演示' : 'Demo'}
+                    </span>
+                  ) : (
+                    <span class="text-xs text-gray-500">{o.payment_method ?? '—'}</span>
+                  )}
+                  <span class="ml-2 text-xs text-gray-500">
+                    {o.fulfillment_status === 'fulfilled'
+                      ? adminChinese
+                        ? '已发货'
+                        : 'Fulfilled'
+                      : adminChinese
+                        ? '待发货'
+                        : 'Unfulfilled'}
+                  </span>
+                </td>
                 <td class="py-2 text-right tabular-nums">
                   {formatPrice(o.amount_total_cents, o.currency)}
                 </td>
