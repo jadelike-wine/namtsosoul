@@ -29,6 +29,10 @@ import { addCacheTags, responseCacheTags } from './features/cache/tags';
 import { normalizeSearchQuery } from './features/search/query';
 import { isForbiddenFormOrigin } from './features/auth/formOrigin';
 import { localeFromCookie, localized } from './features/i18n/locale';
+import {
+  securityHeaders,
+  SECURITY_HEADER_DEFAULTS,
+} from './features/http/securityHeaders';
 
 /**
  * Admin auth gate. Protects BOTH the admin UI (`/admin/*`) and the admin API
@@ -279,18 +283,20 @@ async function route(context: APIContext, next: MiddlewareNext): Promise<Respons
   return response;
 }
 
-// Response hardening for a store on a real domain. Applied to EVERY response.
-const SECURITY_HEADERS: Record<string, string> = {
-  'x-content-type-options': 'nosniff', // don't MIME-sniff responses
-  'x-frame-options': 'DENY', // block framing (clickjacking) — nothing here is meant to be embedded
-  'strict-transport-security': 'max-age=31536000; includeSubDomains', // force HTTPS for a year
-};
-
-/** Add the security headers, rebuilding when the response's headers are immutable
- *  (e.g. a Response.redirect to a payment provider, or a Cache API hit). */
-function withSecurityHeaders(res: Response): Response {
+/** Add the security headers (see features/http/securityHeaders.ts), rebuilding
+ *  when the response's headers are immutable (e.g. a Response.redirect to a
+ *  payment provider, or a Cache API hit). Default headers (referrer-policy)
+ *  only fill in when the route did not set a stricter value. */
+function withSecurityHeaders(res: Response, protocol: string): Response {
+  const headers = securityHeaders(protocol);
+  const apply = (target: Headers) => {
+    for (const [k, v] of Object.entries(headers)) {
+      if (SECURITY_HEADER_DEFAULTS.has(k) && target.has(k)) continue;
+      target.set(k, v);
+    }
+  };
   try {
-    for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.headers.set(k, v);
+    apply(res.headers);
     return res;
   } catch {
     const rebuilt = new Response(res.body, {
@@ -298,11 +304,11 @@ function withSecurityHeaders(res: Response): Response {
       statusText: res.statusText,
       headers: new Headers(res.headers),
     });
-    for (const [k, v] of Object.entries(SECURITY_HEADERS)) rebuilt.headers.set(k, v);
+    apply(rebuilt.headers);
     return rebuilt;
   }
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {
-  return withSecurityHeaders(await route(context, next));
+  return withSecurityHeaders(await route(context, next), context.url.protocol);
 });
