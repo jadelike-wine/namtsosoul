@@ -1,30 +1,46 @@
 /**
- * Dev-site gate: HTTP Basic Auth in front of the whole dev deployment.
+ * Dev-site gate: login page in front of the whole dev deployment.
  *
  * The dev hostname (`dev.*`) serves a full copy of the storefront for team
  * review and AI automation. `noindex` only asks search engines to stay away;
- * it does not stop crawlers or anyone who knows the hostname. Basic Auth is
- * deliberate here: browsers prompt once and cache the credential, and
- * automation (curl, scripts, AI agents) just sends an Authorization header —
- * no email-OTP round trip like Cloudflare Access would require.
+ * it does not stop crawlers or anyone who knows the hostname.
+ *
+ * Browsers get a real login page (no Basic Auth popup, so password managers
+ * can autofill/save): unauthenticated HTML requests redirect to /dev-login,
+ * a correct username/password sets an HttpOnly session cookie, and the
+ * visitor is sent back to the page they asked for. The cookie carries only
+ * an expiry plus an HMAC-SHA256 signature keyed by the DEV_SITE_PASSWORD
+ * secret — never the password itself — so rotating the secret invalidates
+ * every outstanding session.
+ *
+ * Automation compatibility: a request presenting correct Basic credentials
+ * is still allowed (curl -u keeps working), but the gate never sends a
+ * WWW-Authenticate header, so browsers never show the native popup.
+ * Non-HTML requests (API, images, sitemap, robots) get a plain 401 instead
+ * of an HTML redirect they cannot follow.
  *
  * Fail-closed: on a dev hostname with no DEV_SITE_PASSWORD secret configured,
  * every non-webhook request is locked out (503) rather than served publicly.
  * Production hostnames are never gated by this module.
  *
  * The only exemptions are the signature-verified payment webhooks, whose
- * senders cannot present Basic credentials. Everything else — storefront,
- * catalog API, sitemap, robots.txt, admin — sits behind the gate; admin then
- * still runs its own login behind it (two layers).
+ * senders cannot log in. Everything else — storefront, catalog API,
+ * sitemap, robots.txt, admin — sits behind the gate; admin then still runs
+ * its own login behind it (two layers). `_astro/*` static assets are served
+ * by the assets layer before the Worker runs and remain fetchable by exact
+ * URL; they contain no data.
  */
 
-export type DevGateDecision =
-  | { action: 'allow' }
-  | { action: 'unauthorized' }
-  | { action: 'locked' };
-
-/** Fixed Basic Auth username; the shared secret is the password. */
+/** Fixed login username; the shared secret is the password. */
 export const DEV_GATE_USERNAME = 'team';
+export const DEV_LOGIN_PATH = '/dev-login';
+export const DEV_LOGOUT_PATH = '/dev-logout';
+export const DEV_GATE_COOKIE = 'dev_gate_session';
+
+/** Session lifetime: a week, so the team is not re-logging in daily. */
+const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
+/** Small fixed delay on failed logins to blunt password guessing. */
+const FAILED_LOGIN_DELAY_MS = 500;
 
 const WEBHOOK_EXEMPT = (pathname: string): boolean =>
   pathname === '/api/webhook' ||
@@ -59,20 +75,227 @@ function parseBasicCredentials(authorization: string | null): { username: string
   return { username: decoded.slice(0, separator), password: decoded.slice(separator + 1) };
 }
 
-export function devGateDecision(input: {
-  hostname: string;
-  pathname: string;
-  authorization: string | null;
-  password: string | undefined;
-}): DevGateDecision {
-  if (!input.hostname.startsWith('dev.')) return { action: 'allow' };
-  if (WEBHOOK_EXEMPT(input.pathname)) return { action: 'allow' };
-  if (!input.password) return { action: 'locked' };
+function credentialsOk(username: string, password: string, secret: string): boolean {
+  const usernameOk = timingSafeEqual(username, DEV_GATE_USERNAME);
+  const passwordOk = timingSafeEqual(password, secret);
+  return usernameOk && passwordOk;
+}
 
-  const credentials = parseBasicCredentials(input.authorization);
-  if (!credentials) return { action: 'unauthorized' };
+/**
+ * Only same-site relative paths may be used as the post-login destination:
+ * no absolute URLs, no protocol-relative `//host`, no backslash tricks, and
+ * never back to the login page itself (would loop).
+ */
+export function sanitizeReturnTo(raw: string | null | undefined): string {
+  if (!raw) return '/';
+  if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/';
+  if (raw === DEV_LOGIN_PATH || raw.startsWith(`${DEV_LOGIN_PATH}?`) || raw.startsWith(`${DEV_LOGIN_PATH}/`)) {
+    return '/';
+  }
+  return raw;
+}
 
-  const usernameOk = timingSafeEqual(credentials.username, DEV_GATE_USERNAME);
-  const passwordOk = timingSafeEqual(credentials.password, input.password);
-  return usernameOk && passwordOk ? { action: 'allow' } : { action: 'unauthorized' };
+function base64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+
+async function signSession(expiresAt: number, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const signature = await crypto.subtle.sign(
+    'HMAC',
+    key,
+    new TextEncoder().encode(`dev-gate-session:${expiresAt}`),
+  );
+  return `v1.${expiresAt}.${base64Url(new Uint8Array(signature))}`;
+}
+
+async function sessionValid(token: string | null, secret: string, nowSeconds: number): Promise<boolean> {
+  if (!token) return false;
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== 'v1') return false;
+  const expiresAt = Number(parts[1]);
+  if (!Number.isSafeInteger(expiresAt) || expiresAt <= nowSeconds) return false;
+  const expected = await signSession(expiresAt, secret);
+  return timingSafeEqual(token, expected);
+}
+
+function cookieValue(request: Request, name: string): string | null {
+  const header = request.headers.get('cookie');
+  if (!header) return null;
+  for (const part of header.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq < 0) continue;
+    if (part.slice(0, eq).trim() === name) return part.slice(eq + 1).trim();
+  }
+  return null;
+}
+
+/** HTML page navigations get the login redirect; everything else a plain 401. */
+function wantsHtml(request: Request, pathname: string): boolean {
+  if (pathname.startsWith('/api/')) return false;
+  if (/\.[a-z0-9]{2,5}$/i.test(pathname)) return false; // robots.txt, sitemap.xml, images, manifest…
+  const accept = request.headers.get('accept') ?? '';
+  if (accept.includes('application/json') && !accept.includes('text/html')) return false;
+  return true;
+}
+
+const GATE_HEADERS = {
+  'x-robots-tag': 'noindex, nofollow',
+  'cache-control': 'no-store',
+} as const;
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+function loginPage(returnTo: string, error: boolean): Response {
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Dev Login · Kailash Origin</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+    background: #282828; color: #f6f0e6;
+    font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  main { width: min(22rem, calc(100vw - 2rem)); padding: 2rem 1.75rem;
+    background: #322d28; border: 1px solid #766958; border-radius: 0.75rem; }
+  h1 { margin: 0 0 0.25rem; font-size: 1.25rem; font-weight: 600; letter-spacing: 0.04em; }
+  p.sub { margin: 0 0 1.5rem; color: #c9bda6; font-size: 0.875rem; }
+  label { display: block; margin-bottom: 1rem; font-size: 0.875rem; }
+  input { display: block; width: 100%; box-sizing: border-box; margin-top: 0.375rem;
+    padding: 0.625rem 0.75rem; border: 1px solid #766958; border-radius: 0.375rem;
+    background: #282828; color: #f6f0e6; font-size: 1rem; }
+  input:focus-visible { outline: 2px solid #d2a668; outline-offset: 1px; }
+  button { width: 100%; padding: 0.75rem; border: 0; border-radius: 0.375rem;
+    background: #d2a668; color: #282828; font-size: 1rem; font-weight: 600; cursor: pointer; }
+  button:hover { filter: brightness(1.08); }
+  p.error { margin: 0 0 1rem; padding: 0.625rem 0.75rem; border: 1px solid #b3543f;
+    border-radius: 0.375rem; color: #f0b8a8; font-size: 0.875rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Kailash Origin · Dev</h1>
+  <p class="sub">Team access only · 团队内部访问</p>
+  ${error ? '<p class="error" role="alert">Incorrect username or password. 用户名或密码不正确。</p>' : ''}
+  <form method="post" action="${DEV_LOGIN_PATH}">
+    <input type="hidden" name="returnTo" value="${escapeHtml(returnTo)}">
+    <label>Username 用户名
+      <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+    </label>
+    <label>Password 密码
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit">Log in 登录</button>
+  </form>
+</main>
+</body>
+</html>`;
+  return new Response(html, {
+    status: error ? 401 : 200,
+    headers: { 'content-type': 'text/html; charset=utf-8', ...GATE_HEADERS },
+  });
+}
+
+function redirect(location: string, extraHeaders: Record<string, string> = {}): Response {
+  return new Response(null, {
+    status: 302,
+    headers: { location, ...GATE_HEADERS, ...extraHeaders },
+  });
+}
+
+function sessionCookie(token: string): string {
+  return `${DEV_GATE_COOKIE}=${token}; Path=/; Max-Age=${SESSION_TTL_SECONDS}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+const CLEAR_COOKIE = `${DEV_GATE_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+
+/**
+ * Returns a Response when the gate handles the request itself (login page,
+ * logout, redirect, 401, 503), or null to let the request continue into the
+ * app. Production hostnames and signature-verified webhooks always continue.
+ */
+export async function handleDevGate(
+  request: Request,
+  secret: string | undefined,
+  options: { failedLoginDelayMs?: number; nowSeconds?: number } = {},
+): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (!url.hostname.startsWith('dev.')) return null;
+  if (WEBHOOK_EXEMPT(url.pathname)) return null;
+  if (!secret) {
+    return new Response('Dev site locked: DEV_SITE_PASSWORD secret is not configured.', {
+      status: 503,
+      headers: { 'content-type': 'text/plain; charset=utf-8', ...GATE_HEADERS },
+    });
+  }
+
+  const nowSeconds = options.nowSeconds ?? Math.floor(Date.now() / 1000);
+  const basic = parseBasicCredentials(request.headers.get('authorization'));
+  const authenticated =
+    (basic !== null && credentialsOk(basic.username, basic.password, secret)) ||
+    (await sessionValid(cookieValue(request, DEV_GATE_COOKIE), secret, nowSeconds));
+
+  if (url.pathname === DEV_LOGOUT_PATH) {
+    return redirect(DEV_LOGIN_PATH, { 'set-cookie': CLEAR_COOKIE });
+  }
+
+  if (url.pathname === DEV_LOGIN_PATH) {
+    const returnTo = sanitizeReturnTo(url.searchParams.get('returnTo'));
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      return authenticated ? redirect(returnTo) : loginPage(returnTo, false);
+    }
+    if (request.method === 'POST') {
+      // Same-origin check: a cross-site form must not be able to log a
+      // victim's browser into the dev site (login CSRF).
+      const origin = request.headers.get('origin');
+      if (origin && origin !== url.origin) {
+        return new Response('Forbidden.', {
+          status: 403,
+          headers: { 'content-type': 'text/plain; charset=utf-8', ...GATE_HEADERS },
+        });
+      }
+      const form = await request.formData().catch(() => null);
+      const username = String(form?.get('username') ?? '');
+      const password = String(form?.get('password') ?? '');
+      const destination = sanitizeReturnTo(String(form?.get('returnTo') ?? ''));
+      if (!credentialsOk(username, password, secret)) {
+        const delay = options.failedLoginDelayMs ?? FAILED_LOGIN_DELAY_MS;
+        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+        return loginPage(destination, true);
+      }
+      const token = await signSession(nowSeconds + SESSION_TTL_SECONDS, secret);
+      return redirect(destination, { 'set-cookie': sessionCookie(token) });
+    }
+    return new Response('Method not allowed.', {
+      status: 405,
+      headers: { 'content-type': 'text/plain; charset=utf-8', ...GATE_HEADERS },
+    });
+  }
+
+  if (authenticated) return null;
+
+  if (wantsHtml(request, url.pathname)) {
+    const returnTo = sanitizeReturnTo(`${url.pathname}${url.search}`);
+    return redirect(`${DEV_LOGIN_PATH}?returnTo=${encodeURIComponent(returnTo)}`);
+  }
+  return new Response('Authentication required.', {
+    status: 401,
+    headers: { 'content-type': 'text/plain; charset=utf-8', ...GATE_HEADERS },
+  });
 }

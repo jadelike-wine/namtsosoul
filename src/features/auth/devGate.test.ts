@@ -1,53 +1,165 @@
 import { describe, expect, it } from 'vitest';
-import { devGateDecision } from './devGate';
+import { DEV_GATE_COOKIE, handleDevGate, sanitizeReturnTo } from './devGate';
+
+const SECRET = 's3cret';
+const NOW = 1_800_000_000;
+const opts = { failedLoginDelayMs: 0, nowSeconds: NOW };
 
 const basic = (username: string, password: string) =>
   `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`;
 
-const dev = { hostname: 'dev.kailashorigin.com', pathname: '/', authorization: null, password: 's3cret' };
+const req = (path: string, init: RequestInit = {}, host = 'dev.kailashorigin.com') =>
+  new Request(`https://${host}${path}`, init);
 
-describe('devGateDecision', () => {
-  it('never gates production hostnames', () => {
-    expect(devGateDecision({ ...dev, hostname: 'kailashorigin.com', password: undefined }).action).toBe('allow');
-    expect(devGateDecision({ ...dev, hostname: 'www.kailashorigin.com' }).action).toBe('allow');
+const login = (fields: Record<string, string>, headers: Record<string, string> = {}) =>
+  req('/dev-login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', ...headers },
+    body: new URLSearchParams(fields).toString(),
   });
 
-  it('fails closed on dev when the secret is not configured', () => {
-    expect(devGateDecision({ ...dev, password: undefined }).action).toBe('locked');
-    expect(devGateDecision({ ...dev, password: '' }).action).toBe('locked');
+async function sessionCookie(): Promise<string> {
+  const res = await handleDevGate(login({ username: 'team', password: SECRET, returnTo: '/' }), SECRET, opts);
+  const setCookie = res?.headers.get('set-cookie') ?? '';
+  return setCookie.split(';')[0];
+}
+
+describe('handleDevGate', () => {
+  it('never gates production hostnames', async () => {
+    expect(await handleDevGate(req('/', {}, 'kailashorigin.com'), undefined, opts)).toBeNull();
+    expect(await handleDevGate(req('/dev-login', {}, 'www.kailashorigin.com'), SECRET, opts)).toBeNull();
+  });
+
+  it('fails closed on dev when the secret is not configured', async () => {
+    for (const secret of [undefined, '']) {
+      const res = await handleDevGate(req('/'), secret, opts);
+      expect(res?.status).toBe(503);
+    }
+    const res = await handleDevGate(req('/', { headers: { authorization: basic('team', 'anything') } }), undefined, opts);
+    expect(res?.status).toBe(503);
+  });
+
+  it('redirects unauthenticated HTML requests to the login page with returnTo', async () => {
+    const res = await handleDevGate(req('/products/foo?x=1'), SECRET, opts);
+    expect(res?.status).toBe(302);
+    expect(res?.headers.get('location')).toBe('/dev-login?returnTo=%2Fproducts%2Ffoo%3Fx%3D1');
+    expect(res?.headers.get('www-authenticate')).toBeNull();
+  });
+
+  it('answers non-HTML requests with a plain 401 and no popup header', async () => {
+    for (const path of ['/api/products', '/robots.txt', '/sitemap.xml', '/images/foo.png']) {
+      const res = await handleDevGate(req(path), SECRET, opts);
+      expect(res?.status, path).toBe(401);
+      expect(res?.headers.get('www-authenticate'), path).toBeNull();
+      expect(res?.headers.get('location'), path).toBeNull();
+    }
+    const json = await handleDevGate(req('/cart', { headers: { accept: 'application/json' } }), SECRET, opts);
+    expect(json?.status).toBe(401);
+  });
+
+  it('serves the login form with autofill-friendly autocomplete', async () => {
+    const res = await handleDevGate(req('/dev-login?returnTo=%2Fcart'), SECRET, opts);
+    expect(res?.status).toBe(200);
+    const html = await res?.text();
+    expect(html).toContain('autocomplete="username"');
+    expect(html).toContain('autocomplete="current-password"');
+    expect(html).toContain('value="/cart"');
+  });
+
+  it('rejects wrong credentials without setting a cookie or leaking which field failed', async () => {
+    for (const fields of [
+      { username: 'team', password: 'wrong' },
+      { username: 'admin', password: SECRET },
+    ]) {
+      const res = await handleDevGate(login({ ...fields, returnTo: '/' }), SECRET, opts);
+      expect(res?.status).toBe(401);
+      expect(res?.headers.get('set-cookie')).toBeNull();
+      expect(await res?.text()).toContain('Incorrect username or password');
+    }
+  });
+
+  it('logs in with an HttpOnly session cookie and returns to the original page', async () => {
+    const res = await handleDevGate(
+      login({ username: 'team', password: SECRET, returnTo: '/products/foo' }),
+      SECRET,
+      opts,
+    );
+    expect(res?.status).toBe(302);
+    expect(res?.headers.get('location')).toBe('/products/foo');
+    const setCookie = res?.headers.get('set-cookie') ?? '';
+    expect(setCookie).toContain(`${DEV_GATE_COOKIE}=v1.`);
+    expect(setCookie).toContain('HttpOnly');
+    expect(setCookie).toContain('Secure');
+    expect(setCookie).toContain('SameSite=Lax');
+    expect(setCookie).not.toContain(SECRET);
+  });
+
+  it('accepts the session cookie, rejects tampered and expired ones', async () => {
+    const cookie = await sessionCookie();
+    expect(await handleDevGate(req('/', { headers: { cookie } }), SECRET, opts)).toBeNull();
+    // Already logged in: login page bounces to returnTo.
+    const bounce = await handleDevGate(req('/dev-login?returnTo=%2Fcart', { headers: { cookie } }), SECRET, opts);
+    expect(bounce?.headers.get('location')).toBe('/cart');
+
+    const tampered = `${cookie.slice(0, -2)}xx`;
+    expect((await handleDevGate(req('/api/products', { headers: { cookie: tampered } }), SECRET, opts))?.status).toBe(401);
+    // Same cookie after the 7-day lifetime: expired.
+    const later = { ...opts, nowSeconds: NOW + 8 * 24 * 60 * 60 };
+    expect((await handleDevGate(req('/api/products', { headers: { cookie } }), SECRET, later))?.status).toBe(401);
+    // Rotating the secret invalidates outstanding sessions.
+    expect((await handleDevGate(req('/api/products', { headers: { cookie } }), 'rotated', opts))?.status).toBe(401);
+  });
+
+  it('still allows correct Basic credentials for automation', async () => {
     expect(
-      devGateDecision({ ...dev, password: undefined, authorization: basic('team', 'anything') }).action,
-    ).toBe('locked');
-  });
-
-  it('rejects missing or wrong credentials on dev', () => {
-    expect(devGateDecision(dev).action).toBe('unauthorized');
-    expect(devGateDecision({ ...dev, authorization: basic('team', 'wrong') }).action).toBe('unauthorized');
-    expect(devGateDecision({ ...dev, authorization: basic('admin', 's3cret') }).action).toBe('unauthorized');
-    expect(devGateDecision({ ...dev, pathname: '/api/products' }).action).toBe('unauthorized');
-    expect(devGateDecision({ ...dev, pathname: '/robots.txt' }).action).toBe('unauthorized');
-    expect(devGateDecision({ ...dev, pathname: '/admin' }).action).toBe('unauthorized');
-  });
-
-  it('allows the fixed team username with the configured password', () => {
-    expect(devGateDecision({ ...dev, authorization: basic('team', 's3cret') }).action).toBe('allow');
+      await handleDevGate(req('/api/products', { headers: { authorization: basic('team', SECRET) } }), SECRET, opts),
+    ).toBeNull();
     // Passwords may themselves contain colons.
     expect(
-      devGateDecision({ ...dev, password: 'a:b:c', authorization: basic('team', 'a:b:c') }).action,
-    ).toBe('allow');
+      await handleDevGate(req('/', { headers: { authorization: basic('team', 'a:b:c') } }), 'a:b:c', opts),
+    ).toBeNull();
+    // Wrong Basic on an HTML page goes to the login form, never a popup.
+    const res = await handleDevGate(req('/', { headers: { authorization: basic('team', 'wrong') } }), SECRET, opts);
+    expect(res?.status).toBe(302);
+    expect(res?.headers.get('www-authenticate')).toBeNull();
   });
 
-  it('exempts signature-verified webhooks only', () => {
-    for (const pathname of ['/api/webhook', '/api/webhook/stripe', '/api/paypal/webhook']) {
-      expect(devGateDecision({ ...dev, pathname, password: undefined }).action).toBe('allow');
+  it('exempts signature-verified webhooks only', async () => {
+    for (const path of ['/api/webhook', '/api/webhook/stripe', '/api/paypal/webhook']) {
+      expect(await handleDevGate(req(path, { method: 'POST' }), undefined, opts), path).toBeNull();
     }
-    expect(devGateDecision({ ...dev, pathname: '/api/webhooks' }).action).toBe('unauthorized');
-    expect(devGateDecision({ ...dev, pathname: '/api/paypal/checkout' }).action).toBe('unauthorized');
+    expect((await handleDevGate(req('/api/webhooks'), SECRET, opts))?.status).toBe(401);
+    expect((await handleDevGate(req('/api/paypal/checkout'), SECRET, opts))?.status).toBe(401);
   });
 
-  it('treats malformed Authorization headers as unauthorized, never throws', () => {
-    for (const authorization of ['', 'Bearer token', 'Basic', 'Basic !!!not-base64!!!', 'Basic dGVhbQ==']) {
-      expect(devGateDecision({ ...dev, authorization }).action).toBe('unauthorized');
+  it('rejects cross-origin login posts', async () => {
+    const res = await handleDevGate(
+      login({ username: 'team', password: SECRET, returnTo: '/' }, { origin: 'https://evil.example' }),
+      SECRET,
+      opts,
+    );
+    expect(res?.status).toBe(403);
+    expect(res?.headers.get('set-cookie')).toBeNull();
+  });
+
+  it('logout clears the cookie and returns to the login page', async () => {
+    const cookie = await sessionCookie();
+    const res = await handleDevGate(req('/dev-logout', { headers: { cookie } }), SECRET, opts);
+    expect(res?.status).toBe(302);
+    expect(res?.headers.get('location')).toBe('/dev-login');
+    expect(res?.headers.get('set-cookie')).toContain('Max-Age=0');
+  });
+});
+
+describe('sanitizeReturnTo', () => {
+  it('keeps same-site relative paths', () => {
+    expect(sanitizeReturnTo('/products/foo?x=1')).toBe('/products/foo?x=1');
+    expect(sanitizeReturnTo('/')).toBe('/');
+  });
+
+  it('rejects open-redirect shapes and the login page itself', () => {
+    for (const raw of [null, undefined, '', 'https://evil.example', '//evil.example', '/\\evil.example', '/dev-login', '/dev-login?returnTo=/']) {
+      expect(sanitizeReturnTo(raw), String(raw)).toBe('/');
     }
   });
 });

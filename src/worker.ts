@@ -6,7 +6,7 @@ import { getSetting, getStoreSettings } from './features/settings/db';
 import { getStorage } from './features/storage';
 import { cleanupExpiredExports } from './features/shopify/export';
 import { redirectStoreHost } from './features/http/redirectStoreHost';
-import { devGateDecision } from './features/auth/devGate';
+import { handleDevGate } from './features/auth/devGate';
 import { sweepCustomerAuth } from './features/auth/customerCredentials';
 
 import { effectivePayPalSettings, paypalConfig } from './features/payments/paypal/api';
@@ -88,36 +88,16 @@ async function runScheduledSweeps(): Promise<void> {
 
 export default {
   async fetch(request, env, ctx) {
-    // Dev-site gate first, before any routing: the dev hostname is behind
-    // shared-password Basic Auth (username `team`, password = the
-    // DEV_SITE_PASSWORD Worker secret) so crawlers and passers-by cannot read
-    // the staging storefront, while team browsers and AI automation just send
-    // an Authorization header. Fail-closed: no secret set means locked (503),
-    // never public. Production hostnames pass straight through. Only the
-    // signature-verified payment webhooks are exempt (see devGate.ts).
-    const url = new URL(request.url);
-    const gate = devGateDecision({
-      hostname: url.hostname,
-      pathname: url.pathname,
-      authorization: request.headers.get('authorization'),
-      password: env.DEV_SITE_PASSWORD,
-    });
-    if (gate.action === 'locked') {
-      return new Response('Dev site locked: DEV_SITE_PASSWORD secret is not configured.', {
-        status: 503,
-        headers: { 'content-type': 'text/plain; charset=utf-8', 'x-robots-tag': 'noindex, nofollow' },
-      });
-    }
-    if (gate.action === 'unauthorized') {
-      return new Response('Authentication required.', {
-        status: 401,
-        headers: {
-          'content-type': 'text/plain; charset=utf-8',
-          'www-authenticate': 'Basic realm="kailashorigin dev", charset="UTF-8"',
-          'x-robots-tag': 'noindex, nofollow',
-        },
-      });
-    }
+    // Dev-site gate first, before any routing: the dev hostname sits behind
+    // a team login page (username `team`, password = the DEV_SITE_PASSWORD
+    // Worker secret; correct Basic credentials still pass for automation,
+    // but no WWW-Authenticate header is ever sent, so browsers show the
+    // login form instead of the native popup). Fail-closed: no secret set
+    // means locked (503), never public. Production hostnames pass straight
+    // through. Only the signature-verified payment webhooks are exempt
+    // (see devGate.ts).
+    const gateResponse = await handleDevGate(request, env.DEV_SITE_PASSWORD);
+    if (gateResponse) return gateResponse;
     const response = await (redirectStoreHost(request) ?? handle(request, env, ctx));
     // Dev environment: keep every page out of search indexes, on top of
     // the disallow-all robots.txt. Production hostnames are untouched.
