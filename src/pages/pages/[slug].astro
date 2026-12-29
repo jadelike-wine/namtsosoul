@@ -4,7 +4,7 @@ import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import ContentPage from '../../design/ContentPage.astro';
 import { getConfig } from '../../config';
-import { getPublishedPageBySlug } from '../../features/pages/db';
+import { getPublishedPageBySlug, pageSlugExists } from '../../features/pages/db';
 import { localizedPage } from '../../features/pages/localize';
 import { pageImageDimensions } from '../../features/media/db';
 import {
@@ -15,6 +15,7 @@ import {
 } from '../../features/pages/markdown';
 import { mediaUrl } from '../../features/media/url';
 import { normalizePageLayout, pageLayoutStyle } from '../../features/pages/layouts';
+import { resolveUrlAlias } from '../../features/aliases/db';
 
 const { slug } = Astro.params;
 const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
@@ -23,6 +24,13 @@ const page = slug ? await getPublishedPageBySlug(env.DB, slug) : null;
 // Drafts are indistinguishable from missing pages here — the query filters on
 // published, so an unpublished slug is a 404 rather than a private preview.
 if (!page) {
+  // A draft reusing the slug owns the URL: never 301 it to a stale alias.
+  const draftOwnsSlug = slug ? await pageSlugExists(env.DB, slug).catch(() => false) : false;
+  const target =
+    slug && !draftOwnsSlug
+      ? await resolveUrlAlias(env.DB, `/pages/${slug}`).catch(() => null)
+      : null;
+  if (target) return Astro.redirect(`${target}${target.includes('?') ? '' : Astro.url.search}`, 301);
   // Middleware only stores 200s in the shared cache, so no-store is about caches
   // we do NOT control: 404 is heuristically cacheable, and a browser or proxy
   // holding one would keep serving it after the page goes live.

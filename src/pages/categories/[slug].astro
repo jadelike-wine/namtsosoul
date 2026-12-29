@@ -32,6 +32,7 @@ import CatalogSort from '../../features/storefront/controls/CatalogSort.astro';
 import { buildSortModel } from '../../features/storefront/catalog';
 import { addCacheTags, productCacheTags } from '../../features/cache/tags';
 import { categoryMetaDescription } from '../../features/seo/meta';
+import { resolveUrlAlias } from '../../features/aliases/db';
 
 const { slug } = Astro.params;
 // Middleware already read the whole tree (with subtree product counts) for
@@ -45,6 +46,10 @@ const category =
   (slug ? await getCategoryBySlug(env.DB, slug) : null);
 
 if (!category) {
+  const target = slug
+    ? await resolveUrlAlias(env.DB, `/categories/${slug}`).catch(() => null)
+    : null;
+  if (target) return Astro.redirect(`${target}${target.includes('?') ? '' : Astro.url.search}`, 301);
   return new Response(storeChinese ? '未找到' : 'Not found', { status: 404 });
 }
 

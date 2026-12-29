@@ -396,23 +396,9 @@ export async function countUrlAliases(db: D1Database): Promise<number> {
   return row?.n ?? 0;
 }
 
-/**
- * Record a slug/URL change so the export can 301 the old path. Additive and
- * fire-and-forget: a missing row must never break the mutation that caused it.
- */
-export async function recordUrlAlias(
-  db: D1Database,
-  alias: Omit<UrlAliasRow, 'id' | 'created_at'>,
-): Promise<void> {
-  if (!alias.old_url || alias.old_url === alias.new_url) return;
-  await db
-    .prepare(
-      `INSERT OR IGNORE INTO url_aliases (resource_kind, resource_id, old_url, new_url)
-       VALUES (?, ?, ?, ?)`,
-    )
-    .bind(alias.resource_kind, alias.resource_id, alias.old_url, alias.new_url)
-    .run();
-}
+// Recording lives with the storefront alias resolver; re-exported here so
+// existing admin callers keep one import site.
+export { recordUrlAlias } from '../aliases/db';
 
 /** Product metafield rows for the metafields.json export. */
 export interface MetafieldRow {

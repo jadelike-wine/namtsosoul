@@ -572,7 +572,9 @@ try {
     const list = await request(off.origin, '/admin/products', { headers: { cookie } });
     assert.ok(!list.text.includes(OFF_RENAMED), 'the deleted product is still in the admin list');
     const storefront = await request(off.origin, `/products/${offRow.slug}`);
-    assert.equal(storefront.status, 404, `deleted product storefront answered ${storefront.status}`);
+    // Deleted slug 301s to the catalog via its URL alias (not a bare 404).
+    assert.equal(storefront.status, 301, `deleted product storefront answered ${storefront.status}`);
+    assert.equal(new URL(storefront.location, off.origin).pathname, '/products');
   });
 
   await step('cache off: no workers_cache_purge_failed line was logged', async () => {
@@ -735,7 +737,9 @@ try {
     const list = await request(on.origin, '/admin/products', { headers: { cookie } });
     assert.ok(!list.text.includes(ON_RENAMED), 'the delete warned but the product is still listed');
     const storefront = await request(on.origin, `/products/${onRow.slug}`);
-    assert.equal(storefront.status, 404, `deleted product storefront answered ${storefront.status}`);
+    // Deleted slug 301s to the catalog via its URL alias (not a bare 404).
+    assert.equal(storefront.status, 301, `deleted product storefront answered ${storefront.status}`);
+    assert.equal(new URL(storefront.location, on.origin).pathname, '/products');
   });
 
   await step('cache on: a structured workers_cache_purge_failed line was logged', async () => {
