@@ -16,7 +16,7 @@ import { shippingFor } from '../../../features/shipping/effective';
 import { uniqueSlug } from '../../../features/products/slug';
 import { validateImage } from '../../../features/products/image';
 import { optimizeUpload } from '../../../features/products/imageOptimize';
-import { uploadMedia } from '../../../features/media/upload';
+import { MAX_UPLOAD_FILES, uploadMedia } from '../../../features/media/upload';
 import { attachMediaToProduct } from '../../../features/media/db';
 import { getStorage, getFileStorage } from '../../../features/storage';
 import { uploadDigitalFile, validateDigitalFile } from '../../../features/products/digitalFile.ts';
@@ -47,6 +47,9 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
   const files = (form.getAll('images') as unknown as File[]).filter(
     (f): f is File => f instanceof File && f.size > 0,
   );
+  if (files.length > MAX_UPLOAD_FILES) {
+    return redirect(fail(`Upload at most ${MAX_UPLOAD_FILES} images at a time.`), 303);
+  }
   for (const file of files) {
     const imgErr = await validateImage(file);
     if (imgErr) return redirect(fail(`${file.name}: ${imgErr}`), 303);

@@ -13,7 +13,7 @@ import { mediaUsageForIds, mediaUsage, describeUsage, isUnused } from '../../../
 import { parseMediaSearch, parseMediaUnused } from '../../../features/media/search';
 import { parsePublicId } from '../../../features/ids/publicId';
 import { mediaUrl } from '../../../features/media/url';
-import { uploadMedia, validateUpload } from '../../../features/media/upload';
+import { MAX_UPLOAD_FILES, uploadMedia, validateUpload } from '../../../features/media/upload';
 import { optimizeUpload } from '../../../features/products/imageOptimize';
 import { prewarmImageTransforms } from '../../../features/products/image';
 import { getSetting } from '../../../features/settings/db';
@@ -188,6 +188,14 @@ export const POST: APIRoute = async ({ request, redirect, locals, cookies }) => 
   }
 
   if (files.length === 0) return fail(tr('Choose at least one image.', '请至少选择一张图片。'));
+  if (files.length > MAX_UPLOAD_FILES) {
+    return fail(
+      tr(
+        `Upload at most ${MAX_UPLOAD_FILES} images at a time.`,
+        `一次最多上传 ${MAX_UPLOAD_FILES} 张图片。`,
+      ),
+    );
+  }
 
   // Validate everything before storing anything, so a bad file in a multi-select
   // doesn't leave half the batch uploaded — but report EVERY bad file, not just
