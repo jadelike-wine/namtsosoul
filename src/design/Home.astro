@@ -152,6 +152,11 @@ const collectionLabel =
   </section>
   )}
 
+  {/* Competitor-measured 8px five-colour strip, full width under hero. */}
+  <div class="hero-colorbar" aria-hidden="true">
+    <span /><span /><span /><span /><span />
+  </div>
+
   <OrnamentBand />
 
   {/* ── Themed collections ────────────────────────────────────────────── */}
@@ -441,7 +446,9 @@ const collectionLabel =
     position: relative;
     display: flex;
     align-items: flex-end;
-    min-height: clamp(440px, 42vw, 660px);
+    /* Full-bleed and tall, matching the carousel frame below: competitor
+       measured 1920x959, hero 798px = 83.2% of viewport height. */
+    min-height: clamp(440px, 83.2svh, 802px);
     overflow: hidden;
     background: #1d1a15;
   }
@@ -564,9 +571,14 @@ const collectionLabel =
   /* ── Hero: carousel (admin-configured slides) ───────────────────────── */
   .home-hero--carousel {
     position: relative;
-    /* Baked banners are 2.4:1 (competitor-measured ~2.39:1): full width,
-       no crop until the height cap engages on very wide screens. */
-    height: min(41.67vw, 660px);
+    /* Full-bleed and tall like the competitor (measured 1920x959: hero
+       y48-845, 798px = 83.2svh, full width), capped at 802px so very
+       tall viewports do not over-stretch the 2.4:1 baked banners. The
+       frame is taller than the artwork ratio on most desktops, so the
+       crop is anchored left (see .hero-baked-link img) and the baked
+       copy is never cut; only the right-hand scene trims. The colour
+       strip and ornament band below are likewise full width. */
+    height: min(83.2svh, 802px);
     min-height: 320px;
     overflow: hidden;
     background: #1d1a15;
@@ -609,8 +621,21 @@ const collectionLabel =
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: center;
+    /* Left anchor: the tall frame crops horizontally on most desktops;
+       keep the baked copy side whole, trim the scene on the right. */
+    object-position: 0% center;
   }
+  /* 8px five-colour strip (prayer-flag colours), full width, equal fifths. */
+  .hero-colorbar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    height: 8px;
+  }
+  .hero-colorbar span:nth-child(1) { background: var(--color-flag-blue); }
+  .hero-colorbar span:nth-child(2) { background: var(--color-flag-white); }
+  .hero-colorbar span:nth-child(3) { background: var(--color-flag-red); }
+  .hero-colorbar span:nth-child(4) { background: var(--color-flag-green); }
+  .hero-colorbar span:nth-child(5) { background: var(--color-flag-yellow); }
   .hero-baked-link:focus-visible {
     outline: 2px solid var(--color-brand);
     outline-offset: -4px;
@@ -729,13 +754,16 @@ const collectionLabel =
     .hero-dot.is-active::after { animation: none; transform: scaleX(1); }
   }
   @media (max-width: 1024px) {
-    /* iPad: taller frame, crop anchored left so baked copy stays readable. */
-    .home-hero--carousel { height: min(56vw, 560px); }
-    .hero-baked-link :global(img) { object-position: 18% center; }
+    /* iPad: taller frame toward the competitor's tall proportion
+       (64vw; visible slice ~65% of banner width), crop anchored left
+       so the baked copy stays whole. */
+    .home-hero--carousel { height: min(64vw, 680px); }
+    .hero-baked-link :global(img) { object-position: 8% center; }
   }
   @media (max-width: 767px) {
     /* Phone: square-ish frame; visible slice (~49% of the banner width)
-       still contains the baked headline block on the left. */
+       is the tallest crop that still contains the baked headline block
+       on the left — taller would cut the copy, so this ratio holds. */
     .home-hero--carousel { height: min(85vw, 460px); min-height: 300px; }
     .hero-baked-link :global(img) { object-position: 0% center; }
     .home-hero--carousel .hero-media :global(img) { object-position: 58% center; }
