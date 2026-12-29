@@ -33,7 +33,7 @@ export async function listCustomers(
 ): Promise<CustomerSummary[]> {
   const { results } = await db
     .prepare(
-      `SELECT email,
+      `SELECT lower(email) AS email,
               SUM(CASE WHEN ${PAID_REAL} THEN 1 ELSE 0 END) AS orders,
               COALESCE(SUM(CASE WHEN ${PAID_REAL}
                                 THEN amount_total_cents - refunded_cents ELSE 0 END), 0)
@@ -42,7 +42,7 @@ export async function listCustomers(
          FROM orders
         WHERE email IS NOT NULL AND email != ''
           AND (?1 = '' OR email LIKE '%' || ?1 || '%' ESCAPE '\\')
-        GROUP BY email
+        GROUP BY lower(email)
         ORDER BY ${orderBy}
         LIMIT ?2 OFFSET ?3`,
     )
@@ -67,7 +67,7 @@ export async function countCustomers(
 ): Promise<number> {
   const row = await db
     .prepare(
-      `SELECT COUNT(DISTINCT email) AS n FROM orders
+      `SELECT COUNT(DISTINCT lower(email)) AS n FROM orders
         WHERE email IS NOT NULL AND email != ''
         ${excludeDemo ? "AND (payment_method IS NULL OR payment_method != 'demo')" : ''}
         AND (?1 = '' OR email LIKE '%' || ?1 || '%' ESCAPE '\\')`,
@@ -81,7 +81,7 @@ export async function countCustomers(
 export async function getCustomerSummary(
   db: D1Database,
   email: string,
-  { caseInsensitive = false }: { caseInsensitive?: boolean } = {},
+  _opts: { caseInsensitive?: boolean } = {}, // kept for call-site compat; always NOCASE now
 ): Promise<CustomerSummary | null> {
   return db
     .prepare(
@@ -93,7 +93,7 @@ export async function getCustomerSummary(
               COUNT(*) AS all_orders,
               MAX(created_at) AS last_order
          FROM orders
-        WHERE email = ?1 ${caseInsensitive ? 'COLLATE NOCASE' : ''}
+        WHERE email = ?1 COLLATE NOCASE
        HAVING COUNT(*) > 0`,
     )
     .bind(email)
@@ -108,7 +108,7 @@ export async function getCustomerOrders(
   offset = 0,
 ): Promise<Order[]> {
   const { results } = await db
-    .prepare('SELECT * FROM orders WHERE email = ? ORDER BY created_at DESC LIMIT ? OFFSET ?')
+    .prepare('SELECT * FROM orders WHERE email = ? COLLATE NOCASE ORDER BY created_at DESC LIMIT ? OFFSET ?')
     .bind(email, limit, offset)
     .all<Order>();
   return results ?? [];
