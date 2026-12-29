@@ -20,8 +20,16 @@ describe('parseOrderFilters', () => {
   });
 
   it('drops values that are not on the whitelist', () => {
-    const f = parse('status=bogus&fulfillment=maybe&method=paypal&review=yes');
+    const f = parse('status=bogus&fulfillment=maybe&method=bogus&review=yes');
     expect(f).toEqual({ status: null, fulfillment: null, method: null, review: false });
+  });
+
+  it('accepts PayPal as a payment method filter', () => {
+    expect(parse('method=paypal').method).toBe('paypal');
+    expect(orderFilterClause(parse('method=paypal'))).toEqual({
+      where: 'WHERE payment_method = ?',
+      params: ['paypal'],
+    });
   });
 
   it('is empty with no params', () => {

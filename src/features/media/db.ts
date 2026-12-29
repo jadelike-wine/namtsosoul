@@ -1,5 +1,6 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { withPublicId } from '../ids/publicId.ts';
+import { mediaSearchPattern } from './search.ts';
 
 export interface Media {
   id: number;
@@ -31,22 +32,43 @@ export async function getMediaByPublicId(db: D1Database, publicId: string): Prom
   return db.prepare('SELECT * FROM media WHERE public_id = ?').bind(publicId).first<Media>();
 }
 
-/** Newest first, matching the media_created index so pagination is stable. */
+/**
+ * Newest first, matching the media_created index so pagination is stable.
+ * `search` is a parsed filename term (see search.ts) or null; the same
+ * predicate must drive countMedia or the pager advertises filtered-out pages.
+ */
 export async function listMedia(
   db: D1Database,
   limit: number,
   offset: number,
   photosOnly = false,
+  search: string | null = null,
 ): Promise<Media[]> {
   const { results } = await db
-    .prepare("SELECT * FROM media WHERE NOT ?3 OR mime_type IS NOT 'video/mp4' ORDER BY created_at DESC, id DESC LIMIT ?1 OFFSET ?2")
-    .bind(limit, offset, Number(photosOnly))
+    .prepare(
+      `SELECT * FROM media
+        WHERE (NOT ?3 OR mime_type IS NOT 'video/mp4')
+          AND (?4 IS NULL OR original_name LIKE ?4 ESCAPE '\\' COLLATE NOCASE)
+        ORDER BY created_at DESC, id DESC LIMIT ?1 OFFSET ?2`,
+    )
+    .bind(limit, offset, Number(photosOnly), search ? mediaSearchPattern(search) : null)
     .all<Media>();
   return results ?? [];
 }
 
-export async function countMedia(db: D1Database, photosOnly = false): Promise<number> {
-  const row = await db.prepare("SELECT COUNT(*) AS c FROM media WHERE NOT ? OR mime_type IS NOT 'video/mp4'").bind(Number(photosOnly)).first<{ c: number }>();
+export async function countMedia(
+  db: D1Database,
+  photosOnly = false,
+  search: string | null = null,
+): Promise<number> {
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS c FROM media
+        WHERE (NOT ?1 OR mime_type IS NOT 'video/mp4')
+          AND (?2 IS NULL OR original_name LIKE ?2 ESCAPE '\\' COLLATE NOCASE)`,
+    )
+    .bind(Number(photosOnly), search ? mediaSearchPattern(search) : null)
+    .first<{ c: number }>();
   return row?.c ?? 0;
 }
 

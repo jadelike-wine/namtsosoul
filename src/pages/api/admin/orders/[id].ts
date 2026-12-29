@@ -45,6 +45,7 @@ import {
 import { sendRefundNotice } from '../../../../features/refunds/notify';
 import { getEmailProvider } from '../../../../features/email';
 import { reissueGuestAccess } from '../../../../features/orders/guestAccess.ts';
+import { fulfillmentBlock } from '../../../../features/orders/fulfillment.ts';
 import { deliverOrderNotifications } from '../../../../features/email/outbox';
 import { getStoreSettings } from '../../../../features/settings/db';
 import { shouldSendCustomerOrderEmail } from '../../../../features/email/orderPolicy';
@@ -83,6 +84,20 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
     if (action === 'refund') return fail('Issue PayPal refunds from the PayPal dashboard.');
     if (payment?.status === 'reversed' && (action === 'fulfill' || action.startsWith('label_'))) {
       return fail('This payment was reversed and cannot be fulfilled.');
+    }
+  }
+
+  // Fulfillment guard: an unpaid or fully refunded order must not ship, via
+  // the manual form or a purchased label. The guarded UPDATEs repeat this
+  // predicate so a refund landing mid-request still refuses; this early
+  // check exists to refuse with the specific bilingual reason.
+  if (action === 'fulfill' || action === 'label_rates' || action === 'buy_label') {
+    const block = fulfillmentBlock(existing);
+    if (block === 'fully_refunded') {
+      return fail(tr('This order has been fully refunded and cannot be fulfilled.', '此订单已全额退款，不能标记发货。'));
+    }
+    if (block === 'unpaid') {
+      return fail(tr('This order has not been paid and cannot be fulfilled.', '此订单尚未付款，不能标记发货。'));
     }
   }
 
@@ -646,7 +661,7 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
   const trackingNumber = String(form.get('tracking_number') ?? '').trim() || null;
   if (!(await fulfillOrder(env.DB, id, carrier, trackingNumber))) {
     return fail(
-      tr('This order has a label purchase in progress or awaiting reconciliation — finish or discard that first.', '此订单有正在进行或等待核对的运单购买，请先完成或丢弃该尝试。'),
+      tr('This order could not be fulfilled — a label purchase is in progress or awaiting reconciliation, or the order stopped being fulfillable (refunded?). Nothing was changed.', '此订单无法标记发货——有正在进行或等待核对的运单购买，或订单已不符合发货条件（可能已退款）。未做任何修改。'),
     );
   }
 

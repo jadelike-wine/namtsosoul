@@ -6,19 +6,23 @@ import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import Pagination from '../../../components/Pagination.astro';
 import { MEDIA_PAGE_SIZE, countMedia } from '../../../features/media/db';
+import { parseMediaSearch } from '../../../features/media/search';
 import { isUnused, usageLinks } from '../../../features/media/usage';
 import { mediaUrl } from '../../../features/media/url';
 import { loadMediaPage } from '../../api/admin/media';
 import { paginate, queryHref } from '../../../pagination';
 
 const error = Astro.url.searchParams.get('error');
+const search = parseMediaSearch(Astro.url.searchParams);
 
 // Count first so paginate() clamps an out-of-range ?page= to the last real page
-// instead of querying past the end and rendering an empty grid.
-const total = await countMedia(env.DB);
+// instead of querying past the end and rendering an empty grid. The search
+// term drives both the count and the page, and rides the pagination links.
+const total = await countMedia(env.DB, false, search);
 const { page, offset, totalPages } = paginate(Astro.url.searchParams, total, MEDIA_PAGE_SIZE);
-const { items, usage, baseUrl } = await loadMediaPage(MEDIA_PAGE_SIZE, offset);
-const hrefFor = (p: number) => queryHref('/admin/media', { page: p > 1 ? p : undefined });
+const { items, usage, baseUrl } = await loadMediaPage(MEDIA_PAGE_SIZE, offset, false, search);
+const hrefFor = (p: number) =>
+  queryHref('/admin/media', { q: search ?? undefined, page: p > 1 ? p : undefined });
 
 const dateFmt = new Intl.DateTimeFormat(adminChinese ? 'zh-CN' : 'en-US', { dateStyle: 'medium', timeZone: Astro.locals.settings?.timeZone ?? undefined });
 const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 'T')}Z`));
@@ -75,10 +79,40 @@ function formatSize(bytes: number | null): string | null {
     <span class="text-xs text-gray-500">{adminChinese ? '支持 JPEG、PNG、WebP 或 GIF，每张最大 5 MB。' : 'JPEG, PNG, WebP, or GIF. Max 5 MB each.'}</span>
   </form>
 
+  <form method="get" action="/admin/media" class="mb-8 flex flex-wrap items-center gap-3" role="search">
+    <label class="sr-only" for="media-search">{adminChinese ? '按文件名搜索' : 'Search by filename'}</label>
+    <input
+      id="media-search"
+      type="search"
+      name="q"
+      value={search ?? ''}
+      maxlength="100"
+      placeholder={adminChinese ? '按文件名搜索…' : 'Search by filename…'}
+      class="min-h-11 w-full max-w-sm rounded-md border border-line bg-white px-3 py-2 text-base sm:text-sm"
+    />
+    <button
+      type="submit"
+      class="min-h-11 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
+    >
+      {adminChinese ? '搜索' : 'Search'}
+    </button>
+    {search && (
+      <a href="/admin/media" class="text-sm text-gray-500 underline decoration-gray-300 underline-offset-2 hover:text-brand">
+        {adminChinese ? '清除搜索' : 'Clear search'}
+      </a>
+    )}
+  </form>
+
   {
     items.length === 0 ? (
-      <p class="py-12 text-center text-sm text-gray-500">
-        {adminChinese ? '还没有文件。可在上方上传，或添加商品图片 — 所有上传都会汇总到这里。' : 'No files yet. Upload one above, or add a product image — every upload lands here.'}
+      <p class="py-12 text-center text-sm text-gray-500" role="status">
+        {search
+          ? adminChinese
+            ? `没有文件名包含“${search}”的文件。`
+            : `No files with “${search}” in the filename.`
+          : adminChinese
+            ? '还没有文件。可在上方上传，或添加商品图片 — 所有上传都会汇总到这里。'
+            : 'No files yet. Upload one above, or add a product image — every upload lands here.'}
       </p>
     ) : (
       <ul class="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
