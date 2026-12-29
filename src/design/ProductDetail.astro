@@ -7,6 +7,7 @@ import ProductGallery from '../features/storefront/controls/ProductGallery.astro
 import ProductPurchaseForm from '../features/storefront/controls/ProductPurchaseForm.astro';
 import StoreImage from '../features/storefront/controls/StoreImage.astro';
 import JewelrySizeGuide from './JewelrySizeGuide.astro';
+import RecentlyViewed from '../features/storefront/controls/RecentlyViewed.astro';
 
 interface Props {
   model: ProductDetailModel;
@@ -491,6 +492,7 @@ const shippingFaq: InfoFaq[] = [
         <ul>{model.related.map((card, i) => <ProductCard card={card} index={i} headingLevel="h3" />)}</ul>
       </section>
     )}
+    <RecentlyViewed currentSlug={model.slug} record={!isService} />
   </div>
 </article>
 

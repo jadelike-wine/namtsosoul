@@ -1,0 +1,192 @@
+---
+import Localized from './Localized.astro';
+
+/**
+ * Recently viewed (phase 1): localStorage-only, rendered entirely on the
+ * client so shared-cache SSR pages stay identical for everyone. The section
+ * ships hidden and only unhides when the browser holds earlier views that
+ * the public catalog still returns — no JS or no history means no section,
+ * no placeholder, no layout shift reserved.
+ *
+ * Data comes from the public catalog API (lowest purchasable price + pool
+ * in_stock, the same caliber as the storefront cards). Delisted/deleted
+ * slugs are pruned from storage on render; sold-out pieces stay with their
+ * badge. Service products are never recorded (the caller passes
+ * `recordSlug` only for physical products).
+ */
+interface Props {
+  /** Slug of the product being viewed; excluded from the row. */
+  currentSlug: string;
+  /** Record this view. False for service products. */
+  record?: boolean;
+}
+const { currentSlug, record = false } = Astro.props;
+const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
+---
+
+<section
+  class="recently-viewed"
+  hidden
+  data-recently-viewed
+  data-current-slug={currentSlug}
+  data-record={record ? '1' : undefined}
+  data-locale={zh ? 'zh-CN' : 'en'}
+  data-sold-out-label={zh ? '已售罄' : 'Sold out'}
+>
+  <div class="recently-viewed-head">
+    <div>
+      <p class="product-eyebrow"><Localized en="Your journey so far" zh="你的足迹" /></p>
+      <h2><Localized en="Recently viewed" zh="最近浏览" /></h2>
+    </div>
+    <button type="button" class="recently-viewed-clear" data-recently-viewed-clear>
+      <Localized en="Clear history" zh="清除记录" />
+    </button>
+  </div>
+  <ul class="recently-viewed-row" data-recently-viewed-row></ul>
+  <p class="recently-viewed-privacy">
+    <Localized
+      en="Stored only in this browser — never uploaded. Clear it any time."
+      zh="仅保存在此浏览器中，不会上传，可随时清除。"
+    />
+  </p>
+</section>
+
+<script>
+  // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
+  import {
+    RECENTLY_VIEWED_KEY,
+    parseRecentlyViewed,
+    pruneRecentlyViewed,
+    recordRecentlyViewed,
+  } from '../recentlyViewed';
+
+  const section = document.querySelector('[data-recently-viewed]');
+  if (section instanceof HTMLElement) {
+    const currentSlug = section.dataset.currentSlug ?? '';
+    const read = () => {
+      try {
+        return parseRecentlyViewed(window.localStorage.getItem(RECENTLY_VIEWED_KEY));
+      } catch {
+        return [];
+      }
+    };
+    const write = (list) => {
+      try {
+        if (list.length) window.localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(list));
+        else window.localStorage.removeItem(RECENTLY_VIEWED_KEY);
+      } catch {
+        // Private mode / storage full: history is an enhancement, stay silent.
+      }
+    };
+
+    let list = read();
+    if (section.dataset.record === '1' && currentSlug) {
+      list = recordRecentlyViewed(list, currentSlug);
+      write(list);
+    }
+
+    const show = list.filter((slug) => slug !== currentSlug);
+    if (show.length > 0) {
+      fetch('/api/products?limit=100', { headers: { accept: 'application/json' } })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          const products = Array.isArray(data?.products) ? data.products : null;
+          if (!products) return;
+          const bySlug = new Map(products.map((p) => [p.slug, p]));
+          // Self-clean delisted/deleted slugs from storage.
+          const pruned = pruneRecentlyViewed(list, new Set(bySlug.keys()));
+          if (pruned.length !== list.length) write(pruned);
+          const items = show.map((slug) => bySlug.get(slug)).filter(Boolean);
+          if (items.length === 0) return;
+
+          const row = section.querySelector('[data-recently-viewed-row]');
+          const locale = section.dataset.locale || 'en';
+          for (const product of items) {
+            const li = document.createElement('li');
+            const a = document.createElement('a');
+            a.href = `/products/${product.slug}`;
+            a.className = 'recently-viewed-card';
+            const media = document.createElement('span');
+            media.className = 'recently-viewed-media';
+            const img = document.createElement('img');
+            img.src = product.image;
+            img.alt = product.name;
+            img.loading = 'lazy';
+            img.decoding = 'async';
+            if (!product.in_stock) img.className = 'recently-viewed-dim';
+            media.append(img);
+            if (!product.in_stock) {
+              const badge = document.createElement('span');
+              badge.className = 'recently-viewed-soldout';
+              badge.textContent = section.dataset.soldOutLabel || 'Sold out';
+              media.append(badge);
+            }
+            const name = document.createElement('span');
+            name.className = 'recently-viewed-name';
+            name.textContent = product.name;
+            const price = document.createElement('span');
+            price.className = 'recently-viewed-price';
+            try {
+              price.textContent = new Intl.NumberFormat(locale, {
+                style: 'currency',
+                currency: product.price.currency,
+              }).format(product.price.amount);
+            } catch {
+              price.textContent = `${product.price.currency} ${product.price.amount}`;
+            }
+            a.append(media, name, price);
+            li.append(a);
+            row.append(li);
+          }
+          section.hidden = false;
+        })
+        .catch(() => {
+          // Catalog unreachable: keep the section hidden, page unaffected.
+        });
+    }
+
+    section
+      .querySelector('[data-recently-viewed-clear]')
+      ?.addEventListener('click', () => {
+        write([]);
+        section.hidden = true;
+      });
+  }
+</script>
+
+<style>
+  .recently-viewed { margin-top: 4rem; padding-top: 2.5rem; border-top: 1px solid var(--rule); }
+  .recently-viewed-head {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem;
+  }
+  .recently-viewed h2 { font-family: var(--font-serif); font-size: 2rem; font-weight: 400; }
+  .recently-viewed-clear {
+    min-height: 2.75rem; padding: 0.5rem 0.75rem; font-size: 0.8125rem;
+    color: var(--muted-ink); text-decoration: underline; text-underline-offset: 3px;
+  }
+  .recently-viewed-clear:hover { color: var(--ink); }
+  .recently-viewed-row {
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(9.5rem, 13rem);
+    gap: 1.25rem; margin-top: 1.5rem; padding-bottom: 0.5rem;
+    overflow-x: auto; scroll-snap-type: x proximity; list-style: none;
+  }
+  .recently-viewed-row li { scroll-snap-align: start; }
+  .recently-viewed-card { display: flex; flex-direction: column; gap: 0.375rem; }
+  .recently-viewed-media {
+    position: relative; display: block; aspect-ratio: 3 / 4;
+    overflow: hidden; border-radius: 0.375rem; background: var(--surface);
+  }
+  .recently-viewed-media img { height: 100%; width: 100%; object-fit: cover; }
+  .recently-viewed-dim { opacity: 0.6; }
+  .recently-viewed-soldout {
+    position: absolute; left: 0.75rem; top: 0.75rem; border-radius: 999px;
+    background: var(--ink); color: var(--paper); padding: 0.25rem 0.625rem;
+    font-size: 0.65rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+  }
+  .recently-viewed-name {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; line-height: 1.35;
+  }
+  .recently-viewed-price { color: var(--muted-ink); }
+  .recently-viewed-privacy { margin-top: 0.75rem; font-size: 0.8125rem; color: var(--muted-ink); }
+</style>

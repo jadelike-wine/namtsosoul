@@ -84,6 +84,7 @@ const withOptions = (overrides: Partial<ProductPurchaseModel> = {}) =>
 
 const detail = (overrides: Partial<ProductDetailModel> = {}): ProductDetailModel => ({
   id: 'prod_k7m2qx8vn6',
+  slug: 'test-piece',
   name: 'Sample Tee',
   description: 'A shirt.',
   descriptionHtml: '<p>A shirt.</p>',

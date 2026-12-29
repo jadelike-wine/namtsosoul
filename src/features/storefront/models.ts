@@ -450,6 +450,8 @@ export interface AddonServiceModel {
 
 export interface ProductDetailModel {
   id: string;
+  /** Public handle; the recently-viewed client script records/excludes it. */
+  slug: string;
   name: string;
   /** Blessing services offered under the buy buttons; empty/absent = no bar. */
   addonServices?: AddonServiceModel[];
