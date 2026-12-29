@@ -79,6 +79,26 @@ export function materialTagList(raw: string | null | undefined): string[] {
 }
 
 /**
+ * Curation markers, not material copy: products tagged with these lead the
+ * home SELECTION pool / count as new arrivals. They must never render as
+ * material chips — a zh page would show raw English `featured`. Shared by
+ * the home selection reason and every display surface so the set cannot
+ * drift between them.
+ */
+export const NON_MATERIAL_TAGS = new Set([
+  'featured', 'selection', '精选', 'new', '新品', 'new arrival', 'new arrivals',
+]);
+
+/**
+ * Display version of materialTagList with curation markers filtered out.
+ * materialTagList itself stays unfiltered: home selection detection reads
+ * the markers through it.
+ */
+export function displayMaterialTags(raw: string | null | undefined): string[] {
+  return materialTagList(raw).filter((tag) => !NON_MATERIAL_TAGS.has(tag.toLowerCase()));
+}
+
+/**
  * Parse the stored specs JSON. Reads are TOLERANT — a hand-edited or
  * half-migrated value must degrade to "no specs", never crash the product
  * page. Entries without a usable name and value are dropped.

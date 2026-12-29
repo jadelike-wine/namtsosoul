@@ -5,7 +5,7 @@ import { isServiceProduct } from './addonServices';
 
 export { isServiceProduct } from './addonServices';
 import { formatMoney } from '../../money';
-import { localizedSpecs, materialTagList, parseSpecsJson } from '../products/form';
+import { displayMaterialTags, localizedSpecs, materialTagList, parseSpecsJson } from '../products/form';
 import { categoriesWithProducts, listCategories, childrenOf, type Category } from '../categories/db';
 import { getPublishedPageBySlug } from '../pages/db';
 import type { ImageDelivery } from '../products/image';
@@ -106,9 +106,6 @@ const REASON_SPEC_NAMES = new Set([
   'material', 'materials', 'craft', 'craftsmanship', 'technique', 'making',
   '材质', '材料', '工艺', '制作', '制作工艺',
 ]);
-/** Tags that are curation markers, not material copy. */
-const NON_MATERIAL_TAGS = new Set([...SELECTION_TAGS, 'new', '新品', 'new arrival', 'new arrivals']);
-
 /**
  * SELECTION curation reason from the product's own data only: material/craft
  * spec values first, else up to two material tags. No reliable source =
@@ -124,9 +121,7 @@ export function selectionReason(
     .filter(Boolean);
   const parts = specs.length > 0
     ? specs.slice(0, 2)
-    : materialTagList(product.tags)
-        .filter((tag) => !NON_MATERIAL_TAGS.has(tag.toLowerCase()))
-        .slice(0, 2);
+    : displayMaterialTags(product.tags).slice(0, 2);
   const reason = [...new Set(parts)].join(' · ').trim();
   if (!reason) return undefined;
   return reason.length > 60 ? `${reason.slice(0, 59).trimEnd()}…` : reason;

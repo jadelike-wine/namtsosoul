@@ -110,7 +110,7 @@ const slot = (image: StorefrontImage): StorefrontImage => ({
               data-ps-panel
               data-ps-active={index === initial ? '' : undefined}
             >
-              <a class="ps-large" href={item.href} aria-label={item.name}>
+              <a class="ps-large" href={item.href}>
                 <StoreImage image={slot(item.drops?.large ?? item.image)} />
                 {item.badge && <span class="ps-badge">{item.badge}</span>}
                 {!item.inStock && (
@@ -124,7 +124,7 @@ const slot = (image: StorefrontImage): StorefrontImage => ({
                   type="button"
                   class="ps-small"
                   data-ps-select={index}
-                  aria-label={item.name}
+                  aria-label={item.badge ? `${item.name} (${item.badge})` : item.name}
                   tabindex="-1"
                 >
                   <StoreImage
@@ -156,7 +156,7 @@ const slot = (image: StorefrontImage): StorefrontImage => ({
                 class="ps-choice"
                 data-ps-choice
                 data-ps-select={index}
-                aria-label={item.name}
+                aria-label={item.badge ? `${item.name} (${item.badge})` : item.name}
                 aria-current={index === initial ? 'true' : undefined}
               >
                 <StoreImage
@@ -542,7 +542,7 @@ const slot = (image: StorefrontImage): StorefrontImage => ({
     position: absolute;
     top: 0.75rem;
     left: 0.75rem;
-    padding: 0.3rem 0.6rem;
+    padding: 0.25rem 0.625rem;
     border-radius: 999px;
     background: var(--color-brand);
     color: var(--color-on-brand);

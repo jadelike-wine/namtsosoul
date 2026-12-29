@@ -9,7 +9,7 @@ import {
   selectAddonServices,
 } from './addonServices';
 import { dimensionSpecs, sizeGuideKind } from './sizeGuide';
-import { localizedSpecs, materialTagList, parseSpecsJson } from '../products/form';
+import { displayMaterialTags, localizedSpecs, parseSpecsJson } from '../products/form';
 import { listProductOptions, listExtras } from '../products/variants';
 import { styleImages } from '../products/styles';
 import { categoriesForProduct, listCategories, relatedProducts, type Category } from '../categories/db';
@@ -360,7 +360,7 @@ export async function loadProductDetail(
         selectedStyle?.short_description?.trim() ||
         product.short_description?.trim() ||
         (product.description ? markdownExcerpt(product.description, 210) : null),
-      materialTags: materialTagList(product.tags),
+      materialTags: displayMaterialTags(product.tags),
       // Tolerant read: a malformed specs_json degrades to "no specs", never a
       // 500 on the product page.
       specs: localizedSpecs(parseSpecsJson(product.specs_json), options.locale ?? 'en'),
