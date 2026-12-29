@@ -166,14 +166,15 @@ export function productImageSources(
   const original = productImageUrl(imageKey, baseUrl);
   const usage = options.usage ?? 'card';
   // The scoped mode (`cloudflare-home`, kept as the stored value) transforms
-  // the homepage slots plus the whole product page — gallery, thumbnails,
-  // add-on/story images, the related rail, and the zoom viewer — while
-  // catalog/category/search cards stay on originals. That bounds unique
-  // transformations to the shared width ladder per image (card/detail/
-  // thumbnail/related reuse the same URLs), far inside the free tier for a
-  // catalog of this size, and fixes the product page serving multi-MB
-  // originals as its LCP image.
+  // the homepage slots, the whole product page — gallery, thumbnails,
+  // add-on/story images, the related rail, and the zoom viewer — and the
+  // catalog/category/search cards. Cards add no unique transformations:
+  // they reuse the exact shared width ladder (and URLs) that detail,
+  // thumbnail, related-card, and the upload pre-warm already generate, so
+  // the per-image transform count is unchanged while a catalog page stops
+  // downloading multi-MB originals for every card below the first.
   const isScopedSlot =
+    usage === 'card' ||
     usage === 'home-hero' ||
     usage === 'drops-large' ||
     usage === 'drops-thumbnail' ||

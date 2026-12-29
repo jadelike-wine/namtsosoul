@@ -127,11 +127,12 @@ describe('productImageSources', () => {
   });
 
   // The scoped mode is what dev/prod run to stay inside the free tier: it
-  // must cover the whole product page (the multi-MB-original LCP problem)
-  // while catalog cards stay on originals.
-  it('scoped delivery transforms product-page usages but not catalog cards', () => {
+  // covers the whole product page (the multi-MB-original LCP problem) and
+  // catalog cards, which reuse the same width ladder and transform URLs
+  // as detail/related-card, so they add no unique transformations.
+  it('scoped delivery transforms product-page and catalog card usages', () => {
     const base = { baseUrl: 'https://images.example.com', delivery: 'cloudflare-home' as const };
-    for (const usage of ['detail', 'thumbnail', 'related-card', 'home-hero', 'drops-large'] as const) {
+    for (const usage of ['card', 'detail', 'thumbnail', 'related-card', 'home-hero', 'drops-large'] as const) {
       const sources = productImageSources('media/abc.png', { ...base, usage });
       // drops-large has no fallback width: src stays the original and the
       // browser picks from srcset. Every other usage's src is a transform.
@@ -141,9 +142,10 @@ describe('productImageSources', () => {
       expect(sources.srcset, usage).toContain('/cdn-cgi/image/width=');
       expect(sources.sizes, usage).toBeDefined();
     }
-    expect(productImageSources('media/abc.png', { ...base, usage: 'card' })).toEqual({
-      src: 'https://images.example.com/media/abc.png',
-    });
+    // Card fallback is the 384w rung of the shared ladder.
+    expect(productImageSources('media/abc.png', { ...base, usage: 'card' }).src).toContain(
+      'width=384',
+    );
     // Detail fallback is the 768w rung, not the original.
     expect(productImageSources('media/abc.png', { ...base, usage: 'detail' }).src).toContain(
       'width=768',
@@ -199,7 +201,7 @@ describe('productImageSources', () => {
   });
 
   it('scoped delivery serves AVIF originals directly (free tier cannot decode them)', () => {
-    for (const usage of ['detail', 'related-card', 'zoom'] as const) {
+    for (const usage of ['card', 'detail', 'related-card', 'zoom'] as const) {
       expect(
         productImageSources('media/cover.avif', {
           baseUrl: 'https://images.example.com',

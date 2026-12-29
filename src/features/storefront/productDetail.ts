@@ -250,7 +250,14 @@ export async function loadProductDetail(
   const cartEnabled = options.settings?.cartEnabled ?? true;
   const buyNowEnabled = options.settings?.buyNowEnabled ?? true;
 
-  const imagePath = productImageUrl(heroKey, options.imageBaseUrl);
+  // og:image / JSON-LD image: the detail transform (768w) when delivery
+  // provides one, not the multi-MB original social scrapers would fetch.
+  // Original delivery and missing images keep the previous URL.
+  const imagePath = productImageSources(heroKey, {
+    baseUrl: options.imageBaseUrl,
+    delivery: options.delivery,
+    usage: 'detail',
+  }).src;
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Product',
