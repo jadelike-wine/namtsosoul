@@ -441,6 +441,8 @@ export interface ProductSeoModel {
   description: string | null;
   /** Root-relative image path for the social card. */
   imagePath: string;
+  /** Authored alt of the card image (gallery alt, else product name). */
+  imageAlt: string;
   /** og:price:amount/currency, same display price the page and the
    *  JSON-LD offer announce (lowest variant / selected style). */
   ogPrice: { amount: string; currency: string };

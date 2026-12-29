@@ -353,10 +353,17 @@ export async function loadProductDetail(
     storyBlocks,
     faqs,
     seo: {
-      title: product.name,
+      // Operator/import-authored SEO copy wins when present; it previously
+      // sat in the row (and the Shopify export) with no storefront consumer.
+      title: product.seo_title?.trim() || product.name,
       // Meta/og description: plain text, truncated on a word boundary.
-      description: product.description ? markdownExcerpt(product.description, 160) : null,
+      description: product.seo_description?.trim()
+        ? markdownExcerpt(product.seo_description, 160)
+        : product.description
+          ? markdownExcerpt(product.description, 160)
+          : null,
       imagePath,
+      imageAlt: gallery[0]?.alt?.trim() || product.name,
       ogPrice: productOgPrice(displayPriceCents, options.currency),
       // Escaped so a product name can't break out of the <script> tag.
       jsonLd: serializeJsonLd(jsonLd),

@@ -6,6 +6,8 @@ import {
   organizationJsonLd,
   productOgPrice,
   serializeJsonLd,
+  shareUrl,
+  truncateMetaDescription,
 } from './meta';
 
 describe('serializeJsonLd', () => {
@@ -100,5 +102,32 @@ describe('categoryMetaDescription', () => {
       'Shop Bracelets — quiet design, honest materials, and pieces that stay with you.',
     );
     expect(categoryMetaDescription('手链', 'zh-CN')).toContain('浏览手链');
+  });
+});
+
+describe('truncateMetaDescription', () => {
+  it('leaves short text untouched and collapses whitespace', () => {
+    expect(truncateMetaDescription('  Quiet   design. ')).toBe('Quiet design.');
+  });
+  it('cuts English on a word boundary, not mid-word', () => {
+    const out = truncateMetaDescription('word '.repeat(60).trim());
+    expect(out.length).toBeLessThanOrEqual(160);
+    expect(out.endsWith('word…')).toBe(true);
+  });
+  it('cuts Chinese at sentence punctuation when there are no spaces', () => {
+    const out = truncateMetaDescription('安静的设计，诚实的材料，值得长久陪伴的物件。'.repeat(12));
+    expect(out.length).toBeLessThanOrEqual(160);
+    expect(out).toMatch(/[。，]…$/);
+  });
+});
+
+describe('shareUrl', () => {
+  it('strips the sharer utm/click ids, keeps functional params, adds share marker', () => {
+    const out = new URL(shareUrl('https://shop.example/products/x?utm_campaign=spring&gclid=abc&size=17'));
+    expect(out.searchParams.get('utm_campaign')).toBeNull();
+    expect(out.searchParams.get('gclid')).toBeNull();
+    expect(out.searchParams.get('size')).toBe('17');
+    expect(out.searchParams.get('utm_source')).toBe('share');
+    expect(out.searchParams.get('utm_medium')).toBe('social');
   });
 });
