@@ -190,3 +190,27 @@ export async function markNotificationFailed(
     )
     .run();
 }
+
+export interface OrderNotificationRow {
+  kind: string;
+  state: string;
+  attempts: number;
+  last_error: string | null;
+  sent_at: string | null;
+  created_at: string;
+}
+
+/** Delivery state of every queued email for one order (admin order detail). */
+export async function listOrderNotifications(
+  db: D1Database,
+  orderId: number,
+): Promise<OrderNotificationRow[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT kind, state, attempts, last_error, sent_at, created_at
+       FROM order_notifications WHERE order_id = ? ORDER BY created_at, kind`,
+    )
+    .bind(orderId)
+    .all<OrderNotificationRow>();
+  return results ?? [];
+}

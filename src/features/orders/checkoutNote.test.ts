@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseOrderNote } from './checkoutNote';
+import { getCheckoutNotes, parseOrderNote } from './checkoutNote';
 
 /**
  * The order note is order-level instructions and nothing else. Custom
@@ -29,5 +29,29 @@ describe('order notes', () => {
   it('does not treat a measurement-looking note as something it is not', () => {
     // It is stored verbatim as an order note; nothing reads it as a size.
     expect(parseOrderNote('17 cm wrist')).toBe('17 cm wrist');
+  });
+
+  it('reads a page of notes in one query, keyed by public id', async () => {
+    const calls: unknown[][] = [];
+    const db = {
+      prepare: (sql: string) => ({
+        bind: (...args: unknown[]) => {
+          calls.push([sql, ...args]);
+          return {
+            all: async () => ({
+              results: [{ order_public_id: 'ord_a', note: 'For Mei' }],
+            }),
+          };
+        },
+      }),
+    };
+    const notes = await getCheckoutNotes(db as never, ['ord_a', null, 'ord_a', 'ord_b']);
+    expect(notes.get('ord_a')).toBe('For Mei');
+    expect(notes.has('ord_b')).toBe(false);
+    // Deduped, nulls dropped: exactly two placeholders bound once.
+    expect(calls).toHaveLength(1);
+    expect(calls[0].slice(1)).toEqual(['ord_a', 'ord_b']);
+    expect(await getCheckoutNotes(db as never, [null])).toEqual(new Map());
+    expect(calls).toHaveLength(1);
   });
 });

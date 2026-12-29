@@ -27,3 +27,19 @@ export async function getCheckoutNote(db: D1Database, publicId: string | null): 
   const row = await db.prepare('SELECT note FROM checkout_notes WHERE order_public_id = ?').bind(publicId).first<{ note: string }>();
   return row?.note ?? null;
 }
+
+/** Notes for a page of orders in one query (account order list), keyed by public id. */
+export async function getCheckoutNotes(
+  db: D1Database,
+  publicIds: readonly (string | null)[],
+): Promise<Map<string, string>> {
+  const ids = [...new Set(publicIds.filter((id): id is string => !!id))];
+  if (!ids.length) return new Map();
+  const { results } = await db
+    .prepare(
+      `SELECT order_public_id, note FROM checkout_notes WHERE order_public_id IN (${ids.map(() => '?').join(', ')})`,
+    )
+    .bind(...ids)
+    .all<{ order_public_id: string; note: string }>();
+  return new Map((results ?? []).map((row) => [row.order_public_id, row.note]));
+}
