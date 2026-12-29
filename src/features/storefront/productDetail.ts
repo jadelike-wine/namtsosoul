@@ -33,7 +33,7 @@ import { catalogPath } from '../settings/home';
 import { formatMoney, toMajorUnits, currencyDecimals } from '../../money';
 import { productOgPrice, serializeJsonLd } from '../seo/meta';
 import { requirePublicId } from '../catalog/serialize';
-import { loadProductCards } from './productCard';
+import { loadProductCards, newArrivalBadge } from './productCard';
 import { buildBrandValues } from './brandValues';
 import { buildProductStory } from './productStory';
 import type {
@@ -429,6 +429,7 @@ export async function loadProductDetail(
       currency: options.currency,
       priceVaries,
       soldOut,
+      badge: soldOut ? undefined : newArrivalBadge(product, options.locale),
       // Low across every distinct pool (variant/style products included);
       // a selected style already shows its exact count, so no duplicate hint.
       lowStock: !selectedStyle && poolsLowStock(stockPools),

@@ -493,6 +493,9 @@ export interface ProductDetailModel {
   /** True when variants disagree on price, so the header reads "from …". */
   priceVaries: boolean;
   soldOut: boolean;
+  /** Localized new-arrival badge (same 30-day window as catalog cards);
+   *  absent outside the window or when sold out (sold-out pill wins). */
+  badge?: string;
   /** Low-stock nudge, already gated: never set for a product with variants. */
   lowStock: boolean;
   styleStock?: number;
