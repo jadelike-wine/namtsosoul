@@ -161,7 +161,7 @@ const badge = (product: Product): { label: string; className: string } | null =>
           </li>
         ))}
       </ol>
-      <p data-empty-note hidden={picked.length > 0} class="rounded-md border border-line bg-white/60 px-3 py-2 text-sm text-gray-500">
+      <p data-empty-note role="status" hidden={picked.length > 0} class="rounded-md border border-line bg-white/60 px-3 py-2 text-sm text-gray-500">
         {zh
           ? '未配置精选位：首页 SELECTION 按 featured/selection/精选标签 + 最新商品补齐。'
           : 'No picks configured: the homepage SELECTION uses featured/selection tags + newest backfill.'}

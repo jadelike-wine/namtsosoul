@@ -95,7 +95,9 @@ const labels=zh?{name:'内部名称',question:'问题',question_zh:'问题 · �
   <form method="POST" action={`/admin/product-faqs?id=${f.id}`}><button name="_action" value="toggle" class="border border-line p-2">{f.enabled?t('Disable','禁用'):t('Enable','启用')}</button></form>
   <details class="mt-3"><summary>{t(`${f.product_count} product${f.product_count===1?'':'s'}`,`${f.product_count} 个关联商品`)}</summary><ul>{links.filter(p=>p.faq_id===f.id).map(p=><li><a class="underline" href={`/admin/products/${p.public_id}/edit#product-faqs`}>{p.name}</a></li>)}</ul></details>
  </li>)}</ul>
- {library.total===0&&<p class="my-6">{t('No matching FAQs','无匹配结果')}</p>}
+ {library.total===0&&((q||category||enabled)
+  ?<p class="my-6 text-sm text-gray-500">{t('No FAQs match these filters.','没有符合筛选条件的 FAQ。')} <a href="/admin/product-faqs" class="underline hover:text-brand">{t('Clear filters','清除筛选')}</a></p>
+  :<p class="my-6 text-sm text-gray-500">{t('No FAQs yet.','还没有 FAQ。')} <a href="/admin/product-faqs?id=new" class="underline hover:text-brand">{t('Create the first one','创建第一个')}</a></p>)}
  <nav aria-label={t('Pagination','分页')} class="flex gap-6 mt-6">{page>1&&<a href={pageUrl(page-1)}>{t('Previous','上一页')}</a>}{library.total>page*20&&<a href={pageUrl(page+1)}>{t('Next','下一页')}</a>}</nav>
  </>}
 </AdminLayout>

@@ -13,6 +13,7 @@ import { freeShippingThreshold } from '../../features/shipping/calculator';
 import { shipmentWeightFor } from '../../features/shipping/lines';
 import { getMenus, visibleItems } from '../../features/navigation/db';
 import { trustPolicyLinks } from '../../features/storefront/trustLinks';
+import { catalogPath } from '../../features/settings/home';
 
 // Astro partial: renders ONLY this fragment (no surrounding document), so the
 // cart drawer can fetch and inject it. Server-rendered, so pricing/stock still
@@ -52,9 +53,21 @@ const promoHint =
   )}
   {
     lines.length === 0 ? (
-      <p class="py-10 text-center text-sm text-muted">
-        {storeChinese ? '购物车为空。' : 'Your cart is empty.'}
-      </p>
+      // role="status": this fragment is swapped into the open drawer, so
+      // emptying the cart must announce itself, not just repaint. The
+      // continue-shopping exit mirrors the /cart page's empty state —
+      // a bare "empty" left the drawer as a dead end.
+      <div role="status" class="py-10 text-center">
+        <p class="text-sm text-muted">
+          {storeChinese ? '购物车为空。' : 'Your cart is empty.'}
+        </p>
+        <a
+          href={catalogPath(storeSettings.homePage)}
+          class="mt-3 inline-flex min-h-11 items-center justify-center rounded-md bg-brand px-5 py-2.5 text-sm font-medium text-on-brand transition-colors hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        >
+          {storeChinese ? '继续购物' : 'Continue shopping'}
+        </a>
+      </div>
     ) : (
       <Fragment>
         <ul class="divide-y divide-line">

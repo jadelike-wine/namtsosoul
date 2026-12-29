@@ -60,9 +60,18 @@ const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
        announce itself to assistive technology rather than rendering a blank
        grid. Reword it freely; keep the role and keep it non-empty. */
     model.products.length === 0 && (
-      <p role="status" class="catalog-empty">
-        <Localized en="No products yet." zh="暂无商品。" />
-      </p>
+      <div role="status" class="catalog-empty">
+        <p>
+          <Localized en="No products yet." zh="暂无商品。" />
+        </p>
+        {/* The catalog itself is empty, so the only useful exit is home —
+            same one-tap-out contract as empty search/category. */}
+        <p class="catalog-empty-exit">
+          <a href="/">
+            <Localized en="Back to home" zh="返回首页" />
+          </a>
+        </p>
+      </div>
     )
   }
 
@@ -201,6 +210,26 @@ const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
     color: var(--color-muted);
     font-size: 0.95rem;
     line-height: 1.7;
+  }
+  .catalog-empty-exit {
+    margin-top: 0.5rem;
+  }
+  .catalog-empty-exit a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--color-brand);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .catalog-empty-exit a:hover {
+    color: var(--color-brand-hover);
+  }
+  .catalog-empty-exit a:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 3px;
   }
   .catalog-grid {
     display: grid;

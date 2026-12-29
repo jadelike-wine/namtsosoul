@@ -233,9 +233,18 @@ const shopHref = '/products';
 
     {
       products.length === 0 && (
-        <p role="status" class="category-empty">
-          <Localized en="No products in this category yet." zh="此分类暂无商品。" />
-        </p>
+        <div role="status" class="category-empty">
+          <p>
+            <Localized en="No products in this category yet." zh="此分类暂无商品。" />
+          </p>
+          {/* Same exit as the empty search result: an empty category must
+              not strand the shopper — the full catalog is one tap away. */}
+          <p class="category-empty-exit">
+            <a href={shopHref}>
+              <Localized en="Browse all products" zh="浏览全部商品" />
+            </a>
+          </p>
+        </div>
       )
     }
 
@@ -431,6 +440,26 @@ const shopHref = '/products';
     color: var(--color-muted);
     font-size: 0.95rem;
     line-height: 1.7;
+  }
+  .category-empty-exit {
+    margin-top: 0.5rem;
+  }
+  .category-empty-exit a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--color-brand);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .category-empty-exit a:hover {
+    color: var(--color-brand-hover);
+  }
+  .category-empty-exit a:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 3px;
   }
   .category-grid {
     display: grid;
