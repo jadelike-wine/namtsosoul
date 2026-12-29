@@ -83,7 +83,10 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
   const isDocument =
     !path.startsWith('/api/') &&
     !path.startsWith('/_') &&
-    !path.startsWith('/partials/');
+    !path.startsWith('/partials/') &&
+    // The manifest route reads settings itself; the document batch
+    // would also drag menus/categories into an install-time fetch.
+    path !== '/manifest.webmanifest';
   if (isDocument) {
     context.locals.timing ??= createRequestTiming();
     // Storefront documents also need the header/footer menus and the category

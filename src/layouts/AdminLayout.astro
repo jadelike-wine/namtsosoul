@@ -95,6 +95,10 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? translate(local
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    {/* Admin paper (--color-paper in styles/admin.css), not the
+        storefront canvas: chrome should match the surface under it.
+        No manifest here — the admin is not the install target. */}
+    <meta name="theme-color" content="#faf8f4" />
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{pageTitle}</title>
