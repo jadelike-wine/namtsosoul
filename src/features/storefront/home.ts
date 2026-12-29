@@ -14,7 +14,7 @@ import { timed, type RequestTiming } from '../perf/timing';
 import type { HomeCollectionModel, HomeHeroModel, HomeHeroSlideModel, HomeModel } from './models';
 import {
   activeHeroSlides,
-  HERO_PLACEHOLDER_COPY,
+  HERO_DEFAULT_SLIDES,
   type ParsedHeroSlides,
 } from '../settings/heroSlides';
 
@@ -207,8 +207,8 @@ export interface HomeModelOptions {
   /** An R2 image key for an owned editorial banner. Empty or null = look for a
    *  product photo instead. */
   heroImageKey?: string | null;
-  /** Parsed hero carousel setting. Absent = placeholder slides from product
-   *  photos; configured empty/disabled/invalid = classic hero fallback. */
+  /** Parsed hero carousel setting. Absent = built-in captain banner slides;
+   *  configured empty/disabled/invalid = classic hero fallback. */
   heroSlides?: ParsedHeroSlides;
   /** Admin-configured KAILASH SELECTION picks (settings home_selection_product_ids),
    *  in display order. Absent/empty = tags + newest backfill only. */
@@ -284,16 +284,24 @@ export async function loadHomeModel(
     });
   let heroSlides: HomeHeroSlideModel[] = [];
   if (options.heroSlides?.status === 'absent') {
-    // Not configured yet: placeholder slides over existing product photos so
-    // the carousel can be reviewed on dev before banner art is uploaded.
-    heroSlides = products
-      .filter((product) => product.image_key?.trim())
-      .slice(0, HERO_PLACEHOLDER_COPY.length)
-      .map((product, index) => ({
-        image: slideImage(product.image_key!, product.name, index === 0),
-        ...HERO_PLACEHOLDER_COPY[index]!,
-        placeholder: true,
-      }));
+    // Not configured yet: the built-in captain-provided banners (copy baked
+    // into the artwork, whole banner is the link). Saving any hero document
+    // in the admin replaces these; empty/disabled restores the classic hero.
+    heroSlides = HERO_DEFAULT_SLIDES.map((slide, index) => ({
+      image: {
+        src: slide.src,
+        srcset: slide.srcset,
+        sizes: HERO_BANNER_SIZES,
+        alt: slide.title,
+        priority: index === 0,
+      },
+      title: slide.title,
+      subtitle: '',
+      ctaLabel: '',
+      ctaHref: slide.href,
+      placeholder: false,
+      baked: true,
+    }));
   } else if (options.heroSlides) {
     heroSlides = activeHeroSlides(options.heroSlides).map((slide, index) => ({
       image: slideImage(slide.imageKey, slide.title, index === 0),

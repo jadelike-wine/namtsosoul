@@ -52,6 +52,26 @@ const collectionLabel =
             aria-label={zh ? `第 ${index + 1} 张，共 ${slides.length} 张` : `${index + 1} of ${slides.length}`}
             aria-hidden={index === 0 ? undefined : 'true'}
           >
+            {slide.baked ? (
+              <>
+                {/* Copy is baked into the artwork: whole banner is the link,
+                    no HTML overlay. Title stays for screen readers / h1. */}
+                <a
+                  href={slide.ctaHref}
+                  class="hero-baked-link"
+                  tabindex={index === 0 ? undefined : -1}
+                  aria-label={slide.title}
+                >
+                  <StoreImage image={{ ...slide.image, alt: '' }} class="hero-img" />
+                </a>
+                {index === 0 ? (
+                  <h1 id="home-title" class="hero-sr-title">{slide.title}</h1>
+                ) : (
+                  <p class="hero-sr-title">{slide.title}</p>
+                )}
+              </>
+            ) : (
+            <>
             <div class="hero-media">
               <StoreImage image={slide.image} class="hero-img" />
               <div class="hero-shade" aria-hidden="true" />
@@ -71,6 +91,8 @@ const collectionLabel =
                 </a>
               )}
             </div>
+            </>
+            )}
           </article>
         ))}
       </div>
@@ -542,7 +564,10 @@ const collectionLabel =
   /* ── Hero: carousel (admin-configured slides) ───────────────────────── */
   .home-hero--carousel {
     position: relative;
-    min-height: clamp(440px, 42vw, 660px);
+    /* Baked banners are 2.4:1 (competitor-measured ~2.39:1): full width,
+       no crop until the height cap engages on very wide screens. */
+    height: min(41.67vw, 660px);
+    min-height: 320px;
     overflow: hidden;
     background: #1d1a15;
     touch-action: pan-y;
@@ -574,6 +599,32 @@ const collectionLabel =
     height: 100%;
     object-fit: cover;
     object-position: center 42%;
+  }
+  .hero-baked-link {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .hero-baked-link :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
+  .hero-baked-link:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: -4px;
+  }
+  .hero-sr-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
   .home-hero--carousel .hero-shade {
     background: linear-gradient(
@@ -644,18 +695,49 @@ const collectionLabel =
     transform: translateX(-50%);
   }
   .hero-dot {
+    position: relative;
     width: 10px;
     height: 10px;
     padding: 0;
+    overflow: hidden;
     border: 1px solid rgba(234, 223, 206, 0.8);
     border-radius: 999px;
-    background: transparent;
+    background: rgba(21, 18, 14, 0.25);
     cursor: pointer;
-    transition: background-color 0.2s ease;
+    transition: width 0.3s ease;
   }
-  .hero-dot.is-active { background: #eadfce; }
+  /* Active dot stretches into a progress pill filling over the 5s autoplay
+     interval (competitor dots + progress ring, adapted). */
+  .hero-dot.is-active { width: 34px; }
+  .hero-dot.is-active::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #eadfce;
+    transform-origin: left;
+    animation: hero-dot-progress 5s linear forwards;
+  }
+  .home-hero--carousel:hover .hero-dot.is-active::after,
+  .home-hero--carousel:focus-within .hero-dot.is-active::after {
+    animation-play-state: paused;
+  }
+  @keyframes hero-dot-progress {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hero-dot.is-active::after { animation: none; transform: scaleX(1); }
+  }
+  @media (max-width: 1024px) {
+    /* iPad: taller frame, crop anchored left so baked copy stays readable. */
+    .home-hero--carousel { height: min(56vw, 560px); }
+    .hero-baked-link :global(img) { object-position: 18% center; }
+  }
   @media (max-width: 767px) {
-    .home-hero--carousel { min-height: clamp(500px, 78svh, 670px); }
+    /* Phone: square-ish frame; visible slice (~49% of the banner width)
+       still contains the baked headline block on the left. */
+    .home-hero--carousel { height: min(85vw, 460px); min-height: 300px; }
+    .hero-baked-link :global(img) { object-position: 0% center; }
     .home-hero--carousel .hero-media :global(img) { object-position: 58% center; }
     .home-hero--carousel .hero-shade {
       background: linear-gradient(

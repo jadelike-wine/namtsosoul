@@ -6,7 +6,7 @@ import { mediaUrl } from '../../features/media/url';
 import { getConfig } from '../../config';
 import { setSetting } from '../../features/settings/db';
 import {
-  HERO_PLACEHOLDER_COPY,
+  HERO_DEFAULT_SLIDES,
   HERO_SLIDES_KEY,
   HERO_SLIDES_LIMITS,
   HERO_SLIDES_MAX,
@@ -27,12 +27,19 @@ const zh = locale === 'zh-CN';
 const base = getConfig().images.baseUrl;
 const parsed = Astro.locals.settings?.heroSlides ?? { status: 'absent' as const };
 
-// Before first configuration the homepage shows placeholder slides over
-// product photos; prefill the example copy so saving here replaces them.
+// Before first configuration the homepage shows the built-in captain
+// banners; prefill their titles/links so saving here replaces them once
+// each row also gets an uploaded image.
 const placeholderDoc: HeroSlidesDocument = {
   schema: 1,
   enabled: true,
-  slides: HERO_PLACEHOLDER_COPY.map((copy) => ({ imageKey: '', ...copy })),
+  slides: HERO_DEFAULT_SLIDES.map((slide) => ({
+    imageKey: '',
+    title: slide.title,
+    subtitle: '',
+    ctaLabel: '',
+    ctaHref: slide.href,
+  })),
 };
 let model: HeroSlidesDocument =
   parsed.status === 'valid' ? parsed.config : placeholderDoc;
@@ -82,8 +89,8 @@ const rowErrors = (index: number) => errors.filter((error) => error.index === in
   <h1 class="mb-2 font-serif text-3xl tracking-tight">{zh ? '首页 Hero 走马灯' : 'Hero Carousel'}</h1>
   <p class="mb-6 max-w-2xl text-sm text-gray-500">
     {zh
-      ? '首页顶部的全屏走马灯。每张 slide 配置背景图、主标题、副标题和按钮；约 5 秒自动轮播，底部圆点可点选，移动端可滑动。未保存过配置时首页先显示占位 slide；保存为空或关闭开关则恢复经典 hero。'
-      : 'The full-bleed homepage carousel. Each slide has a background image, title, subtitle and button; it auto-advances about every 5 seconds with dots, arrows and swipe. Before first save the homepage shows placeholder slides; saving empty or switching off restores the classic hero.'}
+      ? '首页顶部的全屏走马灯。每张 slide 配置背景图、主标题、副标题和按钮；约 5 秒自动轮播，底部圆点可点选，移动端可滑动。未保存过配置时首页显示内置的 6 张品牌横幅（文案已烘焙在图中）；在此保存配置将整体替换它们，保存为空或关闭开关则恢复经典 hero。'
+      : 'The full-bleed homepage carousel. Each slide has a background image, title, subtitle and button; it auto-advances about every 5 seconds with dots, arrows and swipe. Before first save the homepage shows the six built-in brand banners (copy baked into the artwork); saving here replaces them, and saving empty or switching off restores the classic hero.'}
   </p>
   {parsed.status === 'invalid' && (
     <p class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
