@@ -10,7 +10,18 @@ import { parseCartKey } from '../cart/key';
 export const ADDON_SERVICE_SLUGS = [
   'himalayan-dedication-ritual-for-your-jewelry',
   'butter-lamps-offered-at-jokhang-temple',
+  'sacred-winds-of-tibet-prayer-flag-offering',
 ] as const;
+
+/**
+ * Bar subtitle used only when the service row carries no authored short
+ * description or description yet (e.g. a service still being listed in the
+ * admin). Authored copy always wins, so editing the product updates the bar.
+ */
+const ADDON_SUBTITLE_FALLBACKS: Readonly<Record<string, string>> = {
+  'sacred-winds-of-tibet-prayer-flag-offering':
+    'Leave your name and blessing message, and traditional prayer flags will be hung for you at a sacred site in Tibet.',
+};
 
 export function isAddonServiceSlug(slug: string): boolean {
   return (ADDON_SERVICE_SLUGS as readonly string[]).includes(slug);
@@ -46,8 +57,11 @@ export interface AddonServiceRow {
 
 /**
  * Order service rows for the bar and drop the one whose page is being viewed:
- * a service's own detail page never offers itself (the other service still
- * shows, so the bar is not empty there). Out-of-stock rows are dropped too —
+ * a service's own detail page never offers itself (the other services still
+ * show, so the bar is not empty there). Rows for services not yet listed
+ * (missing or inactive in the DB) never reach here or are dropped, so the
+ * bar renders no broken entry while a service is still being set up.
+ * Out-of-stock rows are dropped too —
  * the bar's one-tap add has no variant picker to fall back on.
  */
 export function selectAddonServices<T extends AddonServiceRow>(
@@ -70,7 +84,7 @@ export function addonSubtitle(row: AddonServiceRow): string {
     .replace(/\s+/g, ' ')
     .replace(/[*_`#>]/g, '');
   const firstSentence = source.match(/^.*?[.!?。！？](?=\s|$)/)?.[0] ?? source;
-  return firstSentence.trim();
+  return firstSentence.trim() || ADDON_SUBTITLE_FALLBACKS[row.slug] || '';
 }
 
 /**

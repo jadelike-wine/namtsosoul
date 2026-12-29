@@ -138,6 +138,16 @@
 	// Secrets (SECRETS_KEK, AUTH_SECRET, provider keys) are set with `wrangler secret
 	// put` / the admin dashboard — never here.
 	//
+	// DEV SITE GATE: the whole dev hostname sits behind shared-password Basic
+	// Auth (username `team`) so crawlers cannot read the staging storefront;
+	// team browsers and AI automation send an Authorization header. The
+	// password is the DEV_SITE_PASSWORD Worker secret — set it with
+	// `wrangler secret put DEV_SITE_PASSWORD --config wrangler.dev.jsonc`
+	// (or Cloudflare dashboard → kailashorigin-dev → Settings → Variables and
+	// Secrets) and distribute it privately, never on the board or in the repo.
+	// Until it is set the dev site answers 503 to everything except the
+	// signature-verified payment webhooks (fail-closed, src/features/auth/devGate.ts).
+	//
 	// To forge-proof the admin gate with Cloudflare Access (src/middleware.ts):
 	//
 	//   1. In Zero Trust create ONE self-hosted application covering BOTH
