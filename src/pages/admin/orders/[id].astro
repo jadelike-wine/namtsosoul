@@ -269,7 +269,7 @@ const carrierLabel = (code: string | null) =>
     </div>
     <div>
       <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '配送' : 'Shipping'}</dt>
-      <dd>
+      <dd class="tabular-nums">
         {formatPrice(order.shipping_cents, order.currency)}
         {/* The snapshot taken when this order was paid. Never recomputed from the
             catalog: a later weight or rate edit must not rewrite what was charged. */}
@@ -285,7 +285,7 @@ const carrierLabel = (code: string | null) =>
       order.discount_cents > 0 && (
         <div>
           <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '折扣' : 'Discount'}</dt>
-          <dd>&minus;{formatPrice(order.discount_cents, order.currency)}</dd>
+          <dd class="tabular-nums">&minus;{formatPrice(order.discount_cents, order.currency)}</dd>
         </div>
       )
     }
@@ -293,13 +293,13 @@ const carrierLabel = (code: string | null) =>
       order.tax_cents > 0 && (
         <div>
           <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '税费' : 'Tax'}</dt>
-          <dd>{formatPrice(order.tax_cents, order.currency)}</dd>
+          <dd class="tabular-nums">{formatPrice(order.tax_cents, order.currency)}</dd>
         </div>
       )
     }
     <div>
       <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '总计' : 'Total'}</dt>
-      <dd class="font-medium">{formatPrice(order.amount_total_cents, order.currency)}</dd>
+      <dd class="font-medium tabular-nums">{formatPrice(order.amount_total_cents, order.currency)}</dd>
     </div>
     {
       ship && (

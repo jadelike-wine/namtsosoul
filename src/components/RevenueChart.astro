@@ -28,7 +28,7 @@ const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
       {zh ? `收入 · 最近 ${data.length} 天` : <>Revenue &middot; last {data.length} days</>}
     </h2>
     <span class="text-xs text-faint">
-      {formatPrice(total)} &middot;
+      <span class="tabular-nums">{formatPrice(total)}</span> &middot;
       {zh ? `${orders} 笔订单` : <>{orders} {orders === 1 ? 'order' : 'orders'}</>}
     </span>
   </div>

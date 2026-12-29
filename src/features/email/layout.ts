@@ -21,9 +21,10 @@ export const PALETTE = {
 } as const;
 
 /** Serif for the store name (matches the storefront wordmark), system sans for body. */
-const SERIF = "Georgia, 'Times New Roman', serif";
+const SERIF =
+  "Georgia, 'Times New Roman', 'Songti SC', STSong, SimSun, 'Noto Serif CJK SC', serif";
 const SANS =
-  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+  "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif";
 
 export const escapeHtml = (s: string): string =>
   s.replace(/[&<>"']/g, (c) => {

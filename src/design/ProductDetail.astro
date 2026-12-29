@@ -687,12 +687,12 @@ const shippingFaq: InfoFaq[] = [
   .product-commerce :global(fieldset input) { accent-color: #d2a668; }
   .product-commerce :global(fieldset label span) { color: inherit; }
   .product-commerce :global(.size-picker .size-options) { display: flex; flex-direction: row; flex-wrap: wrap; gap: 0; margin-left: 1px; }
-  .product-commerce :global(.size-picker .size-options label[data-size-choice]) { position: relative; flex: 0 1 auto; justify-content: flex-start; min-height: 48px; max-width: 100%; margin: -1px 0 0 -1px; padding: 10px 15px; border: 1px solid #d1d1d1; border-radius: 0; color: #fff; font-family: Arial, sans-serif; font-size: .875rem; font-weight: 600; line-height: 1.3; }
+  .product-commerce :global(.size-picker .size-options label[data-size-choice]) { position: relative; flex: 0 1 auto; justify-content: flex-start; min-height: 48px; max-width: 100%; margin: -1px 0 0 -1px; padding: 10px 15px; border: 1px solid #d1d1d1; border-radius: 0; color: #fff; font-family: var(--font-sans); font-size: .875rem; font-weight: 600; line-height: 1.3; }
   .product-commerce :global(.size-picker .size-options label[data-size-choice]:has(input:checked)) { background: #000; border-color: #d1d1d1; color: #e39431; }
   .product-commerce :global(.size-picker .size-options label[data-size-choice]:has(input:disabled)) { color: #8c8c8c; }
   .product-commerce :global(.size-picker .size-options label[data-size-choice] > span:first-of-type) { gap: 0; }
   .product-commerce :global(.size-picker .size-units label) { flex: none; border: 0; padding: 0; }
-  .product-commerce :global(.size-picker .size-heading-label) { color: #fff; font-family: Arial, sans-serif; font-size: .8125rem; letter-spacing: 0; }
+  .product-commerce :global(.size-picker .size-heading-label) { color: #fff; font-family: var(--font-sans); font-size: .8125rem; letter-spacing: 0; }
   .product-commerce :global(.size-picker .size-guide-link) { color: #ddd; }
   .product-commerce :global(.custom-size-field select) { color: #f6f0e6; background: #242321; }
   .product-commerce :global(.custom-size-field option) { color: #f6f0e6; background: #242321; }
@@ -722,7 +722,7 @@ const shippingFaq: InfoFaq[] = [
   .product-commerce :global(form[data-purchase-form] > div:last-child) { display: flex; flex-direction: column; }
   .product-commerce :global(form[data-purchase-form] > div:last-child button) { width: 100%; }
   .product-commerce :global(.qty-field) { margin-bottom: .65rem; }
-  .product-commerce :global(.qty-label) { color: #fff; font-family: Arial, sans-serif; font-size: .8125rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .product-commerce :global(.qty-label) { color: #fff; font-family: var(--font-sans); font-size: .8125rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
   .product-commerce :global(.qty-stepper) { border-color: #d1d1d1; border-radius: 0; }
   .product-commerce :global(.qty-stepper button) { width: 3rem; min-height: 3rem; color: #fff; font-size: 1.1rem; }
   .product-commerce :global(.qty-stepper button:hover) { background: #000; color: #e39431; }
