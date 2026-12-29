@@ -18,6 +18,7 @@ type Section =
   | 'orders'
   | 'customers'
   | 'categories'
+  | 'tags'
   | 'media'
   | 'pages'
     | 'navigation'
@@ -73,6 +74,7 @@ const nav: { key: Section; label: string; href: string }[] = [
   { key: 'orders', label: translate(locale, 'Orders'), href: '/admin/orders' },
   { key: 'customers', label: translate(locale, 'Customers'), href: '/admin/customers' },
   { key: 'categories', label: translate(locale, 'Categories'), href: '/admin/categories' },
+  { key: 'tags', label: locale === 'zh-CN' ? '标签' : 'Tags', href: '/admin/tags' },
   { key: 'pages', label: translate(locale, 'Pages'), href: '/admin/pages' },
   { key: 'navigation', label: translate(locale, 'Navigation'), href: '/admin/navigation' },
     { key: 'shipping', label: translate(locale, 'Shipping'), href: '/admin/shipping' },
