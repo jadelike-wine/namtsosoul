@@ -3,6 +3,9 @@
   "type": "module",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "astro dev",
     "dev:remote": "node scripts/dev-remote.mjs",
@@ -58,9 +61,5 @@
     "svgo": {
       "css-what": "^8.1.0"
     }
-  },
-  "allowScripts": {
-    "esbuild@0.28.2": true,
-    "workerd@1.20261201.1": true
   }
 }

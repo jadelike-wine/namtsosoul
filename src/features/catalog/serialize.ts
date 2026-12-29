@@ -4,7 +4,7 @@ import type { ProductVariant, ProductExtra } from '../products/variants';
 import { productImageUrl } from '../products/image';
 import { toMajorUnits } from '../../money';
 import { availableStock } from '../products/stock';
-import type { StyleImage, StyleSummary } from '../products/styles';
+import type { StyleImage, StyleSummary, VariantSummary } from '../products/styles';
 
 /** A purchasable variant in catalog form (price in both major + minor units). */
 export interface CatalogVariant {
@@ -96,6 +96,12 @@ export function toCatalogProduct(
     styles?: ProductVariant[];
     styleImages?: StyleImage[];
     styleSummary?: StyleSummary;
+    /** Card-caliber price/stock summary (list route): lowest purchasable
+     *  variant price + pool in_stock, from `summarizeVariants`. When present
+     *  it wins over the product-row base price/stock so the catalog list can
+     *  never disagree with the storefront card. The detail route omits it —
+     *  embedded variants carry the per-variant truth there. */
+    variantSummary?: VariantSummary;
     currency?: string;
   },
 ): CatalogProduct {
@@ -117,9 +123,11 @@ export function toCatalogProduct(
     tags: displayMaterialTags(p.tags),
     specs: parseSpecsJson(p.specs_json),
     design_story: p.design_story,
-    price: money(stylePrice ?? p.price_cents, currency),
+    price: money(options?.variantSummary?.price_cents ?? stylePrice ?? p.price_cents, currency),
     // With variants, availability comes from them (the variant is the SKU).
-    in_stock: styled ? styleInStock : hasVariants ? variants!.some((v) => availableStock(p, v) > 0) : p.stock > 0,
+    in_stock: options?.variantSummary
+      ? options.variantSummary.in_stock
+      : styled ? styleInStock : hasVariants ? variants!.some((v) => availableStock(p, v) > 0) : p.stock > 0,
     variant_label: p.variant_label,
     categories: categoryNames,
     image: new URL(productImageUrl(p.image_key, options?.imageBaseUrl ?? ''), origin).href,
