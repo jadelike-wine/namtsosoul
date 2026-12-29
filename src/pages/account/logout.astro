@@ -1,7 +1,11 @@
 ---
 export const prerender = false;
 import { clearCustomerSession } from '../../features/auth/customer';
-// Clear the customer session cookie and return to the storefront.
+// Sign-out is POST-only: a bare GET (prefetch, crawler, cross-site <img>)
+// must never end the session. GET just returns to the account page.
+if (Astro.request.method !== 'POST') {
+  return Astro.redirect('/account', 303);
+}
 clearCustomerSession(Astro.cookies);
 return Astro.redirect('/', 303);
 ---

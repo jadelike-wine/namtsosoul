@@ -69,6 +69,14 @@ describe('buildProductCard', () => {
     expect(cardFor(product({ created_at: 'not-a-date' }), { now }).badge).toBeUndefined();
   });
 
+  it('flags service products for the catalog label, physical ones not', () => {
+    expect(cardFor(product()).serviceProduct).toBe(false);
+    expect(cardFor(product({ requires_shipping: 0 })).serviceProduct).toBe(true);
+    expect(
+      cardFor(product({ slug: 'butter-lamps-offered-at-jokhang-temple' })).serviceProduct,
+    ).toBe(true);
+  });
+
   it('reports availability as a boolean, never a count', () => {
     expect(cardFor(product({ stock: 7 })).inStock).toBe(true);
     expect(cardFor(product({ stock: 3 })).inStock).toBe(true); // low, still purchasable

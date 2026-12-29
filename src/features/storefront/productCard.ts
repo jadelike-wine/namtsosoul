@@ -12,6 +12,7 @@ import {
   type Category,
 } from '../categories/db';
 import { formatMoney } from '../../money';
+import { isServiceProduct } from './addonServices';
 import type { ProductCardModel, StorefrontImage } from './models';
 
 /**
@@ -196,6 +197,7 @@ export function buildProductCard(
     // sold-out pill precedence, so a fresh-but-sold-out row never shows both.
     badge: newArrivalBadge(product, options.locale, options.now),
     lowStock: summary ? summary.low_stock : product.stock >= 1 && product.stock <= 5,
+    serviceProduct: isServiceProduct(product),
     // The detail page's parser, so both surfaces read one tags column the same way.
     chips: productCardChips(
       cardCategoryNamesFor(options),

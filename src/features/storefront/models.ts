@@ -74,6 +74,10 @@ export interface ProductCardModel {
   badge?: string;
   /** Distinct purchasable pools total 1-5 (boolean only, no count). */
   lowStock?: boolean;
+  /** Ritual/service (or digital) product per isServiceProduct: catalog
+   *  cards label it so services mixed into the grid are not mistaken for
+   *  shipped jewelry. Home/related pools exclude services upstream. */
+  serviceProduct?: boolean;
   /** Outlined chips in display order: the product's most specific category
    *  names (at most two, leaf categories first), then its material tags,
    *  deduplicated. Empty/absent = render no chip row at all. */

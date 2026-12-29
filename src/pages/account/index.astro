@@ -155,12 +155,14 @@ const lastOrder = summary?.last_order
             </ul>
           </nav>
           <div class="md:mt-4 md:border-t md:border-line md:pt-2">
-            <a
-              href="/account/logout"
-              class="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
-            >
-              {storeChinese ? '退出登录' : 'Sign out'}
-            </a>
+            <form method="POST" action="/account/logout">
+              <button
+                type="submit"
+                class="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+              >
+                {storeChinese ? '退出登录' : 'Sign out'}
+              </button>
+            </form>
           </div>
         </div>
       </aside>
