@@ -7,7 +7,13 @@ import { getConfig } from '../../config';
 import { getPublishedPageBySlug } from '../../features/pages/db';
 import { localizedPage } from '../../features/pages/localize';
 import { pageImageDimensions } from '../../features/media/db';
-import { renderMarkdown, markdownExcerpt } from '../../features/pages/markdown';
+import {
+  renderMarkdown,
+  markdownExcerpt,
+  markdownHeadings,
+  extractMediaKeys,
+} from '../../features/pages/markdown';
+import { mediaUrl } from '../../features/media/url';
 import { normalizePageLayout, pageLayoutStyle } from '../../features/pages/layouts';
 
 const { slug } = Astro.params;
@@ -36,10 +42,36 @@ const html = renderMarkdown(content.bodyMarkdown, {
 });
 const description = markdownExcerpt(content.bodyMarkdown);
 const layout = normalizePageLayout(page.layout);
+const zh = locale === 'zh-CN';
+// Social card image: the body's first stored image, when it has one —
+// content pages previously shared with no og:image at all.
+const firstImageKey = extractMediaKeys(content.bodyMarkdown, {
+  baseUrl: getConfig().images.baseUrl,
+})[0];
 ---
 
-<Layout title={content.title} description={description}>
+<Layout
+  title={content.title}
+  description={description}
+  image={firstImageKey ? mediaUrl(firstImageKey, getConfig().images.baseUrl) : undefined}
+  breadcrumb={[
+    { name: zh ? '首页' : 'Home', path: '/' },
+    { name: content.title, path: `/pages/${page.slug}` },
+  ]}
+>
   <ContentPage
-    model={{ title: content.title, html, layout, layoutStyle: pageLayoutStyle(layout) }}
+    model={{
+      title: content.title,
+      html,
+      layout,
+      layoutStyle: pageLayoutStyle(layout),
+      breadcrumbHomeLabel: zh ? '首页' : 'Home',
+      breadcrumbLabel: zh ? '面包屑导航' : 'Breadcrumb',
+      toc: markdownHeadings(content.bodyMarkdown),
+      tocLabel: zh ? '本页目录' : 'On this page',
+      emptyLabel: zh ? '此页面暂无内容。' : 'This page has no content yet.',
+      shopHref: '/products',
+      shopLabel: zh ? '逛逛全部商品' : 'Explore the collection',
+    }}
   />
 </Layout>

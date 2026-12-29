@@ -523,4 +523,17 @@ export interface ContentPageModel {
   layout: string;
   /** Inline custom properties for the preset's measure and title alignment. */
   layoutStyle: string;
+  /** Localized "Home" label for the breadcrumb; omit to hide it. */
+  breadcrumbHomeLabel?: string;
+  /** Localized breadcrumb nav aria-label. */
+  breadcrumbLabel?: string;
+  /** h2/h3 outline for an in-page TOC; rendered only with 3+ entries. */
+  toc?: { id: string; text: string; level: 2 | 3 }[];
+  /** Localized TOC heading / aria-label. */
+  tocLabel?: string;
+  /** Shown instead of a blank article when the body is empty. */
+  emptyLabel?: string;
+  /** Conversion exit at the foot of the page (catalog link). */
+  shopHref?: string;
+  shopLabel?: string;
 }

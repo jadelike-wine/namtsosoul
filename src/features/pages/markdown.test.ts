@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { renderMarkdown, markdownExcerpt, extractMediaKeys } from './markdown';
+import { renderMarkdown, markdownExcerpt, extractMediaKeys, markdownHeadings } from './markdown';
 
 describe('renderMarkdown — structure', () => {
   it('renders headings, lists, links, and emphasis', () => {
     const html = renderMarkdown('## Shipping\n\n- one\n- two\n\n[Contact](/pages/contact) and **bold**.');
-    expect(html).toContain('<h2>Shipping</h2>');
+    expect(html).toContain('<h2 id="shipping">Shipping</h2>');
     expect(html).toContain('<li>one</li>');
     expect(html).toContain('<a href="/pages/contact">Contact</a>');
     expect(html).toContain('<strong>bold</strong>');
@@ -249,5 +249,32 @@ describe('renderMarkdown — block extent', () => {
     const html = renderMarkdown('Alpha\nstill alpha\n\nBeta.', { sourceMap: true });
     expect(html).toMatch(/<p [^>]*data-source-line="1"[^>]*data-source-end="3"/);
     expect(html).toMatch(/<p [^>]*data-source-line="4"[^>]*data-source-end="5"/);
+  });
+});
+
+describe('heading anchors + outline', () => {
+  const body = '## Our Story\n\nText.\n\n### Details & Care!\n\n## Our Story\n\n## 我们的故事\n\n# Body H1\n\n#### Too Deep';
+
+  it('emits deduped slug ids on h2/h3 only', () => {
+    const html = renderMarkdown(body);
+    expect(html).toContain('<h2 id="our-story">Our Story</h2>');
+    expect(html).toContain('<h3 id="details-care">Details &amp; Care!</h3>');
+    expect(html).toContain('<h2 id="our-story-2">Our Story</h2>');
+    expect(html).toContain('<h2 id="我们的故事">我们的故事</h2>');
+    expect(html).toContain('<h1>Body H1</h1>');
+    expect(html).toContain('<h4>Too Deep</h4>');
+  });
+
+  it('markdownHeadings matches the emitted ids in order', () => {
+    expect(markdownHeadings(body)).toEqual([
+      { id: 'our-story', text: 'Our Story', level: 2 },
+      { id: 'details-care', text: 'Details & Care!', level: 3 },
+      { id: 'our-story-2', text: 'Our Story', level: 2 },
+      { id: '我们的故事', text: '我们的故事', level: 2 },
+    ]);
+  });
+
+  it('returns an empty outline for a body without headings', () => {
+    expect(markdownHeadings('Just a paragraph.')).toEqual([]);
   });
 });

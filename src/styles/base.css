@@ -336,6 +336,12 @@
   letter-spacing: var(--prose-h1-tracking, -0.02em);
   margin-bottom: 1.5rem;
 }
+/* Anchor targets clear the sticky header when jumped to from the TOC
+   or a deep link. */
+.markdown-content h2[id],
+.markdown-content h3[id] {
+  scroll-margin-top: 6rem;
+}
 .markdown-content h2 {
   font-family: var(--font-serif, ui-serif, Georgia, serif);
   font-size: var(--prose-h2-size, 1.5rem);
