@@ -68,6 +68,13 @@ describe('toCatalogProduct', () => {
     expect(c.image).toBe('https://shop.example.com/placeholder.png');
   });
 
+  it('filters curation marker tags out of the public tags list', () => {
+    const p = { ...base, tags: 'featured, Selection, 精选, New, Turquoise, Cotton Cord' };
+    expect(toCatalogProduct(p, [], ORIGIN).tags).toEqual(['Turquoise', 'Cotton Cord']);
+    expect(toCatalogProduct({ ...base, tags: 'FEATURED' }, [], ORIGIN).tags).toEqual([]);
+    expect(toCatalogProduct(base, [], ORIGIN).tags).toEqual([]);
+  });
+
   it('omits variants/extras when not provided (list shape)', () => {
     const c = toCatalogProduct(base, [], ORIGIN);
     expect(c.variant_label).toBeNull();

@@ -15,3 +15,25 @@ updates:
         update-types:
           - "minor"
           - "patch"
+  # The mcp/ Worker has its own package.json + lockfile (never merged into
+  # the root one), so it needs its own entry or its deps silently age.
+  - package-ecosystem: "npm"
+    directory: "/mcp"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
