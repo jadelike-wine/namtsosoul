@@ -1464,7 +1464,7 @@ const sections = [
             placeholder={email.replyPlaceholder}
             class="w-64 rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
           />
-          <span class="normal-case tracking-normal text-gray-500">{adminChinese ? '顾客回复订单邮件时寄到这里，留空则用新订单通知邮箱。' : 'Where replies to order email land. Blank = the new-order alert inbox.'}</span>
+          <span class="normal-case tracking-normal text-gray-500">{adminChinese ? '顾客回复订单邮件时寄到这里，也是前台页脚/商品页展示的客服邮箱（单一配置源）；留空则回复用新订单通知邮箱、前台展示默认客服邮箱。政策页正文中的邮箱需另行同步。' : 'Where replies to order email land — also the support address shown in the footer and on product pages (single source). Blank = replies use the alert inbox and the storefront shows the default support address. Policy-page body text must be updated separately.'}</span>
         </label>
       </div>
 

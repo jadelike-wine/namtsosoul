@@ -2,6 +2,8 @@
 import Layout from '../layouts/Layout.astro';
 import { localeFromCookie } from '../features/i18n/locale';
 import NotFoundPage from '../design/NotFoundPage.astro';
+import { getConfig } from '../config';
+import { resolveSupportEmail } from '../features/storefront/supportContact';
 
 const storeChinese = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 
@@ -14,5 +16,5 @@ Astro.response.status = 404;
   title={storeChinese ? '页面不存在' : 'Page not found'}
   description={storeChinese ? '你要找的页面不存在。' : "The page you're looking for doesn't exist."}
 >
-  <NotFoundPage storeChinese={storeChinese} />
+  <NotFoundPage storeChinese={storeChinese} supportEmail={resolveSupportEmail({ settingsReplyTo: Astro.locals.settings?.emailReplyTo, configReplyTo: getConfig().email.replyTo })} />
 </Layout>

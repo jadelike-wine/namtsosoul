@@ -16,6 +16,8 @@ interface Props {
 
 const { model, purchase } = Astro.props;
 const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
+const supportEmail = model.supportEmail ?? 'service@kailashorigin.com';
+const supportHref = `mailto:${supportEmail}?subject=${encodeURIComponent(zh ? `咨询商品：${model.name}` : `Question about ${model.name}`)}`;
 // Service products (blessing rituals, lamp offerings) have no jewelry to
 // size, warrant, or ship, so all three shared information tabs hide for
 // them; digital downloads keep the guarantee. See isServiceProduct for the
@@ -305,7 +307,7 @@ const shippingFaq: InfoFaq[] = [
             <details id="size-guide" data-info-fallback="size-guide">
               <summary><Localized en="Size guide" zh="尺寸指南" /><span aria-hidden="true">+</span></summary>
               <div class="disclosure-body" data-info-source="size-guide">
-                <JewelrySizeGuide variants={purchase.variants} zh={zh} kind={sizeGuideKind} dimensions={model.sizeGuideDimensions ?? []} />
+                <JewelrySizeGuide variants={purchase.variants} zh={zh} kind={sizeGuideKind} dimensions={model.sizeGuideDimensions ?? []} supportEmail={supportEmail} productName={model.name} />
               </div>
             </details>
           )}
@@ -323,7 +325,7 @@ const shippingFaq: InfoFaq[] = [
                   </div>
                 ))}
               </div>
-              <p class="info-qa__contact"><Localized en="Questions? Contact us:" zh="如有疑问，请联系我们：" /> <a href="mailto:service@kailashorigin.com">service@kailashorigin.com</a></p>
+              <p class="info-qa__contact"><Localized en="Questions? Contact us:" zh="如有疑问，请联系我们：" /> <a href={supportHref}>{supportEmail}</a></p>
               {returnLinks.length > 0 && (
                 <div class="info-qa__policies">
                   <p><Localized en="Read the full policy:" zh="查看完整政策：" /></p>
@@ -355,7 +357,7 @@ const shippingFaq: InfoFaq[] = [
                     </div>
                   ))}
                 </div>
-                <p class="info-qa__contact"><Localized en="Questions? Contact us:" zh="如有疑问，请联系我们：" /> <a href="mailto:service@kailashorigin.com">service@kailashorigin.com</a></p>
+                <p class="info-qa__contact"><Localized en="Questions? Contact us:" zh="如有疑问，请联系我们：" /> <a href={supportHref}>{supportEmail}</a></p>
                 {allPolicyLinks.length > 0 && (
                   <div class="info-qa__policies">
                     <p><Localized en="Read the full policy:" zh="查看完整政策：" /></p>

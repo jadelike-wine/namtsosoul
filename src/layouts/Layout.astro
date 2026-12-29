@@ -8,6 +8,7 @@ import { EMPTY_MENUS, visibleItems } from '../features/navigation/db';
 import { accountsAvailable } from '../features/settings/availability';
 import { COUNT_COOKIE } from '../features/cart/cart';
 import { buildShellModel } from '../features/storefront/shell';
+import { resolveSupportEmail } from '../features/storefront/supportContact';
 import { breadcrumbJsonLd, organizationJsonLd, truncateMetaDescription } from '../features/seo/meta';
 import { shortName, THEME_COLOR } from '../features/pwa/manifest';
 import StoreHeader from '../design/Header.astro';
@@ -157,6 +158,10 @@ const shell = buildShellModel({
   cartCount,
   accountsEnabled: accountsOn,
   currency: config.currency,
+  supportEmail: resolveSupportEmail({
+    settingsReplyTo: Astro.locals.settings?.emailReplyTo,
+    configReplyTo: config.email.replyTo,
+  }),
 });
 
 // Structured data the route asked for, serialized (and script-escaped)
