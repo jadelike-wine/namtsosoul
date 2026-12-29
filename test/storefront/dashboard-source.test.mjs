@@ -11,11 +11,17 @@ describe('dashboard caliber', () => {
   const dashboard = read('src/pages/admin/index.astro');
   const exportCsv = read('src/pages/admin/orders/export.csv.ts');
 
-  it('orderStats and daily totals exclude demo orders', () => {
-    expect(ordersDb).toContain("payment_method != 'demo'");
+  it('orderStats and daily totals use the shared paid/non-demo caliber', () => {
+    const caliber = read('src/features/orders/caliber.ts');
+    expect(caliber).toContain("status = 'paid'");
+    expect(caliber).toContain("payment_method != 'demo'");
     expect(ordersDb).toContain('demo_count');
-    // Both aggregates route through the shared non-demo clause.
-    expect(ordersDb.match(/NON_DEMO_ORDER/g).length).toBeGreaterThanOrEqual(4);
+    // Stats, daily chart, and todo counts all route through PAID_REAL_ORDER;
+    // customer LTV, product sold, and the Shopify export share the predicate.
+    expect(ordersDb.match(/PAID_REAL_ORDER/g).length).toBeGreaterThanOrEqual(6);
+    expect(read('src/features/customers/db.ts')).toContain('PAID_REAL_ORDER');
+    expect(read('src/features/products/db.ts')).toContain("paidRealOrderSql('o')");
+    expect(read('src/features/shopify/db.ts')).toContain("paidRealOrderSql('o')");
   });
 
   it('chart buckets by store time zone, passed from settings', () => {

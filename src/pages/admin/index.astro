@@ -48,11 +48,24 @@ const demoNote =
 const netRevenueNote = adminChinese
   ? '订单总额（含运费/税）减退款'
   : 'Order totals (incl. shipping & tax) minus refunds';
+// Refund rate against gross (net + refunded), same paid/non-demo caliber as
+// the cards; average order value is net revenue per counted order.
+const grossCents = stats.revenue_cents + stats.refunded_cents;
+const refundRate =
+  stats.refunded_cents > 0 && grossCents > 0
+    ? Math.round((stats.refunded_cents / grossCents) * 1000) / 10
+    : null;
 const refundNote =
   stats.refunded_cents > 0
     ? adminChinese
-      ? `已退款 ${formatPrice(stats.refunded_cents)}`
-      : `${formatPrice(stats.refunded_cents)} refunded`
+      ? `已退款 ${formatPrice(stats.refunded_cents)}${refundRate !== null ? `（退款率 ${refundRate}%）` : ''}`
+      : `${formatPrice(stats.refunded_cents)} refunded${refundRate !== null ? ` (${refundRate}% refund rate)` : ''}`
+    : null;
+const aovNote =
+  stats.count > 0
+    ? adminChinese
+      ? `客单价 ${formatPrice(Math.round(stats.revenue_cents / stats.count))}`
+      : `Avg order ${formatPrice(Math.round(stats.revenue_cents / stats.count))}`
     : null;
 
 const cards = [
@@ -61,7 +74,7 @@ const cards = [
     value: formatPrice(stats.revenue_cents),
     sub: [netRevenueNote, refundNote, demoNote].filter(Boolean).join(' · '),
   },
-  { label: adminChinese ? '订单' : 'Orders', value: String(stats.count), sub: demoNote },
+  { label: adminChinese ? '订单' : 'Orders', value: String(stats.count), sub: [aovNote, demoNote].filter(Boolean).join(' · ') || null },
   { label: adminChinese ? '商品' : 'Products', value: String(productCount), sub: null },
   { label: adminChinese ? '客户' : 'Customers', value: String(customerCount), sub: demoNote },
 ];
@@ -72,8 +85,8 @@ const todoItems = [
   todo.unfulfilled > 0 && {
     href: '/admin/orders?fulfillment=unfulfilled',
     text: adminChinese
-      ? `${todo.unfulfilled} 笔订单待发货`
-      : `${todo.unfulfilled} ${todo.unfulfilled === 1 ? 'order' : 'orders'} to fulfill`,
+      ? `${todo.unfulfilled} 笔订单待发货${typeof todo.oldestUnfulfilledDays === 'number' && todo.oldestUnfulfilledDays > 0 ? `（最老已等 ${todo.oldestUnfulfilledDays} 天）` : ''}`
+      : `${todo.unfulfilled} ${todo.unfulfilled === 1 ? 'order' : 'orders'} to fulfill${typeof todo.oldestUnfulfilledDays === 'number' && todo.oldestUnfulfilledDays > 0 ? ` (oldest waiting ${todo.oldestUnfulfilledDays}d)` : ''}`,
   },
   todo.refundReview > 0 && {
     href: '/admin/orders?review=1',

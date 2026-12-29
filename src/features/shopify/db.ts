@@ -3,6 +3,7 @@ import type { Product, ProductImageRow } from '../products/db';
 import type { ProductVariant, ProductExtra } from '../products/variants';
 import type { Category } from '../categories/db';
 import { styleImages, type StyleImage } from '../products/styles';
+import { paidRealOrderSql } from '../orders/caliber.ts';
 
 /**
  * Shopify-migration data access.
@@ -225,9 +226,10 @@ export async function listCustomersAfterId(
     .prepare(
       `SELECT c.*,
               (SELECT COUNT(*) FROM orders o
-                WHERE o.email = c.email AND o.status = 'paid') AS total_orders,
+                WHERE o.email = c.email AND ${paidRealOrderSql('o')}) AS total_orders,
               (SELECT COALESCE(SUM(o.amount_total_cents - o.refunded_cents), 0)
-                 FROM orders o WHERE o.email = c.email AND o.status = 'paid') AS total_spent_cents
+                 FROM orders o
+                WHERE o.email = c.email AND ${paidRealOrderSql('o')}) AS total_spent_cents
          FROM customers c
         WHERE c.id > ?
         ORDER BY c.id ASC

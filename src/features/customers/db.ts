@@ -1,5 +1,6 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import type { Order } from '../orders/db';
+import { PAID_REAL_ORDER } from '../orders/caliber.ts';
 
 /**
  * Customers are not a stored entity — minshop is guest-checkout. This is a
@@ -16,12 +17,8 @@ export interface CustomerSummary {
   all_orders?: number;
 }
 
-/**
- * Paid-and-real predicate for lifetime aggregates: unpaid/failed rows and
- * demo-checkout simulations never count as customer spend (the Shopify
- * export's total_spent uses status='paid'; demo is excluded on top).
- */
-const PAID_REAL = "status = 'paid' AND (payment_method IS NULL OR payment_method != 'demo')";
+// Lifetime aggregates use the shared PAID_REAL_ORDER caliber (orders/
+// caliber.ts) — the same predicate as the dashboard and product sold counts.
 
 /** Distinct customers (by email) with order count, lifetime value, last order. */
 export async function listCustomers(
@@ -34,8 +31,8 @@ export async function listCustomers(
   const { results } = await db
     .prepare(
       `SELECT lower(email) AS email,
-              SUM(CASE WHEN ${PAID_REAL} THEN 1 ELSE 0 END) AS orders,
-              COALESCE(SUM(CASE WHEN ${PAID_REAL}
+              SUM(CASE WHEN ${PAID_REAL_ORDER} THEN 1 ELSE 0 END) AS orders,
+              COALESCE(SUM(CASE WHEN ${PAID_REAL_ORDER}
                                 THEN amount_total_cents - refunded_cents ELSE 0 END), 0)
                                                             AS lifetime_cents,
               MAX(created_at)                       AS last_order
@@ -57,9 +54,10 @@ function escapeLike(term: string): string {
 }
 
 /**
- * Distinct customer count. The dashboard passes `excludeDemo` so demo
- * checkout simulations don't inflate the customer card; the customers page
- * counts everyone its list can show.
+ * Distinct customer count. The dashboard passes `excludeDemo` so its card
+ * counts only customers with a paid, non-demo order (PAID_REAL_ORDER, the
+ * caliber its revenue/order cards use); the customers page counts everyone
+ * its list can show.
  */
 export async function countCustomers(
   db: D1Database,
@@ -69,7 +67,7 @@ export async function countCustomers(
     .prepare(
       `SELECT COUNT(DISTINCT lower(email)) AS n FROM orders
         WHERE email IS NOT NULL AND email != ''
-        ${excludeDemo ? "AND (payment_method IS NULL OR payment_method != 'demo')" : ''}
+        ${excludeDemo ? `AND ${PAID_REAL_ORDER}` : ''}
         AND (?1 = '' OR email LIKE '%' || ?1 || '%' ESCAPE '\\')`,
     )
     .bind(escapeLike(search.trim()))
@@ -86,8 +84,8 @@ export async function getCustomerSummary(
   return db
     .prepare(
       `SELECT ?1 AS email,
-              SUM(CASE WHEN ${PAID_REAL} THEN 1 ELSE 0 END) AS orders,
-              COALESCE(SUM(CASE WHEN ${PAID_REAL}
+              SUM(CASE WHEN ${PAID_REAL_ORDER} THEN 1 ELSE 0 END) AS orders,
+              COALESCE(SUM(CASE WHEN ${PAID_REAL_ORDER}
                                 THEN amount_total_cents - refunded_cents ELSE 0 END), 0)
                                                             AS lifetime_cents,
               COUNT(*) AS all_orders,

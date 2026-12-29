@@ -494,16 +494,19 @@ describe('dashboard', () => {
     });
     mocks.dashboardTodoCounts.mockResolvedValue({
       unfulfilled: 2,
+      oldestUnfulfilledDays: 4,
       refundReview: 1,
       deadNotifications: 1,
     });
     const html = await render(Dashboard, { path: '/admin', locale: 'en' });
     expect(html).toContain('Needs attention');
-    expect(html).toContain('2 orders to fulfill');
+    expect(html).toContain('2 orders to fulfill (oldest waiting 4d)');
     expect(html).toContain('1 refund to review');
     expect(html).toContain('1 order email failed to send');
     expect(html).toContain('Order totals (incl. shipping &amp; tax) minus refunds');
     expect(html).toContain('Excludes 3 demo orders');
+    expect(html).toContain('Avg order $59.25');
+    expect(html).toContain('4% refund rate');
     expect(html).toContain('Demo checkout is still on');
   });
 

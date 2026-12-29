@@ -6,6 +6,9 @@ import {
 import { generatePublicId } from '../ids/publicId.ts';
 import { settleItemNote } from './itemNote.ts';
 import { FULFILLABLE_ORDER_SQL } from './fulfillment.ts';
+import { PAID_REAL_ORDER } from './caliber.ts';
+
+export { NON_DEMO_ORDER, PAID_REAL_ORDER } from './caliber.ts';
 
 export interface ShippingAddress {
   phone?: string;
@@ -269,13 +272,9 @@ export interface DailyTotal {
   total_cents: number;
 }
 
-/**
- * Demo checkout orders are simulations, not sales: every dashboard/reporting
- * aggregate excludes them so the numbers a merchant reconciles against are
- * real money only. `demo_count` is still surfaced so the exclusion is visible
- * rather than silent.
- */
-export const NON_DEMO_ORDER = "(payment_method IS NULL OR payment_method != 'demo')";
+// Reporting caliber lives in ./caliber.ts: PAID_REAL_ORDER (paid + non-demo)
+// is the single predicate every aggregate below routes through, so unpaid or
+// demo rows can never inflate one surface while another excludes them.
 
 /** Calendar day (YYYY-MM-DD) of an instant in an IANA time zone. */
 function dayKeyInZone(ms: number, timeZone: string): string {
@@ -330,8 +329,8 @@ export function bucketDailyTotals(
 /**
  * Order count + NET revenue per day for the last `days` days, cut on calendar
  * days in `timeZone` (the store zone, matching the admin order list) rather
- * than UTC. Demo orders excluded. Net = total minus any refunds, so a
- * refunded order stops inflating the day it was placed.
+ * than UTC. Paid, non-demo orders only (PAID_REAL_ORDER). Net = total minus
+ * any refunds, so a refunded order stops inflating the day it was placed.
  */
 export async function dailyOrderTotals(
   db: D1Database,
@@ -346,7 +345,7 @@ export async function dailyOrderTotals(
               amount_total_cents - refunded_cents AS net_cents
          FROM orders
         WHERE created_at >= datetime('now', ?)
-          AND ${NON_DEMO_ORDER}`,
+          AND ${PAID_REAL_ORDER}`,
     )
     .bind(`-${days + 1} days`)
     .all<{ created_at: string; net_cents: number }>();
@@ -355,8 +354,10 @@ export async function dailyOrderTotals(
 
 /**
  * Totals for the dashboard: order count + NET revenue (gross minus refunds) +
- * the amount refunded to date, demo orders excluded (counted separately in
- * `demo_count`). Net = SUM(amount_total_cents - refunded_cents).
+ * the amount refunded to date, paid non-demo orders only (PAID_REAL_ORDER —
+ * the same caliber as customer LTV and product sold counts; demo orders are
+ * counted separately in `demo_count` so the exclusion stays visible).
+ * Net = SUM(amount_total_cents - refunded_cents).
  */
 export async function orderStats(db: D1Database): Promise<{
   count: number;
@@ -366,11 +367,11 @@ export async function orderStats(db: D1Database): Promise<{
 }> {
   const row = await db
     .prepare(
-      `SELECT COALESCE(SUM(CASE WHEN ${NON_DEMO_ORDER} THEN 1 ELSE 0 END), 0) AS count,
-              COALESCE(SUM(CASE WHEN ${NON_DEMO_ORDER}
+      `SELECT COALESCE(SUM(CASE WHEN ${PAID_REAL_ORDER} THEN 1 ELSE 0 END), 0) AS count,
+              COALESCE(SUM(CASE WHEN ${PAID_REAL_ORDER}
                                 THEN amount_total_cents - refunded_cents ELSE 0 END), 0)
                 AS revenue_cents,
-              COALESCE(SUM(CASE WHEN ${NON_DEMO_ORDER} THEN refunded_cents ELSE 0 END), 0)
+              COALESCE(SUM(CASE WHEN ${PAID_REAL_ORDER} THEN refunded_cents ELSE 0 END), 0)
                 AS refunded_cents,
               COALESCE(SUM(CASE WHEN payment_method = 'demo' THEN 1 ELSE 0 END), 0)
                 AS demo_count
@@ -393,6 +394,8 @@ export async function orderStats(db: D1Database): Promise<{
 export interface DashboardTodoCounts {
   /** Paid, non-demo orders still awaiting fulfillment. */
   unfulfilled: number;
+  /** Whole days the oldest unfulfilled paid order has waited, or null. */
+  oldestUnfulfilledDays: number | null;
   /** Refunds flagged for merchant review and not yet reviewed. */
   refundReview: number;
   /** Order notification emails that exhausted retries ('dead'). */
@@ -405,17 +408,27 @@ export async function dashboardTodoCounts(db: D1Database): Promise<DashboardTodo
     .prepare(
       `SELECT
          (SELECT COUNT(*) FROM orders
-           WHERE fulfillment_status = 'unfulfilled' AND status = 'paid'
-             AND ${NON_DEMO_ORDER}) AS unfulfilled,
+           WHERE fulfillment_status = 'unfulfilled' AND ${PAID_REAL_ORDER})
+           AS unfulfilled,
+         (SELECT CAST(julianday('now') - julianday(MIN(created_at)) AS INTEGER)
+            FROM orders
+           WHERE fulfillment_status = 'unfulfilled' AND ${PAID_REAL_ORDER})
+           AS oldest_unfulfilled_days,
          (SELECT COUNT(*) FROM orders
            WHERE refund_review_reason IS NOT NULL AND refund_reviewed_at IS NULL)
            AS refund_review,
          (SELECT COUNT(*) FROM order_notifications WHERE state = 'dead')
            AS dead_notifications`,
     )
-    .first<{ unfulfilled: number; refund_review: number; dead_notifications: number }>();
+    .first<{
+      unfulfilled: number;
+      oldest_unfulfilled_days: number | null;
+      refund_review: number;
+      dead_notifications: number;
+    }>();
   return {
     unfulfilled: row?.unfulfilled ?? 0,
+    oldestUnfulfilledDays: row?.oldest_unfulfilled_days ?? null,
     refundReview: row?.refund_review ?? 0,
     deadNotifications: row?.dead_notifications ?? 0,
   };
