@@ -5,24 +5,28 @@ const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) =
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import Pagination from '../../../components/Pagination.astro';
-import { MEDIA_PAGE_SIZE, countMedia } from '../../../features/media/db';
-import { parseMediaSearch } from '../../../features/media/search';
+import { MEDIA_PAGE_SIZE, countMedia, countMissingAltProductImages, listMissingAltProductImages } from '../../../features/media/db';
+import { parseMediaSearch, parseMediaUnused } from '../../../features/media/search';
 import { isUnused, usageLinks } from '../../../features/media/usage';
 import { mediaUrl } from '../../../features/media/url';
 import { loadMediaPage } from '../../api/admin/media';
 import { paginate, queryHref } from '../../../pagination';
 
 const error = Astro.url.searchParams.get('error');
+const notice = Astro.url.searchParams.get('notice');
 const search = parseMediaSearch(Astro.url.searchParams);
+const unusedOnly = parseMediaUnused(Astro.url.searchParams);
 
 // Count first so paginate() clamps an out-of-range ?page= to the last real page
 // instead of querying past the end and rendering an empty grid. The search
 // term drives both the count and the page, and rides the pagination links.
-const total = await countMedia(env.DB, false, search);
+const total = await countMedia(env.DB, false, search, unusedOnly);
 const { page, offset, totalPages } = paginate(Astro.url.searchParams, total, MEDIA_PAGE_SIZE);
-const { items, usage, baseUrl } = await loadMediaPage(MEDIA_PAGE_SIZE, offset, false, search);
+const { items, usage, baseUrl } = await loadMediaPage(MEDIA_PAGE_SIZE, offset, false, search, unusedOnly);
+const missingAltTotal = await countMissingAltProductImages(env.DB);
+const missingAlt = missingAltTotal ? await listMissingAltProductImages(env.DB, 50) : [];
 const hrefFor = (p: number) =>
-  queryHref('/admin/media', { q: search ?? undefined, page: p > 1 ? p : undefined });
+  queryHref('/admin/media', { q: search ?? undefined, unused: unusedOnly ? '1' : undefined, page: p > 1 ? p : undefined });
 
 const dateFmt = new Intl.DateTimeFormat(adminChinese ? 'zh-CN' : 'en-US', { dateStyle: 'medium', timeZone: Astro.locals.settings?.timeZone ?? undefined });
 const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 'T')}Z`));
@@ -52,6 +56,14 @@ function formatSize(bytes: number | null): string | null {
     error && (
       <p class="mb-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
         {formError(adminChinese ? 'zh-CN' : 'en', error)}
+      </p>
+    )
+  }
+
+  {
+    notice && (
+      <p class="mb-6 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800" role="status">
+        {notice}
       </p>
     )
   }
@@ -90,15 +102,19 @@ function formatSize(bytes: number | null): string | null {
       placeholder={adminChinese ? '按文件名搜索…' : 'Search by filename…'}
       class="min-h-11 w-full max-w-sm rounded-md border border-line bg-white px-3 py-2 text-base sm:text-sm"
     />
+    <label class="flex min-h-11 items-center gap-2 text-sm text-gray-600">
+      <input type="checkbox" name="unused" value="1" checked={unusedOnly} class="h-4 w-4" />
+      {adminChinese ? '仅未引用' : 'Unused only'}
+    </label>
     <button
       type="submit"
       class="min-h-11 rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
     >
       {adminChinese ? '搜索' : 'Search'}
     </button>
-    {search && (
+    {(search || unusedOnly) && (
       <a href="/admin/media" class="text-sm text-gray-500 underline decoration-gray-300 underline-offset-2 hover:text-brand">
-        {adminChinese ? '清除搜索' : 'Clear search'}
+        {adminChinese ? '清除筛选' : 'Clear filters'}
       </a>
     )}
   </form>
@@ -106,15 +122,30 @@ function formatSize(bytes: number | null): string | null {
   {
     items.length === 0 ? (
       <p class="py-12 text-center text-sm text-gray-500" role="status">
-        {search
+        {search || unusedOnly
           ? adminChinese
-            ? `没有文件名包含“${search}”的文件。`
-            : `No files with “${search}” in the filename.`
+            ? '没有符合当前筛选的文件。'
+            : 'No files match the current filters.'
           : adminChinese
             ? '还没有文件。可在上方上传，或添加商品图片 — 所有上传都会汇总到这里。'
             : 'No files yet. Upload one above, or add a product image — every upload lands here.'}
       </p>
     ) : (
+      <Fragment>
+      <form
+        id="batch-delete-form"
+        method="post"
+        action="/api/admin/media"
+        class="mb-6 flex flex-wrap items-center gap-3"
+        data-confirm={adminChinese ? '永久删除勾选的未引用文件？仍被引用的会被跳过，删除无法恢复。' : 'Permanently delete the selected unused files? Anything still referenced is skipped. This cannot be undone.'}
+        onsubmit={`return confirm('${adminChinese ? '永久删除勾选的未引用文件？仍被引用的会被跳过，删除无法恢复。' : 'Permanently delete the selected unused files? Anything still referenced is skipped. This cannot be undone.'}')`}
+      >
+        <input type="hidden" name="_action" value="batch_delete" />
+        <button type="submit" class="min-h-11 rounded-md border border-red-300 px-4 py-2 text-xs font-medium uppercase tracking-wider text-red-600 hover:bg-red-50">
+          {adminChinese ? '批量删除勾选的未引用文件' : 'Delete selected unused'}
+        </button>
+        <span class="text-xs text-gray-500">{adminChinese ? '勾选下方未引用文件后批量删除；仍被引用的逐项跳过并报告。' : 'Tick unused files below; anything still referenced is skipped and reported.'}</span>
+      </form>
       <ul class="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
         {items.map((m) => {
           const entry = usage.get(m.id);
@@ -168,6 +199,19 @@ function formatSize(bytes: number | null): string | null {
                 )}
               </p>
               <div class="mt-auto flex items-center gap-3 pt-1">
+                {unused && (
+                  <label class="flex items-center gap-1 text-xs text-gray-500">
+                    <input
+                      type="checkbox"
+                      name="ids"
+                      value={m.public_id}
+                      form="batch-delete-form"
+                      aria-label={adminChinese ? `勾选 ${m.original_name} 以便批量删除` : `Select ${m.original_name} for batch delete`}
+                      class="h-4 w-4"
+                    />
+                    {adminChinese ? '勾选' : 'Select'}
+                  </label>
+                )}
                 <button
                   type="button"
                   data-copy-url={url}
@@ -203,10 +247,44 @@ function formatSize(bytes: number | null): string | null {
           );
         })}
       </ul>
+      </Fragment>
     )
   }
 
   <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} />
+
+  <section class="mt-12 border-t border-line pt-8" aria-labelledby="missing-alt-heading">
+    <h2 id="missing-alt-heading" class="font-serif text-xl tracking-tight">
+      {adminChinese ? '商品图片 alt 缺失清单' : 'Product images missing alt text'}
+    </h2>
+    <p class="mt-1 text-sm text-gray-500">
+      {missingAltTotal === 0
+        ? adminChinese
+          ? '所有商品图片都已填写 alt。'
+          : 'Every product image has alt text.'
+        : adminChinese
+          ? `共 ${missingAltTotal} 张商品图片未填 alt${missingAltTotal > missingAlt.length ? `，下方显示前 ${missingAlt.length} 张` : ''}。点商品名去编辑页补填。`
+          : `${missingAltTotal} product image${missingAltTotal === 1 ? '' : 's'} without alt text${missingAltTotal > missingAlt.length ? `; showing the first ${missingAlt.length}` : ''}. Open the product to fill it in.`}
+    </p>
+    {missingAlt.length > 0 && (
+      <ul class="mt-4 divide-y divide-line text-sm">
+        {missingAlt.map((row) => (
+          <li class="flex flex-wrap items-center gap-x-3 py-2">
+            <a
+              href={`/admin/products/${row.product_public_id}/edit`}
+              class="underline decoration-gray-300 underline-offset-2 hover:text-brand"
+            >
+              {adminChinese && row.product_name_zh ? row.product_name_zh : row.product_name}
+            </a>
+            <span class="text-gray-500">
+              {adminChinese ? `第 ${row.position + 1} 张` : `Image ${row.position + 1}`}
+            </span>
+            <span class="truncate text-xs text-gray-500" title={row.image_key}>{row.image_key}</span>
+          </li>
+        ))}
+      </ul>
+    )}
+  </section>
 </AdminLayout>
 
 <script>
