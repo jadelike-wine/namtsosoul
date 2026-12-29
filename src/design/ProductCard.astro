@@ -53,6 +53,13 @@ const chips = card.chips ?? [];
           )
         )
       }
+      {
+        card.serviceProduct && (
+          <span class="card-service absolute right-3 top-3 inline-flex items-center rounded-full border border-line bg-paper px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.14em] text-ink">
+            <Localized en="Service" zh="服务" />
+          </span>
+        )
+      }
     </div>
     <div class="card-body">
       <Heading class="card-name">{card.name}</Heading>

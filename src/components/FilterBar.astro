@@ -28,7 +28,7 @@ interface Props {
   /** Extra state to carry through so filtering doesn't drop the sort. */
   hidden?: Record<string, string | undefined>;
   active: boolean;
-  /** Result count, shown only while filtered so the empty case is explicable. */
+  /** Result count (filtered or total), announced via a live region. */
   count?: number;
   noun?: string;
 }
@@ -118,8 +118,8 @@ const { action, selects, search, dates, hidden = {}, active, count, noun = 'resu
     /* "<n> <noun>s": the caller owns the noun's wording (admin pages pass a
        localized noun), so the Chinese branch only drops the plural suffix —
        otherwise "<n> 条结果s" would render verbatim. */
-    active && count !== undefined && (
-      <span class="py-1.5 text-xs text-muted">
+    count !== undefined && (
+      <span role="status" aria-live="polite" class="py-1.5 text-xs text-muted">
         {zh ? `${count} ${noun}` : `${count} ${noun}${count === 1 ? '' : 's'}`}
       </span>
     )
