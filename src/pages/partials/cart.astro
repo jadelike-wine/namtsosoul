@@ -84,12 +84,19 @@ const promoHint =
                   class="h-16 w-16 rounded object-cover"
                 />
               </a>
-              <div class="flex flex-1 flex-col">
-                <a href={`/products/${l.product.slug}`} class="text-sm leading-snug hover:text-brand">
+              {/* min-w-0 + the wrapping action row below: without them this
+                  column's min-content (qty + UPDATE + REMOVE ≈ 203px) plus
+                  thumbnail, gaps, line price and the body's px-6 needs
+                  ≈399px, so on a ≤390px phone the line price was pushed
+                  past the panel's right edge and clipped (measured: at
+                  360px the price ended at 375px). The /cart page line
+                  already wraps the same way. */}
+              <div class="flex min-w-0 flex-1 flex-col">
+                <a href={`/products/${l.product.slug}`} class="text-sm leading-snug break-words hover:text-brand">
                   {l.product.name}
                 </a>
                 {(l.variant || l.extras.length > 0) && (
-                  <span class="mt-0.5 text-xs text-muted">
+                  <span class="mt-0.5 text-xs break-words text-muted">
                     {[l.style?.label, l.variant?.label, l.customSize, ...l.extras.map((e) => e.label)].filter(Boolean).join(' · ')}
                   </span>
                 )}
@@ -119,7 +126,7 @@ const promoHint =
                     {storeChinese ? `仅剩 ${l.availableStock} 件` : `Only ${l.availableStock} available`}
                   </p>
                 ) : null}
-                <div class="mt-auto flex items-center gap-4 pt-2">
+                <div class="mt-auto flex flex-wrap items-center gap-x-4 pt-2">
                   <form method="POST" action="/api/cart" class="flex items-center gap-2">
                     <input type="hidden" name="_action" value="update" />
                     <input type="hidden" name="key" value={l.key} />
