@@ -195,6 +195,7 @@ export function buildProductCard(
     // Same 30-day window as the home selector; the card template gives the
     // sold-out pill precedence, so a fresh-but-sold-out row never shows both.
     badge: newArrivalBadge(product, options.locale, options.now),
+    lowStock: summary ? summary.low_stock : product.stock >= 1 && product.stock <= 5,
     // The detail page's parser, so both surfaces read one tags column the same way.
     chips: productCardChips(
       cardCategoryNamesFor(options),

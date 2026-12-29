@@ -72,6 +72,8 @@ export interface ProductCardModel {
    *  products, same 30-day window as the home selector. Absent/undefined =
    *  render no badge; copy is already localized. */
   badge?: string;
+  /** Distinct purchasable pools total 1-5 (boolean only, no count). */
+  lowStock?: boolean;
   /** Outlined chips in display order: the product's most specific category
    *  names (at most two, leaf categories first), then its material tags,
    *  deduplicated. Empty/absent = render no chip row at all. */

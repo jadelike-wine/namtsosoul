@@ -256,8 +256,8 @@ describe('loadHomeModel', () => {
     mocks.listProducts.mockResolvedValue(rows);
     mocks.variantSummaries.mockImplementation(async (_db: unknown, products: Product[]) =>
       new Map(products.map((p) => [p.id, p.id === 1
-        ? { product_id: 1, price_cents: 3800, compare_at_cents: 5000, price_varies: true, in_stock: true }
-        : { product_id: 2, price_cents: 2000, compare_at_cents: null, price_varies: false, in_stock: true }])),
+        ? { product_id: 1, price_cents: 3800, compare_at_cents: 5000, price_varies: true, in_stock: true, low_stock: false }
+        : { product_id: 2, price_cents: 2000, compare_at_cents: null, price_varies: false, in_stock: true, low_stock: false }])),
     );
     const model = await loadHomeModel({} as D1Database, options);
     expect(model.products[0]).toMatchObject({

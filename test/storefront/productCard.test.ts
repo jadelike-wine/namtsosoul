@@ -227,7 +227,7 @@ describe('the store-owned product card', () => {
           price_cents: 2400,
           compare_at_cents: null,
           price_varies: true,
-          in_stock: true,
+          in_stock: true, low_stock: false,
         },
       }),
     );

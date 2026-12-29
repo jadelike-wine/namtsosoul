@@ -59,6 +59,9 @@ export interface VariantSummary {
   price_varies: boolean;
   /** True when at least one purchasable unit exists. */
   in_stock: boolean;
+  /** True when distinct purchasable pools total 1-5 units (boolean only,
+   *  never the count, matching the detail page's low-stock caliber). */
+  low_stock: boolean;
 }
 
 type SummaryProduct = Pick<Product, 'id' | 'stock' | 'price_cents' | 'compare_at_cents'>;
@@ -85,6 +88,7 @@ export function summarizeVariants(
       compare_at_cents: product.compare_at_cents ?? null,
       price_varies: false,
       in_stock: !hasStyles && product.stock > 0,
+      low_stock: !hasStyles && product.stock >= 1 && product.stock <= 5,
     };
   }
   const purchasable = pool.filter(
@@ -98,6 +102,16 @@ export function summarizeVariants(
     compare_at_cents: cheapest.compare_at_cents ?? product.compare_at_cents ?? null,
     price_varies: priced.some((row) => row.price_cents !== cheapest.price_cents),
     in_stock: purchasable.length > 0,
+    low_stock: (() => {
+      let total = 0;
+      let sharedCounted = false;
+      for (const row of purchasable) {
+        if (row.stock_shared === 1) {
+          if (!sharedCounted) { total += product.stock; sharedCounted = true; }
+        } else total += row.stock ?? 0;
+      }
+      return total >= 1 && total <= 5;
+    })(),
   };
 }
 

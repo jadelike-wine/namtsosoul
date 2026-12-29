@@ -109,7 +109,7 @@ describe('toCatalogProduct', () => {
     // 1900 and the pool is sold out — the list must match the card.
     const summary = {
       product_id: 4, price_cents: 1900, compare_at_cents: null,
-      price_varies: true, in_stock: false,
+      price_varies: true, in_stock: false, low_stock: false,
     };
     const c = toCatalogProduct(base, [], ORIGIN, { variantSummary: summary });
     expect(c.price).toEqual({ amount: 19, cents: 1900, currency: 'USD' });
