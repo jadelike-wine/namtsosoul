@@ -91,6 +91,8 @@ const brandIntro = zh
 const serviceHours = zh
   ? '周一至周五 10:00 – 19:00（北京时间，GMT+8）'
   : 'Mon - Fri 10:00 – 19:00 (Beijing Time, GMT+8)';
+const currencyCode = (model.currency ?? 'usd').trim().toUpperCase() || 'USD';
+const pricesNote = zh ? `所有价格以 ${currencyCode} 计价` : `All prices in ${currencyCode}`;
 const contactReply = zh
   ? '工作日 24–48 小时内回复'
   : 'We aim to reply within 24–48 hours on business days.';
@@ -295,6 +297,7 @@ const configuredSocialLinks = [
     >
       <p class="text-xs tracking-wide text-faint">
         &copy; {year} {model.storeName}{zh ? '。保留所有权利。' : '. All rights reserved.'}
+        <span class="ml-2">{pricesNote}.</span>
       </p>
       <div class="flex flex-wrap items-center gap-x-5 gap-y-2 sm:justify-end">
         {/* Storefront utility controls (e.g. analytics consent) sit in the

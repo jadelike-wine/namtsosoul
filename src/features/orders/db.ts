@@ -6,7 +6,7 @@ import {
 import { generatePublicId } from '../ids/publicId.ts';
 import { settleItemNote } from './itemNote.ts';
 import { FULFILLABLE_ORDER_SQL } from './fulfillment.ts';
-import { PAID_REAL_ORDER } from './caliber.ts';
+import { PAID_REAL_ORDER, SAME_CURRENCY_ORDER } from './caliber.ts';
 
 export { NON_DEMO_ORDER, PAID_REAL_ORDER } from './caliber.ts';
 
@@ -336,6 +336,7 @@ export async function dailyOrderTotals(
   db: D1Database,
   days: number,
   timeZone = 'UTC',
+  currency?: string,
 ): Promise<DailyTotal[]> {
   // One extra day of UTC slack on each side covers any zone offset; rows
   // outside the zoned window are dropped by the bucketer.
@@ -345,9 +346,10 @@ export async function dailyOrderTotals(
               amount_total_cents - refunded_cents AS net_cents
          FROM orders
         WHERE created_at >= datetime('now', ?)
-          AND ${PAID_REAL_ORDER}`,
+          AND ${PAID_REAL_ORDER}
+          AND ${SAME_CURRENCY_ORDER}`,
     )
-    .bind(`-${days + 1} days`)
+    .bind(`-${days + 1} days`, currency ?? null, currency ?? null)
     .all<{ created_at: string; net_cents: number }>();
   return bucketDailyTotals(results ?? [], days, timeZone, Date.now());
 }
@@ -357,9 +359,12 @@ export async function dailyOrderTotals(
  * the amount refunded to date, paid non-demo orders only (PAID_REAL_ORDER —
  * the same caliber as customer LTV and product sold counts; demo orders are
  * counted separately in `demo_count` so the exclusion stays visible).
- * Net = SUM(amount_total_cents - refunded_cents).
+ * Net = SUM(amount_total_cents - refunded_cents). When `currency` is given
+ * (the dashboard passes the store currency, audit ⑳/㉛) only orders charged
+ * in that currency aggregate — foreign-currency rows are never summed into
+ * store-currency totals; demo_count stays a plain row count either way.
  */
-export async function orderStats(db: D1Database): Promise<{
+export async function orderStats(db: D1Database, currency?: string): Promise<{
   count: number;
   revenue_cents: number;
   refunded_cents: number;
@@ -367,16 +372,22 @@ export async function orderStats(db: D1Database): Promise<{
 }> {
   const row = await db
     .prepare(
-      `SELECT COALESCE(SUM(CASE WHEN ${PAID_REAL_ORDER} THEN 1 ELSE 0 END), 0) AS count,
+      `SELECT COALESCE(SUM(CASE WHEN ${PAID_REAL_ORDER}
+                                AND ${SAME_CURRENCY_ORDER}
+                                THEN 1 ELSE 0 END), 0) AS count,
               COALESCE(SUM(CASE WHEN ${PAID_REAL_ORDER}
+                                AND ${SAME_CURRENCY_ORDER}
                                 THEN amount_total_cents - refunded_cents ELSE 0 END), 0)
                 AS revenue_cents,
-              COALESCE(SUM(CASE WHEN ${PAID_REAL_ORDER} THEN refunded_cents ELSE 0 END), 0)
+              COALESCE(SUM(CASE WHEN ${PAID_REAL_ORDER}
+                                AND ${SAME_CURRENCY_ORDER}
+                                THEN refunded_cents ELSE 0 END), 0)
                 AS refunded_cents,
               COALESCE(SUM(CASE WHEN payment_method = 'demo' THEN 1 ELSE 0 END), 0)
                 AS demo_count
          FROM orders`,
     )
+    .bind(currency ?? null, currency ?? null, currency ?? null, currency ?? null, currency ?? null, currency ?? null)
     .first<{
       count: number;
       revenue_cents: number;

@@ -22,4 +22,11 @@ export const PAID_REAL_ORDER = paidRealOrderSql();
  * (e.g. the dashboard customer card is NOT one of those any more — it uses
  * PAID_REAL_ORDER; this stays for the demo_count-style tallies).
  */
+/**
+ * Same-currency gate for money aggregates (audit ⑳/㉛): binds the store
+ * currency twice; a NULL bind disables the gate for legacy callers. Orders
+ * charged in another currency must never sum into store-currency totals.
+ */
+export const SAME_CURRENCY_ORDER = '(? IS NULL OR LOWER(currency) = LOWER(?))';
+
 export const NON_DEMO_ORDER = "(payment_method IS NULL OR payment_method != 'demo')";

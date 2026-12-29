@@ -26,10 +26,10 @@ const timeZone = settings?.timeZone ?? getConfig().timeZone;
 // Demo checkout is offered unless explicitly disabled in Settings → Payments.
 const demoEnabled = !(settings?.disabledPaymentMethods ?? []).includes('demo');
 
-const stats = await orderStats(env.DB);
+const stats = await orderStats(env.DB, getConfig().currency);
 const productCount = await countAllProducts(env.DB);
 const customerCount = await countCustomers(env.DB, { excludeDemo: true });
-const daily = await dailyOrderTotals(env.DB, 14, timeZone);
+const daily = await dailyOrderTotals(env.DB, 14, timeZone, getConfig().currency);
 const recent = await listOrders(env.DB, 5);
 const lowStock = await lowStockProducts(env.DB, 5, 8);
 const lowStockTotal = await countLowStockProducts(env.DB, 5);

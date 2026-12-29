@@ -51,6 +51,8 @@ export interface ShellInput {
    *  absent means 0 (badge hidden). */
   cartCount?: number;
   accountsEnabled: boolean;
+  /** Store currency ISO code for the footer price disclosure. */
+  currency?: string;
 }
 
 /**
@@ -202,5 +204,6 @@ export function buildShellModel(input: ShellInput): StorefrontShellModel {
       count: Math.max(0, Math.floor(Number(input.cartCount) || 0)),
     },
     account: { enabled: input.accountsEnabled, href: '/account' },
+    currency: input.currency,
   };
 }

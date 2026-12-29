@@ -3,6 +3,7 @@ import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
 import { localeFromCookie } from '../features/i18n/locale';
 import { formatPrice, getConfig } from '../config';
+import { currencyNote } from '../money';
 import { hasStockShortage, readCart, resolveCart } from '../features/cart/cart';
 import { shippingFor } from '../features/shipping/effective';
 import { freeShippingThreshold } from '../features/shipping/calculator';
@@ -268,7 +269,7 @@ const promoHint =
               <span class="text-lg tabular-nums">{formatPrice(subtotalCents)}</span>
             </div>
             <p class="mt-1 text-right text-xs text-muted">
-              {tr('Shipping and taxes are calculated at checkout where applicable.', '运费与税费（如适用）将在结账时计算。')}
+              {currencyNote(getConfig().currency, zh)}. {tr('Shipping and taxes are calculated at checkout where applicable.', '运费与税费（如适用）将在结账时计算。')}
             </p>
             {freeOver !== null && (
               <p class="mt-1 text-right text-xs text-muted">

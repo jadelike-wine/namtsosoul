@@ -143,6 +143,9 @@ export interface StorefrontShellModel {
    *  the shell script owns every later update. */
   cart: { enabled: boolean; href: string; count: number };
   account: { enabled: boolean; href: string };
+  /** Store currency ISO code (lowercase, build-time) for the footer price
+   *  disclosure; optional so older model builders keep working. */
+  currency?: string;
 }
 
 /** One sort control. `current` marks the field the list is ordered by; clicking

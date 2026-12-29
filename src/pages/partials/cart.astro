@@ -4,6 +4,7 @@ const storeChinese = storeLocaleFromCookie(Astro.cookies.get('locale')?.value) =
 
 import { env } from 'cloudflare:workers';
 import { formatPrice, getConfig } from '../../config';
+import { currencyNote } from '../../money';
 import { enabledMethods, isMethodAvailable } from '../../features/payments';
 import { hasStockShortage, readCart, resolveCart, cartCount } from '../../features/cart/cart';
 import ProductImage from '../../features/products/ProductImage.astro';
@@ -185,7 +186,7 @@ const promoHint =
             <span class="text-lg tabular-nums">{formatPrice(subtotalCents)}</span>
           </div>
           <p class="mt-1 text-right text-xs text-muted">
-            {storeChinese ? '运费与税费（如适用）将在结账时计算。' : 'Shipping and taxes are calculated at checkout where applicable.'}
+            {currencyNote(getConfig().currency, storeChinese)}. {storeChinese ? '运费与税费（如适用）将在结账时计算。' : 'Shipping and taxes are calculated at checkout where applicable.'}
           </p>
           {freeOver !== null && (
             <p class="mt-1 text-right text-xs text-muted">
