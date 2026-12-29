@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   HOME_SELECTION_MAX,
+  missingHomeSelectionIds,
   parseHomeSelectionIds,
   serializeHomeSelectionIds,
   validateHomeSelectionPicks,
@@ -73,5 +74,15 @@ describe('validateHomeSelectionPicks (admin save validation)', () => {
     expect(over.errors).toEqual([
       `At most ${HOME_SELECTION_MAX} picks can be saved (the section shows 6; the rest are backfill).`,
     ]);
+  });
+});
+
+describe('missingHomeSelectionIds', () => {
+  it('names stored picks whose product was deleted, in pick order', () => {
+    expect(missingHomeSelectionIds([3, 9, 1, 7], new Set([1, 3]))).toEqual([9, 7]);
+  });
+  it('is empty when every pick still exists', () => {
+    expect(missingHomeSelectionIds([1, 2], new Set([1, 2, 3]))).toEqual([]);
+    expect(missingHomeSelectionIds([], new Set())).toEqual([]);
   });
 });

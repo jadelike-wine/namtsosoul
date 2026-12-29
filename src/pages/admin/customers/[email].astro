@@ -5,7 +5,7 @@ const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) =
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { formatPrice, formatDate, getConfig } from '../../../config';
-import { getCustomerOrders, getCustomerSummary } from '../../../features/customers/db';
+import { getCustomerOrders, getCustomerSummary, hasCustomerAccount } from '../../../features/customers/db';
 import { orderReference } from '../../../features/orders/number';
 import { paginate, queryHref } from '../../../pagination';
 import Pagination from '../../../components/Pagination.astro';
@@ -25,6 +25,9 @@ const { page, offset, totalPages } = paginate(
   PAGE_SIZE,
 );
 const orders = await getCustomerOrders(env.DB, email, PAGE_SIZE, offset);
+// Registered account vs guest-checkout only; null = accounts table
+// unavailable, in which case the line is omitted rather than guessed.
+const registered = await hasCustomerAccount(env.DB, email);
 const base = `/admin/customers/${encodeURIComponent(email)}`;
 const hrefFor = (p: number) => queryHref(base, { page: p > 1 ? p : undefined });
 const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
@@ -43,6 +46,17 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
       ? `${summary.orders} 个订单 · 累计消费 ${formatPrice(summary.lifetime_cents)}`
       : `${summary.orders} order${summary.orders === 1 ? '' : 's'} · ${formatPrice(summary.lifetime_cents)} lifetime`}
   </p>
+  {registered !== null && (
+    <p class="-mt-6 mb-8 text-sm text-gray-500">
+      {registered
+        ? adminChinese
+          ? '已注册账户（可用此邮箱登录查看订单）'
+          : 'Registered account (can sign in with this email to see orders)'
+        : adminChinese
+          ? '游客结账（未注册账户）'
+          : 'Guest checkout (no registered account)'}
+    </p>
+  )}
 
   <table class="admin-table w-full text-left text-sm">
     <thead>

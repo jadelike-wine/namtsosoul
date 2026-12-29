@@ -10,6 +10,7 @@ import { selectHomeSections } from '../../features/storefront/home';
 import { getHomeSelectionProductIds, setHomeSelectionProductIds } from '../../features/settings/db';
 import {
   HOME_SELECTION_MAX,
+  missingHomeSelectionIds,
   validateHomeSelectionPicks,
 } from '../../features/settings/homeSelection';
 import { CACHE_TAG } from '../../features/cache/tags';
@@ -80,6 +81,9 @@ const picked = pickIds
   .map((id) => byId.get(id))
   .filter((product) => product !== undefined);
 const pickedIds = new Set(picked.map((product) => product.id));
+// Stored picks whose product was deleted: they render nowhere above and
+// the next save drops them, so say so instead of shrinking silently.
+const missingPickIds = missingHomeSelectionIds(pickIds, new Set(byId.keys()));
 const candidates = products.filter(
   (product) => product.active === 1 && !pickedIds.has(product.id),
 );
@@ -130,6 +134,13 @@ const badge = (product: Product): { label: string; className: string } | null =>
   {saved && (
     <p data-flash class="mb-6 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
       {zh ? '首页精选位已保存。' : 'Home selection picks saved.'}
+    </p>
+  )}
+  {missingPickIds.length > 0 && (
+    <p class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
+      {zh
+        ? `注意：精选位里有 ${missingPickIds.length} 件商品已被删除（id ${missingPickIds.join('、')}），前台不会显示；下次保存时会自动剔除，如需补位请重新挑选。`
+        : `Heads up: ${missingPickIds.length} pick${missingPickIds.length === 1 ? '' : 's'} point${missingPickIds.length === 1 ? 's' : ''} at deleted product${missingPickIds.length === 1 ? '' : 's'} (id ${missingPickIds.join(', ')}) and will not show on the homepage. The next save removes ${missingPickIds.length === 1 ? 'it' : 'them'}; pick replacements if you want the slots refilled.`}
     </p>
   )}
   {notice && (

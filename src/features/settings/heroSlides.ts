@@ -216,3 +216,20 @@ export function readHeroSlidesForm(getAll: (name: string) => string[], enabled: 
   };
   return { document, errors: validateHeroSlides(document) };
 }
+
+/**
+ * Indexes of slides whose visible copy still contains placeholder wording
+ * (e.g. the prefilled "Placeholder — replace in admin" draft). Saving is
+ * not blocked — the admin page warns instead, because placeholder copy on
+ * a slide with an image goes live on the homepage verbatim. Only slides
+ * with an image render, so imageless drafts are not flagged.
+ */
+export function heroSlidesWithPlaceholderCopy(slides: readonly HeroSlide[]): number[] {
+  const indexes: number[] = [];
+  slides.forEach((slide, index) => {
+    if (!slide.imageKey) return;
+    const copy = `${slide.title} ${slide.subtitle} ${slide.ctaLabel}`.toLowerCase();
+    if (copy.includes('placeholder') || copy.includes('lorem ipsum')) indexes.push(index);
+  });
+  return indexes;
+}

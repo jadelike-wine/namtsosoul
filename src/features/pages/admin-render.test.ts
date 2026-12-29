@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   listUnmatchedRefundEvents: vi.fn(),
   getCustomerSummary: vi.fn(),
   getCustomerOrders: vi.fn(),
+  hasCustomerAccount: vi.fn(),
   countCustomers: vi.fn(),
   countAllProducts: vi.fn(),
   lowStockProducts: vi.fn(),
@@ -60,6 +61,7 @@ vi.mock('../refunds/db', () => ({ listUnmatchedRefundEvents: mocks.listUnmatched
 vi.mock('../customers/db', () => ({
   getCustomerSummary: mocks.getCustomerSummary,
   getCustomerOrders: mocks.getCustomerOrders,
+  hasCustomerAccount: mocks.hasCustomerAccount,
   countCustomers: mocks.countCustomers,
 }));
 vi.mock('../products/db', () => ({
@@ -175,6 +177,7 @@ beforeEach(() => {
   mocks.dailyOrderTotals.mockResolvedValue([]);
   mocks.listUnmatchedRefundEvents.mockResolvedValue([]);
   mocks.getCustomerSummary.mockResolvedValue({ orders: 2, lifetime_cents: 17345 });
+  mocks.hasCustomerAccount.mockResolvedValue(true);
   mocks.getCustomerOrders.mockResolvedValue([
     order({ amount_total_cents: 12345 }),
     otherOrder,
@@ -424,6 +427,7 @@ describe('customer detail', () => {
     });
     expect(html).toContain('返回客户列表');
     expect(html).toContain('2 个订单 · 累计消费 $173.45');
+    expect(html).toContain('已注册账户');
     expect(html).toContain('已支付');
     expect(html).toContain('已退款');
     expect(html).not.toContain('Back to customers');
@@ -442,6 +446,7 @@ describe('customer detail', () => {
     });
     expect(html).toContain('Back to customers');
     expect(html).toContain('2 orders · $173.45 lifetime');
+    expect(html).toContain('Registered account');
     expect(html).toContain('>paid<');
     expect(html).toContain('>refunded<');
     expect(html).not.toContain('返回客户列表');
@@ -450,12 +455,14 @@ describe('customer detail', () => {
   it('uses the singular order form in English', async () => {
     mocks.getCustomerSummary.mockResolvedValue({ orders: 1, lifetime_cents: 5000 });
     mocks.getCustomerOrders.mockResolvedValue([otherOrder]);
+    mocks.hasCustomerAccount.mockResolvedValue(false);
     const html = await render(CustomerDetail, {
       path: '/admin/customers/buyer%40example.com',
       params: { email: 'buyer%40example.com' },
       locale: 'en',
     });
     expect(html).toContain('1 order · $50.00 lifetime');
+    expect(html).toContain('Guest checkout (no registered account)');
   });
 });
 
