@@ -428,6 +428,8 @@ describe('customer detail', () => {
     expect(html).toContain('返回客户列表');
     expect(html).toContain('2 个订单 · 累计消费 $173.45');
     expect(html).toContain('已注册账户');
+    expect(html).toContain('href="mailto:buyer@example.com"');
+    expect(html).toContain('发送邮件');
     expect(html).toContain('已支付');
     expect(html).toContain('已退款');
     expect(html).not.toContain('Back to customers');
@@ -447,6 +449,8 @@ describe('customer detail', () => {
     expect(html).toContain('Back to customers');
     expect(html).toContain('2 orders · $173.45 lifetime');
     expect(html).toContain('Registered account');
+    expect(html).toContain('href="mailto:buyer@example.com"');
+    expect(html).toContain('Email customer');
     expect(html).toContain('>paid<');
     expect(html).toContain('>refunded<');
     expect(html).not.toContain('返回客户列表');
@@ -472,6 +476,7 @@ describe('dashboard', () => {
       { public_id: 'prod_aaaaaaaaaa', name: 'Last one', stock: 2 },
     ]);
     const html = await render(Dashboard, { path: '/admin', locale: 'zh-CN' });
+    expect(html).toContain('订单总额（含运费/税）减退款');
     expect(html).toContain('库存紧张');
     expect(html).toContain('剩 2 件');
     expect(html).not.toContain('2 left');
@@ -494,6 +499,7 @@ describe('dashboard', () => {
     expect(html).toContain('2 orders to fulfill');
     expect(html).toContain('1 refund to review');
     expect(html).toContain('1 order email failed to send');
+    expect(html).toContain('Order totals (incl. shipping &amp; tax) minus refunds');
     expect(html).toContain('Excludes 3 demo orders');
     expect(html).toContain('Demo checkout is still on');
   });

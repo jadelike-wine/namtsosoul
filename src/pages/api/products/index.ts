@@ -19,8 +19,8 @@ export const OPTIONS: APIRoute = () => catalogPreflight();
  * GET /api/products — machine-readable catalog for agents/tools.
  *   ?q=<query>      semantic/keyword search (uses the active search backend)
  *   ?limit=<1-100>  page size (default 24)
- *   ?offset=<n>     pagination offset
- * Returns active products only. Absolute image + product urls.
+ *   ?offset=<0-10000> pagination offset (clamped)
+ * Returns active products only, with api_version. Absolute image + product urls.
  */
 export const GET: APIRoute = async ({ url }) => {
   const { query: q, limit, offset } = parseCatalogListQuery(url.searchParams);
