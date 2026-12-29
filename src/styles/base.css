@@ -102,6 +102,30 @@
   }
 }
 
+/* Pressed floor for BOTH entries: touch has no hover, so without this a
+   tap on any button gives zero feedback until navigation. Brightness
+   works on gold, outline and red fills alike and never shifts layout.
+   Links are deliberately excluded — a darkened nav link reads as
+   visited. Unlayered like the pending floor below so a component's
+   hover brightness cannot mask the press. */
+button:not(:disabled):active,
+input[type='submit']:not(:disabled):active,
+[role='button']:not([aria-disabled='true']):active,
+summary:active {
+  filter: brightness(0.92);
+}
+
+/* Disabled cursor floor for BOTH entries: permanent disabled states
+   (sold out, already-added) draw their own look per component, so this
+   adds cursor semantics only — no global opacity, which would double-dim
+   those designed states. Declared BEFORE the pending floor: the two
+   selectors tie on specificity, so source order is what lets a busy
+   button keep its progress cursor instead of not-allowed. */
+button:disabled,
+input[type='submit']:disabled {
+  cursor: not-allowed;
+}
+
 /* Pending floor for BOTH entries: aria-busy on a button is the one marker
    every async path sets (native-form guard in pendingSubmit.ts, cart
    interceptor, add-on bar, checkout, Admin fetch buttons), so the visual

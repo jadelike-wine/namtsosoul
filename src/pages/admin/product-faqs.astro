@@ -80,7 +80,7 @@ const labels=zh?{name:'内部名称',question:'问题',question_zh:'问题 · �
  <p class="text-sm">{t('Created','创建')}{colon}{model.created_at} · {t('Updated','更新')}{colon}{model.updated_at}</p>
  <form method="POST" class="mt-8 border-t border-line pt-6"><input type="hidden" name="_action" value="delete"/><input type="hidden" name="count" value={products.length}/>
  <p>{t(`Deleting this FAQ removes its associations with ${products.length} product${products.length===1?'':'s'}.`,`删除此 FAQ 将解除与 ${products.length} 个商品的关联。`)}</p>
- <label class="block my-4"><input type="checkbox" name="confirm" value="yes" required/> {t('Confirm permanent deletion','确认永久删除')}</label><button class="border border-line p-3">{t('Delete FAQ','删除 FAQ')}</button></form>
+ <label class="block my-4"><input type="checkbox" name="confirm" value="yes" required/> {t('Confirm permanent deletion','确认永久删除')}</label><button class="border border-red-700 p-3 text-red-700 hover:bg-red-50">{t('Delete FAQ','删除 FAQ')}</button></form>
  </>}
  </>:<>
  <form method="GET" class="flex flex-wrap gap-3 my-6">
