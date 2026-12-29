@@ -40,6 +40,8 @@ interface Props {
   startOffsetMs?: number;
   /** Accessible label for the thumbnail chooser group. */
   chooserLabel?: string;
+  /** Accessible sold-out suffix for chooser thumbnails. */
+  soldOutLabel?: string;
   initialIndex?: number;
 }
 
@@ -53,6 +55,7 @@ const {
   autoRotateMs = 3000,
   startOffsetMs = 0,
   chooserLabel,
+  soldOutLabel = 'Sold out',
   initialIndex = 0,
 } = Astro.props;
 
@@ -124,7 +127,7 @@ const slot = (image: StorefrontImage): StorefrontImage => ({
                   type="button"
                   class="ps-small"
                   data-ps-select={index}
-                  aria-label={item.badge ? `${item.name} (${item.badge})` : item.name}
+                  aria-label={`${item.name}${item.badge ? ` (${item.badge})` : ''}${item.inStock ? '' : ` (${soldOutLabel})`}`}
                   tabindex="-1"
                 >
                   <StoreImage
@@ -156,7 +159,7 @@ const slot = (image: StorefrontImage): StorefrontImage => ({
                 class="ps-choice"
                 data-ps-choice
                 data-ps-select={index}
-                aria-label={item.badge ? `${item.name} (${item.badge})` : item.name}
+                aria-label={`${item.name}${item.badge ? ` (${item.badge})` : ''}${item.inStock ? '' : ` (${soldOutLabel})`}`}
                 aria-current={index === initial ? 'true' : undefined}
               >
                 <StoreImage

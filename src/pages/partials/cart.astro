@@ -119,7 +119,7 @@ const promoHint =
                 )}
                 {l.availableStock <= 0 ? (
                   <p class="mt-1 text-xs uppercase tracking-widest text-red-300">
-                    {storeChinese ? '缺货' : 'Out of stock'}
+                    {storeChinese ? '已售罄' : 'Sold out'}
                   </p>
                 ) : l.qty > l.availableStock ? (
                   <p class="mt-1 text-xs text-amber-300">

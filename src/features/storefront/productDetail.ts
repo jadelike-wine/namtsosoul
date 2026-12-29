@@ -22,7 +22,7 @@ import { getRelatedStored, storeRelatedIds } from '../search';
 import { enabledMethods } from '../payments';
 import { markdownExcerpt, renderMarkdown } from '../pages/markdown.ts';
 import { productImageSources, productImageUrl, type ImageDelivery } from '../products/image';
-import { availableStock, stockState } from '../products/stock';
+import { availableStock, poolsLowStock, stockState } from '../products/stock';
 import { isCustomSizeVariant, sizeLabels } from '../products/braceletSize';
 import { CART_QTY_MAX, parseAddQuantity } from '../cart/cart';
 import { MAX_ITEM_NOTE_LENGTH, parseItemNote } from '../orders/itemNote.ts';
@@ -217,6 +217,17 @@ export async function loadProductDetail(
   // them; otherwise from the product's own stock.
   const soldOut = hasStyles ? activeStyles.every((style) => style.stock <= 0)
     : hasVariants ? variants.every((v) => availableStock(product, v) <= 0) : state === 'out';
+  // Distinct purchasable pools for the low-stock hint and the quantity cap:
+  // a shared variant pool is the product stock counted once, each unshared
+  // variant is its own pool, each active style is its own pool.
+  const stockPools = hasStyles
+    ? activeStyles.map((style) => style.stock)
+    : hasVariants
+      ? [
+          ...(variants.some((v) => v.stock_shared === 1) ? [product.stock] : []),
+          ...variants.filter((v) => v.stock_shared !== 1).map((v) => v.stock),
+        ]
+      : [product.stock];
 
   const variantPrices = (hasStyles ? activeStyles : variants).map((v) => v.price_cents);
   const displayPriceCents = selectedStyle?.price_cents ?? (variantPrices.length ? Math.min(...variantPrices) : product.price_cents);
@@ -386,9 +397,9 @@ export async function loadProductDetail(
       currency: options.currency,
       priceVaries,
       soldOut,
-      // Deliberately never shown for a product with variants: the product-level
-      // count means nothing when the variant is the inventory unit.
-      lowStock: !hasStyles && !hasVariants && state === 'low',
+      // Low across every distinct pool (variant/style products included);
+      // a selected style already shows its exact count, so no duplicate hint.
+      lowStock: !selectedStyle && poolsLowStock(stockPools),
       styleStock: selectedStyle?.stock,
       digitalDelivery: Boolean(product.file_key),
       serviceProduct: isServiceProduct(product),
@@ -476,6 +487,8 @@ export async function loadProductDetail(
         formattedPriceDelta: formatMoney(extra.price_delta_cents, options.currency),
         priceDeltaCents: extra.price_delta_cents,
       })),
+      // Quantity cap stays the cart-wide maximum: capping at a pool size
+      // would publish the exact stock count in the markup.
       maxQty: CART_QTY_MAX,
       noteMaxLength: MAX_ITEM_NOTE_LENGTH,
     },

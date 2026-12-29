@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { stockState, LOW_STOCK, visibleStockChanged } from './stock';
+import { stockState, LOW_STOCK, visibleStockChanged, poolsLowStock } from './stock';
 
 describe('stockState', () => {
   it('is "out" at zero or negative stock', () => {
@@ -34,5 +34,19 @@ describe('visibleStockChanged', () => {
     expect(visibleStockChanged(true, 3, 2)).toBe(false);
     expect(visibleStockChanged(true, 1, 0)).toBe(true);
     expect(visibleStockChanged(true, 0, 1)).toBe(true);
+  });
+});
+
+describe('poolsLowStock', () => {
+  it('is low when distinct pools total within the threshold', () => {
+    expect(poolsLowStock([2, 3])).toBe(true);
+    expect(poolsLowStock([LOW_STOCK])).toBe(true);
+    expect(poolsLowStock([0, 1])).toBe(true);
+  });
+  it('is not low when sold out or well stocked', () => {
+    expect(poolsLowStock([0, 0])).toBe(false);
+    expect(poolsLowStock([])).toBe(false);
+    expect(poolsLowStock([3, 3])).toBe(false);
+    expect(poolsLowStock([-2, 1])).toBe(true);
   });
 });
