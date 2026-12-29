@@ -54,3 +54,13 @@ describe('order note guidance', () => {
     expect(outbox).toContain('orderNote,');
   });
 });
+
+describe('item note counter', () => {
+  it('shows a live visual counter wired to the textarea limit', () => {
+    const form = readFileSync('src/features/storefront/controls/ProductPurchaseForm.astro', 'utf8');
+    expect(form).toContain('data-note-count');
+    expect(form).toContain('aria-describedby="item-note-hint"');
+    expect(form).toContain("note.addEventListener('input', syncNoteCount)");
+    expect(form).toContain('note.maxLength');
+  });
+});
