@@ -262,6 +262,8 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? translate(local
       </div>
     </dialog>
     <script>
+      // Focus the first server-flagged invalid field after an error reload.
+      document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       import { confirmAdmin } from '../features/admin/confirm';
       const dialog = document.querySelector<HTMLDialogElement>('[data-admin-confirm]');
       if (dialog && typeof dialog.showModal === 'function') {

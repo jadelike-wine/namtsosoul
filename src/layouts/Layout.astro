@@ -292,6 +292,10 @@ const jsonLdScripts = [
 
     <script>
       // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
+      // Server-rendered validation errors reload the page at the top; move
+      // focus to the first invalid field so keyboard/screen-reader users
+      // land on what needs fixing instead of tabbing from the header.
+      document.querySelector('[aria-invalid="true"]')?.focus();
       const drawer = document.querySelector('[data-cart-drawer]');
       if (drawer instanceof HTMLElement) {
         const panel = drawer.querySelector('[data-cart-panel]');
