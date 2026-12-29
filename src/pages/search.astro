@@ -13,6 +13,7 @@ import { MAX_PUBLIC_PAGE, paginate, queryHref, requestedPage } from '../paginati
 import Pagination from '../components/Pagination.astro';
 import { normalizeSearchQuery } from '../features/search/query';
 import { addCacheTags, productCacheTags } from '../features/cache/tags';
+import { resolveSupportEmail, supportMailto } from '../features/storefront/supportContact';
 
 const q = normalizeSearchQuery(Astro.url.searchParams.get('q') ?? '');
 const PAGE_SIZE = 24;
@@ -161,6 +162,12 @@ const fillerCards = allCards.slice(products.length);
             class="inline-flex min-h-11 items-center text-sm font-medium text-brand underline underline-offset-4 hover:text-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             {storeChinese ? '浏览全部商品' : 'Browse all products'}
+          </a>
+          <a
+            href={supportMailto(resolveSupportEmail({ settingsReplyTo: Astro.locals.settings?.emailReplyTo, configReplyTo: getConfig().email.replyTo }), storeChinese ? `寻找商品：${q}` : `Looking for: ${q}`)}
+            class="ml-5 inline-flex min-h-11 items-center text-sm font-medium text-brand underline underline-offset-4 hover:text-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          >
+            {storeChinese ? '邮件问客服' : 'Ask us by email'}
           </a>
         </p>
       </div>

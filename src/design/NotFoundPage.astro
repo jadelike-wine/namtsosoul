@@ -1,9 +1,12 @@
 ---
 interface Props {
   storeChinese?: boolean;
+  /** Resolved support address (see supportContact.ts); default published. */
+  supportEmail?: string;
 }
 
-const { storeChinese = false } = Astro.props;
+const { storeChinese = false, supportEmail = 'service@kailashorigin.com' } = Astro.props;
+const supportHref = `mailto:${supportEmail}?subject=${encodeURIComponent(storeChinese ? '找不到页面，需要帮助' : 'I could not find a page')}`;
 ---
 
 <section class="not-found-page" aria-labelledby="not-found-title">
@@ -59,6 +62,10 @@ const { storeChinese = false } = Astro.props;
     <div class="not-found-page__rule" aria-hidden="true">
       <span></span><i></i><span></span>
     </div>
+    <p class="not-found-page__copy">
+      {storeChinese ? '还是找不到？邮件联系我们：' : 'Still stuck? Email us at '}
+      <a href={supportHref}>{supportEmail}</a>
+    </p>
     <p class="not-found-page__code">ERROR 404 <span>·</span> KAILASH ORIGIN</p>
   </div>
 </section>

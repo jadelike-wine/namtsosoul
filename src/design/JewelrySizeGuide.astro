@@ -9,8 +9,13 @@ interface Props {
   kind?: 'jewelry' | 'earrings' | 'charm';
   /** This piece's own recorded measurements (from Specs), if any. */
   dimensions?: Array<{ name: string; value: string }>;
+  /** Resolved support address (see supportContact.ts); default published. */
+  supportEmail?: string;
+  /** Product name for the prefilled mailto subject. */
+  productName?: string;
 }
-const { variants, zh, kind = 'jewelry', dimensions = [] } = Astro.props;
+const { variants, zh, kind = 'jewelry', dimensions = [], supportEmail = 'service@kailashorigin.com', productName } = Astro.props;
+const supportHref = `mailto:${supportEmail}?subject=${encodeURIComponent(zh ? `尺寸咨询${productName ? `：${productName}` : ''}` : `Size question${productName ? ` about ${productName}` : ''}`)}`;
 const sizes = variants.filter((variant) => variant.sizeLabels);
 const custom = variants.some((variant) => variant.customSize);
 // General US ring reference, not a claim that this product uses US sizing.
@@ -33,7 +38,7 @@ const necklaceLengths = [14, 16, 18, 20, 22, 24, 30];
         {dimensions.map((row) => <tr><th scope="row">{row.name}</th><td>{row.value}</td></tr>)}
       </tbody></table></div>
     )}
-    <p class="guide-contact"><Localized en="Need a measurement that is not listed? Contact us before ordering." zh="需要未列出的尺寸？欢迎在下单前联系我们。" /> <a href="mailto:service@kailashorigin.com">service@kailashorigin.com</a></p>
+    <p class="guide-contact"><Localized en="Need a measurement that is not listed? Contact us before ordering." zh="需要未列出的尺寸？欢迎在下单前联系我们。" /> <a href={supportHref}>{supportEmail}</a></p>
   </section>
 </div>
 ) : (
@@ -76,7 +81,7 @@ const necklaceLengths = [14, 16, 18, 20, 22, 24, 30];
     <p><Localized en="Use a string to preview a length, then compare it with the measurements in the product details. The lengths below are examples, not available options." zh="可用细线比量喜欢的长度，再对照商品详情中的尺寸。下表仅为换算示例，不代表可选规格。" /></p>
     <div class="guide-table-wrap"><table><thead><tr><th scope="col"><Localized en="Inches" zh="英寸" /></th><th scope="col"><Localized en="Centimeters" zh="厘米" /></th></tr></thead><tbody>{necklaceLengths.map((inch) => <tr><td>{inch} in</td><td>{(inch * 2.54).toFixed(1)} cm</td></tr>)}</tbody></table></div>
   </section>
-  <p class="guide-contact"><Localized en="Need help choosing a size? Contact us before ordering." zh="不知道如何选择尺寸？欢迎在下单前联系我们。" /> <a href="mailto:service@kailashorigin.com">service@kailashorigin.com</a></p>
+  <p class="guide-contact"><Localized en="Need help choosing a size? Contact us before ordering." zh="不知道如何选择尺寸？欢迎在下单前联系我们。" /> <a href={supportHref}>{supportEmail}</a></p>
 </div>
 )}
 

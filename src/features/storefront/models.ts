@@ -146,6 +146,10 @@ export interface StorefrontShellModel {
   /** Store currency ISO code (lowercase, build-time) for the footer price
    *  disclosure; optional so older model builders keep working. */
   currency?: string;
+  /** Customer-facing support address (resolved reply-to; see
+   *  supportContact.ts). Optional so older model builders keep working;
+   *  absent renders the published default. */
+  supportEmail?: string;
 }
 
 /** One sort control. `current` marks the field the list is ordered by; clicking
@@ -512,6 +516,9 @@ export interface ProductDetailModel {
   /** Raw minor units for the live price script; display-only. */
   priceCents: number;
   currency: string;
+  /** Customer-facing support address for the info-tab contact lines and
+   *  size guide (resolved reply-to; see supportContact.ts). */
+  supportEmail?: string;
   /** True when variants disagree on price, so the header reads "from …". */
   priceVaries: boolean;
   soldOut: boolean;

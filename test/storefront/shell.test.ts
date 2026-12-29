@@ -442,7 +442,7 @@ describe('the store-owned footer', () => {
     expect(html).not.toContain('Namtsosoul');
     expect(html).toContain('everyday blessings');
     expect(html).toContain('href="/pages/privacy"');
-    expect(html).toContain('href="mailto:service@kailashorigin.com"');
+    expect(html).toContain('href="mailto:service@kailashorigin.com?subject=Question%20for%20Kailash%20Origin"');
     expect(html).toContain('service@kailashorigin.com');
     expect(html).not.toContain('enovamotion.com');
     expect(html).toContain('Mon - Fri 10:00 – 19:00 (Beijing Time, GMT+8)');
@@ -684,7 +684,7 @@ describe('the store-owned footer', () => {
     const anchors = anchorsOf(footer);
     const expectedHrefs = [
       ...allFooterPages.map((link) => link.href),
-      'mailto:service@kailashorigin.com',
+      'mailto:service@kailashorigin.com?subject=Question%20for%20Kailash%20Origin',
     ];
 
     for (const href of expectedHrefs) {

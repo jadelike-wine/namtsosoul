@@ -24,6 +24,7 @@ import { intentCategories } from '../categories/intent';
 import { getRelatedStored, storeRelatedIds } from '../search';
 import { enabledMethods } from '../payments';
 import { buyBoxExpectation, displaySku, paymentMarkLabels } from './buyBox';
+import { resolveSupportEmail } from './supportContact';
 import { freeShippingThreshold } from '../shipping/calculator';
 import { shippingFor } from '../shipping/effective';
 import { markdownExcerpt, renderMarkdown } from '../pages/markdown.ts';
@@ -107,6 +108,8 @@ export interface ProductDetailOptions {
   imageBaseUrl: string;
   delivery: ImageDelivery | undefined;
   currency: string;
+  /** Build-time config.email.replyTo; admin email_reply_to wins (supportContact). */
+  configReplyTo?: string;
   /** Top-level category whose subtree renders as the "By intention" chip
    *  group. Matches the category name or slug; empty/undefined = no group. */
   intentRoot?: string;
@@ -447,6 +450,10 @@ export async function loadProductDetail(
       formattedPrice: formatMoney(displayPriceCents, options.currency),
       priceCents: hasStyles ? displayPriceCents : product.price_cents,
       currency: options.currency,
+      supportEmail: resolveSupportEmail({
+        settingsReplyTo: options.settings?.emailReplyTo,
+        configReplyTo: options.configReplyTo,
+      }),
       priceVaries,
       soldOut,
       badge: soldOut ? undefined : newArrivalBadge(product, options.locale),

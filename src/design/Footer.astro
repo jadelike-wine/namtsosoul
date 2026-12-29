@@ -91,6 +91,7 @@ const brandIntro = zh
 const serviceHours = zh
   ? '周一至周五 10:00 – 19:00（北京时间，GMT+8）'
   : 'Mon - Fri 10:00 – 19:00 (Beijing Time, GMT+8)';
+const supportEmail = model.supportEmail ?? 'service@kailashorigin.com';
 const currencyCode = (model.currency ?? 'usd').trim().toUpperCase() || 'USD';
 const pricesNote = zh ? `所有价格以 ${currencyCode} 计价` : `All prices in ${currencyCode}`;
 const contactReply = zh
@@ -278,10 +279,10 @@ const configuredSocialLinks = [
         <ul class="mt-2">
           <li>
             <a
-              href="mailto:service@kailashorigin.com"
+              href={`mailto:${supportEmail}?subject=${encodeURIComponent(zh ? '咨询 Kailash Origin' : 'Question for Kailash Origin')}`}
               class="inline-flex min-h-11 items-center break-words text-sm text-muted transition-colors hover:text-brand"
             >
-              service@kailashorigin.com
+              {supportEmail}
             </a>
           </li>
           <li class="flex min-h-11 items-center text-sm leading-6 text-muted">

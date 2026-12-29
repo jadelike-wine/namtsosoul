@@ -22,6 +22,7 @@ import { getEmailProvider } from '../../features/email';
 import { receiptPromiseAllowed } from '../../features/email/readiness';
 import { shouldSendCustomerOrderEmail } from '../../features/email/orderPolicy';
 import { getStoreSettings } from '../../features/settings/db';
+import { resolveSupportEmail, supportMailto } from '../../features/storefront/supportContact';
 
 // Guest access: orders are addressed ONLY by their otk_ access token (resolved
 // through the registry). A bare ord_ public ID never grants access — same
@@ -109,6 +110,19 @@ if (order?.email && shouldSendCustomerOrderEmail(order.payment_method)) {
   });
 }
 const contactPage = await getPublishedPageBySlug(env.DB, 'contact');
+// Support mailto carries the order reference in the subject (audit ㉒): a
+// bare link made the customer retype it, and one omission costs a full
+// 24–48h reply round-trip. Address is the resolved reply-to, same source
+// as the footer.
+const supportHref = order
+  ? supportMailto(
+      resolveSupportEmail({
+        settingsReplyTo: Astro.locals.settings?.emailReplyTo,
+        configReplyTo: getConfig().email.replyTo,
+      }),
+      storeChinese ? `订单咨询 ${orderRef}` : `Help with order ${orderRef}`,
+    )
+  : null;
 ---
 
 <Layout noindex
@@ -325,7 +339,7 @@ const contactPage = await getPublishedPageBySlug(env.DB, 'contact');
             )}
           </section>
         )}
-        {(trackPage || contactPage) && (
+        {(trackPage || contactPage || supportHref) && (
           <p class="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
             {trackPage && (
               <a href="/pages/track-order" class="text-accent hover:underline">
@@ -335,6 +349,11 @@ const contactPage = await getPublishedPageBySlug(env.DB, 'contact');
             {contactPage && (
               <a href="/pages/contact" class="text-accent hover:underline">
                 {storeChinese ? '需要帮助？联系我们' : 'Need help? Contact us'}
+              </a>
+            )}
+            {supportHref && (
+              <a href={supportHref} class="text-accent hover:underline">
+                {storeChinese ? '邮件联系客服（已带订单号）' : 'Email support (order number included)'}
               </a>
             )}
           </p>

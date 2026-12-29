@@ -53,6 +53,8 @@ export interface ShellInput {
   accountsEnabled: boolean;
   /** Store currency ISO code for the footer price disclosure. */
   currency?: string;
+  /** Resolved customer-facing support address for the footer contact. */
+  supportEmail?: string;
 }
 
 /**
@@ -205,5 +207,6 @@ export function buildShellModel(input: ShellInput): StorefrontShellModel {
     },
     account: { enabled: input.accountsEnabled, href: '/account' },
     currency: input.currency,
+    supportEmail: input.supportEmail,
   };
 }

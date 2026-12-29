@@ -1154,7 +1154,7 @@ describe('the product info drawer', () => {
     const shipping = html.indexOf('data-info-source="shipping-returns"');
     const after = html.indexOf('id="product-info-drawer"');
     for (const section of [html.slice(size, guarantee), html.slice(guarantee, shipping), html.slice(shipping, after)]) {
-      expect(section).toContain('href="mailto:service@kailashorigin.com"');
+      expect(section).toContain('href="mailto:service@kailashorigin.com?subject=');
     }
   });
 
