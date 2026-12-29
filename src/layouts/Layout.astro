@@ -9,6 +9,7 @@ import { accountsAvailable } from '../features/settings/availability';
 import { COUNT_COOKIE } from '../features/cart/cart';
 import { buildShellModel } from '../features/storefront/shell';
 import { breadcrumbJsonLd, organizationJsonLd } from '../features/seo/meta';
+import { shortName, THEME_COLOR } from '../features/pwa/manifest';
 import StoreHeader from '../design/Header.astro';
 import StoreFooter from '../design/Footer.astro';
 import Analytics from '../features/analytics/Analytics.astro';
@@ -190,6 +191,17 @@ const jsonLdScripts = [
         the branded 404 page. The files are also present as static assets, which
         answers the agents that probe regardless without invoking the Worker. */}
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    {/* Installable-app surface: the manifest is generated from the
+        runtime storeName (see pages/manifest.webmanifest.ts), and
+        theme-color paints browser chrome the canvas colour instead of
+        the browser default. iOS ignores the manifest for home-screen
+        installs, hence the apple-* metas carrying the same facts. */}
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content={THEME_COLOR} />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content={shortName(tabStoreName)} />
     <title>{tabTitle}</title>
     <meta name="description" content={desc} />
     <link rel="canonical" href={canonical} />
