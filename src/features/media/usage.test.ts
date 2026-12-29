@@ -108,3 +108,10 @@ it('localizes media usage descriptions and link titles while keeping names intac
   expect(usageLinks(inUse, 'zh-CN')[0].title).toBe('编辑 Mug');
   expect(usageLinks(inUse, 'zh-CN')[1].label).toBe('商店标志');
 });
+
+it('names FAQ usage in the deletion message, both locales', () => {
+  const inFaq = usage({ faqs: [{ id: 3, name: 'Shipping times' }] });
+  expect(isUnused(inFaq)).toBe(false);
+  expect(describeUsage(inFaq)).toContain('1 product FAQ (Shipping times)');
+  expect(describeUsage(inFaq, 'zh-CN')).toContain('1 条商品 FAQ（Shipping times）');
+});

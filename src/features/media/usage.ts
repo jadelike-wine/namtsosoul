@@ -268,6 +268,7 @@ export function describeUsage(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'):
     if (usage.products.length) parts.push(`${usage.products.length} 个商品（${usage.products.map(p => p.name).join('、')}）`);
     if (usage.pages.length) parts.push(`${usage.pages.length} 个页面（${usage.pages.map(p => p.title).join('、')}）`);
     if (usage.categories.length) parts.push(`${usage.categories.length} 个分类（${usage.categories.map(c => c.name).join('、')}）`);
+    if (usage.faqs?.length) parts.push(`${usage.faqs.length} 条商品 FAQ（${usage.faqs.map(f => f.name).join('、')}）`);
     if (usage.logo) parts.push('商店标志');
     if (usage.story) parts.push('商品故事');
     if (usage.hero) parts.push('首页 Hero 走马灯');
@@ -292,6 +293,13 @@ export function describeUsage(usage: MediaUsage, locale: 'en' | 'zh-CN' = 'en'):
     parts.push(
       `${usage.categories.length} categor${usage.categories.length === 1 ? 'y' : 'ies'} (${usage.categories
         .map((c) => c.name)
+        .join(', ')})`,
+    );
+  }
+  if (usage.faqs?.length) {
+    parts.push(
+      `${usage.faqs.length} product FAQ${usage.faqs.length === 1 ? '' : 's'} (${usage.faqs
+        .map((f) => f.name)
         .join(', ')})`,
     );
   }

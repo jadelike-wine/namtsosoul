@@ -5,24 +5,47 @@ import { mediaUrl } from './url';
 const file = (type: string, size: number, name = 'photo.png') =>
   new File([new Uint8Array(size)], name, { type });
 
+const MAGIC: Record<string, number[]> = {
+  'image/jpeg': [0xff, 0xd8, 0xff, 0xe0],
+  'image/png': [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+  'image/gif': [...'GIF89a'].map((c) => c.charCodeAt(0)),
+  'image/webp': [...'RIFF', 0, 0, 0, 0, ...'WEBP'].map((c) =>
+    typeof c === 'string' ? c.charCodeAt(0) : c,
+  ),
+};
+const image = (type: string, size = 1024) => {
+  const bytes = new Uint8Array(size);
+  bytes.set(MAGIC[type] ?? [], 0);
+  return new File([bytes], 'photo', { type });
+};
+
 describe('validateUpload', () => {
-  it('accepts the four supported raster types', () => {
+  it('accepts the four supported raster types', async () => {
     for (const type of ['image/jpeg', 'image/png', 'image/webp', 'image/gif']) {
-      expect(validateUpload(file(type, 1024))).toBeNull();
+      expect(await validateUpload(image(type))).toBeNull();
     }
   });
 
-  it('rejects SVG, which would execute script from the store origin', () => {
-    expect(validateUpload(file('image/svg+xml', 1024))).toMatch(/JPEG|PNG|WebP|GIF/);
+  it('rejects content that does not match the declared type', async () => {
+    // Zero-filled bytes declared as PNG, and a real PNG header declared JPEG.
+    expect(await validateUpload(file('image/png', 1024))).toMatch(/not a valid image/);
+    const pngAsJpeg = new File([new Uint8Array(MAGIC['image/png'])], 'x.jpg', {
+      type: 'image/jpeg',
+    });
+    expect(await validateUpload(pngAsJpeg)).toMatch(/not a valid image/);
   });
 
-  it('rejects non-images', () => {
-    expect(validateUpload(file('application/pdf', 1024))).toMatch(/JPEG|PNG|WebP|GIF/);
+  it('rejects SVG, which would execute script from the store origin', async () => {
+    expect(await validateUpload(file('image/svg+xml', 1024))).toMatch(/JPEG|PNG|WebP|GIF/);
   });
 
-  it('rejects files over 5 MB', () => {
-    expect(validateUpload(file('image/png', 5 * 1024 * 1024 + 1))).toMatch(/5 MB/);
-    expect(validateUpload(file('image/png', 5 * 1024 * 1024))).toBeNull();
+  it('rejects non-images', async () => {
+    expect(await validateUpload(file('application/pdf', 1024))).toMatch(/JPEG|PNG|WebP|GIF/);
+  });
+
+  it('rejects files over 5 MB', async () => {
+    expect(await validateUpload(image('image/png', 5 * 1024 * 1024 + 1))).toMatch(/5 MB/);
+    expect(await validateUpload(image('image/png', 5 * 1024 * 1024))).toBeNull();
   });
 });
 

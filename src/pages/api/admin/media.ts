@@ -119,9 +119,10 @@ export const POST: APIRoute = async ({ request, redirect, locals, cookies }) => 
   const tr = (en: string, zh: string) => localized(localeFromCookie(cookies.get('locale')?.value), en, zh);
   const files = form.getAll('files').filter((f): f is File => f instanceof File && f.size > 0);
 
-  const fail = (msg: string, status = 400) =>
+  const locale = localeFromCookie(cookies.get('locale')?.value);
+  const fail = (msg: string, status = 400, failures?: Array<{ name: string; error: string }>) =>
     wantsJson
-      ? new Response(JSON.stringify({ error: msg }), {
+      ? new Response(JSON.stringify({ error: msg, ...(failures ? { failures } : {}) }), {
           status,
           headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store' },
         })
@@ -130,23 +131,45 @@ export const POST: APIRoute = async ({ request, redirect, locals, cookies }) => 
   if (files.length === 0) return fail(tr('Choose at least one image.', '请至少选择一张图片。'));
 
   // Validate everything before storing anything, so a bad file in a multi-select
-  // doesn't leave half the batch uploaded.
+  // doesn't leave half the batch uploaded — but report EVERY bad file, not just
+  // the first, so one round-trip fixes the whole selection.
+  const invalid: Array<{ name: string; error: string }> = [];
   for (const file of files) {
-    const err = validateUpload(file);
-    if (err) return fail(formError(localeFromCookie(cookies.get('locale')?.value), `${file.name}: ${err}`));
+    const err = await validateUpload(file);
+    if (err) invalid.push({ name: file.name, error: formError(locale, err) });
+  }
+  if (invalid.length > 0) {
+    return fail(invalid.map((f) => `${f.name}: ${f.error}`).join('；'), 400, invalid);
   }
 
   const uploaded = [];
+  const failures: Array<{ name: string; error: string }> = [];
   const baseUrl = getConfig().images.baseUrl;
   for (const file of files) {
-    const media = await uploadMedia(env.DB, getStorage(), await optimizeUpload(file), file.name);
-    uploaded.push({
-      // med_ public ID — never the row id.
-      id: media.public_id,
-      imageKey: media.image_key,
-      url: mediaUrl(media.image_key, baseUrl),
-      originalName: media.original_name,
-    });
+    try {
+      const media = await uploadMedia(env.DB, getStorage(), await optimizeUpload(file), file.name);
+      uploaded.push({
+        // med_ public ID — never the row id.
+        id: media.public_id,
+        imageKey: media.image_key,
+        url: mediaUrl(media.image_key, baseUrl),
+        originalName: media.original_name,
+      });
+    } catch (err) {
+      // One file's storage failure must not abandon the rest of the batch or
+      // hide which files did land.
+      console.error(
+        JSON.stringify({
+          event: 'media_upload_failed',
+          name: file.name,
+          message: err instanceof Error ? err.message : String(err),
+        }),
+      );
+      failures.push({
+        name: file.name,
+        error: tr('Upload failed. Please retry this file.', '上传失败，请重试该文件。'),
+      });
+    }
   }
 
   // Pre-generate each upload's responsive ladder behind the response, so the
@@ -164,6 +187,19 @@ export const POST: APIRoute = async ({ request, redirect, locals, cookies }) => 
         }
       })().catch((err) => console.error('Image pre-warm failed:', err)),
     );
+  }
+
+  if (failures.length > 0) {
+    const summary = tr(
+      `${uploaded.length} uploaded; failed: ${failures.map((f) => f.name).join(', ')}.`,
+      `已上传 ${uploaded.length} 个；失败：${failures.map((f) => f.name).join('、')}。`,
+    );
+    if (uploaded.length === 0) return fail(summary, 500, failures);
+    return wantsJson
+      ? new Response(JSON.stringify({ media: uploaded, failures, error: summary }), {
+          headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store' },
+        })
+      : redirect(`/admin/media?error=${encodeURIComponent(summary)}`, 303);
   }
 
   return wantsJson

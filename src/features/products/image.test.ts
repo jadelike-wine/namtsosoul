@@ -238,18 +238,36 @@ function file(type: string, bytes: number): File {
 }
 
 describe('validateImage', () => {
-  it('accepts the supported image types under the size limit', () => {
+  const MAGIC: Record<string, number[]> = {
+    'image/jpeg': [0xff, 0xd8, 0xff, 0xe0],
+    'image/png': [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    'image/gif': [...'GIF89a'].map((c) => c.charCodeAt(0)),
+    'image/webp': [...'RIFF', 0, 0, 0, 0, ...'WEBP'].map((c) =>
+      typeof c === 'string' ? c.charCodeAt(0) : c,
+    ),
+  };
+  const image = (type: string, size = 1024) => {
+    const bytes = new Uint8Array(size);
+    bytes.set(MAGIC[type] ?? [], 0);
+    return new File([bytes], 'x', { type });
+  };
+
+  it('accepts the supported image types under the size limit', async () => {
     for (const type of ['image/jpeg', 'image/png', 'image/webp', 'image/gif']) {
-      expect(validateImage(file(type, 1024))).toBeNull();
+      expect(await validateImage(image(type))).toBeNull();
     }
   });
 
-  it('rejects a non-image type', () => {
-    expect(validateImage(file('application/pdf', 1024))).toMatch(/JPEG|PNG|WebP|GIF/);
+  it('rejects a non-image type', async () => {
+    expect(await validateImage(file('application/pdf', 1024))).toMatch(/JPEG|PNG|WebP|GIF/);
   });
 
-  it('rejects files larger than 5 MB', () => {
-    expect(validateImage(file('image/png', 5 * 1024 * 1024 + 1))).toMatch(/5 MB/);
+  it('rejects content mismatched with the declared type', async () => {
+    expect(await validateImage(file('image/png', 1024))).toMatch(/not a valid image/);
+  });
+
+  it('rejects files larger than 5 MB', async () => {
+    expect(await validateImage(image('image/png', 5 * 1024 * 1024 + 1))).toMatch(/5 MB/);
   });
 });
 

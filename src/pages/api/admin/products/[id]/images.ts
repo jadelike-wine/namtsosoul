@@ -74,7 +74,7 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
   if (action === 'add') {
     const files = form.getAll('images').filter((f): f is File => f instanceof File && f.size > 0);
     for (const file of files) {
-      const imgErr = file.type === PRODUCT_VIDEO_MIME ? await validateProductVideo(file) : validateImage(file);
+      const imgErr = file.type === PRODUCT_VIDEO_MIME ? await validateProductVideo(file) : await validateImage(file);
       if (imgErr) return back(`${file.name}: ${imgErr}`);
     }
     for (const file of files) {
