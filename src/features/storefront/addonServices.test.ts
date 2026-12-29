@@ -29,21 +29,32 @@ const lamps = row({
   public_id: 'prod_bbbbbbbbbb',
 });
 
+const flags = row({
+  slug: 'sacred-winds-of-tibet-prayer-flag-offering',
+  name: 'Sacred Winds of Tibet – Prayer Flag Offering',
+  short_description: null,
+  description: null,
+  price_cents: 18900,
+  public_id: 'prod_cccccccccc',
+});
+
 describe('selectAddonServices', () => {
   it('orders by the configured slug list, not row order', () => {
-    const selected = selectAddonServices([lamps, row()], 'some-bracelet');
+    const selected = selectAddonServices([flags, lamps, row()], 'some-bracelet');
     expect(selected.map((service) => service.slug)).toEqual([
       'himalayan-dedication-ritual-for-your-jewelry',
       'butter-lamps-offered-at-jokhang-temple',
+      'sacred-winds-of-tibet-prayer-flag-offering',
     ]);
   });
 
   it('never offers a service on its own page', () => {
     const selected = selectAddonServices(
-      [row(), lamps],
-      'himalayan-dedication-ritual-for-your-jewelry',
+      [row(), lamps, flags],
+      'sacred-winds-of-tibet-prayer-flag-offering',
     );
     expect(selected.map((service) => service.slug)).toEqual([
+      'himalayan-dedication-ritual-for-your-jewelry',
       'butter-lamps-offered-at-jokhang-temple',
     ]);
   });
@@ -51,12 +62,28 @@ describe('selectAddonServices', () => {
   it('drops missing and out-of-stock services', () => {
     expect(selectAddonServices([row({ stock: 0 })], 'some-bracelet')).toEqual([]);
     expect(selectAddonServices([], 'some-bracelet')).toEqual([]);
+    // Prayer flags not yet listed: the other two still render, no broken entry.
+    expect(
+      selectAddonServices([row(), lamps], 'some-bracelet').map((service) => service.slug),
+    ).toEqual([
+      'himalayan-dedication-ritual-for-your-jewelry',
+      'butter-lamps-offered-at-jokhang-temple',
+    ]);
   });
 });
 
 describe('addonSubtitle', () => {
   it('keeps only the first sentence of the short description', () => {
     expect(addonSubtitle(row())).toBe('One blessing covers every item.');
+  });
+
+  it('uses the prayer-flag fallback copy until authored copy exists', () => {
+    expect(addonSubtitle(flags)).toBe(
+      'Leave your name and blessing message, and traditional prayer flags will be hung for you at a sacred site in Tibet.',
+    );
+    expect(addonSubtitle({ ...flags, short_description: 'Authored copy wins.' })).toBe(
+      'Authored copy wins.',
+    );
   });
 
   it('falls back to the description and strips Markdown marks', () => {
@@ -76,8 +103,9 @@ describe('cartHasProduct', () => {
 });
 
 describe('isAddonServiceSlug', () => {
-  it('recognizes only the two blessing services', () => {
+  it('recognizes only the three blessing services', () => {
     expect(isAddonServiceSlug('butter-lamps-offered-at-jokhang-temple')).toBe(true);
+    expect(isAddonServiceSlug('sacred-winds-of-tibet-prayer-flag-offering')).toBe(true);
     expect(isAddonServiceSlug('mountain-crossing-guardian-handwoven-bracelet')).toBe(false);
   });
 });
