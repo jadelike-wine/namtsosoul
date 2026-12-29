@@ -617,6 +617,14 @@ footer {
     max-width: 100% !important;
     height: auto !important;
   }
+  /* Product gallery: paper gets the primary image only, not every slide
+     (a long gallery otherwise prints page after page), and none of the
+     carousel controls. */
+  .gallery-slide ~ .gallery-slide,
+  .gallery-dots,
+  .gallery-zoom {
+    display: none !important;
+  }
   h1,
   h2,
   h3 {

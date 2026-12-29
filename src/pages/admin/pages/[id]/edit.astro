@@ -12,6 +12,7 @@ import {
 } from '../../../../features/pages/layouts';
 import { parsePublicId } from '../../../../features/ids/publicId';
 import { isPolicySlug, policySlugWarning } from '../../../../features/pages/policySlugs';
+import { bodyH1Warning, bodyHasH1 } from '../../../../features/pages/contentHints';
 
 // The route param is the page_ public ID; numeric row ids are not accepted.
 const publicId = parsePublicId(Astro.params.id, 'page');
@@ -124,6 +125,13 @@ const tools = [
     isPolicySlug(page.slug) && (
       <p class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
         {policySlugWarning(page.slug, adminChinese)}
+      </p>
+    )
+  }
+  {
+    (bodyHasH1(page.body_markdown) || bodyHasH1(page.body_markdown_zh)) && (
+      <p class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        {bodyH1Warning(adminChinese)}
       </p>
     )
   }

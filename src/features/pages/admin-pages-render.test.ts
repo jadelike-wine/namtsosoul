@@ -126,6 +126,8 @@ describe('pages list', () => {
     // Merchant content stays as typed, including the Chinese title of a page.
     expect(html).toContain('About Kailash');
     expect(html).toContain('/pages/about');
+    // Only the untranslated draft is flagged; the translated page is not.
+    expect(html.match(/缺中文版/g)).toHaveLength(1);
   });
 
   it('keeps English labels and confirmations for en', async () => {
@@ -139,6 +141,7 @@ describe('pages list', () => {
     expect(html).toContain('This page is linked from your navigation. Deleting it hides that link on the storefront. Continue?');
     expect(html).toContain('Delete this page?');
     expect(html).not.toContain('此页面已被导航引用');
+    expect(html.match(/No Chinese version/g)).toHaveLength(1);
   });
 
   it('localizes the empty state for both languages', async () => {
@@ -180,6 +183,8 @@ describe('page editor', () => {
     // Merchant content is untouched.
     expect(html).toContain('About Kailash');
     expect(html).toContain('# Our story');
+    // The fixture body opens with an h1, so the duplicate-h1 hint shows.
+    expect(html).toContain('正文里有一级标题');
   });
 
   it('keeps English labels and presets for en', async () => {
