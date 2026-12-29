@@ -1,6 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { listProducts, countProducts } from '../products/db';
-import { categoriesWithProducts, listCategories, childrenOf } from '../categories/db';
+import { categoriesWithProducts, listCategories, childrenOf, type Category } from '../categories/db';
+import { timed, type RequestTiming } from '../perf/timing';
 import { parseStoreSortQuery, storeOrderByClause, STORE_SORTS } from '../products/sort';
 import { MAX_PUBLIC_PAGE, paginate, queryHref } from '../../pagination';
 import { addCacheTags, productCacheTags } from '../cache/tags';
@@ -117,6 +118,9 @@ export interface CatalogPageOptions {
   currency: string;
   eyebrow: string;
   heading: string;
+  /** Category tree already loaded by middleware; avoids a second read. */
+  categoryTree?: Category[];
+  timing?: RequestTiming;
 }
 
 export async function loadCatalogPage(
@@ -130,7 +134,12 @@ export async function loadCatalogPage(
   // listProducts reads FROM products unaliased; price sorts by card price.
   const order = storeOrderByClause(sort, dir, 'products');
 
-  const [total, categories] = await Promise.all([countProducts(db), listCategories(db)]);
+  const headStart = performance.now();
+  const [total, categories] = await Promise.all([
+    countProducts(db),
+    options.categoryTree ?? listCategories(db),
+  ]);
+  options.timing?.mark('catalog-head', performance.now() - headStart);
   const visibleCategories = categoriesWithProducts(categories);
   const { page, offset, totalPages } = paginate(
     options.searchParams,
@@ -138,7 +147,10 @@ export async function loadCatalogPage(
     PAGE_SIZE,
     MAX_PUBLIC_PAGE,
   );
-  const products = await listProducts(db, PAGE_SIZE, offset, order);
+  const products = await timed(options.timing, 'catalog-products', () =>
+    listProducts(db, PAGE_SIZE, offset, order),
+  );
+  const cardsStart = performance.now();
   const cards = await loadProductCards(db, products, {
     locale: options.locale,
     baseUrl: options.imageBaseUrl,
@@ -151,6 +163,7 @@ export async function loadCatalogPage(
     categoryTree: categories,
   });
 
+  options.timing?.mark('catalog-cards', performance.now() - cardsStart);
   addCacheTags(
     options.responseHeaders,
     productCacheTags(products.map((product) => product.public_id)),

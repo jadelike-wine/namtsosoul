@@ -37,6 +37,22 @@ export function emailConfigured(
     : hasSecret(settings, caps, 'resend_api_key');
 }
 
+/**
+ * Whether the storefront should show the account entry, derived purely from
+ * settings middleware already loaded plus binding presence — no vault read.
+ * Mirrors customerAuthEmail's gate (accounts on + AUTH_SECRET + a configured
+ * email provider) without decrypting the Resend key on every page render;
+ * actually sending a code still resolves the provider at that point.
+ */
+export function accountsAvailable(
+  settings: StoreSettings,
+  caps: RuntimeCapabilities,
+  configDefault: boolean,
+): boolean {
+  const enabled = settings.accountsEnabled ?? configDefault;
+  return enabled && caps.authSecret && emailConfigured(settings, caps);
+}
+
 export function featureAvailability(
   key: string,
   settings: StoreSettings,

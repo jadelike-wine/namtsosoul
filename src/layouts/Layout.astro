@@ -5,7 +5,7 @@ import { getConfig } from '../config';
 import { publicOrigin } from '../features/http/origin';
 import { normalizeSearchQuery } from '../features/search/query';
 import { EMPTY_MENUS, visibleItems } from '../features/navigation/db';
-import { customerAuthEmail } from '../features/auth/customer';
+import { accountsAvailable } from '../features/settings/availability';
 import { COUNT_COOKIE } from '../features/cart/cart';
 import { buildShellModel } from '../features/storefront/shell';
 import { breadcrumbJsonLd, organizationJsonLd } from '../features/seo/meta';
@@ -95,8 +95,24 @@ const cartEnabled = Astro.locals.settings?.cartEnabled ?? true;
 // the cart partial; nothing here resolves the cart against D1.
 const parsedCartCount = Number.parseInt(Astro.cookies.get(COUNT_COOKIE)?.value ?? '', 10);
 const cartCount = Number.isFinite(parsedCartCount) ? parsedCartCount : 0;
-// Match the account routes without another settings read on storefront pages.
-const accountsOn = accountsEnabled ?? (!!Astro.locals.settings && !!(await customerAuthEmail(Astro.locals.settings)));
+// Match the account routes from settings middleware already loaded: the
+// entry decision needs only configured-secret names and binding presence,
+// never a vault decrypt on the render path.
+const accountsOn =
+  accountsEnabled ??
+  (!!Astro.locals.settings &&
+    accountsAvailable(
+      Astro.locals.settings,
+      {
+        vault: !!env.SECRETS_KEK,
+        authSecret: !!env.AUTH_SECRET,
+        images: !!env.IMAGES,
+        emailBinding: !!env.EMAIL,
+        ai: !!env.AI,
+        vectorize: !!env.VECTORIZE,
+      },
+      config.features.accounts,
+    ));
 // Announcement bar: the message is its own on/off switch (empty = hidden). Astro
 // escapes both values on render, so admin-entered text can't inject markup.
 const announcement = Astro.locals.settings?.announcement ?? '';

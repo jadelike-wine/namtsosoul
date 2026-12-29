@@ -7,6 +7,7 @@ import Layout from '../../layouts/Layout.astro';
 import {
   getCategoryBySlug,
   ancestors,
+  ancestorTrail,
   categoriesWithProducts,
   listCategories,
   childrenOf,
@@ -14,6 +15,7 @@ import {
   productsInCategory,
   countProductsInCategory,
 } from '../../features/categories/db';
+import { timed } from '../../features/perf/timing';
 import ProductCard from '../../design/ProductCard.astro';
 import StoreImage from '../../features/storefront/controls/StoreImage.astro';
 import Localized from '../../features/storefront/controls/Localized.astro';
@@ -32,7 +34,15 @@ import { addCacheTags, productCacheTags } from '../../features/cache/tags';
 import { categoryMetaDescription } from '../../features/seo/meta';
 
 const { slug } = Astro.params;
-const category = slug ? await getCategoryBySlug(env.DB, slug) : null;
+// Middleware already read the whole tree (with subtree product counts) for
+// the header; resolving the category, its breadcrumb trail, and its total
+// from that copy removes the serial slug lookup plus three more queries.
+// The DB fallbacks stay for the degraded path where middleware could not
+// load the tree.
+const shellTree = Astro.locals.categories;
+const category =
+  (slug ? shellTree?.find((c) => c.slug === slug) : undefined) ??
+  (slug ? await getCategoryBySlug(env.DB, slug) : null);
 
 if (!category) {
   return new Response(storeChinese ? '未找到' : 'Not found', { status: 404 });
@@ -48,12 +58,15 @@ const config = getConfig();
 const description = category.description?.trim() || null;
 
 const PAGE_SIZE = 24;
-const [trail, categories, total, counts] = await Promise.all([
-  ancestors(env.DB, category.id),
-  listCategories(env.DB),
-  countProductsInCategory(env.DB, category.id),
-  productCounts(env.DB),
+const headStart = performance.now();
+const [trail, categories, total] = await Promise.all([
+  shellTree ? ancestorTrail(shellTree, category.id) : ancestors(env.DB, category.id),
+  shellTree ?? listCategories(env.DB),
+  // product_count is the same subtree-active distinct count
+  // countProductsInCategory computes, already on the middleware rows.
+  category.product_count ?? countProductsInCategory(env.DB, category.id),
 ]);
+Astro.locals.timing?.mark('category-head', performance.now() - headStart);
 const subcats = childrenOf(categoriesWithProducts(categories), category.id);
 const { page, offset, totalPages } = paginate(
   Astro.url.searchParams,
@@ -61,7 +74,15 @@ const { page, offset, totalPages } = paginate(
   PAGE_SIZE,
   MAX_PUBLIC_PAGE,
 );
-const products = await productsInCategory(env.DB, category.id, PAGE_SIZE, offset, order);
+// Direct counts (subnav labels) keep their own query — their semantics
+// (direct assignments, any active state) differ from the subtree counts —
+// but they no longer wait behind the head reads.
+const [products, counts] = await Promise.all([
+  timed(Astro.locals.timing, 'category-products', () =>
+    productsInCategory(env.DB, category.id, PAGE_SIZE, offset, order),
+  ),
+  productCounts(env.DB),
+]);
 addCacheTags(Astro.response.headers, productCacheTags(products.map((product) => product.public_id)));
 // Same resolved-image path as every other storefront image: original
 // /images delivery by default, the shared responsive ladder when on-demand
@@ -78,6 +99,7 @@ const heroImage = category.image_key
 // known; only the first card is the LCP image. The loader reads both the
 // per-product category map and the tree in batches and reuses the categories
 // already read above.
+const cardsStart = performance.now();
 const cards = await loadProductCards(env.DB, products, {
   locale: Astro.cookies.get('locale')?.value === 'zh-CN' ? 'zh-CN' : 'en',
   baseUrl: config.images.baseUrl,
@@ -87,6 +109,7 @@ const cards = await loadProductCards(env.DB, products, {
   priorityCount: 1,
   categoryTree: categories,
 });
+Astro.locals.timing?.mark('category-cards', performance.now() - cardsStart);
 const base = `/categories/${category.slug}`;
 const hrefFor = (p: number) =>
   queryHref(base, {

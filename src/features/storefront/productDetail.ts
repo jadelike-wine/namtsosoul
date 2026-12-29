@@ -12,7 +12,11 @@ import { dimensionSpecs, sizeGuideKind } from './sizeGuide';
 import { localizedSpecs, materialTagList, parseSpecsJson } from '../products/form';
 import { listProductOptions, listExtras } from '../products/variants';
 import { styleImages } from '../products/styles';
-import { categoriesForProduct, listCategories, relatedProducts } from '../categories/db';
+import { categoriesForProduct, listCategories, relatedProducts, type Category } from '../categories/db';
+import { blocks, type Block } from '../product-story/db';
+import { productFaqs } from '../product-faq/db';
+import type { Faq } from '../product-faq/model.ts';
+import { timed, type RequestTiming } from '../perf/timing';
 import { intentCategories } from '../categories/intent';
 import { getRelatedStored, storeRelatedIds } from '../search';
 import { enabledMethods } from '../payments';
@@ -79,6 +83,10 @@ export type LoadedProductDetail =
       /** Set when the semantic-neighbour column was empty and should be
        *  backfilled after the response is sent. */
       backfillRelated: (() => Promise<void>) | null;
+      /** Product story blocks, read in the loader's parallel graph. */
+      storyBlocks: Block[];
+      /** Product FAQs, read in the loader's parallel graph. */
+      faqs: Faq[];
     };
 
 export interface ProductDetailOptions {
@@ -96,6 +104,9 @@ export interface ProductDetailOptions {
   /** Absolute origin for SEO URLs. */
   origin: string;
   pathname: string;
+  /** Category tree already loaded by middleware; avoids a second read. */
+  categoryTree?: Category[];
+  timing?: RequestTiming;
 }
 
 function heroImage(
@@ -152,29 +163,41 @@ export async function loadProductDetail(
   db: D1Database,
   options: ProductDetailOptions,
 ): Promise<LoadedProductDetail> {
-  const product = options.slug ? await getProductBySlug(db, options.slug) : null;
+  const product = options.slug
+    ? await timed(options.timing, 'product', () => getProductBySlug(db, options.slug!))
+    : null;
   if (!product) return { status: 'not_found' };
 
   // Independent once the product is known. Run together so an uncached render
   // pays one concurrent wait instead of a serial chain.
-  const [categories, categoryTree, storedRelated, { variants, styles }, extras, fullGallery, addonRows] = await Promise.all([
+  // Story blocks and FAQs join this graph: they need only the product id the
+  // loader already has, so the route no longer pays a serial tail (public-id
+  // reverse lookup, then blocks, then FAQs) after the loader returns.
+  const graphStart = performance.now();
+  const [categories, categoryTree, storedRelated, { variants, styles }, extras, fullGallery, addonRows, storyBlocks, faqs] = await Promise.all([
     categoriesForProduct(db, product.id),
-    // One read of the whole tree: the intent-root walk needs the ancestors of
-    // each assigned category, and the related cards reuse it for leaf ranking.
-    listCategories(db),
+    // The intent-root walk needs the ancestors of each assigned category, and
+    // the related cards reuse the tree for leaf ranking. Middleware already
+    // read it for the header; only fall back to a fresh read without it.
+    options.categoryTree ?? listCategories(db),
     getRelatedStored(product, RELATED_TARGET),
     listProductOptions(db, product.id),
     listExtras(db, product.id),
     listProductImages(db, product.id),
     getProductsBySlugs(db, ADDON_SERVICE_SLUGS),
+    options.settings?.productStoryBlocksEnabled ? blocks(db, product.id) : Promise.resolve([]),
+    productFaqs(db, product.id),
   ]);
+  options.timing?.mark('product-graph', performance.now() - graphStart);
   const intentAssigned = intentCategories(categoryTree, categories, options.intentRoot);
 
   const semantic = storedRelated ?? [];
   let related = semantic;
   if (related.length < RELATED_TARGET) {
     const seen = new Set(related.map((p) => p.id));
-    const byCategory = await relatedProducts(db, product.id, RELATED_TARGET + semantic.length);
+    const byCategory = await timed(options.timing, 'product-related-fill', () =>
+      relatedProducts(db, product.id, RELATED_TARGET + semantic.length),
+    );
     related = [...related, ...byCategory.filter((p) => !seen.has(p.id))].slice(0, RELATED_TARGET);
   }
 
@@ -292,6 +315,8 @@ export async function loadProductDetail(
     ],
     backfillRelated:
       storedRelated === null ? () => storeRelatedIds(product.id, RELATED_TARGET) : null,
+    storyBlocks,
+    faqs,
     seo: {
       title: product.name,
       // Meta/og description: plain text, truncated on a word boundary.
@@ -392,7 +417,7 @@ export async function loadProductDetail(
       ...(heroKey
         ? { heroFullImage: selectedStyle && images[0] ? images[0].full : fullImage(heroKey, product.name, options) }
         : {}),
-      related: await loadProductCards(db, related, {
+      related: await timed(options.timing, 'product-related-cards', () => loadProductCards(db, related, {
         locale: options.locale,
         baseUrl: options.imageBaseUrl,
         delivery: options.delivery,
@@ -403,7 +428,7 @@ export async function loadProductDetail(
         usage: 'related-card',
         sizes: RELATED_CARD_SIZES,
         categoryTree,
-      }),
+      })),
       backHref: catalogPath(options.settings?.homePage),
       error: options.searchParams.get('error'),
     },
