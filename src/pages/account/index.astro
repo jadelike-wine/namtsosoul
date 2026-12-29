@@ -9,6 +9,7 @@ import { formatPrice, formatDate, getConfig } from '../../config';
 import { customerAuthEmail, getCustomerEmail } from '../../features/auth/customer';
 import { countOrdersByEmail, listOrdersByEmail } from '../../features/orders/db';
 import { orderReference } from '../../features/orders/number';
+import { carrierName, trackingUrl } from '../../features/orders/tracking';
 import { guestOrderUrl } from '../../features/orders/guestAccess.ts';
 import { getCustomerSummary } from '../../features/customers/db';
 import { paginate } from '../../pagination';
@@ -75,6 +76,14 @@ const rows = orders.map((o) => ({
   total: formatPrice(o.amount_total_cents, o.currency),
   status: accountOrderStatus(o, locale),
   href: orderLinks.get(o.id) ?? null,
+  tracking:
+    o.tracking_number?.trim()
+      ? {
+          carrier: carrierName(o.tracking_carrier),
+          number: o.tracking_number.trim(),
+          url: trackingUrl(o.tracking_carrier, o.tracking_number),
+        }
+      : null,
 }));
 
 const ordersHref = accountTabHref('orders');
@@ -227,6 +236,23 @@ const lastOrder = summary?.last_order
                             </span>
                           </div>
                           <p class="mt-1.5 text-xs text-faint">{row.date}</p>
+                          {row.tracking && (
+                            <p class="mt-1 text-xs text-muted">
+                              {storeChinese ? '物流' : 'Tracking'}: {row.tracking.carrier}{' '}
+                              {row.tracking.url ? (
+                                <a
+                                  href={row.tracking.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  class="font-medium text-accent underline-offset-4 hover:underline"
+                                >
+                                  {row.tracking.number}
+                                </a>
+                              ) : (
+                                <span>{row.tracking.number}</span>
+                              )}
+                            </p>
+                          )}
                         </div>
                         <div class="flex shrink-0 flex-col items-end gap-1 text-right">
                           <span class="tabular-nums text-sm font-semibold text-ink">

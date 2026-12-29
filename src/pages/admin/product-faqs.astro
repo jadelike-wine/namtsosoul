@@ -88,14 +88,14 @@ const labels=zh?{name:'内部名称',question:'问题',question_zh:'问题 · �
  </>}
  </>:<>
  <form method="GET" class="flex flex-wrap gap-3 my-6">
-  <input name="q" value={q} placeholder={t('Search name or question','搜索名称或问题')} aria-label={t('Search FAQs','搜索 FAQ')} class="border border-line p-3"/>
+  <input name="q" value={q} placeholder={t('Search name, question or answer','搜索名称、问题或答案')} aria-label={t('Search FAQs','搜索 FAQ')} class="border border-line p-3"/>
   <select name="category" aria-label={t('Category','分类')} class="border border-line p-3"><option value="">{t('All categories','全部分类')}</option>{categoryKeys.map(key=><option value={key} selected={category===key}>{categoryLabel(locale,key)}</option>)}</select>
   <select name="enabled" aria-label={t('Status','状态')} class="border border-line p-3"><option value="">{t('All statuses','全部状态')}</option><option value="1" selected={enabled==='1'}>{t('Enabled','启用')}</option><option value="0" selected={enabled==='0'}>{t('Disabled','禁用')}</option></select>
   <button class="border border-line p-3">{t('Search','搜索')}</button>
  </form>
  <p>{t(`${library.total} FAQ${library.total===1?'':'s'}`,`${library.total} 个 FAQ`)} · {t(`Page ${page}`,`第 ${page} 页`)}</p>
  <ul>{library.items.map(f=><li class="border-b border-line py-5">
-  <a class="underline" href={`/admin/product-faqs?id=${f.id}`}>{f.name} · {f.question}</a><p class="my-2">{categoryLabel(locale,f.category)} · {f.enabled?t('Enabled','启用'):t('Disabled','禁用')}</p>
+  <a class="underline" href={`/admin/product-faqs?id=${f.id}`}>{f.name} · {f.question}</a>{(!f.question_zh?.trim()||!f.answer_markdown_zh?.trim())&&<span class="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">{t('No Chinese version','缺中文版')}</span>}<p class="my-2">{categoryLabel(locale,f.category)} · {f.enabled?t('Enabled','启用'):t('Disabled','禁用')}</p>
   <form method="POST" action={`/admin/product-faqs?id=${f.id}`}><button name="_action" value="toggle" class="border border-line p-2">{f.enabled?t('Disable','禁用'):t('Enable','启用')}</button></form>
   <details class="mt-3"><summary>{t(`${f.product_count} product${f.product_count===1?'':'s'}`,`${f.product_count} 个关联商品`)}</summary><ul>{links.filter(p=>p.faq_id===f.id).map(p=><li><a class="underline" href={`/admin/products/${p.public_id}/edit#product-faqs`}>{p.name}</a></li>)}</ul></details>
  </li>)}</ul>

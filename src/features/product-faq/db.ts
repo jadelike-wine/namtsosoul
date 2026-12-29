@@ -9,7 +9,7 @@ export async function searchFaqs(db:D1Database,options:{q?:string;category?:stri
   const {q='',category='',enabled='',exclude=[],page=1,limit=20}=options;
   const pattern=`%${q.slice(0,200).replace(/[\\%_]/g,'\\$&')}%`;
   const categoryKeys=categoryKeysMatching(q);
-  const where=`WHERE (f.name LIKE ?1 ESCAPE '\\' OR f.question LIKE ?1 ESCAPE '\\' OR f.question_zh LIKE ?1 ESCAPE '\\' OR f.category IN (SELECT value FROM json_each(?2)))
+  const where=`WHERE (f.name LIKE ?1 ESCAPE '\\' OR f.question LIKE ?1 ESCAPE '\\' OR f.question_zh LIKE ?1 ESCAPE '\\' OR f.answer_markdown LIKE ?1 ESCAPE '\\' OR f.answer_markdown_zh LIKE ?1 ESCAPE '\\' OR f.category IN (SELECT value FROM json_each(?2)))
     AND (?3='' OR f.category=?3) AND (?4='' OR f.enabled=CAST(?4 AS INTEGER)) AND f.id NOT IN (SELECT value FROM json_each(?5))`;
   const args=[pattern,JSON.stringify(categoryKeys),category,enabled,JSON.stringify(exclude)];
   const size=Math.max(1,Math.min(20,limit));
