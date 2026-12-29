@@ -23,6 +23,19 @@ function normalizeKey(value: string): string {
  * tree is looked up in `assigned` itself, so callers with only the product's
  * categories still get an answer for a self-contained hierarchy.
  */
+/** True when this top-level category is the configured intent root itself. */
+export function isIntentRootCategory(
+  category: Category,
+  intentRoot: string | null | undefined,
+): boolean {
+  const wanted = intentRoot ? normalizeKey(intentRoot) : '';
+  return (
+    wanted !== '' &&
+    category.parent_id === null &&
+    (normalizeKey(category.name) === wanted || normalizeKey(category.slug) === wanted)
+  );
+}
+
 export function intentCategories(
   categoryTree: Category[],
   assigned: Category[],

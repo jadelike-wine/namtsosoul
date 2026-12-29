@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Category } from './db';
-import { intentCategories } from './intent';
+import { intentCategories, isIntentRootCategory } from './intent';
 
 const category = (over: Partial<Category> & { id: number }): Category => ({
   name: `Category ${over.id}`,
@@ -105,5 +105,17 @@ describe('intentCategories', () => {
     expect(intentCategories(dangling, [dangling[1]!], 'Blessings by Intention')).toEqual([
       dangling[1],
     ]);
+  });
+});
+
+describe('isIntentRootCategory', () => {
+  it('matches only the top-level root, by name or slug', () => {
+    expect(isIntentRootCategory(tree[0]!, 'Blessings by Intention')).toBe(true);
+    expect(isIntentRootCategory(tree[0]!, 'blessings-by-intention')).toBe(true);
+    expect(isIntentRootCategory(tree[1]!, 'Blessings by Intention')).toBe(false);
+    expect(isIntentRootCategory(tree[4]!, 'Blessings by Intention')).toBe(false);
+    expect(isIntentRootCategory(tree[0]!, '')).toBe(false);
+    const nested = category({ id: 40, name: 'Blessings by Intention', parent_id: 5 });
+    expect(isIntentRootCategory(nested, 'Blessings by Intention')).toBe(false);
   });
 });
