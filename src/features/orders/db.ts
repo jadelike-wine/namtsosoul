@@ -5,6 +5,7 @@ import {
 } from '../products/stock.ts';
 import { generatePublicId } from '../ids/publicId.ts';
 import { settleItemNote } from './itemNote.ts';
+import { FULFILLABLE_ORDER_SQL } from './fulfillment.ts';
 
 export interface ShippingAddress {
   phone?: string;
@@ -457,13 +458,16 @@ export async function fulfillOrder(
   // ('uncertain'): the purchase path requires an unfulfilled order to claim, so
   // D1's serialization lets exactly one of the two fulfillment routes win —
   // without this, a manual fulfil could land mid-purchase and the paid label's
-  // tracking would silently lose to the hand-typed one.
+  // tracking would silently lose to the hand-typed one. The fulfillable
+  // predicate (paid, not fully refunded) lives in the UPDATE itself so a
+  // refund landing between the route's check and this write still refuses.
   const result = await db
     .prepare(
       `UPDATE orders
          SET fulfillment_status = 'fulfilled', tracking_carrier = ?, tracking_number = ?,
              fulfilled_at = datetime('now')
        WHERE id = ?
+         AND ${FULFILLABLE_ORDER_SQL}
          AND NOT EXISTS (
            SELECT 1 FROM shipping_labels
             WHERE order_id = orders.id AND status IN ('purchasing', 'uncertain')

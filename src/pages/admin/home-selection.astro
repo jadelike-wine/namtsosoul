@@ -6,6 +6,7 @@ import { mediaUrl } from '../../features/media/url';
 import { listAllProducts, type Product } from '../../features/products/db';
 import { variantSummaries } from '../../features/products/styles';
 import { isAddonServiceSlug } from '../../features/storefront/addonServices';
+import { selectHomeSections } from '../../features/storefront/home';
 import { getHomeSelectionProductIds, setHomeSelectionProductIds } from '../../features/settings/db';
 import {
   HOME_SELECTION_MAX,
@@ -86,7 +87,26 @@ const candidates = products.filter(
 const displayName = (product: Product) =>
   zh && product.name_zh?.trim() ? product.name_zh : product.name;
 
+// Products the homepage will place in NEW DROPS right now, computed with the
+// loader's own selection over the same newest-active pool, so the overlap
+// badge can never disagree with what renders. A pick in this set is skipped
+// by SELECTION and backfilled — worth flagging before the merchant saves.
+const newDropsIds = new Set(
+  selectHomeSections(
+    products.filter((product) => product.active === 1).slice(0, 60),
+    [],
+    [],
+    summaries,
+  ).drops.map((product) => product.id),
+);
+
 const badge = (product: Product): { label: string; className: string } | null => {
+  if (newDropsIds.has(product.id)) {
+    return {
+      label: zh ? '已在 NEW DROPS · 前台精选将跳过' : 'In NEW DROPS · skipped in SELECTION',
+      className: 'bg-amber-50 text-amber-800',
+    };
+  }
   switch (eligibility(product)) {
     case 'inactive':
       return { label: zh ? '已下架 · 前台不显示' : 'Inactive · hidden on homepage', className: 'bg-gray-100 text-gray-600' };

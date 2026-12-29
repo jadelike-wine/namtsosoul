@@ -16,6 +16,7 @@
  */
 
 import type { D1Database } from '@cloudflare/workers-types';
+import { FULFILLABLE_ORDER_SQL } from '../orders/fulfillment.ts';
 
 export type LabelStatus = 'quoted' | 'purchasing' | 'purchased' | 'failed' | 'uncertain';
 
@@ -72,10 +73,11 @@ export interface LabelAttemptRecord {
   settled_at: string;
 }
 
-/** The order must still be worth labelling: paid, unfulfilled, not a pickup. */
+/** The order must still be worth labelling: paid, not fully refunded,
+ *  unfulfilled, not a pickup. */
 const ORDER_ELIGIBLE = `EXISTS (
   SELECT 1 FROM orders
-   WHERE id = ?1 AND status = 'paid' AND fulfillment_status = 'unfulfilled'
+   WHERE id = ?1 AND ${FULFILLABLE_ORDER_SQL} AND fulfillment_status = 'unfulfilled'
      AND delivery_method = 'shipping'
 )`;
 
@@ -229,7 +231,7 @@ export async function recordPurchased(
         `UPDATE orders
             SET fulfillment_status = 'fulfilled', tracking_carrier = ?2, tracking_number = ?3,
                 fulfilled_at = datetime('now'), label_url = ?4
-          WHERE id = ?1 AND status = 'paid' AND fulfillment_status = 'unfulfilled'
+          WHERE id = ?1 AND ${FULFILLABLE_ORDER_SQL} AND fulfillment_status = 'unfulfilled'
             AND delivery_method = 'shipping'
             AND EXISTS (
               SELECT 1 FROM shipping_labels

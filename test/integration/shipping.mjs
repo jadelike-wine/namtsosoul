@@ -67,6 +67,8 @@ const SCHEMA = `
   CREATE TABLE orders (id INTEGER PRIMARY KEY AUTOINCREMENT,
                        public_id TEXT UNIQUE, email TEXT,
                        status TEXT NOT NULL DEFAULT 'paid',
+                       amount_total_cents INTEGER NOT NULL DEFAULT 10000,
+                       refunded_cents INTEGER NOT NULL DEFAULT 0,
                        fulfillment_status TEXT NOT NULL DEFAULT 'unfulfilled',
                        tracking_carrier TEXT, tracking_number TEXT,
                        fulfilled_at TEXT, label_url TEXT, delivery_method TEXT);

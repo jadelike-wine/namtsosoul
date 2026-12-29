@@ -44,6 +44,7 @@ export const ORDER_METHOD_OPTIONS: { value: string; label: string }[] = [
   { value: 'stripe', label: 'Card (Stripe)' },
   { value: 'lightning', label: 'Lightning' },
   { value: 'opennode', label: 'Bitcoin (OpenNode)' },
+  { value: 'paypal', label: 'PayPal' },
   { value: 'demo', label: 'Demo' },
 ];
 
