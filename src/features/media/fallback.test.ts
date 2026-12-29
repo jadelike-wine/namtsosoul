@@ -42,9 +42,13 @@ describe('isProxyableMediaType', () => {
 });
 
 describe('isPublicImageKey', () => {
-  it('allows only the media library namespace', () => {
+  it('allows only the public catalog image namespaces', () => {
     expect(isPublicImageKey('media/abc123.webp')).toBe(true);
     expect(isPublicImageKey('media/clip.mp4')).toBe(true);
+    // Seeded style/gallery images live nested under products/<slug>/.
+    expect(isPublicImageKey('products/fortune-harmony/ink-scroll-01-hero.avif')).toBe(true);
+    expect(isPublicImageKey('products/fortune-harmony/notes.txt')).toBe(false);
+    expect(isPublicImageKey('products/../shopify-exports/exp_abc.zip')).toBe(false);
     expect(isPublicImageKey('shopify-exports/exp_abc.zip')).toBe(false);
     expect(isPublicImageKey('deliverables/file.pdf')).toBe(false);
     expect(isPublicImageKey('abc123.webp')).toBe(false);

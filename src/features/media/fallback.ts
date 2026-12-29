@@ -49,13 +49,22 @@ export function isProxyableMediaType(contentType: string | null): boolean {
 
 /**
  * Keys the public /images route may serve. The image bucket is public by
- * design, but it must only ever expose the media library namespace: anything
- * else that lands in the bucket by mistake (a private export ZIP once did)
- * stays unreachable instead of downloadable by anyone who learns the key.
- * Traversal/empty segments are rejected so a crafted key cannot normalize
- * into the namespace from outside it.
+ * design, but it must only ever expose the public catalog image namespaces:
+ * `media/` (media library uploads) and `products/` (seeded style/gallery
+ * images, e.g. products/fortune-harmony/*.avif — image extensions only).
+ * Anything else that lands in the bucket by mistake (a private export ZIP
+ * once did) stays unreachable instead of downloadable by anyone who learns
+ * the key. Traversal/empty segments are rejected so a crafted key cannot
+ * normalize into a namespace from outside it.
  */
 export function isPublicImageKey(key: string): boolean {
-  if (!key.startsWith('media/') || key.includes('\\')) return false;
-  return key.split('/').every((segment) => segment && segment !== '.' && segment !== '..');
+  if (key.includes('\\')) return false;
+  if (!key.split('/').every((segment) => segment && segment !== '.' && segment !== '..')) {
+    return false;
+  }
+  if (key.startsWith('media/')) return key.length > 'media/'.length;
+  if (key.startsWith('products/')) {
+    return /\.(?:jpg|jpeg|png|webp|gif|avif|mp4)$/i.test(key);
+  }
+  return false;
 }
