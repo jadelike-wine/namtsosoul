@@ -12,7 +12,8 @@ import {
 import { dimensionSpecs, sizeGuideKind } from './sizeGuide';
 import { displayMaterialTags, localizedSpecs, parseSpecsJson } from '../products/form';
 import { listProductOptions, listExtras } from '../products/variants';
-import { styleImages } from '../products/styles';
+import { styleImages, variantSummaries } from '../products/styles';
+import { selectRelated } from './related';
 import { categoriesForProduct, listCategories, relatedProducts, type Category } from '../categories/db';
 import { blocks, type Block } from '../product-story/db';
 import { productFaqs } from '../product-faq/db';
@@ -56,6 +57,9 @@ import type {
  */
 
 const RELATED_TARGET = 4;
+/** Category candidates read for backfill: deeper than the rail so filtering
+ *  out service/sold-out items (see selectRelated) still fills four slots. */
+const RELATED_CANDIDATE_LIMIT = 16;
 /**
  * Gallery frame widths measured from the product layout: desktop tiles are a
  * fifth of the viewport, tablet tiles just under a quarter (the 2-column grid
@@ -193,13 +197,25 @@ export async function loadProductDetail(
   const intentAssigned = intentCategories(categoryTree, categories, options.intentRoot);
 
   const semantic = storedRelated ?? [];
-  let related = semantic;
+  // Eligibility (no service, no sold-out, no self/duplicates) is decided by
+  // selectRelated against the same summaries the cards render; the merged
+  // map is handed to loadProductCards so it does not re-read them.
+  const relatedSummaries = await variantSummaries(db, semantic);
+  let related = selectRelated(semantic, product.id, relatedSummaries, RELATED_TARGET);
   if (related.length < RELATED_TARGET) {
-    const seen = new Set(related.map((p) => p.id));
     const byCategory = await timed(options.timing, 'product-related-fill', () =>
-      relatedProducts(db, product.id, RELATED_TARGET + semantic.length),
+      relatedProducts(db, product.id, RELATED_CANDIDATE_LIMIT),
     );
-    related = [...related, ...byCategory.filter((p) => !seen.has(p.id))].slice(0, RELATED_TARGET);
+    const fresh = byCategory.filter((p) => !relatedSummaries.has(p.id));
+    for (const [id, summary] of await variantSummaries(db, fresh)) {
+      relatedSummaries.set(id, summary);
+    }
+    related = selectRelated(
+      [...semantic, ...byCategory],
+      product.id,
+      relatedSummaries,
+      RELATED_TARGET,
+    );
   }
 
   const hasVariants = variants.length > 0;
@@ -440,6 +456,7 @@ export async function loadProductDetail(
         usage: 'related-card',
         sizes: RELATED_CARD_SIZES,
         categoryTree,
+        variantSummaries: relatedSummaries,
       })),
       backHref: catalogPath(options.settings?.homePage),
       error: options.searchParams.get('error'),
