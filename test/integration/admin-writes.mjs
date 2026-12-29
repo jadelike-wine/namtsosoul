@@ -552,7 +552,7 @@ try {
       assert.ok(storefront.text.includes(title), `${title} did not render`);
     }
     for (const icon of ['sacred-heritage', 'handcrafted-soul', 'honest-materials', 'timeless-meaning']) {
-      assert.ok(storefront.text.includes(`/brand/${icon}.png`), `${icon} image did not render`);
+      assert.ok(storefront.text.includes(`/brand/${icon}.webp`), `${icon} image did not render`);
     }
   });
 
