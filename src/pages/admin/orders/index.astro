@@ -24,6 +24,7 @@ import {
   hasOrderFilters,
   ORDER_STATUS_OPTIONS,
   ORDER_METHOD_OPTIONS,
+  ORDER_EXPORT_ROW_LIMIT,
 } from '../../../features/orders/filter';
 import { listUnmatchedRefundEvents } from '../../../features/refunds/db';
 import { parsePublicId, PUBLIC_ID_TOKEN_LENGTH } from '../../../features/ids/publicId';
@@ -54,8 +55,10 @@ if (rawQuery !== null) {
 const sort = Astro.url.searchParams.get('sort');
 const dir = Astro.url.searchParams.get('dir');
 const filters = parseOrderFilters(Astro.url.searchParams);
+const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
 // One clause, both queries — otherwise the pager counts rows the table filtered out.
-const filterClause = orderFilterClause(filters);
+// Date bounds are calendar days in the store time zone.
+const filterClause = orderFilterClause(filters, timeZone);
 const filtered = hasOrderFilters(filters);
 const filterQuery = orderFilterParams(filters);
 
@@ -73,8 +76,6 @@ const orders = await listOrders(
 // filtered list doesn't silently drop back to everything.
 const hrefFor = (p: number) =>
   queryHref('/admin/orders', { ...filterQuery, sort, dir, page: p > 1 ? p : undefined });
-const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
-
 // Column header → sort by it, toggling direction (default desc on a new column).
 const sortHref = (col: string) =>
   queryHref('/admin/orders', {
@@ -268,9 +269,33 @@ const refundErrorLabel = (code: string) =>
   </div>
 
   {
+    matchCount > ORDER_EXPORT_ROW_LIMIT && (
+      <p role="alert" class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+        {adminChinese
+          ? `当前共 ${matchCount} 条订单，CSV 导出最多包含前 ${ORDER_EXPORT_ROW_LIMIT.toLocaleString('en-US')} 条，其余将被截断。请缩小筛选范围（如按日期分段）后分批导出。`
+          : `${matchCount} orders match, but a CSV export holds at most the first ${ORDER_EXPORT_ROW_LIMIT.toLocaleString('en-US')} rows — the rest would be truncated. Narrow the filters (e.g. export in date ranges) to get everything.`}
+      </p>
+    )
+  }
+
+  {
     lookupError && (
       <p class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
         {lookupError}
+      </p>
+    )
+  }
+
+  {
+    filters.dateError && (
+      <p role="alert" class="mb-6 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+        {filters.dateError === 'range'
+          ? adminChinese
+            ? '日期范围无效：起始日期不能晚于结束日期，日期筛选未生效。'
+            : 'Invalid date range: the start date is after the end date, so the date filter was not applied.'
+          : adminChinese
+            ? '日期格式无效，请使用 YYYY-MM-DD，日期筛选未生效。'
+            : 'Invalid date format; use YYYY-MM-DD. The date filter was not applied.'}
       </p>
     )
   }
@@ -281,6 +306,17 @@ const refundErrorLabel = (code: string) =>
     count={matchCount}
     noun={adminChinese ? '条订单' : 'order'}
     hidden={{ sort: sort ?? undefined, dir: dir ?? undefined }}
+    search={{
+      name: 'search',
+      value: filters.search,
+      placeholder: adminChinese ? '邮箱或运单号' : 'Email or tracking #',
+    }}
+    dates={{
+      from: Astro.url.searchParams.get('from'),
+      to: Astro.url.searchParams.get('to'),
+      fromLabel: adminChinese ? '起始日期' : 'From',
+      toLabel: adminChinese ? '结束日期' : 'To',
+    }}
     selects={[
       {
         name: 'status',

@@ -1,7 +1,8 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { listOrders } from '../../../features/orders/db';
-import { parseOrderFilters, orderFilterClause } from '../../../features/orders/filter';
+import { parseOrderFilters, orderFilterClause, ORDER_EXPORT_ROW_LIMIT } from '../../../features/orders/filter';
+import { getConfig } from '../../../config';
 import { toMajorUnits, currencyDecimals } from '../../../config';
 import { orderReference } from '../../../features/orders/number';
 import { guardFormulaInjection } from '../../../features/shopify/csv';
@@ -9,7 +10,7 @@ import { guardFormulaInjection } from '../../../features/shopify/csv';
 export const prerender = false;
 
 /** Hard cap on exported rows; one extra row is fetched to detect truncation. */
-export const EXPORT_ROW_LIMIT = 100_000;
+export const EXPORT_ROW_LIMIT = ORDER_EXPORT_ROW_LIMIT;
 
 // Quote a CSV field only when it contains a comma, quote, or newline. Every
 // field passes the formula-injection guard first (same guard as the Shopify
@@ -25,10 +26,13 @@ const money = (cents: number, currency: string): string =>
   toMajorUnits(cents, currency).toFixed(currencyDecimals(currency));
 
 // GET /admin/orders/export.csv — download all orders as CSV.
-export const GET: APIRoute = async ({ url }) => {
+export const GET: APIRoute = async ({ url, locals }) => {
   // Parsed with the same helpers the list page uses, so "Export these" returns
   // exactly the rows the merchant was looking at.
-  const filter = orderFilterClause(parseOrderFilters(url.searchParams));
+  const filter = orderFilterClause(
+    parseOrderFilters(url.searchParams),
+    locals.settings?.timeZone ?? getConfig().timeZone,
+  );
   const fetched = await listOrders(env.DB, EXPORT_ROW_LIMIT + 1, 'created_at DESC', 0, filter);
   const truncated = fetched.length > EXPORT_ROW_LIMIT;
   const orders = truncated ? fetched.slice(0, EXPORT_ROW_LIMIT) : fetched;
