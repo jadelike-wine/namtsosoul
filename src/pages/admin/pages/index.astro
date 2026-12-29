@@ -6,6 +6,7 @@ import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { listPages } from '../../../features/pages/db';
 import { menuReferencesFor } from '../../../features/navigation/admin';
+import { isPolicySlug, policySlugWarning } from '../../../features/pages/policySlugs';
 
 const pages = await listPages(env.DB);
 // Deleting a page that a menu links to silently shrinks the storefront nav.
@@ -16,6 +17,16 @@ const menuRefs = await menuReferencesFor(
   pages.map((p) => p.id),
 );
 const dateFmt = new Intl.DateTimeFormat(adminChinese ? 'zh-CN' : 'en-US', { dateStyle: 'medium', timeZone: Astro.locals.settings?.timeZone ?? undefined });
+const deleteConfirm = (page: (typeof pages)[number]) => {
+  const base = adminChinese
+    ? menuRefs.has(page.id)
+      ? '此页面已被导航引用。删除后店铺前台的该链接会被隐藏。是否继续？'
+      : '删除此页面？'
+    : menuRefs.has(page.id)
+      ? 'This page is linked from your navigation. Deleting it hides that link on the storefront. Continue?'
+      : 'Delete this page?';
+  return isPolicySlug(page.slug) ? `${policySlugWarning(page.slug, adminChinese)} ${base}` : base;
+};
 const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 'T')}Z`));
 ---
 
@@ -101,24 +112,8 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
                     <form
                       method="POST"
                       action={`/api/admin/pages/${page.public_id}`}
-                      data-confirm={
-                        adminChinese
-                          ? menuRefs.has(page.id)
-                            ? '此页面已被导航引用。删除后店铺前台的该链接会被隐藏。是否继续？'
-                            : '删除此页面？'
-                          : menuRefs.has(page.id)
-                            ? 'This page is linked from your navigation. Deleting it hides that link on the storefront. Continue?'
-                            : 'Delete this page?'
-                      }
-                  onsubmit={`return confirm('${
-                        adminChinese
-                          ? menuRefs.has(page.id)
-                            ? '此页面已被导航引用。删除后店铺前台的该链接会被隐藏。是否继续？'
-                            : '删除此页面？'
-                          : menuRefs.has(page.id)
-                            ? 'This page is linked from your navigation. Deleting it hides that link on the storefront. Continue?'
-                            : 'Delete this page?'
-                      }')`}
+                      data-confirm={deleteConfirm(page)}
+                  onsubmit={`return confirm(${JSON.stringify(deleteConfirm(page))})`}
                     >
                       <input type="hidden" name="_action" value="delete" />
                       <button

@@ -42,6 +42,13 @@ import {
 } from '../../features/settings/availability';
 import { getEmailProvider } from '../../features/email';
 import { normalizeTimeZone, allTimeZones } from '../../features/settings/timeZone';
+import {
+  emailFieldError,
+  isStripeTestKey,
+  opennodeUrlError,
+  stripeSecretKeyError,
+  stripeWebhookSecretError,
+} from '../../features/settings/validate';
 import { WEIGHT_UNITS, isWeightUnit } from '../../features/shipping/weight';
 import { shippingFor } from '../../features/shipping/effective';
 import SecretField from '../../components/SecretField.astro';
@@ -71,6 +78,10 @@ const capabilities: RuntimeCapabilities = {
 // Runtime mutations (POST). On success set a one-time flash cookie and redirect to a
 // CLEAN url (no ?msg lingering) — the GET below reads + clears it (Post/Redirect/Get).
 let validationError = '';
+// Non-blocking save warning code (e.g. a Stripe test key on a live host):
+// the save commits, but the merchant must see it — flash text without JS,
+// an x-save-warning header the inline script turns into a toast with JS.
+let saveWarning = '';
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   const action = form.get('_action');
@@ -281,6 +292,13 @@ if (Astro.request.method === 'POST') {
     // Whole Email section: config + the Resend key, in one save. Store only the
     // non-default config values so the table stays tidy (absent = default).
     const requestedEnabled = String(form.get('email_enabled')) === '1';
+    const emailLocale = adminChinese ? 'zh-CN' : 'en';
+    validationError =
+      emailFieldError(String(form.get('email_from') ?? '').trim(), { en: 'sender address', zh: '发件地址' }, emailLocale) ??
+      emailFieldError(String(form.get('email_notify_to') ?? '').trim(), { en: 'notification address', zh: '通知邮箱' }, emailLocale) ??
+      emailFieldError(String(form.get('email_reply_to') ?? '').trim(), { en: 'reply-to address', zh: '回复邮箱' }, emailLocale) ??
+      '';
+    if (!validationError) {
     const ep = String(form.get('email_provider') ?? '');
     const provider = ep === 'cloudflare' ? 'cloudflare' : 'resend';
     await setSetting(env.DB, 'email_provider', provider === 'cloudflare' ? 'cloudflare' : null);
@@ -303,6 +321,7 @@ if (Astro.request.method === 'POST') {
           : adminChinese
             ? '请先添加 Resend API 密钥再启用邮件。'
             : 'Add a Resend API key before enabling email.';
+    }
     }
   } else if (action === 'save_turnstile') {
     const requestedEnabled = String(form.get('turnstile_enabled')) === '1';
@@ -337,7 +356,21 @@ if (Astro.request.method === 'POST') {
       );
     }
   } else if (action === 'save_stripe') {
-    await applySecrets(['stripe_secret_key', 'stripe_webhook_secret']);
+    const stripeLocale = adminChinese ? 'zh-CN' : 'en';
+    const suppliedSecret = String(form.get('secret:stripe_secret_key') ?? '').trim();
+    validationError =
+      stripeSecretKeyError(suppliedSecret, stripeLocale) ??
+      stripeWebhookSecretError(String(form.get('secret:stripe_webhook_secret') ?? '').trim(), stripeLocale) ??
+      '';
+    if (!validationError) {
+      await applySecrets(['stripe_secret_key', 'stripe_webhook_secret']);
+      // A test key on a non-dev host means checkout runs in test mode on the
+      // live shop — save it (the merchant may be mid-setup) but say so loudly.
+      const host = Astro.url.hostname;
+      if (isStripeTestKey(suppliedSecret) && !host.startsWith('dev.') && host !== 'localhost') {
+        saveWarning = 'stripe-test-key';
+      }
+    }
   } else if (action === 'save_lightning') {
     const requestedBackend = String(form.get('lightning_backend') ?? '');
     if (requestedBackend !== 'lnbits' && requestedBackend !== 'phoenixd') {
@@ -368,8 +401,12 @@ if (Astro.request.method === 'POST') {
   } else if (action === 'save_shippo') {
     await applySecrets(['shippo_api_key']);
   } else if (action === 'save_opennode') {
-    await setSetting(env.DB, 'opennode_api_url', String(form.get('opennode_api_url') ?? '').trim() || null);
-    await applySecrets(['opennode_api_key']);
+    const opennodeUrl = String(form.get('opennode_api_url') ?? '').trim();
+    validationError = opennodeUrlError(opennodeUrl, adminChinese ? 'zh-CN' : 'en') ?? '';
+    if (!validationError) {
+      await setSetting(env.DB, 'opennode_api_url', opennodeUrl || null);
+      await applySecrets(['opennode_api_key']);
+    }
   }
   // Admin saves are deliberately coarse and infrequent. Purge both public
   // dependency roots after the write rather than risk a newly added setting
@@ -386,14 +423,21 @@ if (Astro.request.method === 'POST') {
       ? new Response(validationError, { status: 400 })
       : new Response(null, {
           status: 204,
-          headers: cacheStale ? { 'x-cache-stale': '1' } : undefined,
+          headers: {
+            ...(cacheStale ? { 'x-cache-stale': '1' } : {}),
+            ...(saveWarning ? { 'x-save-warning': saveWarning } : {}),
+          },
         });
   }
   // Invalid timezone: render the form with the error and retain the saved zone.
   if (!validationError) {
     // No-JS path: Post/Redirect/Get with a one-time flash banner (and, when the
     // committed settings could not be re-cached, the layout's warning banner).
-    Astro.cookies.set('flash', adminChinese ? '设置已更新' : 'Settings updated', {
+    Astro.cookies.set('flash', saveWarning === 'stripe-test-key'
+      ? adminChinese
+        ? '已保存，但这是 Stripe 测试密钥（sk_test_）：当前域名下结账将走测试模式，正式收款请换 sk_live_。'
+        : 'Saved, but this is a Stripe TEST key (sk_test_): checkout on this host runs in test mode. Use sk_live_ to take real payments.'
+      : adminChinese ? '设置已更新' : 'Settings updated', {
       path: '/admin/settings',
       maxAge: 15,
       httpOnly: true,
@@ -1811,6 +1855,7 @@ const sections = [
             // and its banner sits outside the section this swap replaces — so the
             // server flags it here and the toast says it instead of "Saved ✓".
             var cacheStale = false;
+            var saveWarning = '';
             fetch(path, {
               method: 'POST',
               body: new FormData(form),
@@ -1819,6 +1864,7 @@ const sections = [
               .then(function (r) {
                 if (!r.ok) throw new Error('save');
                 cacheStale = r.headers.get('x-cache-stale') === '1';
+                saveWarning = r.headers.get('x-save-warning') || '';
                 return fetch(path, { headers: { 'X-Requested-With': 'fetch' } });
               })
               .then(function (r) { return r.text(); })
@@ -1832,14 +1878,18 @@ const sections = [
                 if (!isToggle) {
                   toast(
                     fresh,
-                    cacheStale
+                    saveWarning === 'stripe-test-key'
                       ? zh
-                        ? '已保存——商店页面缓存未清除'
-                        : 'Saved — storefront cache not cleared'
-                      : zh
-                        ? '已保存 ✓'
-                        : 'Saved ✓',
-                    cacheStale,
+                        ? '已保存，但这是 Stripe 测试密钥，正式收款请换 sk_live_'
+                        : 'Saved, but this is a Stripe TEST key — use sk_live_ for real payments'
+                      : cacheStale
+                        ? zh
+                          ? '已保存——商店页面缓存未清除'
+                          : 'Saved — storefront cache not cleared'
+                        : zh
+                          ? '已保存 ✓'
+                          : 'Saved ✓',
+                    cacheStale || !!saveWarning,
                   );
                 }
               })

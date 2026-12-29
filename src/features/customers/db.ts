@@ -8,10 +8,20 @@ import type { Order } from '../orders/db';
  */
 export interface CustomerSummary {
   email: string;
+  /** Paid, non-demo orders only — same caliber as the Shopify export. */
   orders: number;
   lifetime_cents: number;
   last_order: string;
+  /** Every order row for the email, for detail-page pagination. */
+  all_orders?: number;
 }
+
+/**
+ * Paid-and-real predicate for lifetime aggregates: unpaid/failed rows and
+ * demo-checkout simulations never count as customer spend (the Shopify
+ * export's total_spent uses status='paid'; demo is excluded on top).
+ */
+const PAID_REAL = "status = 'paid' AND (payment_method IS NULL OR payment_method != 'demo')";
 
 /** Distinct customers (by email) with order count, lifetime value, last order. */
 export async function listCustomers(
@@ -19,22 +29,31 @@ export async function listCustomers(
   orderBy = 'lifetime_cents DESC',
   limit = 50,
   offset = 0,
+  search = '',
 ): Promise<CustomerSummary[]> {
   const { results } = await db
     .prepare(
       `SELECT email,
-              COUNT(*)                              AS orders,
-              SUM(amount_total_cents - refunded_cents) AS lifetime_cents,
+              SUM(CASE WHEN ${PAID_REAL} THEN 1 ELSE 0 END) AS orders,
+              COALESCE(SUM(CASE WHEN ${PAID_REAL}
+                                THEN amount_total_cents - refunded_cents ELSE 0 END), 0)
+                                                            AS lifetime_cents,
               MAX(created_at)                       AS last_order
          FROM orders
         WHERE email IS NOT NULL AND email != ''
+          AND (?1 = '' OR email LIKE '%' || ?1 || '%' ESCAPE '\\')
         GROUP BY email
         ORDER BY ${orderBy}
-        LIMIT ? OFFSET ?`,
+        LIMIT ?2 OFFSET ?3`,
     )
-    .bind(limit, offset)
+    .bind(escapeLike(search.trim()), limit, offset)
     .all<CustomerSummary>();
   return results ?? [];
+}
+
+/** Escape LIKE wildcards in a merchant-typed search term. */
+function escapeLike(term: string): string {
+  return term.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
 /**
@@ -44,14 +63,16 @@ export async function listCustomers(
  */
 export async function countCustomers(
   db: D1Database,
-  { excludeDemo = false }: { excludeDemo?: boolean } = {},
+  { excludeDemo = false, search = '' }: { excludeDemo?: boolean; search?: string } = {},
 ): Promise<number> {
   const row = await db
     .prepare(
       `SELECT COUNT(DISTINCT email) AS n FROM orders
         WHERE email IS NOT NULL AND email != ''
-        ${excludeDemo ? "AND (payment_method IS NULL OR payment_method != 'demo')" : ''}`,
+        ${excludeDemo ? "AND (payment_method IS NULL OR payment_method != 'demo')" : ''}
+        AND (?1 = '' OR email LIKE '%' || ?1 || '%' ESCAPE '\\')`,
     )
+    .bind(escapeLike(search.trim()))
     .first<{ n: number }>();
   return row?.n ?? 0;
 }
@@ -65,8 +86,11 @@ export async function getCustomerSummary(
   return db
     .prepare(
       `SELECT ?1 AS email,
-              COUNT(*) AS orders,
-              SUM(amount_total_cents - refunded_cents) AS lifetime_cents,
+              SUM(CASE WHEN ${PAID_REAL} THEN 1 ELSE 0 END) AS orders,
+              COALESCE(SUM(CASE WHEN ${PAID_REAL}
+                                THEN amount_total_cents - refunded_cents ELSE 0 END), 0)
+                                                            AS lifetime_cents,
+              COUNT(*) AS all_orders,
               MAX(created_at) AS last_order
          FROM orders
         WHERE email = ?1 ${caseInsensitive ? 'COLLATE NOCASE' : ''}

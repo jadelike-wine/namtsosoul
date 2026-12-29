@@ -11,6 +11,7 @@ import {
   normalizePageLayout,
 } from '../../../../features/pages/layouts';
 import { parsePublicId } from '../../../../features/ids/publicId';
+import { isPolicySlug, policySlugWarning } from '../../../../features/pages/policySlugs';
 
 // The route param is the page_ public ID; numeric row ids are not accepted.
 const publicId = parsePublicId(Astro.params.id, 'page');
@@ -119,6 +120,13 @@ const tools = [
     }
   </div>
 
+  {
+    isPolicySlug(page.slug) && (
+      <p class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        {policySlugWarning(page.slug, adminChinese)}
+      </p>
+    )
+  }
   {
     error && (
       <p class="mb-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
