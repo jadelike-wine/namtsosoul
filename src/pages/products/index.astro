@@ -2,6 +2,9 @@
 import Layout from '../../layouts/Layout.astro';
 import ProductList from '../../features/products/ProductList.astro';
 import { localeFromCookie } from '../../features/i18n/locale';
+import { env } from 'cloudflare:workers';
+import { loadCatalogPage } from '../../features/storefront/catalog';
+import { getConfig } from '../../config';
 
 /**
  * The catalog's own URL.
@@ -13,6 +16,19 @@ import { localeFromCookie } from '../../features/i18n/locale';
  */
 const locale = localeFromCookie(Astro.cookies.get('locale')?.value);
 const zh = locale === 'zh-CN';
+const model = await loadCatalogPage(env.DB, {
+  locale: zh ? 'zh-CN' : 'en',
+  base: Astro.url.pathname,
+  searchParams: Astro.url.searchParams,
+  responseHeaders: Astro.response.headers,
+  imageBaseUrl: getConfig().images.baseUrl,
+  currency: getConfig().currency,
+  delivery: Astro.locals.settings?.imageDelivery,
+  eyebrow: zh ? '商店' : 'Shop',
+  heading: zh ? '全部商品' : 'All products',
+  categoryTree: Astro.locals.categories,
+  timing: Astro.locals.timing,
+});
 ---
 
 <Layout
@@ -27,5 +43,5 @@ const zh = locale === 'zh-CN';
     { name: zh ? '全部商品' : 'All products', path: '/products' },
   ]}
 >
-  <ProductList />
+  <ProductList model={model} />
 </Layout>

@@ -29,6 +29,11 @@ import { addCacheTags, responseCacheTags } from './features/cache/tags';
 import { normalizeSearchQuery } from './features/search/query';
 import { isForbiddenFormOrigin } from './features/auth/formOrigin';
 import { localeFromCookie, localized } from './features/i18n/locale';
+import {
+  createRequestTiming,
+  timingExposed,
+  timingSampled,
+} from './features/perf/timing';
 
 /**
  * Admin auth gate. Protects BOTH the admin UI (`/admin/*`) and the admin API
@@ -76,11 +81,13 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
     !path.startsWith('/_') &&
     !path.startsWith('/partials/');
   if (isDocument) {
+    context.locals.timing ??= createRequestTiming();
     // Storefront documents also need the header/footer menus and the category
     // tree the header groups dropdown columns by. All reads go in ONE batch so
     // /cart, /checkout, /account, /order, and /pay — which are never
     // edge-cached — don't pay a second D1 round trip.
     const wantsMenus = !path.startsWith('/admin');
+    const shellStart = performance.now();
     try {
       if (wantsMenus) {
         const [settings, menus, categories] = await env.DB.batch<Record<string, string>>([
@@ -111,6 +118,8 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
       } catch {
         // Settings table missing too → fall back to build-time defaults.
       }
+    } finally {
+      context.locals.timing?.mark('shell', performance.now() - shellStart);
     }
   }
 
@@ -228,6 +237,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
 }
 
 async function route(context: APIContext, next: MiddlewareNext): Promise<Response> {
+  const started = performance.now();
   const path = context.url.pathname;
   const productError = path.startsWith('/products/') && context.url.searchParams.has('error');
 
@@ -273,6 +283,29 @@ async function route(context: APIContext, next: MiddlewareNext): Promise<Respons
         headers: new Headers(response.headers),
       });
       addCacheTags(response.headers, cacheTags);
+    }
+  }
+
+  // Segment timing (TTFB phase 2): the header is dev/debug-only so internal
+  // structure stays unpublished; production gets a sampled structured log.
+  const timing = context.locals.timing;
+  if (timing) {
+    timing.mark('total', performance.now() - started);
+    if (timingExposed(context.url, import.meta.env.DEV)) {
+      try {
+        response.headers.set('server-timing', timing.header());
+      } catch {
+        response = new Response(response.body, {
+          status: response.status,
+          statusText: response.statusText,
+          headers: new Headers(response.headers),
+        });
+        response.headers.set('server-timing', timing.header());
+      }
+    } else if (timingSampled()) {
+      console.log(
+        JSON.stringify({ event: 'request_timing', path, segments: timing.segments() }),
+      );
     }
   }
 

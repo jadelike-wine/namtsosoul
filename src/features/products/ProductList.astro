@@ -19,12 +19,16 @@ interface Props {
   /** Shown above the title; the section label. */
   eyebrow?: string;
   heading?: string;
+  /** Preloaded model from the route frontmatter. Loading there (instead of
+   *  in this slot component) lets segment timing land before response
+   *  headers are written under streaming render. */
+  model?: Awaited<ReturnType<typeof loadCatalogPage>>;
 }
 
 const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 const { eyebrow = zh ? '商店' : 'Shop', heading = zh ? '全部商品' : 'All products' } = Astro.props;
 
-const model = await loadCatalogPage(env.DB, {
+const model = Astro.props.model ?? (await loadCatalogPage(env.DB, {
   locale: zh ? 'zh-CN' : 'en',
   base: Astro.url.pathname,
   searchParams: Astro.url.searchParams,
@@ -34,7 +38,9 @@ const model = await loadCatalogPage(env.DB, {
   delivery: Astro.locals.settings?.imageDelivery,
   eyebrow,
   heading,
-});
+  categoryTree: Astro.locals.categories,
+  timing: Astro.locals.timing,
+}));
 ---
 
 <Catalog model={model} />
