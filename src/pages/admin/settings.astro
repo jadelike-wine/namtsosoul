@@ -397,6 +397,7 @@ if (Astro.request.method === 'POST') {
       path: '/admin/settings',
       maxAge: 15,
       httpOnly: true,
+      secure: Astro.url.protocol === 'https:',
       sameSite: 'lax',
     });
     return Astro.redirect(
