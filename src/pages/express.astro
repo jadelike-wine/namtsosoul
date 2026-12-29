@@ -328,10 +328,17 @@ const METHOD: Record<string, { label: string; hint: string }> = {
       }
     </ul>
 
+    {/* Subtotal, not total: shipping and tax are not in this figure yet
+        (audit ①) — the cart page already labels it this way. */}
     <div class="mt-4 flex items-center justify-between">
-      <span class="text-xs uppercase tracking-widest text-muted">{storeChinese ? '总计' : 'Total'}</span>
+      <span class="text-xs uppercase tracking-widest text-muted">{storeChinese ? '小计' : 'Subtotal'}</span>
       <span class="text-lg tabular-nums">{formatPrice(totalCents)}</span>
     </div>
+    <p class="mt-1 text-xs text-muted">
+      {storeChinese
+        ? '运费与税费（如适用）将在结账时计算。'
+        : 'Shipping and taxes (if applicable) are calculated at checkout.'}
+    </p>
 
     {/* Every method posts, so the item note is re-sent in a body like everything
         else. In-app rails that need an address go straight to /checkout, which

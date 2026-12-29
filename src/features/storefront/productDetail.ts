@@ -23,6 +23,9 @@ import { timed, type RequestTiming } from '../perf/timing';
 import { intentCategories } from '../categories/intent';
 import { getRelatedStored, storeRelatedIds } from '../search';
 import { enabledMethods } from '../payments';
+import { buyBoxExpectation, displaySku, paymentMarkLabels } from './buyBox';
+import { freeShippingThreshold } from '../shipping/calculator';
+import { shippingFor } from '../shipping/effective';
 import { markdownExcerpt, renderMarkdown } from '../pages/markdown.ts';
 import { productImageSources, productImageUrl, type ImageDelivery } from '../products/image';
 import { availableStock, poolsLowStock, stockState } from '../products/stock';
@@ -320,6 +323,10 @@ export async function loadProductDetail(
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: product.name,
+    // Same single-agreed-SKU rule as the printed buy box; absent otherwise.
+    ...(displaySku([...styles, ...variants].map((row) => row.sku))
+      ? { sku: displaySku([...styles, ...variants].map((row) => row.sku)) }
+      : {}),
     // Structured data wants prose, not Markdown syntax characters.
     ...(product.description ? { description: markdownExcerpt(product.description, 5000) } : {}),
     image: new URL(imagePath, options.origin).href,
@@ -443,6 +450,18 @@ export async function loadProductDetail(
       priceVaries,
       soldOut,
       badge: soldOut ? undefined : newArrivalBadge(product, options.locale),
+      // Buy-box expectation + payment marks (audit ①㉓): shipping threshold
+      // from the effective config (only when every zone shares one), rails
+      // from the same enabledMethods the buy-now gate uses. Service and
+      // digital products ship nothing, so they get no shipping line.
+      buyBoxExpectation: buyBoxExpectation({
+        shippable: !isServiceProduct(product) && !product.file_key && product.requires_shipping !== 0,
+        freeOverCents: freeShippingThreshold(shippingFor(options.settings).config),
+        currency: options.currency,
+        zh: options.locale === 'zh-CN',
+      }),
+      paymentMarks: paymentMarkLabels(offered, options.locale === 'zh-CN'),
+      sku: displaySku([...styles, ...variants].map((row) => row.sku)),
       // Low across every distinct pool (variant/style products included);
       // a selected style already shows its exact count, so no duplicate hint.
       lowStock: !selectedStyle && poolsLowStock(stockPools),

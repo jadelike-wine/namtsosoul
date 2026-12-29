@@ -582,8 +582,8 @@ const baseFeatureRows: { key: string; label: string; desc: string; on: boolean }
     key: 'tax_enabled',
     label: adminChinese ? '自动税费' : 'Automatic tax',
     desc: adminChinese
-      ? '通过 Stripe Tax 收取销售税 / 增值税 — 请先在控制台中启用 Stripe Tax。'
-      : 'Charge sales tax / VAT via Stripe Tax — activate Stripe Tax in the Dashboard first.',
+      ? '通过 Stripe Tax 收取销售税 / 增值税 — 请先在控制台中启用 Stripe Tax。注意：仅 Stripe 银行卡结账收税；开启后 PayPal 结账不可用；闪电网络与 OpenNode 不收税，其总额会低于 Stripe。'
+      : 'Charge sales tax / VAT via Stripe Tax — activate Stripe Tax in the Dashboard first. Note: only Stripe card checkout collects tax; turning this on makes PayPal checkout unavailable; Lightning / OpenNode collect no tax, so their totals run lower than Stripe.',
     on: settings.taxEnabled ?? cfg.tax.enabled,
   },
   {
