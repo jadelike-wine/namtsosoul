@@ -199,6 +199,9 @@ export interface HomeHeroSlideModel {
   ctaHref: string;
   /** True for the pre-configuration placeholder slides. */
   placeholder: boolean;
+  /** True when headline/CTA are baked into the artwork: the template
+   *  renders the whole banner as one link with no HTML overlay copy. */
+  baked?: boolean;
 }
 
 /** One top-level collection entry, with its resolved category photo if any. */

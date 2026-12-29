@@ -4,9 +4,10 @@
  * every homepage render through parseStoreSettings.
  *
  * Absent (never configured) is distinct from configured-but-empty: absent
- * lets the homepage show placeholder slides built from product photos so
- * the carousel is visible before the merchant uploads banner art, while an
- * explicitly saved empty/disabled document falls back to the classic hero.
+ * lets the homepage show the built-in captain-provided banner slides
+ * (HERO_DEFAULT_SLIDES, copy baked into the artwork), while an explicitly
+ * saved empty/disabled document falls back to the classic hero. Saving a
+ * configured document replaces the built-in slides entirely.
  */
 export const HERO_SLIDES_KEY = 'home_hero_slides';
 export const HERO_SLIDES_SCHEMA_VERSION = 1;
@@ -48,26 +49,40 @@ export interface HeroSlidesValidationError {
   message: string;
 }
 
-/** Example copy for the placeholder slides shown before any configuration. */
-export const HERO_PLACEHOLDER_COPY: Array<Pick<HeroSlide, 'title' | 'subtitle' | 'ctaLabel' | 'ctaHref'>> = [
-  {
-    title: 'Placeholder — replace in admin',
-    subtitle: 'Example slide one. Upload banner art and edit this copy under Admin → Hero Carousel.',
-    ctaLabel: 'Shop the collection',
-    ctaHref: '/products',
-  },
-  {
-    title: 'Placeholder — second slide',
-    subtitle: 'Example slide two. Each slide carries its own image, title, subtitle and button.',
-    ctaLabel: 'Explore',
-    ctaHref: '/products',
-  },
-  {
-    title: 'Placeholder — third slide',
-    subtitle: 'Example slide three. Delete every slide in the admin to return to the classic hero.',
-    ctaLabel: 'Our story',
-    ctaHref: '/pages/about',
-  },
+/**
+ * Built-in homepage slides shown until the merchant saves a hero document
+ * in the admin. Captain-provided artwork (public/hero/, 2.4:1) with the
+ * headline and call-to-action baked into the left of each image, so the
+ * template renders the whole banner as one link with no HTML overlay copy.
+ * Order and links follow the baked calls to action. Responsive 768/1280
+ * variants sit beside each original for srcset.
+ */
+export interface HeroDefaultSlide {
+  src: string;
+  srcset: string;
+  /** Baked headline; doubles as the slide title and image alt text. */
+  title: string;
+  href: string;
+}
+
+const heroDefaultSlide = (file: string, title: string, href: string, width = 1942): HeroDefaultSlide => ({
+  src: `/hero/${file}.webp`,
+  srcset: `/hero/${file}-768.webp 768w, /hero/${file}-1280.webp 1280w, /hero/${file}.webp ${width}w`,
+  title,
+  href,
+});
+
+export const HERO_DEFAULT_SLIDES: HeroDefaultSlide[] = [
+  heroDefaultSlide(
+    '01-butter-lamps',
+    'Light a Flame, Receive a Blessing',
+    '/products/butter-lamps-offered-at-jokhang-temple',
+  ),
+  heroDefaultSlide('02-weaving', 'Threads of Heritage, Woven with Heart', '/products'),
+  heroDefaultSlide('03-sacred-treasures', 'Sacred Treasures, Close to Your Heart', '/products'),
+  heroDefaultSlide('04-bound-by-tradition', 'Bound by Tradition, Guided by Hope', '/products'),
+  heroDefaultSlide('05-carry-a-blessing', 'Carry a Blessing, Keep It Close', '/products'),
+  heroDefaultSlide('06-rooted-in-reverence', 'Rooted in Reverence, Made for Your Journey', '/pages/about'),
 ];
 
 function isSafeHref(href: string): boolean {

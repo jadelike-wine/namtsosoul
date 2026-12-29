@@ -110,7 +110,7 @@ export interface StoreSettings {
   announcement: string | null;
   /** Optional destination making the whole announcement bar clickable. */
   announcementHref: string | null;
-  /** Homepage hero carousel. Absent = placeholder slides; empty/disabled = classic hero. */
+  /** Homepage hero carousel. Absent = built-in banner slides; empty/disabled = classic hero. */
   heroSlides: ParsedHeroSlides;
   /** Admin-configured KAILASH SELECTION picks, in display order; empty = tags + backfill only. */
   homeSelectionProductIds: number[];

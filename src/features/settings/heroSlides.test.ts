@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   activeHeroSlides,
   heroSlideImageKeys,
+  HERO_DEFAULT_SLIDES,
   parseHeroSlides,
   readHeroSlidesForm,
   serializeHeroSlides,
@@ -83,5 +84,25 @@ describe('readHeroSlidesForm', () => {
     };
     const { errors } = readHeroSlidesForm((name) => fields[name] ?? [], true);
     expect(errors.map((e) => e.field)).toContain('ctaHref');
+  });
+});
+
+describe('HERO_DEFAULT_SLIDES', () => {
+  it('ships six baked banners in captain order with safe links', () => {
+    expect(HERO_DEFAULT_SLIDES).toHaveLength(6);
+    expect(HERO_DEFAULT_SLIDES.map((slide) => slide.src)).toEqual([
+      '/hero/01-butter-lamps.webp',
+      '/hero/02-weaving.webp',
+      '/hero/03-sacred-treasures.webp',
+      '/hero/04-bound-by-tradition.webp',
+      '/hero/05-carry-a-blessing.webp',
+      '/hero/06-rooted-in-reverence.webp',
+    ]);
+    for (const slide of HERO_DEFAULT_SLIDES) {
+      expect(slide.title.length).toBeGreaterThan(0);
+      expect(slide.href.startsWith('/')).toBe(true);
+      expect(slide.srcset).toContain('768w');
+      expect(slide.srcset).toContain('1280w');
+    }
   });
 });
