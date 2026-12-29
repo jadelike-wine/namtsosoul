@@ -317,9 +317,30 @@ const contactPage = await getPublishedPageBySlug(env.DB, 'contact');
             )}
           </p>
         )}
-        <a href={shopHref} class="mt-6 inline-block text-accent hover:underline">
-          &larr; {storeChinese ? '继续购物' : 'Continue shopping'}
-        </a>
+        <p class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
+          <a href={shopHref} class="text-accent hover:underline">
+            &larr; {storeChinese ? '继续购物' : 'Continue shopping'}
+          </a>
+          {/* Revealed by the script below — window.print needs JS, so the
+              button must not render as a dead control without it. */}
+          <button
+            type="button"
+            data-print-order
+            data-print-hide
+            class="hidden min-h-11 items-center text-accent hover:underline"
+          >
+            {storeChinese ? '打印 / 保存为 PDF' : 'Print / save as PDF'}
+          </button>
+        </p>
+        <script>
+          // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
+          const printBtn = document.querySelector('[data-print-order]');
+          if (printBtn instanceof HTMLElement) {
+            printBtn.classList.remove('hidden');
+            printBtn.classList.add('inline-flex');
+            printBtn.addEventListener('click', () => window.print());
+          }
+        </script>
       </Fragment>
     ) : (
       <Fragment>

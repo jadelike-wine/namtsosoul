@@ -453,3 +453,93 @@ footer {
 [data-cart-panel] {
   padding-bottom: env(safe-area-inset-bottom);
 }
+
+/* ── Print ────────────────────────────────────────────────────────────────
+   The storefront design is ivory text on a charcoal canvas; browsers drop
+   backgrounds when printing by default, so without this block every page —
+   the order confirmation most importantly — prints near-invisible. Force a
+   light paper palette, drop the interactive chrome, and keep the content.
+   Design components hardcode light-on-dark hexes, so flipping the tokens is
+   not enough: main's text and surfaces are overridden directly. Admin shares
+   this file and is already light; the same rules only remove its sidebar. */
+@media print {
+  @page {
+    margin: 1.5cm;
+  }
+  :root {
+    --color-paper: #ffffff;
+    --color-surface: #ffffff;
+    --color-ink: #111111;
+    --color-muted: #444444;
+    --color-faint: #555555;
+    --color-line: #d4d4d4;
+    --color-accent: #7a4d12;
+    --color-brand: #7a4d12;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  /* Interactive chrome has no paper meaning: site header/footer, the cart
+     drawer, modal dialogs, the share/print buttons, and Admin's sidebar. */
+  [data-site-header],
+  body > footer,
+  [data-cart-drawer],
+  dialog,
+  [data-share],
+  [data-print-hide],
+  body > div > aside {
+    display: none !important;
+  }
+  main,
+  main *,
+  main *::before,
+  main *::after {
+    color: #111111 !important;
+    background-color: transparent !important;
+    border-color: #d4d4d4 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  main a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  /* Paper readers cannot click: spell out where external links go (merchant
+     prose, the carrier tracking link). Internal links stay clean. */
+  main a[href^='http']::after {
+    content: ' (' attr(href) ')';
+    font-size: 0.85em;
+    overflow-wrap: anywhere;
+  }
+  /* Entrance animation / image fade must not leave printed content blank. */
+  .reveal {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+  [data-image-fade] {
+    opacity: 1 !important;
+  }
+  /* Closed disclosures (product FAQ, size guide) still hold real content. */
+  details::details-content {
+    content-visibility: visible !important;
+  }
+  img {
+    max-width: 100% !important;
+    height: auto !important;
+  }
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+  tr,
+  figure,
+  blockquote {
+    break-inside: avoid;
+  }
+  .page-shell,
+  .page-shell-inner {
+    padding-block: 0;
+  }
+}
