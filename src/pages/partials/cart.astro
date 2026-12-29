@@ -11,6 +11,8 @@ import { getSetting, getStoreSettings } from '../../features/settings/db';
 import { shippingFor } from '../../features/shipping/effective';
 import { freeShippingThreshold } from '../../features/shipping/calculator';
 import { shipmentWeightFor } from '../../features/shipping/lines';
+import { getMenus, visibleItems } from '../../features/navigation/db';
+import { trustPolicyLinks } from '../../features/storefront/trustLinks';
 
 // Astro partial: renders ONLY this fragment (no surrounding document), so the
 // cart drawer can fetch and inject it. Server-rendered, so pricing/stock still
@@ -32,6 +34,12 @@ const freeOver = shipmentWeightFor(lines).shippingRequired
   : null;
 // Same promo-code hint as the cart page: codes are entered on Stripe's
 // hosted card page, never in-store; only promise it when that rail is live.
+// Same trust links as the cart page, from the visible footer menu. The
+// middleware does not load menus for /partials, so read them here.
+const trustLinks = trustPolicyLinks(
+  visibleItems((await getMenus(env.DB, storeSettings.homePage)).footer),
+  storeChinese,
+);
 const promoHint =
   (storeSettings.discountsEnabled ?? getConfig().discounts.enabled) &&
   enabledMethods(storeSettings).includes('stripe') &&
@@ -177,6 +185,18 @@ const promoHint =
           >
             {storeChinese ? '查看购物车' : 'View full cart'}
           </a>
+          {trustLinks.length > 0 && (
+            <nav
+              aria-label={storeChinese ? '配送、退换与联系' : 'Shipping, returns and contact'}
+              class="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs"
+            >
+              {trustLinks.map((link) => (
+                <a href={link.href} class="inline-flex min-h-11 items-center text-muted underline underline-offset-2 hover:text-brand">
+                  {link.text}
+                </a>
+              ))}
+            </nav>
+          )}
         </div>
       </Fragment>
     )

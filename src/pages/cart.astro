@@ -11,6 +11,8 @@ import { stripeDestination } from '../features/shipping/destination';
 import ProductImage from '../features/products/ProductImage.astro';
 import { enabledMethods, isMethodAvailable } from '../features/payments';
 import { catalogPath } from '../features/settings/home';
+import { EMPTY_MENUS, visibleItems } from '../features/navigation/db';
+import { trustPolicyLinks } from '../features/storefront/trustLinks';
 
 const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 const tr = (en: string, cn: string) => zh ? cn : en;
@@ -87,6 +89,16 @@ const freeOver = shipmentWeightFor(lines).shippingRequired
 // Promo codes live on Stripe's hosted page only — there is no in-store field,
 // so say where the code goes before the shopper hunts for one. Shown only
 // when codes are enabled AND card checkout can actually take one.
+// Trust links next to the checkout buttons, derived from the visible footer
+// menu so an unpublished policy page never leaves a dead link here.
+const trustLinks = trustPolicyLinks(
+  visibleItems((Astro.locals.menus ?? EMPTY_MENUS).footer),
+  zh,
+);
+// The published Shipping & Payment page states payments run through
+// third-party providers and full card numbers are never stored — repeat that
+// exact assurance at the payment buttons, only when a real rail can take it.
+const securePaymentNote = methodRows.some((r) => r.ready && r.m !== 'demo');
 const promoHint =
   (settings?.discountsEnabled ?? getConfig().discounts.enabled) &&
   methodRows.some((r) => r.m === 'stripe' && r.ready);
@@ -339,6 +351,26 @@ const promoHint =
                 ),
               )}
             </form>
+            )}
+            {securePaymentNote && (
+              <p class="mt-3 text-xs leading-5 text-faint">
+                {tr(
+                  'Payments are processed by third-party providers; we do not store full card numbers.',
+                  '付款由第三方支付服务商处理；我们不保存完整的银行卡号。',
+                )}
+              </p>
+            )}
+            {trustLinks.length > 0 && (
+              <nav
+                aria-label={tr('Shipping, returns and contact', '配送、退换与联系')}
+                class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs"
+              >
+                {trustLinks.map((link) => (
+                  <a href={link.href} class="inline-flex min-h-11 items-center text-muted underline underline-offset-2 hover:text-brand">
+                    {link.text}
+                  </a>
+                ))}
+              </nav>
             )}
           </div>
         </div>

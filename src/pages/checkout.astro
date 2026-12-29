@@ -21,6 +21,8 @@ import { lineUnitPriceCents } from '../features/cart/key';
 import { quoteShipping, allowedCountries, hasCatchAllZone, shippingZoneFor, FREE_SHIPPING_LABEL } from '../features/shipping/calculator';
 import { countryOptions, countryName, isCountryCode, POSTAL_FORMATS, POSTAL_REQUIRED, REGION_REQUIRED } from '../features/shipping/countries';
 import { shippingFor } from '../features/shipping/effective';
+import { EMPTY_MENUS, visibleItems } from '../features/navigation/db';
+import { trustPolicyLinks } from '../features/storefront/trustLinks';
 import { shipmentWeightFor } from '../features/shipping/lines';
 import { getLightningBackend } from '../features/payments/lightning';
 import { mintLightningOrder } from '../features/payments/lightning-provider';
@@ -458,6 +460,12 @@ if (submitted) {
 }
 
 const showShipping = stage === 'shipping';
+// Delivery/returns/contact links beside the order summary, derived from the
+// visible footer menu (same source as cart and the PayPal checkout).
+const trustLinks = trustPolicyLinks(
+  visibleItems((Astro.locals.menus ?? EMPTY_MENUS).footer),
+  zh,
+);
 const zone = shippingZoneFor(addr.country, effectiveShipping.zones);
 const generatedFree = zone?.freeOverCents != null && subtotalCents >= zone.freeOverCents;
 const hasErrors = errors.length > 0;
@@ -494,9 +502,21 @@ const hasErrors = errors.length > 0;
         `${totalQuantity(lines)} 件商品`,
       )}
     </p>
-    <p class="mb-6 text-xs text-faint">
+    <p class="mb-2 text-xs text-faint">
       {tr('No account needed — order updates go to your email.', '无需注册账户，订单通知将发送到您的邮箱。')}
     </p>
+    {trustLinks.length > 0 && (
+      <nav
+        aria-label={tr('Shipping, returns and contact', '配送、退换与联系')}
+        class="mb-6 flex flex-wrap gap-x-4 gap-y-1 text-xs"
+      >
+        {trustLinks.map((link) => (
+          <a href={link.href} class="inline-flex min-h-11 items-center text-muted underline underline-offset-2 hover:text-brand">
+            {link.text}
+          </a>
+        ))}
+      </nav>
+    )}
 
     <div class="mb-6 rounded-lg border border-line bg-surface p-4 text-sm" aria-label={tr('Order summary', '订单摘要')}>
       <ul class="space-y-1.5">
