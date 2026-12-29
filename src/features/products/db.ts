@@ -19,6 +19,10 @@ export interface Product {
   specs_json: string | null;
   /** Markdown for the "About the design" disclosure; NULL = not authored. */
   design_story: string | null;
+  /** Operator/import-authored SEO copy (Shopify columns); NULL = derive
+   *  from name/description. Consumed by the product page meta/og tags. */
+  seo_title?: string | null;
+  seo_description?: string | null;
   price_cents: number;
   /** Product-level compare-at price; variant rows override it. Display only. */
   compare_at_cents?: number | null;

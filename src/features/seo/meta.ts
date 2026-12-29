@@ -98,3 +98,42 @@ export function categoryMetaDescription(name: string, locale: 'en' | 'zh-CN'): s
     ? `浏览${name}——安静的设计，诚实的材料，值得长久陪伴的物件。`
     : `Shop ${name} — quiet design, honest materials, and pieces that stay with you.`;
 }
+
+/**
+ * Meta/og description truncation on a word boundary. Layout previously
+ * hard-sliced at 160, ending English mid-word and Chinese mid-sentence.
+ * CJK text has no spaces, so fall back to the last sentence punctuation
+ * in the back half; only a run with neither gets the hard cut.
+ */
+export function truncateMetaDescription(text: string, maxLength = 160): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLength) return clean;
+  const cut = clean.slice(0, maxLength - 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  if (lastSpace > maxLength / 2) return `${cut.slice(0, lastSpace).trimEnd()}…`;
+  const punct = Math.max(
+    cut.lastIndexOf('。'), cut.lastIndexOf('，'), cut.lastIndexOf('、'),
+    cut.lastIndexOf('；'), cut.lastIndexOf('：'),
+  );
+  if (punct > maxLength / 2) return `${cut.slice(0, punct + 1)}…`;
+  return `${cut.trimEnd()}…`;
+}
+
+/**
+ * URL handed to the share sheet / clipboard. The sharer's utm_* (and
+ * click ids) must not leak into the recipient's attribution, so they are
+ * stripped and replaced with our own share marker; functional params
+ * (style/size deep links) survive. The inline share scripts mirror this
+ * logic — keep the two in step.
+ */
+export function shareUrl(href: string): string {
+  const url = new URL(href);
+  for (const key of [...url.searchParams.keys()]) {
+    if (key.startsWith('utm_') || key === 'gclid' || key === 'fbclid') {
+      url.searchParams.delete(key);
+    }
+  }
+  url.searchParams.set('utm_source', 'share');
+  url.searchParams.set('utm_medium', 'social');
+  return url.href;
+}

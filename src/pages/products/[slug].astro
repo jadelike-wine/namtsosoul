@@ -73,6 +73,7 @@ if (loaded.backfillRelated) {
   title={seo.title}
   description={seo.description ?? undefined}
   image={seo.imagePath}
+  imageAlt={seo.imageAlt}
   ogType="product"
   ogPrice={seo.ogPrice}
   breadcrumb={[
@@ -345,7 +346,18 @@ if (loaded.backfillRelated) {
         btn.classList.add('inline-flex');
         const label = btn.querySelector('[data-share-label]');
         btn.addEventListener('click', async () => {
-          const url = location.href;
+          // Mirror of seo/meta shareUrl: strip the sharer's utm_*/click
+          // ids so they don't pollute the recipient's attribution, keep
+          // functional params (style/size), add our own share marker.
+          const shareTarget = new URL(location.href);
+          for (const key of [...shareTarget.searchParams.keys()]) {
+            if (key.startsWith('utm_') || key === 'gclid' || key === 'fbclid') {
+              shareTarget.searchParams.delete(key);
+            }
+          }
+          shareTarget.searchParams.set('utm_source', 'share');
+          shareTarget.searchParams.set('utm_medium', 'social');
+          const url = shareTarget.href;
           const title = btn.dataset.shareTitle || document.title;
           if (canShare) {
             // Rejects when the user dismisses the share sheet — that's expected.

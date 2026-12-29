@@ -29,9 +29,24 @@ describe('SEO metadata wiring', () => {
     expect(layout).toContain('og:price:currency');
   });
 
-  it('social images carry alt text from the page title', () => {
-    expect(layout).toContain('<meta property="og:image:alt" content={pageTitle} />');
-    expect(layout).toContain('<meta name="twitter:image:alt" content={pageTitle} />');
+  it('social images carry authored alt, falling back to the page title', () => {
+    expect(layout).toContain(
+      '<meta property="og:image:alt" content={imageAlt?.trim() || pageTitle} />',
+    );
+    expect(layout).toContain(
+      '<meta name="twitter:image:alt" content={imageAlt?.trim() || pageTitle} />',
+    );
+    expect(productPage).toContain('imageAlt={seo.imageAlt}');
+  });
+
+  it('catalog page shares with the first product image, not an imageless card', () => {
+    expect(productsIndex).toContain('image={model.products[0]?.image.src}');
+    expect(productsIndex).toContain('imageAlt={model.products[0]?.image.alt}');
+  });
+
+  it('meta description truncates on a word boundary via the pure helper', () => {
+    expect(layout).toContain('truncateMetaDescription(');
+    expect(layout).not.toContain('.slice(0, 160)');
   });
 
   it('product pages declare og:type=product with price and breadcrumb', () => {
