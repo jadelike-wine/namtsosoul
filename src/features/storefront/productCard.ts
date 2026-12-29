@@ -4,7 +4,7 @@ import { productImageSources, type ImageDelivery, type ProductImageUsage } from 
 import { requirePublicId } from '../catalog/serialize';
 import { stockState } from '../products/stock';
 import { variantSummaries, type VariantSummary } from '../products/styles';
-import { materialTagList } from '../products/form';
+import { displayMaterialTags } from '../products/form';
 import {
   cardCategoryNames,
   categoriesForProducts,
@@ -169,7 +169,7 @@ export function buildProductCard(
     // The detail page's parser, so both surfaces read one tags column the same way.
     chips: productCardChips(
       cardCategoryNamesFor(options),
-      materialTagList(product.tags),
+      displayMaterialTags(product.tags),
     ),
   };
 }

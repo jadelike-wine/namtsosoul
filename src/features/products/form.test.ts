@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  displayMaterialTags,
   materialTagList,
   parseMaterialTags,
   parseProductForm,
@@ -333,6 +334,19 @@ describe('materialTagList', () => {
     expect(materialTagList(null)).toEqual([]);
     expect(materialTagList('')).toEqual([]);
     expect(materialTagList(' , , ')).toEqual([]);
+  });
+});
+
+describe('displayMaterialTags', () => {
+  it('filters curation markers, keeps material tags', () => {
+    expect(displayMaterialTags('featured, Turquoise, Cotton Cord')).toEqual(['Turquoise', 'Cotton Cord']);
+    expect(displayMaterialTags('Selection, 精选, New, 新品, New Arrival, New Arrivals, Agate')).toEqual(['Agate']);
+    expect(displayMaterialTags('FEATURED, agate')).toEqual(['agate']);
+    expect(displayMaterialTags(null)).toEqual([]);
+  });
+
+  it('leaves materialTagList unfiltered for selection detection', () => {
+    expect(materialTagList('featured, Turquoise')).toEqual(['featured', 'Turquoise']);
   });
 });
 
