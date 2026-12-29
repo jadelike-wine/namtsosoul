@@ -69,11 +69,24 @@ const isEmpty = !model.html.trim();
   }
   {isEmpty && model.emptyLabel ? <p class="text-muted">{model.emptyLabel}</p> : <Fragment set:html={model.html} />}
   {
-    model.shopHref && model.shopLabel && (
-      <p class="mt-12 border-t border-line pt-6">
-        <a href={model.shopHref} class="inline-block py-1 font-medium hover:text-brand">
-          {model.shopLabel} →
-        </a>
+    (model.shopHref || model.shareLabel) && (
+      <p class="mt-12 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line pt-6">
+        {model.shopHref && model.shopLabel && (
+          <a href={model.shopHref} class="inline-flex min-h-11 items-center font-medium hover:text-brand">
+            {model.shopLabel} →
+          </a>
+        )}
+        {model.shareLabel && (
+          <button
+            type="button"
+            data-share
+            data-share-title={model.title}
+            class="hidden min-h-11 items-center gap-2 text-sm uppercase tracking-[0.12em] text-muted hover:text-brand"
+          >
+            <span aria-hidden="true">↗</span>
+            <span data-share-label aria-live="polite">{model.shareLabel}</span>
+          </button>
+        )}
       </p>
     )
   }

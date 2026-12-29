@@ -321,7 +321,15 @@ if (loaded.backfillRelated) {
             }
             return;
           }
-          await navigator.clipboard.writeText(url);
+          try {
+            await navigator.clipboard.writeText(url);
+          } catch {
+            // Clipboard permission denied (or an unfocused document): hand the
+            // URL over in a prompt the shopper can copy from instead of
+            // failing silently.
+            window.prompt(title, url);
+            return;
+          }
           if (label) {
             const prev = label.textContent;
             label.textContent = document.documentElement.lang === 'zh-CN' ? '链接已复制' : 'Link copied';

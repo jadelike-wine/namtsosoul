@@ -536,4 +536,6 @@ export interface ContentPageModel {
   /** Conversion exit at the foot of the page (catalog link). */
   shopHref?: string;
   shopLabel?: string;
+  /** Localized share-button label; omit to hide the button. */
+  shareLabel?: string;
 }

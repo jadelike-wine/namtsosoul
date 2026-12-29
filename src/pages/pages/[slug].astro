@@ -72,6 +72,47 @@ const firstImageKey = extractMediaKeys(content.bodyMarkdown, {
       emptyLabel: zh ? '此页面暂无内容。' : 'This page has no content yet.',
       shopHref: '/products',
       shopLabel: zh ? '逛逛全部商品' : 'Explore the collection',
+      shareLabel: zh ? '分享' : 'Share',
     }}
   />
+  <script>
+    // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
+    // Same share behaviour as the product page: Web Share where available,
+    // copy-link with feedback otherwise, prompt as the last resort.
+    const btn = document.querySelector('[data-share]');
+    if (btn instanceof HTMLElement) {
+      const canShare = typeof navigator.share === 'function';
+      const canCopy = !!navigator.clipboard?.writeText;
+      if (canShare || canCopy) {
+        btn.classList.remove('hidden');
+        btn.classList.add('inline-flex');
+        const label = btn.querySelector('[data-share-label]');
+        btn.addEventListener('click', async () => {
+          const url = location.href;
+          const title = btn.dataset.shareTitle || document.title;
+          if (canShare) {
+            try {
+              await navigator.share({ title, url });
+            } catch {
+              /* user cancelled */
+            }
+            return;
+          }
+          try {
+            await navigator.clipboard.writeText(url);
+          } catch {
+            window.prompt(title, url);
+            return;
+          }
+          if (label) {
+            const prev = label.textContent;
+            label.textContent = document.documentElement.lang === 'zh-CN' ? '链接已复制' : 'Link copied';
+            setTimeout(() => {
+              label.textContent = prev;
+            }, 1500);
+          }
+        });
+      }
+    }
+  </script>
 </Layout>
