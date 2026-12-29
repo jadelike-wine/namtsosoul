@@ -257,6 +257,9 @@ const promoHint =
               <span class="text-xs uppercase tracking-widest text-muted">{tr('Subtotal', '小计')}</span>
               <span class="text-lg tabular-nums">{formatPrice(subtotalCents)}</span>
             </div>
+            <p class="mt-1 text-right text-xs text-muted">
+              {tr('Shipping and taxes are calculated at checkout where applicable.', '运费与税费（如适用）将在结账时计算。')}
+            </p>
             {freeOver !== null && (
               <p class="mt-1 text-right text-xs text-muted">
                 {subtotalCents >= freeOver

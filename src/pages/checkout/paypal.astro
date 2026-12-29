@@ -130,7 +130,7 @@ const policies = trustPolicyLinks(
                   {!options.length && <option value="">{tr('No delivery method available', '暂无可用配送方式')}</option>}
                   {options.map((option) => (
                     <option value={option.label} data-cost={option.amountCents} selected={option.label === choice?.label}>
-                      {shippingOptionLabel(zh ? 'zh-CN' : 'en', option.label, option.label === FREE_SHIPPING_LABEL && option.amountCents === 0)} · {formatPrice(option.amountCents, 'usd')}
+                      {shippingOptionLabel(zh ? 'zh-CN' : 'en', option.label, option.label === FREE_SHIPPING_LABEL && option.amountCents === 0)} · {option.amountCents === 0 ? tr('Free', '免费') : formatPrice(option.amountCents, 'usd')}
                     </option>
                   ))}
                 </select>
@@ -202,7 +202,7 @@ const policies = trustPolicyLinks(
         </details>
         <dl id="checkout-totals" class="mt-5 space-y-2 checkout-rule border-t pt-4 text-sm" data-subtotal={subtotal}>
           <div class="flex justify-between gap-2"><dt>{tr('Subtotal', '小计')}</dt><dd id="checkout-subtotal" class="tabular-nums">{formatPrice(subtotal, 'usd')}</dd></div>
-          <div class="flex justify-between gap-2"><dt>{tr('Shipping', '运费')}</dt><dd id="checkout-shipping-cost" class="tabular-nums">{shipping == null ? tr('Unavailable', '暂不可用') : formatPrice(shipping, 'usd')}</dd></div>
+          <div class="flex justify-between gap-2"><dt>{tr('Shipping', '运费')}</dt><dd id="checkout-shipping-cost" class="tabular-nums">{shipping == null ? tr('Unavailable', '暂不可用') : shipping === 0 ? tr('Free', '免费') : formatPrice(shipping, 'usd')}</dd></div>
           <div class="mt-3 flex items-baseline justify-between gap-2 checkout-rule border-t pt-3 font-medium">
             <dt>{tr('Total', '合计')}</dt>
             <dd class="flex items-baseline gap-2"><span class="checkout-muted text-xs">USD</span><span id="checkout-total" class="text-xl tabular-nums">{shipping == null ? '—' : formatPrice(subtotal + shipping, 'usd')}</span></dd>
