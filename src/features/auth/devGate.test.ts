@@ -140,6 +140,9 @@ describe('handleDevGate', () => {
       '/images/media/0123456789abcdef0123.gif',
       '/images/media/0123456789abcdef0123.avif',
       '/images/media/0123456789abcdef0123.mp4',
+      // Seeded style/gallery images nested under products/<slug>/.
+      '/images/products/fortune-harmony/ink-scroll-01-hero.avif',
+      '/images/products/fortune-harmony/mountain-snow-04-on-wrist.avif',
     ]) {
       expect(await handleDevGate(req(path), SECRET, opts), path).toBeNull();
       expect(await handleDevGate(req(path, { method: 'HEAD' }), SECRET, opts), path).toBeNull();
@@ -159,6 +162,9 @@ describe('handleDevGate', () => {
       '/images/media/0123456789abcdef0123.svg',
       '/images/media/0123456789abcdef0123.pdf',
       '/images/media/nested/key.webp',
+      '/images/products/fortune-harmony/notes.txt',
+      '/images/products/../shopify-exports/exp_abc.zip',
+      '/images/products/%2e%2e/shopify-exports/exp_abc.zip',
       '/images/media/..%2fdeliverables%2fbook.pdf',
       '/images/media/%2e%2e%2fdeliverables%2fbook.webp',
       '/images/media/.hidden.webp',

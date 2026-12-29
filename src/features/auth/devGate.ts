@@ -57,13 +57,16 @@ const WEBHOOK_EXEMPT = (pathname: string): boolean =>
   pathname === '/api/paypal/webhook';
 
 /**
- * Read-only media image under the upload prefix: exactly one segment (no
- * nested keys, no `..`, no percent-encoding tricks — `%` is outside the
- * charset) ending in an extension the upload pipeline can store, plus the
- * legacy avif/jpeg spellings the fallback proxy also whitelists. Anything
- * else under /images/ (deliverables, export zips, svg, …) stays gated.
+ * Read-only catalog image under a public prefix: `media/` uploads are
+ * exactly one segment; seeded style/gallery images live nested under
+ * `products/<slug>/`. No `..`, no percent-encoding tricks (`%` is outside
+ * the charset), ending in an extension the upload pipeline can store, plus
+ * the legacy avif/jpeg spellings the fallback proxy also whitelists.
+ * Anything else under /images/ (deliverables, export zips, svg, …) stays
+ * gated. Mirrors isPublicImageKey in features/media/fallback.ts.
  */
-const PUBLIC_MEDIA_PATH = /^\/images\/media\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:jpg|jpeg|png|webp|gif|avif|mp4)$/i;
+const PUBLIC_MEDIA_PATH =
+  /^\/images\/(?:media\/[A-Za-z0-9][A-Za-z0-9._-]*|products\/(?:[A-Za-z0-9][A-Za-z0-9._-]*\/)+[A-Za-z0-9][A-Za-z0-9._-]*)\.(?:jpg|jpeg|png|webp|gif|avif|mp4)$/i;
 
 function publicMediaExempt(request: Request, pathname: string): boolean {
   if (request.method !== 'GET' && request.method !== 'HEAD') return false;
