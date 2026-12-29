@@ -17,7 +17,7 @@ import { groupedNavigation, isCurrentPath } from './navigation';
  *
  * Layout notes:
  * - The desktop main row is the containing block for the merchant mega panels
- *   (they hang flush below it and span its max-w-6xl width), so it keeps
+ *   (they hang flush below it and span the full header width), so it keeps
  *   `xl:relative`. Below xl the row stays static and StoreSearch's panel is
  *   anchored by the sticky <header>.
  * - The native <details> disclosure is rendered by <StoreNav> only when the
@@ -109,7 +109,7 @@ const oneLineLinks: StorefrontLink[] = brandLinks.length
       data-announcement
       class="bg-[linear-gradient(110deg,var(--color-banner-from),var(--color-banner-to))] text-white/90"
     >
-      <div class="mx-auto flex min-h-[45px] max-w-6xl items-center justify-center px-6 py-2 text-center font-serif text-xs italic tracking-[0.14em] sm:text-[13px]">
+      <div class="flex min-h-[45px] w-full items-center justify-center px-6 py-2 text-center font-serif text-xs italic tracking-[0.14em] sm:text-[13px]">
         {model.announcement.href ? (
           <a
             href={model.announcement.href}
@@ -131,7 +131,7 @@ const oneLineLinks: StorefrontLink[] = brandLinks.length
     {/* `xl:relative` is the containing block for the merchant mega panels at
         desktop; it is deliberately absent below xl so StoreSearch's panel hangs
         from the sticky <header> there instead of from this row. */}
-    <div class="header-row mx-auto grid max-w-6xl items-center gap-x-2 px-4 py-2.5 sm:gap-x-4 sm:px-6 sm:py-3 xl:relative">
+    <div class="header-row grid w-full items-center gap-x-2 px-4 py-2.5 sm:gap-x-4 sm:px-6 sm:py-3 xl:relative xl:px-[50px]">
       <a
         href="/"
         aria-label={model.storeName}
@@ -187,7 +187,7 @@ const oneLineLinks: StorefrontLink[] = brandLinks.length
         }
       </nav>
 
-      <div class="header-controls flex shrink-0 items-center gap-0.5 sm:gap-1">
+      <div class="header-controls flex shrink-0 items-center gap-0.5 sm:gap-2">
         {model.account.enabled && <StoreAccountControl href={model.account.href} />}
         <StoreSearch action={model.search.action} query={model.search.query} />
         {model.cart.enabled && (
@@ -352,15 +352,15 @@ const oneLineLinks: StorefrontLink[] = brandLinks.length
   }
   .header-row {
     min-height: var(--header-row-height);
-    grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
-    grid-template-areas: 'nav brand controls';
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'brand nav controls';
   }
   .brand-link {
     grid-area: brand;
     display: inline-flex;
     min-height: 2.75rem;
     align-items: center;
-    justify-self: center;
+    justify-self: start;
     gap: clamp(0.28rem, 1vw, 0.65rem);
     color: var(--color-ink);
     transition: color 200ms ease;
@@ -378,6 +378,7 @@ const oneLineLinks: StorefrontLink[] = brandLinks.length
   }
   .primary-nav {
     grid-area: nav;
+    justify-self: end;
   }
   .header-controls {
     grid-area: controls;
@@ -416,12 +417,15 @@ const oneLineLinks: StorefrontLink[] = brandLinks.length
   }
   @media (width >= 80rem) {
     .header-row {
-      grid-template-columns: minmax(0, 1fr) minmax(0, 2.8fr) minmax(max-content, 1fr);
-      grid-template-areas: 'brand nav controls';
+      /* Equal side columns: logo pinned left (~50px gutter), icons pinned
+         right, menu centred in the full-width bar like the competitor. */
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     }
     .brand-link {
-      justify-self: start;
       max-width: 100%;
+    }
+    .primary-nav {
+      justify-self: center;
     }
   }
 

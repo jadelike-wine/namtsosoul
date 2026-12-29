@@ -107,7 +107,7 @@ const current = (href: string) =>
                 while a child link has focus. */}
             <div class="nav-dropdown invisible absolute inset-x-0 top-full z-30 opacity-0 transition-opacity duration-200 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
               <div class="nav-dropdown-surface border-b border-line bg-paper text-ink shadow-xl">
-                <div class="nav-columns flex flex-wrap items-start gap-x-10 gap-y-8 px-6 py-8">
+                <div class="nav-columns flex flex-wrap items-start gap-x-10 gap-y-8 px-6 py-8 xl:px-[50px]">
                   {dropdown.columns.map((column) => (
                     <div class="nav-column min-w-32">
                       <p class="nav-column-title text-[10px] font-semibold uppercase tracking-[0.18em] text-ink">
@@ -172,8 +172,8 @@ const current = (href: string) =>
         class="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
       >
         <svg
-          width="18"
-          height="18"
+          width="22"
+          height="22"
           viewBox="0 0 18 18"
           fill="none"
           stroke="currentColor"
