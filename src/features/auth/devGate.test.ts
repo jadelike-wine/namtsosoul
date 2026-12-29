@@ -132,6 +132,54 @@ describe('handleDevGate', () => {
     expect((await handleDevGate(req('/api/paypal/checkout'), SECRET, opts))?.status).toBe(401);
   });
 
+  it('exempts read-only media images so cdn-cgi transforms can fetch the origin', async () => {
+    for (const path of [
+      '/images/media/0123456789abcdef0123.webp',
+      '/images/media/0123456789abcdef0123.jpg',
+      '/images/media/0123456789abcdef0123.png',
+      '/images/media/0123456789abcdef0123.gif',
+      '/images/media/0123456789abcdef0123.avif',
+      '/images/media/0123456789abcdef0123.mp4',
+    ]) {
+      expect(await handleDevGate(req(path), SECRET, opts), path).toBeNull();
+      expect(await handleDevGate(req(path, { method: 'HEAD' }), SECRET, opts), path).toBeNull();
+    }
+  });
+
+  it('keeps everything outside read-only media gated', async () => {
+    // Writes to a media path are not exempt.
+    expect(
+      (await handleDevGate(req('/images/media/0123456789abcdef0123.webp', { method: 'POST' }), SECRET, opts))?.status,
+    ).toBe(401);
+    for (const path of [
+      // Private bucket prefixes sharing the /images route.
+      '/images/deliverables/00000000-0000-4000-8000-000000000000/book.pdf',
+      '/images/shopify-exports/exp_abc.zip',
+      // Non-media extensions and nested/encoded traversal shapes.
+      '/images/media/0123456789abcdef0123.svg',
+      '/images/media/0123456789abcdef0123.pdf',
+      '/images/media/nested/key.webp',
+      '/images/media/..%2fdeliverables%2fbook.pdf',
+      '/images/media/%2e%2e%2fdeliverables%2fbook.webp',
+      '/images/media/.hidden.webp',
+      '/images/0123456789abcdef0123.webp',
+      '/images/media/',
+      // Pages, API, and admin stay behind the login.
+      '/api/products',
+      '/admin',
+    ]) {
+      const res = await handleDevGate(req(path), SECRET, opts);
+      expect(res, path).not.toBeNull();
+      expect([401, 302], path).toContain(res?.status);
+    }
+    expect((await handleDevGate(req('/'), SECRET, opts))?.status).toBe(302);
+  });
+
+  it('still fails closed for media images when the secret is not configured', async () => {
+    const res = await handleDevGate(req('/images/media/0123456789abcdef0123.webp'), undefined, opts);
+    expect(res?.status).toBe(503);
+  });
+
   it('rejects cross-origin login posts', async () => {
     const res = await handleDevGate(
       login({ username: 'team', password: SECRET, returnTo: '/' }, { origin: 'https://evil.example' }),

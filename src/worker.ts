@@ -94,8 +94,8 @@ export default {
     // but no WWW-Authenticate header is ever sent, so browsers show the
     // login form instead of the native popup). Fail-closed: no secret set
     // means locked (503), never public. Production hostnames pass straight
-    // through. Only the signature-verified payment webhooks are exempt
-    // (see devGate.ts).
+    // through. Only the signature-verified payment webhooks and read-only
+    // media images are exempt (see devGate.ts).
     const gateResponse = await handleDevGate(request, env.DEV_SITE_PASSWORD);
     if (gateResponse) return gateResponse;
     const response = await (redirectStoreHost(request) ?? handle(request, env, ctx));
