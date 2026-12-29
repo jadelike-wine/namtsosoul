@@ -152,7 +152,7 @@ const collectionLabel =
   </section>
   )}
 
-  <OrnamentBand />
+  <OrnamentBand contained />
 
   {/* ── Themed collections ────────────────────────────────────────────── */}
   {
@@ -228,7 +228,7 @@ const collectionLabel =
   />
 
   {
-    products.length > 0 && selection.length > 0 && <OrnamentBand />
+    products.length > 0 && selection.length > 0 && <OrnamentBand contained />
   }
 
   <ProductSelector
@@ -436,6 +436,33 @@ const collectionLabel =
     letter-spacing: 0;
   }
 
+  /* Hero width aligns with the header row's content edges: the header row
+     is max-w-6xl (72rem) with px-4 / sm:px-6, so the hero spans that same
+     content box (72rem minus the 3rem of row padding at sm+, viewport
+     minus the row padding below) instead of bleeding to the viewport
+     edges. The ornament band uses the identical box (contained), so hero,
+     band and page content share one pair of vertical edges — no step
+     between the banner and the band below it. */
+  .home-hero--carousel,
+  .home-hero--full-bleed {
+    width: calc(100% - 2rem);
+    max-width: calc(72rem - 3rem);
+    margin-inline: auto;
+  }
+  @media (min-width: 640px) {
+    .home-hero--carousel,
+    .home-hero--full-bleed {
+      width: calc(100% - 3rem);
+    }
+  }
+  @media (max-width: 383px) {
+    /* Header row padding drops to 0.75rem below 24rem; match it. */
+    .home-hero--carousel,
+    .home-hero--full-bleed {
+      width: calc(100% - 1.5rem);
+    }
+  }
+
   /* ── Hero: full-bleed banner ────────────────────────────────────────── */
   .home-hero--full-bleed {
     position: relative;
@@ -564,9 +591,12 @@ const collectionLabel =
   /* ── Hero: carousel (admin-configured slides) ───────────────────────── */
   .home-hero--carousel {
     position: relative;
-    /* Baked banners are 2.4:1 (competitor-measured ~2.39:1): full width,
-       no crop until the height cap engages on very wide screens. */
-    height: min(41.67vw, 660px);
+    /* Baked banners are 2.4:1 (competitor-measured ~2.39:1): the frame
+       keeps that ratio at the header-aligned width, so the artwork shows
+       uncropped; the height cap only crops on very short viewports via
+       min-height below. */
+    aspect-ratio: 2.4 / 1;
+    max-height: 660px;
     min-height: 320px;
     overflow: hidden;
     background: #1d1a15;
@@ -729,14 +759,16 @@ const collectionLabel =
     .hero-dot.is-active::after { animation: none; transform: scaleX(1); }
   }
   @media (max-width: 1024px) {
-    /* iPad: taller frame, crop anchored left so baked copy stays readable. */
-    .home-hero--carousel { height: min(56vw, 560px); }
+    /* iPad: taller frame (same 1.79:1 ratio the old 56vw height gave),
+       crop anchored left so baked copy stays readable. */
+    .home-hero--carousel { aspect-ratio: 1.786 / 1; max-height: 560px; }
     .hero-baked-link :global(img) { object-position: 18% center; }
   }
   @media (max-width: 767px) {
-    /* Phone: square-ish frame; visible slice (~49% of the banner width)
-       still contains the baked headline block on the left. */
-    .home-hero--carousel { height: min(85vw, 460px); min-height: 300px; }
+    /* Phone: square-ish frame (same 1.18:1 ratio the old 85vw height
+       gave); visible slice (~49% of the banner width) still contains the
+       baked headline block on the left. */
+    .home-hero--carousel { aspect-ratio: 1.176 / 1; max-height: 460px; min-height: 260px; }
     .hero-baked-link :global(img) { object-position: 0% center; }
     .home-hero--carousel .hero-media :global(img) { object-position: 58% center; }
     .home-hero--carousel .hero-shade {
