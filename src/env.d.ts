@@ -106,6 +106,12 @@ declare namespace Cloudflare {
     // verification code digests + session cookies (HMAC). Set via wrangler secret;
     // never commit the value.
     AUTH_SECRET?: string;
+    // Dev-site Basic Auth password (src/features/auth/devGate.ts): only read on
+    // `dev.*` hostnames, where an unset value locks the whole site (503).
+    // Set as a Worker secret (`wrangler secret put DEV_SITE_PASSWORD` or the
+    // Cloudflare dashboard) on the dev Worker only — never commit the value,
+    // never set it on production (it is ignored there).
+    DEV_SITE_PASSWORD?: string;
     // Dedicated secret for the signed post-deploy cache purge; required when
     // cross-version caching is enabled.
     CACHE_PURGE_SECRET?: string;
