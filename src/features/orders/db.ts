@@ -263,59 +263,160 @@ export async function countOrdersByEmail(db: D1Database, email: string): Promise
 }
 
 export interface DailyTotal {
-  day: string; // YYYY-MM-DD (UTC)
+  day: string; // YYYY-MM-DD in the requested time zone
   orders: number;
   total_cents: number;
 }
 
 /**
- * Order count + NET revenue per day for the last `days` days (UTC), with
- * zero-filled gaps so the series is continuous for charting. Net = total minus
- * any refunds, so a refunded order stops inflating the day it was placed.
+ * Demo checkout orders are simulations, not sales: every dashboard/reporting
+ * aggregate excludes them so the numbers a merchant reconciles against are
+ * real money only. `demo_count` is still surfaced so the exclusion is visible
+ * rather than silent.
  */
-export async function dailyOrderTotals(db: D1Database, days: number): Promise<DailyTotal[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT date(created_at) AS day,
-              COUNT(*)                AS orders,
-              COALESCE(SUM(amount_total_cents - refunded_cents), 0) AS total_cents
-         FROM orders
-        WHERE created_at >= date('now', ?)
-        GROUP BY day`,
-    )
-    .bind(`-${days - 1} days`)
-    .all<DailyTotal>();
-  const byDay = new Map((results ?? []).map((r) => [r.day, r]));
+export const NON_DEMO_ORDER = "(payment_method IS NULL OR payment_method != 'demo')";
 
+/** Calendar day (YYYY-MM-DD) of an instant in an IANA time zone. */
+function dayKeyInZone(ms: number, timeZone: string): string {
+  // en-CA formats as YYYY-MM-DD; parts are reassembled explicitly so a locale
+  // data change can never silently reorder the key.
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(ms));
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+/** Parse a stored created_at ('YYYY-MM-DD HH:MM:SS' UTC, or ISO) to epoch ms. */
+function createdAtMs(createdAt: string): number {
+  const iso = createdAt.includes('T') ? createdAt : `${createdAt.replace(' ', 'T')}Z`;
+  return Date.parse(iso);
+}
+
+/**
+ * Bucket per-order rows into the last `days` calendar days of `timeZone`,
+ * zero-filled. Pure so the zone-boundary behavior is unit-tested; the SQL
+ * side only fetches a slightly wider UTC window.
+ */
+export function bucketDailyTotals(
+  rows: Array<{ created_at: string; net_cents: number }>,
+  days: number,
+  timeZone: string,
+  nowMs: number,
+): DailyTotal[] {
   const out: DailyTotal[] = [];
-  const now = Date.now();
+  const byDay = new Map<string, DailyTotal>();
   for (let i = days - 1; i >= 0; i--) {
-    const day = new Date(now - i * 86_400_000).toISOString().slice(0, 10);
-    const row = byDay.get(day);
-    out.push({ day, orders: row?.orders ?? 0, total_cents: row?.total_cents ?? 0 });
+    const day = dayKeyInZone(nowMs - i * 86_400_000, timeZone);
+    if (!byDay.has(day)) {
+      const entry = { day, orders: 0, total_cents: 0 };
+      byDay.set(day, entry);
+      out.push(entry);
+    }
+  }
+  for (const row of rows) {
+    const entry = byDay.get(dayKeyInZone(createdAtMs(row.created_at), timeZone));
+    if (!entry) continue;
+    entry.orders += 1;
+    entry.total_cents += row.net_cents;
   }
   return out;
 }
 
 /**
- * Totals for the dashboard: order count + NET revenue (gross minus refunds) +
- * the amount refunded to date. Net = SUM(amount_total_cents - refunded_cents).
+ * Order count + NET revenue per day for the last `days` days, cut on calendar
+ * days in `timeZone` (the store zone, matching the admin order list) rather
+ * than UTC. Demo orders excluded. Net = total minus any refunds, so a
+ * refunded order stops inflating the day it was placed.
  */
-export async function orderStats(
+export async function dailyOrderTotals(
   db: D1Database,
-): Promise<{ count: number; revenue_cents: number; refunded_cents: number }> {
+  days: number,
+  timeZone = 'UTC',
+): Promise<DailyTotal[]> {
+  // One extra day of UTC slack on each side covers any zone offset; rows
+  // outside the zoned window are dropped by the bucketer.
+  const { results } = await db
+    .prepare(
+      `SELECT created_at,
+              amount_total_cents - refunded_cents AS net_cents
+         FROM orders
+        WHERE created_at >= datetime('now', ?)
+          AND ${NON_DEMO_ORDER}`,
+    )
+    .bind(`-${days + 1} days`)
+    .all<{ created_at: string; net_cents: number }>();
+  return bucketDailyTotals(results ?? [], days, timeZone, Date.now());
+}
+
+/**
+ * Totals for the dashboard: order count + NET revenue (gross minus refunds) +
+ * the amount refunded to date, demo orders excluded (counted separately in
+ * `demo_count`). Net = SUM(amount_total_cents - refunded_cents).
+ */
+export async function orderStats(db: D1Database): Promise<{
+  count: number;
+  revenue_cents: number;
+  refunded_cents: number;
+  demo_count: number;
+}> {
   const row = await db
     .prepare(
-      `SELECT COUNT(*) AS count,
-              COALESCE(SUM(amount_total_cents - refunded_cents), 0) AS revenue_cents,
-              COALESCE(SUM(refunded_cents), 0)                      AS refunded_cents
+      `SELECT COALESCE(SUM(CASE WHEN ${NON_DEMO_ORDER} THEN 1 ELSE 0 END), 0) AS count,
+              COALESCE(SUM(CASE WHEN ${NON_DEMO_ORDER}
+                                THEN amount_total_cents - refunded_cents ELSE 0 END), 0)
+                AS revenue_cents,
+              COALESCE(SUM(CASE WHEN ${NON_DEMO_ORDER} THEN refunded_cents ELSE 0 END), 0)
+                AS refunded_cents,
+              COALESCE(SUM(CASE WHEN payment_method = 'demo' THEN 1 ELSE 0 END), 0)
+                AS demo_count
          FROM orders`,
     )
-    .first<{ count: number; revenue_cents: number; refunded_cents: number }>();
+    .first<{
+      count: number;
+      revenue_cents: number;
+      refunded_cents: number;
+      demo_count: number;
+    }>();
   return {
     count: row?.count ?? 0,
     revenue_cents: row?.revenue_cents ?? 0,
     refunded_cents: row?.refunded_cents ?? 0,
+    demo_count: row?.demo_count ?? 0,
+  };
+}
+
+export interface DashboardTodoCounts {
+  /** Paid, non-demo orders still awaiting fulfillment. */
+  unfulfilled: number;
+  /** Refunds flagged for merchant review and not yet reviewed. */
+  refundReview: number;
+  /** Order notification emails that exhausted retries ('dead'). */
+  deadNotifications: number;
+}
+
+/** Action-needed counters for the dashboard todo strip (read-only). */
+export async function dashboardTodoCounts(db: D1Database): Promise<DashboardTodoCounts> {
+  const row = await db
+    .prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM orders
+           WHERE fulfillment_status = 'unfulfilled' AND status = 'paid'
+             AND ${NON_DEMO_ORDER}) AS unfulfilled,
+         (SELECT COUNT(*) FROM orders
+           WHERE refund_review_reason IS NOT NULL AND refund_reviewed_at IS NULL)
+           AS refund_review,
+         (SELECT COUNT(*) FROM order_notifications WHERE state = 'dead')
+           AS dead_notifications`,
+    )
+    .first<{ unfulfilled: number; refund_review: number; dead_notifications: number }>();
+  return {
+    unfulfilled: row?.unfulfilled ?? 0,
+    refundReview: row?.refund_review ?? 0,
+    deadNotifications: row?.dead_notifications ?? 0,
   };
 }
 
