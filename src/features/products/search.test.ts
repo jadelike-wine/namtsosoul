@@ -14,6 +14,12 @@ describe('toFtsQuery', () => {
     expect(toFtsQuery('MUG')).toBe('mug*');
   });
 
+  it('drops stopwords that would AND the query to zero', () => {
+    expect(toFtsQuery('the bracelet')).toBe('bracelet*');
+    expect(toFtsQuery('a gift for me')).toBe('gift*');
+    expect(toFtsQuery('the')).toBe('the*');
+  });
+
   it('returns null for empty or symbol-only input', () => {
     expect(toFtsQuery('   ')).toBeNull();
     expect(toFtsQuery('!!!')).toBeNull();

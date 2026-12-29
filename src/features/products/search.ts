@@ -8,11 +8,17 @@ import { normalizeSearchQuery } from '../search/query';
  * alphanumeric tokens and prefix-match each one (`tee` → `tee*`). Returns null
  * when there's nothing searchable.
  */
+const STOPWORDS = new Set(['the','a','an','for','with','and','or','of','to','in','on','my','me','i']);
+
 export function toFtsQuery(raw: string): string | null {
   const tokens = normalizeSearchQuery(raw).toLowerCase().match(/[a-z0-9]+/g);
   if (!tokens || tokens.length === 0) return null;
+  // ANDed tokens: a stopword ("the bracelet") zeroes results when the copy
+  // never contains it. Drop stopwords unless that leaves nothing.
+  const kept = tokens.filter((t) => !STOPWORDS.has(t));
+  const use = kept.length > 0 ? kept : tokens;
   // Space-joined terms are ANDed by FTS5; trailing * makes each a prefix match.
-  return tokens.map((t) => `${t}*`).join(' ');
+  return use.map((t) => `${t}*`).join(' ');
 }
 
 function exclusionSql(ids: number[]): string {
@@ -106,7 +112,9 @@ export async function countSearchProducts(
   return row?.n ?? 0;
 }
 
-/** One page of active FTS matches, ranked by relevance (bm25). */
+/** One page of active FTS matches, ranked by relevance: bm25 with the name
+ * column weighted 10x over description (description keyword stuffing must not
+ * outrank a name hit), p.id as a stable tiebreak for pagination. */
 export async function searchProducts(
   db: D1Database,
   raw: string,
@@ -123,7 +131,7 @@ export async function searchProducts(
          FROM products_fts f
          JOIN products p ON p.id = f.rowid
         WHERE products_fts MATCH ? AND p.active = 1${exclusionSql(excludeIds)}
-        ORDER BY bm25(products_fts)
+        ORDER BY bm25(products_fts, 10.0, 1.0), p.id
         LIMIT ? OFFSET ?`,
     )
     .bind(query, ...excludeIds, limit, offset)

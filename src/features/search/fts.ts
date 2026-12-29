@@ -59,6 +59,9 @@ export function createFtsSearch(db: D1Database): SearchProvider {
           return { products, total, correctedTo: suggestion };
         }
       }
+      // Zero-result observability for tuning weights/thresholds; query is
+      // user input, so truncate before logging.
+      console.warn(JSON.stringify({ event: 'search_zero_result', query: normalized.slice(0, 80), suggestion: suggestion ? suggestion.slice(0, 80) : null }));
       return { products: [], total: 0, correctedTo: null };
     },
   };

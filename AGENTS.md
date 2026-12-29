@@ -329,7 +329,11 @@ These cost afternoons. Most are in the README "Gotchas" section too.
   (`features/products/search.ts`).
 - **`wrangler d1 export` fails with FTS5 virtual tables** — drop `products_fts`,
   export, then recreate it with the `CREATE VIRTUAL TABLE products_fts` block
-  from `migrations/0001_init.sql`.
+  from `migrations/0001_init.sql`, then backfill it:
+  `INSERT INTO products_fts(products_fts) VALUES('rebuild')`. The external-content
+  table does not repopulate itself on recreate; without rebuild, keyword search
+  silently degrades to the LIKE fallback. Reconcile after any restore:
+  `SELECT COUNT(*) FROM products_fts` should equal the products row count.
 - **The `mcp/` Worker has its OWN `package.json` + `node_modules`.** Never add
   `agents` / `@modelcontextprotocol/sdk` to the ROOT package.json — the Agents SDK
   pulls in workerd/miniflare deps that silently break the storefront's Astro build
