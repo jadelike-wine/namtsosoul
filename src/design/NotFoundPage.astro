@@ -303,8 +303,14 @@ const { storeChinese = false } = Astro.props;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .not-found-page__primary {
+    .not-found-page__primary,
+    .not-found-page__secondary {
       transition: none;
+    }
+    /* The global floor only shortens the transition; the hover lift itself
+       must not jump either. */
+    .not-found-page__primary:hover {
+      transform: none;
     }
   }
 </style>

@@ -581,7 +581,9 @@ const tools = [
       if (caretTop > viewTop + lineHeight * 2 && caretTop < viewBottom - lineHeight * 3) return;
       window.scrollTo({
         top: Math.max(0, caretTop - window.innerHeight / 3),
-        behavior: 'smooth',
+        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? 'auto'
+          : 'smooth',
       });
     };
 

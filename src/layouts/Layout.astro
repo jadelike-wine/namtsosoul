@@ -388,7 +388,11 @@ const jsonLdScripts = [
           backdrop?.classList.add('opacity-0');
           document.body.style.overflow = '';
           for (const el of background()) el.inert = false;
-          setTimeout(() => drawer.classList.add('invisible', 'pointer-events-none'), 300);
+          // Match the panel's slide-out; under reduced motion the global
+          // floor in base.css makes it instant, so don't leave the (already
+          // invisible) drawer intercepting the page for 300ms.
+          const slideMs = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300;
+          setTimeout(() => drawer.classList.add('invisible', 'pointer-events-none'), slideMs);
           if (opener instanceof HTMLElement && document.contains(opener)) opener.focus();
           opener = null;
         };
