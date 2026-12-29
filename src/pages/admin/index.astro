@@ -5,7 +5,7 @@ const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) =
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { formatPrice, getConfig } from '../../config';
-import { countAllProducts, lowStockProducts } from '../../features/products/db';
+import { countAllProducts, countLowStockProducts, lowStockProducts } from '../../features/products/db';
 import {
   listOrders,
   orderStats,
@@ -32,6 +32,7 @@ const customerCount = await countCustomers(env.DB, { excludeDemo: true });
 const daily = await dailyOrderTotals(env.DB, 14, timeZone);
 const recent = await listOrders(env.DB, 5);
 const lowStock = await lowStockProducts(env.DB, 5, 8);
+const lowStockTotal = await countLowStockProducts(env.DB, 5);
 const todo = await dashboardTodoCounts(env.DB);
 
 // Aggregates exclude demo orders; say so on the cards when any exist so the
@@ -85,6 +86,12 @@ const todoItems = [
     text: adminChinese
       ? `${todo.deadNotifications} 封订单邮件发送失败`
       : `${todo.deadNotifications} order ${todo.deadNotifications === 1 ? 'email' : 'emails'} failed to send`,
+  },
+  lowStockTotal > 0 && {
+    href: '/admin/products?sort=stock&dir=asc',
+    text: adminChinese
+      ? `${lowStockTotal} 件商品库存紧张或售罄`
+      : `${lowStockTotal} ${lowStockTotal === 1 ? 'product' : 'products'} low or out of stock`,
   },
   demoEnabled && {
     href: '/admin/settings',
@@ -214,12 +221,23 @@ const todoItems = [
                   </a>
                 </td>
                 <td class="py-2 text-right tabular-nums">
-                  <span class={0 >= p.stock ? 'text-red-600' : 'text-amber-700'}>
-                    {adminChinese ? `剩 ${p.stock} 件` : `${p.stock} left`}
+                  <span class={0 >= p.pool_stock ? 'text-red-600' : 'text-amber-700'}>
+                    {adminChinese ? `剩 ${p.pool_stock} 件` : `${p.pool_stock} left`}
                   </span>
                 </td>
               </tr>
             ))
+          }
+          {
+            lowStockTotal > lowStock.length && (
+              <tr>
+                <td colspan="2" class="py-2 text-xs text-gray-500">
+                  {adminChinese
+                    ? `另有 ${lowStockTotal - lowStock.length} 件未显示`
+                    : `and ${lowStockTotal - lowStock.length} more not shown`}
+                </td>
+              </tr>
+            )
           }
           {
             lowStock.length === 0 && (

@@ -1,6 +1,7 @@
 import { isProductVideoKey } from '../media/url.ts';
 import type { D1Database } from '@cloudflare/workers-types';
 import { generatePublicId, withPublicId } from '../ids/publicId.ts';
+import { poolStockExpr } from './stock.ts';
 
 export interface Product {
   id: number;
@@ -119,11 +120,15 @@ export async function countProducts(db: D1Database): Promise<number> {
 /** A product row plus its lifetime units sold (paid orders only). */
 export interface AdminProduct extends Product {
   sold: number;
+  /** Purchasable pool total (poolStockExpr) — what the admin stock column,
+   *  filter and sort read, matching the storefront caliber. */
+  pool_stock: number;
 }
 
 /**
  * A page of all products (including inactive) for the admin view, each with a
- * `sold` count (sum of quantities across paid orders). The correlated subquery
+ * `sold` count (sum of quantities across paid, non-demo orders — the same
+ * demo exclusion every dashboard aggregate applies). The correlated subquery
  * keeps `sold` sortable via the same ORDER BY whitelist as the other columns.
  */
 /**
@@ -146,11 +151,13 @@ export async function listAllProducts(
   const { results } = await db
     .prepare(
       `SELECT p.*,
+              ${poolStockExpr('p')} AS pool_stock,
               COALESCE((
                 SELECT SUM(oi.quantity)
                   FROM order_items oi
                   JOIN orders o ON o.id = oi.order_id
                  WHERE oi.product_id = p.id AND o.status = 'paid'
+                   AND (o.payment_method IS NULL OR o.payment_method != 'demo')
               ), 0) AS sold
          FROM products p
         ${filter.where}
@@ -254,19 +261,48 @@ export async function getProduct(db: D1Database, id: number): Promise<Product | 
   return db.prepare('SELECT * FROM products WHERE id = ?').bind(id).first<Product>();
 }
 
-/** Active products at or below a stock threshold, lowest first (for the dashboard). */
+export interface LowStockProduct extends Product {
+  pool_stock: number;
+}
+
+/**
+ * Active physical products whose purchasable pool total is at or below a
+ * threshold, lowest first (for the dashboard). Pool caliber, not raw
+ * products.stock: a variant product with stock on its variants is not
+ * "0 left", and one whose variants are all out is not "plenty" (audit 30).
+ * Services/digital goods (requires_shipping = 0) never occupy the list.
+ */
 export async function lowStockProducts(
   db: D1Database,
   threshold: number,
   limit = 8,
-): Promise<Product[]> {
+): Promise<LowStockProduct[]> {
+  const pool = poolStockExpr('p');
   const { results } = await db
     .prepare(
-      'SELECT * FROM products WHERE active = 1 AND stock <= ? ORDER BY stock ASC, name LIMIT ?',
+      `SELECT p.*, ${pool} AS pool_stock FROM products p
+        WHERE p.active = 1 AND p.requires_shipping = 1 AND ${pool} <= ?
+        ORDER BY pool_stock ASC, p.name LIMIT ?`,
     )
     .bind(threshold, limit)
-    .all<Product>();
+    .all<LowStockProduct>();
   return results ?? [];
+}
+
+/** How many products lowStockProducts would return without its limit. */
+export async function countLowStockProducts(
+  db: D1Database,
+  threshold: number,
+): Promise<number> {
+  const pool = poolStockExpr('p');
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS n FROM products p
+        WHERE p.active = 1 AND p.requires_shipping = 1 AND ${pool} <= ?`,
+    )
+    .bind(threshold)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
 }
 
 /** A row in the product image gallery. */

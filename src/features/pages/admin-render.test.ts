@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   countCustomers: vi.fn(),
   countAllProducts: vi.fn(),
   lowStockProducts: vi.fn(),
+  countLowStockProducts: vi.fn(),
   getSecret: vi.fn(),
   getEmailProvider: vi.fn(),
   getStoreSettings: vi.fn(),
@@ -67,6 +68,7 @@ vi.mock('../customers/db', () => ({
 vi.mock('../products/db', () => ({
   countAllProducts: mocks.countAllProducts,
   lowStockProducts: mocks.lowStockProducts,
+  countLowStockProducts: mocks.countLowStockProducts,
 }));
 vi.mock('../secrets/store', () => ({ getSecret: mocks.getSecret }));
 vi.mock('../email', () => ({ getEmailProvider: mocks.getEmailProvider }));
@@ -185,6 +187,7 @@ beforeEach(() => {
   mocks.countCustomers.mockResolvedValue(1);
   mocks.countAllProducts.mockResolvedValue(3);
   mocks.lowStockProducts.mockResolvedValue([]);
+  mocks.countLowStockProducts.mockResolvedValue(0);
   mocks.getSecret.mockResolvedValue(null);
   mocks.getEmailProvider.mockResolvedValue(null);
   mocks.getStoreSettings.mockResolvedValue({});
@@ -473,7 +476,7 @@ describe('customer detail', () => {
 describe('dashboard', () => {
   it('localizes the low-stock count for zh-CN', async () => {
     mocks.lowStockProducts.mockResolvedValue([
-      { public_id: 'prod_aaaaaaaaaa', name: 'Last one', stock: 2 },
+      { public_id: 'prod_aaaaaaaaaa', name: 'Last one', stock: 0, pool_stock: 2 },
     ]);
     const html = await render(Dashboard, { path: '/admin', locale: 'zh-CN' });
     expect(html).toContain('订单总额（含运费/税）减退款');
@@ -506,7 +509,7 @@ describe('dashboard', () => {
 
   it('keeps the English low-stock count for en', async () => {
     mocks.lowStockProducts.mockResolvedValue([
-      { public_id: 'prod_aaaaaaaaaa', name: 'Last one', stock: 2 },
+      { public_id: 'prod_aaaaaaaaaa', name: 'Last one', stock: 0, pool_stock: 2 },
     ]);
     const html = await render(Dashboard, { path: '/admin', locale: 'en' });
     expect(html).toContain('Low stock');

@@ -2,6 +2,32 @@
 export const LOW_STOCK = 5;
 
 export type StockState = 'out' | 'low' | 'in';
+/**
+ * Total purchasable units across distinct inventory pools, as a SQL
+ * expression against a products alias — the admin counterpart of
+ * summarizeVariants() in styles.ts. Style rows are the pool when any exist
+ * (all-disabled styles = 0, never falling back to the product row),
+ * otherwise active ordinary variants, otherwise the product row itself.
+ * Shared-pool variants count the product stock once; non-positive variant
+ * rows contribute nothing. Admin stock display/filter/sort/dashboard all
+ * read this so they can never disagree with the storefront again (audit 30:
+ * variant products showed "0 left" in admin while selling, or "plenty"
+ * while sold out).
+ */
+export function poolStockExpr(alias: string): string {
+  return `(CASE
+    WHEN EXISTS (SELECT 1 FROM product_variants pv
+                  WHERE pv.product_id = ${alias}.id AND (pv.is_style = 1 OR pv.active = 1))
+    THEN (SELECT COALESCE(SUM(CASE WHEN v.stock_shared = 1 OR v.stock <= 0 THEN 0 ELSE v.stock END), 0)
+               + CASE WHEN MAX(v.stock_shared) = 1 AND ${alias}.stock > 0 THEN ${alias}.stock ELSE 0 END
+            FROM product_variants v
+           WHERE v.product_id = ${alias}.id AND v.active = 1
+             AND (v.is_style = 1 OR NOT EXISTS (
+               SELECT 1 FROM product_variants s
+                WHERE s.product_id = ${alias}.id AND s.is_style = 1)))
+    ELSE MAX(${alias}.stock, 0) END)`;
+}
+
 export type StockTransitionPurger = (publicIds: string[]) => Promise<void>;
 
 /** A shared option draws on the product's single finite inventory pool. */
