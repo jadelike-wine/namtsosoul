@@ -290,6 +290,15 @@ export function normalizeLabel(value: unknown): string | null {
 }
 
 /**
+ * Overlong labels are refused at save time with a message naming the cap,
+ * instead of normalizeLabel silently truncating them (the slice above stays
+ * as a backstop for any caller that skips this check).
+ */
+export function isLabelTooLong(value: unknown): boolean {
+  return String(value ?? '').trim().length > MAX_MENU_LABEL;
+}
+
+/**
  * Why an add was refused. `parent` covers a missing / nested / wrong-menu /
  * unsupported parent; `child-type` means a dropdown child was not a category.
  */

@@ -17,6 +17,26 @@ const counts = await productCounts(env.DB);
 // Categories have no draft state, so deletion is the ONLY way one becomes
 // unavailable — which makes this the easiest broken link to create silently.
 const menuRefs = await menuReferencesFor(env.DB, 'category', rows.map((r) => r.id));
+// Deletion drops the product_categories rows, so the confirm names how many
+// products lose this category — the count was only in the table column.
+const deleteConfirm = new Map(
+  rows.map((c) => {
+    const n = counts.get(c.id) ?? 0;
+    const products = adminChinese
+      ? `关联商品 ${n} 件（删除分类不会删除商品，商品将不再归入此分类）。`
+      : `${n} linked product${n === 1 ? '' : 's'} (deleting the category does not delete them; they just leave this category). `;
+    const nav = menuRefs.has(c.id)
+      ? adminChinese
+        ? '此分类已被导航引用。删除后店铺前台的该链接会被隐藏。'
+        : 'This category is linked from your navigation. Deleting it hides that link on the storefront. '
+      : '';
+    const children = adminChinese
+      ? '子分类将上移到其父分类。是否继续？'
+      : 'Sub-categories move up to its parent. Continue?';
+    const lead = adminChinese ? '删除此分类？' : 'Delete this category? ';
+    return [c.id, `${lead}${nav}${products}${children}`];
+  }),
+);
 ---
 
 <AdminLayout title={adminChinese ? '分类' : 'Categories'} active="categories">
@@ -64,24 +84,8 @@ const menuRefs = await menuReferencesFor(env.DB, 'category', rows.map((r) => r.i
                 <form
                   method="POST"
                   action={`/api/admin/categories/${c.public_id}`}
-                  data-confirm={
-                    adminChinese
-                      ? menuRefs.has(c.id)
-                        ? '此分类已被导航引用。删除后店铺前台的该链接会被隐藏。子分类将上移到其父分类。是否继续？'
-                        : '删除此分类？子分类将上移到其父分类。'
-                      : menuRefs.has(c.id)
-                        ? 'This category is linked from your navigation. Deleting it hides that link on the storefront. Sub-categories move up to its parent. Continue?'
-                        : 'Delete this category? Sub-categories move up to its parent.'
-                  }
-                  onsubmit={`return confirm('${
-                    adminChinese
-                      ? menuRefs.has(c.id)
-                        ? '此分类已被导航引用。删除后店铺前台的该链接会被隐藏。子分类将上移到其父分类。是否继续？'
-                        : '删除此分类？子分类将上移到其父分类。'
-                      : menuRefs.has(c.id)
-                        ? 'This category is linked from your navigation. Deleting it hides that link on the storefront. Sub-categories move up to its parent. Continue?'
-                        : 'Delete this category? Sub-categories move up to its parent.'
-                  }')`}
+                  data-confirm={deleteConfirm.get(c.id)}
+                  onsubmit={`return confirm('${deleteConfirm.get(c.id)}')`}
                 >
                   <input type="hidden" name="_action" value="delete" />
                   <button type="submit" class="text-red-600 hover:underline">
