@@ -3,15 +3,54 @@ import { parseCartKey } from '../cart/key';
 /**
  * The blessing services offered in the product page's add-on bar, in display
  * order. Identified by slug because that is the stable merchant-facing handle;
- * name, price, image and subtitle all come from the product row at render time,
- * so editing the service in the admin updates the bar with no deploy. Renaming
- * a slug in the admin removes it from the bar rather than breaking the page.
+ * price and image come from the product row at render time, so editing the
+ * service in the admin updates the bar with no deploy. The bar's short
+ * display copy is captain-approved per slug (ADDON_BAR_COPY below) — the
+ * long DB product names stay untouched for the service's own page, cart and
+ * orders. Renaming a slug in the admin removes it from the bar rather than
+ * breaking the page.
  */
 export const ADDON_SERVICE_SLUGS = [
   'himalayan-dedication-ritual-for-your-jewelry',
   'butter-lamps-offered-at-jokhang-temple',
   'sacred-winds-of-tibet-prayer-flag-offering',
 ] as const;
+
+/**
+ * Short card copy for the add-on bar, per slug and locale. Display only:
+ * DB product name/price are never changed by this table, and a slug missing
+ * here falls back to the row's own name/subtitle.
+ */
+export const ADDON_BAR_COPY: Readonly<
+  Record<string, { name: { en: string; zh: string }; subtitle: { en: string; zh: string } }>
+> = {
+  'himalayan-dedication-ritual-for-your-jewelry': {
+    name: { en: 'Jewelry Blessing Ritual', zh: '饰品祝福仪式' },
+    subtitle: { en: 'For your jewelry', zh: '为你的饰品祈福' },
+  },
+  'butter-lamps-offered-at-jokhang-temple': {
+    name: { en: 'Butter Lamp Offering', zh: '酥油灯供奉' },
+    subtitle: { en: 'Ritual in Tibet', zh: '在西藏举行的仪式' },
+  },
+  'sacred-winds-of-tibet-prayer-flag-offering': {
+    name: { en: 'Prayer Flag Offering', zh: '经幡供奉' },
+    subtitle: { en: 'Ritual in Tibet', zh: '在西藏举行的仪式' },
+  },
+};
+
+/** Short bar copy for a slug in the shopper's locale, if one is approved. */
+export function addonBarCopy(
+  slug: string,
+  locale: string | undefined,
+): { name: string; subtitle: string } | undefined {
+  const copy = ADDON_BAR_COPY[slug];
+  if (!copy) return undefined;
+  const zh = locale === 'zh-CN';
+  return {
+    name: zh ? copy.name.zh : copy.name.en,
+    subtitle: zh ? copy.subtitle.zh : copy.subtitle.en,
+  };
+}
 
 /**
  * Bar subtitle used only when the service row carries no authored short
@@ -50,6 +89,7 @@ export interface AddonServiceRow {
   short_description: string | null;
   description: string | null;
   price_cents: number;
+  compare_at_cents?: number | null;
   image_key: string | null;
   stock: number;
   public_id: string | null;

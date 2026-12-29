@@ -1231,25 +1231,41 @@ describe('the blessing add-on bar', () => {
   const service = {
     id: 'prod_aaaaaaaaaa',
     slug: 'himalayan-dedication-ritual-for-your-jewelry',
-    name: 'Himalayan Dedication Ritual for Your Jewelry',
-    subtitle: 'One blessing covers every item in your order.',
+    name: 'Jewelry Blessing Ritual',
+    subtitle: 'For your jewelry',
     formattedPrice: '$38.00',
     image: image('/images/ritual.jpg', ''),
     href: '/products/himalayan-dedication-ritual-for-your-jewelry',
   };
 
-  it('renders each service with thumbnail, subtitle, +price and a one-tap add form', async () => {
+  it('renders each service card with thumbnail, short copy, +price and a one-tap add form', async () => {
     const html = await render(ProductDetail, {
       model: detail({ addonServices: [service] }),
       purchase: purchase(),
     });
-    expect(html).toContain('Complete the Blessing');
-    expect(html).toContain('Himalayan Dedication Ritual for Your Jewelry');
-    expect(html).toContain('One blessing covers every item in your order.');
+    expect(html).toContain('Sacred Blessing Ritual');
+    expect(html).not.toContain('Complete the Blessing');
+    expect(html).toContain('Jewelry Blessing Ritual');
+    expect(html).toContain('For your jewelry');
     expect(html).toContain('+$38.00');
     expect(html).toContain('data-addon-slug="himalayan-dedication-ritual-for-your-jewelry"');
     expect(html).toContain('name="product_id" value="prod_aaaaaaaaaa"');
-    expect(html).toContain('aria-label="Add Himalayan Dedication Ritual for Your Jewelry to cart"');
+    // Button label carries name + price; the added-state label is ready for
+    // the script to swap in, and no strikethrough is fabricated without
+    // compare-at data.
+    expect(html).toContain('aria-label="Add Jewelry Blessing Ritual (+$38.00) to cart"');
+    expect(html).toContain('data-addon-added-label="Jewelry Blessing Ritual (+$38.00) added to cart"');
+    expect(html).not.toContain('addon-bar__compare');
+  });
+
+  it('shows a strikethrough compare-at price only when the model carries one', async () => {
+    const html = await render(ProductDetail, {
+      model: detail({
+        addonServices: [{ ...service, formattedCompareAtPrice: '$48.00' }],
+      }),
+      purchase: purchase(),
+    });
+    expect(html).toMatch(/<s class="addon-bar__compare"[^>]*>\$48\.00<\/s>/);
   });
 
   it('renders no bar when there are no services to offer', async () => {
@@ -1257,7 +1273,7 @@ describe('the blessing add-on bar', () => {
       model: detail({ addonServices: [] }),
       purchase: purchase(),
     });
-    expect(html).not.toContain('Complete the Blessing');
+    expect(html).not.toContain('Sacred Blessing Ritual');
     expect(html).not.toContain('data-addon-item');
   });
 });

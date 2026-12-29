@@ -413,7 +413,7 @@ describe('loadProductDetail blessing add-on bar', () => {
     ...overrides,
   });
 
-  it('resolves service name, subtitle and price from the rows', async () => {
+  it('resolves short card copy per slug and price from the rows', async () => {
     rows.addons = [
       service({
         id: 52,
@@ -423,18 +423,59 @@ describe('loadProductDetail blessing add-on bar', () => {
         short_description: 'One hundred lamps lit in Lhasa.',
         price_cents: 6000,
       }),
+      service({
+        id: 53,
+        public_id: 'prod_cccccccccc',
+        name: 'Sacred Winds of Tibet – Prayer Flag Offering',
+        slug: 'sacred-winds-of-tibet-prayer-flag-offering',
+        short_description: null,
+        price_cents: 18900,
+      }),
       service(),
     ];
     const loaded = await load();
     if (loaded.status !== 'ok') throw new Error('expected ok');
-    expect(loaded.model.addonServices?.map((s) => [s.slug, s.formattedPrice])).toEqual([
-      ['himalayan-dedication-ritual-for-your-jewelry', '$38.00'],
-      ['butter-lamps-offered-at-jokhang-temple', '$60.00'],
+    // Prices stay the DB rows' (38/60/189); display copy is the short
+    // captain-approved card copy, not the long DB names.
+    expect(
+      loaded.model.addonServices?.map((s) => [s.slug, s.name, s.subtitle, s.formattedPrice]),
+    ).toEqual([
+      ['himalayan-dedication-ritual-for-your-jewelry', 'Jewelry Blessing Ritual', 'For your jewelry', '$38.00'],
+      ['butter-lamps-offered-at-jokhang-temple', 'Butter Lamp Offering', 'Ritual in Tibet', '$60.00'],
+      ['sacred-winds-of-tibet-prayer-flag-offering', 'Prayer Flag Offering', 'Ritual in Tibet', '$189.00'],
     ]);
-    expect(loaded.model.addonServices?.[0]?.subtitle).toBe(
-      'One blessing covers every item.',
-    );
+    // No compare-at data on the rows: no strikethrough price is fabricated.
+    expect(
+      loaded.model.addonServices?.every((s) => s.formattedCompareAtPrice === undefined),
+    ).toBe(true);
     expect(loaded.cacheTagIds).toContain('prod_aaaaaaaaaa');
+  });
+
+  it('carries a compare-at price only when it exceeds the row price', async () => {
+    rows.addons = [
+      service({ compare_at_cents: 4800 }),
+      service({
+        id: 52,
+        public_id: 'prod_bbbbbbbbbb',
+        slug: 'butter-lamps-offered-at-jokhang-temple',
+        price_cents: 6000,
+        compare_at_cents: 6000,
+      }),
+    ];
+    const loaded = await load();
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+    expect(loaded.model.addonServices?.[0]?.formattedCompareAtPrice).toBe('$48.00');
+    expect(loaded.model.addonServices?.[1]?.formattedCompareAtPrice).toBeUndefined();
+  });
+
+  it('gives Chinese card copy for zh-CN', async () => {
+    rows.addons = [service()];
+    const loaded = await load(undefined, { locale: 'zh-CN' });
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+    expect(loaded.model.addonServices?.[0]).toMatchObject({
+      name: '饰品祝福仪式',
+      subtitle: '为你的饰品祈福',
+    });
   });
 
   it('flags service products so jewelry information tabs hide', async () => {

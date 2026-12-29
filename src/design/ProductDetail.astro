@@ -190,7 +190,7 @@ const shippingFaq: InfoFaq[] = [
             the server cannot render into this shared page. */}
         {(model.addonServices ?? []).length > 0 && (
           <section class="addon-bar" aria-label={zh ? '加购祝福服务' : 'Add a blessing service'}>
-            <h2 class="addon-bar__title"><Localized en="Complete the Blessing" zh="完成这份祝福" /></h2>
+            <h2 class="addon-bar__title"><Localized en="Sacred Blessing Ritual" zh="神圣祝福仪式" /></h2>
             <ul class="addon-bar__list" role="list">
               {(model.addonServices ?? []).map((service) => (
                 <li class="addon-bar__item" data-addon-item data-addon-slug={service.slug}>
@@ -200,8 +200,13 @@ const shippingFaq: InfoFaq[] = [
                   <div class="addon-bar__text">
                     <a class="addon-bar__name" href={service.href}>{service.name}</a>
                     {service.subtitle && <p class="addon-bar__subtitle">{service.subtitle}</p>}
+                    <p class="addon-bar__price">
+                      +{service.formattedPrice}
+                      {service.formattedCompareAtPrice && (
+                        <s class="addon-bar__compare">{service.formattedCompareAtPrice}</s>
+                      )}
+                    </p>
                   </div>
-                  <span class="addon-bar__price">+{service.formattedPrice}</span>
                   <form method="POST" action="/api/cart" data-addon-form>
                     <input type="hidden" name="_action" value="add" />
                     <input type="hidden" name="product_id" value={service.id} />
@@ -210,10 +215,11 @@ const shippingFaq: InfoFaq[] = [
                       type="submit"
                       class="addon-bar__add"
                       data-addon-add
-                      aria-label={zh ? `将${service.name}加入购物车` : `Add ${service.name} to cart`}
+                      aria-label={zh ? `将${service.name}（+${service.formattedPrice}）加入购物车` : `Add ${service.name} (+${service.formattedPrice}) to cart`}
+                      data-addon-added-label={zh ? `${service.name}（+${service.formattedPrice}）已加入购物车` : `${service.name} (+${service.formattedPrice}) added to cart`}
                     >
                       <span data-addon-plus aria-hidden="true">+</span>
-                      <span data-addon-added hidden><Localized en="Added" zh="已加入" /></span>
+                      <span data-addon-added hidden aria-hidden="true">✓</span>
                     </button>
                   </form>
                 </li>
@@ -508,6 +514,11 @@ const shippingFaq: InfoFaq[] = [
       if (!(button instanceof HTMLButtonElement)) return;
       button.disabled = true;
       button.removeAttribute('aria-busy');
+      // Selected state is not color-only: check mark in the round button,
+      // the card's is-added class, and an aria-label naming the added state.
+      item.classList.add('is-added');
+      const addedLabel = button.getAttribute('data-addon-added-label');
+      if (addedLabel) button.setAttribute('aria-label', addedLabel);
       button.querySelector('[data-addon-plus]')?.setAttribute('hidden', '');
       button.querySelector('[data-addon-added]')?.removeAttribute('hidden');
     };
@@ -739,25 +750,29 @@ const shippingFaq: InfoFaq[] = [
   .product-commerce :global(.item-note textarea::placeholder) { color: #9a8f80; }
   .product-commerce :global(.item-note-hint) { color: #c8b79f; }
   .product-commerce :global(span.cursor-not-allowed) { color: #d8c5aa; border-color: #766958; border-radius: 0; }
-  /* Blessing add-on bar under the buy buttons: thumbnail, name + one-line
-     subtitle, +price, and a square one-tap add button in the buy column's
-     existing hairline/gold language. Rows wrap their text, never the page. */
+  /* Blessing add-on bar under the buy buttons: rounded service cards —
+     rounded thumbnail, short name + subtitle, orange +price under the
+     subtitle, and a round one-tap add/check button. Selected (is-added)
+     is the buy column's existing brown selected fill with an amber border
+     and check. Rows wrap their text, never the page. */
   .addon-bar { margin-top: 1.4rem; padding-top: 1.1rem; border-top: 1px solid var(--rule); }
   .addon-bar__title { margin: 0 0 .8rem; font-size: .72rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: #e2d4c0; }
   .addon-bar__list { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
-  .addon-bar__item { display: flex; align-items: center; gap: .85rem; min-width: 0; padding: .65rem .75rem; border: 1px solid #766958; }
-  .addon-bar__thumb { flex: none; width: 3.5rem; height: 3.5rem; overflow: hidden; background: var(--panel); }
+  .addon-bar__item { display: flex; align-items: center; gap: .85rem; min-width: 0; padding: .65rem .75rem; border: 1px solid #766958; border-radius: .75rem; background: var(--panel); }
+  .addon-bar__item.is-added { border-color: var(--amber); background: #42372a; }
+  .addon-bar__thumb { flex: none; width: 3.5rem; height: 3.5rem; overflow: hidden; border-radius: .5rem; background: var(--panel); }
   .addon-bar__image { display: block; width: 100%; height: 100%; object-fit: cover; }
   .addon-bar__text { flex: 1; min-width: 0; }
   .addon-bar__name { display: block; color: var(--color-ink); font-size: .9rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
   .addon-bar__name:hover { color: var(--gold); }
   .addon-bar__name:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .addon-bar__subtitle { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: .25rem 0 0; color: var(--muted-ink); font-size: .78rem; line-height: 1.45; }
-  .addon-bar__price { flex: none; color: var(--amber); font-size: .95rem; font-variant-numeric: tabular-nums; }
-  .addon-bar__add { flex: none; min-width: 2.75rem; min-height: 2.75rem; padding: .4rem .6rem; border: 1px solid var(--gold); border-radius: 0; background: transparent; color: var(--color-ink); font-size: 1.25rem; line-height: 1; cursor: pointer; transition: background-color .18s ease, color .18s ease; }
+  .addon-bar__price { margin: .3rem 0 0; color: var(--amber); font-size: .95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .addon-bar__compare { margin-left: .45rem; color: var(--faint-ink); font-size: .85rem; font-weight: 400; }
+  .addon-bar__add { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; min-width: 2.75rem; min-height: 2.75rem; padding: 0; border: 1px solid var(--gold); border-radius: 999px; background: transparent; color: var(--color-ink); font-size: 1.25rem; line-height: 1; cursor: pointer; transition: background-color .18s ease, color .18s ease, border-color .18s ease; }
   .addon-bar__add:hover:not(:disabled) { background: var(--gold); color: var(--color-on-brand); }
   .addon-bar__add:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
-  .addon-bar__add:disabled { cursor: default; border-color: #766958; color: var(--gold); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .addon-bar__add:disabled { cursor: default; border-color: var(--amber); color: var(--amber); font-size: 1.1rem; font-weight: 700; }
   .addon-bar__hint { margin: .6rem 0 0; color: var(--muted-ink); font-size: .78rem; line-height: 1.45; }
   .addon-bar__error { margin: .6rem 0 0; color: #e8a0a0; font-size: .82rem; }
   @media (max-width: 420px) {
