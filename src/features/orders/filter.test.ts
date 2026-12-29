@@ -16,12 +16,19 @@ describe('parseOrderFilters', () => {
       fulfillment: 'fulfilled',
       method: 'lightning',
       review: true,
+      search: null,
+      from: null,
+      to: null,
+      dateError: null,
     });
   });
 
   it('drops values that are not on the whitelist', () => {
     const f = parse('status=bogus&fulfillment=maybe&method=bogus&review=yes');
-    expect(f).toEqual({ status: null, fulfillment: null, method: null, review: false });
+    expect(f).toEqual({
+      status: null, fulfillment: null, method: null, review: false,
+      search: null, from: null, to: null, dateError: null,
+    });
   });
 
   it('accepts PayPal as a payment method filter', () => {
@@ -84,6 +91,47 @@ describe('orderFilterClause', () => {
       fulfillment: undefined,
       method: 'demo',
       review: '1',
+      search: undefined,
+      from: undefined,
+      to: undefined,
     });
+  });
+});
+
+describe('search + date range', () => {
+  it('searches email or tracking number with LIKE wildcards escaped', () => {
+    const f = parse('search=50%25_off');
+    expect(f.search).toBe('50%_off');
+    const { where, params } = orderFilterClause(f);
+    expect(where).toContain('email LIKE ?');
+    expect(where).toContain('tracking_number LIKE ?');
+    expect(params).toEqual(['%50\\%\\_off%', '%50\\%\\_off%']);
+    expect(hasOrderFilters(f)).toBe(true);
+    expect(orderFilterParams(f).search).toBe('50%_off');
+  });
+
+  it('converts store-zone calendar days to UTC bounds, end inclusive', () => {
+    // Asia/Shanghai is UTC+8: 2026-01-01 local starts 2025-12-31 16:00 UTC,
+    // and the inclusive end runs to 2026-01-31 16:00 UTC (exclusive).
+    const { where, params } = orderFilterClause(
+      parse('from=2026-01-01&to=2026-01-31'),
+      'Asia/Shanghai',
+    );
+    expect(where).toBe('WHERE created_at >= ? AND created_at < ?');
+    expect(params).toEqual(['2025-12-31 16:00:00', '2026-01-31 16:00:00']);
+  });
+
+  it('handles a DST zone', () => {
+    // America/New_York springs forward 2026-03-08; that local day is 23h.
+    const { params } = orderFilterClause(parse('from=2026-03-08&to=2026-03-08'), 'America/New_York');
+    expect(params).toEqual(['2026-03-08 05:00:00', '2026-03-09 04:00:00']);
+  });
+
+  it('rejects malformed and reversed ranges without filtering', () => {
+    expect(parse('from=2026-02-30').dateError).toBe('invalid');
+    expect(parse('to=01/31/2026').dateError).toBe('invalid');
+    const reversed = parse('from=2026-02-01&to=2026-01-01');
+    expect(reversed.dateError).toBe('range');
+    expect(orderFilterClause(reversed)).toEqual({ where: '', params: [] });
   });
 });

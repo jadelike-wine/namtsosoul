@@ -23,6 +23,8 @@ interface Props {
   selects: SelectFilter[];
   /** Free-text search box; omitted when the list has none. */
   search?: { name: string; value: string | null; placeholder: string };
+  /** Inclusive date-range inputs (YYYY-MM-DD), submitted as from/to. */
+  dates?: { from: string | null; to: string | null; fromLabel: string; toLabel: string };
   /** Extra state to carry through so filtering doesn't drop the sort. */
   hidden?: Record<string, string | undefined>;
   active: boolean;
@@ -31,7 +33,7 @@ interface Props {
   noun?: string;
 }
 
-const { action, selects, search, hidden = {}, active, count, noun = 'result' } = Astro.props;
+const { action, selects, search, dates, hidden = {}, active, count, noun = 'result' } = Astro.props;
 ---
 
 <form method="GET" action={action} class="mb-6 flex flex-wrap items-end gap-3" data-filter-bar>
@@ -56,6 +58,21 @@ const { action, selects, search, hidden = {}, active, count, noun = 'result' } =
           class="w-56 rounded-md border border-line px-3 py-1.5 text-sm"
         />
       </label>
+    )
+  }
+
+  {
+    dates && (
+      <Fragment>
+        <label class="flex flex-col gap-1">
+          <span class="text-xs uppercase tracking-widest text-faint">{dates.fromLabel}</span>
+          <input type="date" name="from" value={dates.from ?? ''} class="rounded-md border border-line px-2 py-1.5 text-sm" />
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="text-xs uppercase tracking-widest text-faint">{dates.toLabel}</span>
+          <input type="date" name="to" value={dates.to ?? ''} class="rounded-md border border-line px-2 py-1.5 text-sm" />
+        </label>
+      </Fragment>
     )
   }
 
