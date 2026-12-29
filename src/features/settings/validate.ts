@@ -62,3 +62,12 @@ export function opennodeUrlError(value: string, locale: Locale = 'en'): string |
     ? 'OpenNode API 地址应为有效的 http(s) 网址，留空表示生产环境（本次未保存）。'
     : 'The OpenNode API URL should be a valid http(s) URL, or blank for live (nothing was saved).';
 }
+
+/** Store name renders in header/email/manifest; bound it (blank = config default). */
+export const STORE_NAME_MAX = 80;
+export function storeNameError(value: string, locale: Locale = 'en'): string | null {
+  if (value.trim().length <= STORE_NAME_MAX) return null;
+  return locale === 'zh-CN'
+    ? `商店名称不能超过 ${STORE_NAME_MAX} 个字符（本次未保存）。`
+    : `The store name must be ${STORE_NAME_MAX} characters or fewer (nothing was saved).`;
+}

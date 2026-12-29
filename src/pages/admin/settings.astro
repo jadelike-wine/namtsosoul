@@ -47,6 +47,8 @@ import {
   isStripeTestKey,
   opennodeUrlError,
   stripeSecretKeyError,
+  storeNameError,
+  STORE_NAME_MAX,
   stripeWebhookSecretError,
 } from '../../features/settings/validate';
 import { WEIGHT_UNITS, isWeightUnit } from '../../features/shipping/weight';
@@ -189,8 +191,13 @@ if (Astro.request.method === 'POST') {
     const unit = String(form.get('weight_unit') ?? '');
     await setSetting(env.DB, 'weight_unit', isWeightUnit(unit) && unit !== 'g' ? unit : '');
   } else if (action === 'save_store') {
+    const storeNameInput = String(form.get('store_name') ?? '').trim();
+    const nameError = storeNameError(storeNameInput, adminChinese ? 'zh-CN' : 'en');
+    if (nameError) {
+      validationError = nameError;
+    } else {
     // Empty → setSetting deletes the row → falls back to the STORE_NAME default.
-    await setSetting(env.DB, 'store_name', String(form.get('store_name') ?? '').trim());
+    await setSetting(env.DB, 'store_name', storeNameInput);
     const zone = normalizeTimeZone(String(form.get('time_zone') ?? ''));
     if (zone) {
       await setSetting(env.DB, 'time_zone', zone);
@@ -198,6 +205,7 @@ if (Astro.request.method === 'POST') {
       validationError = adminChinese
         ? '请输入有效的 IANA 时区，例如 UTC 或 America/New_York。'
         : 'Enter a valid IANA time zone, such as UTC or America/New_York.';
+    }
     }
   } else if (action === 'save_logo') {
     const key = String(form.get('logo_image_key') ?? '').trim();
@@ -717,6 +725,7 @@ const sections = [
           <input
             type="text"
             name="store_name"
+            maxlength={STORE_NAME_MAX}
             value={storeName}
             class="w-64 rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
           />

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CATEGORY_DESCRIPTION_MAX,
+  CATEGORY_NAME_MAX,
   parseCategoryForm,
 } from './form';
 
@@ -54,5 +55,9 @@ describe('parseCategoryForm editorial fields', () => {
     expect(parse({ image_key: 'x'.repeat(513) })).toEqual({
       error: 'Invalid category image.',
     });
+    expect(parse({ name: 'x'.repeat(CATEGORY_NAME_MAX + 1) })).toEqual({
+      error: `Category name must be ${CATEGORY_NAME_MAX} characters or fewer.`,
+    });
+    expect('data' in parse({ name: 'x'.repeat(CATEGORY_NAME_MAX) })).toBe(true);
   });
 });

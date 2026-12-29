@@ -2,6 +2,8 @@ import { parsePublicId } from '../ids/publicId';
 
 /** Upper bound for the editorial blurb shown in category navigation. */
 export const CATEGORY_DESCRIPTION_MAX = 500;
+/** Category names render in nav/dropdowns; bound them like menu labels. */
+export const CATEGORY_NAME_MAX = 120;
 /** A media image_key is a short R2 object key; this only blocks abuse. */
 const MAX_CATEGORY_IMAGE_KEY = 512;
 
@@ -21,6 +23,9 @@ export function parseCategoryForm(
 ): { data: ParsedCategoryForm } | { error: string } {
   const name = String(form.get('name') ?? '').trim();
   if (!name) return { error: 'Name is required.' };
+  if (name.length > CATEGORY_NAME_MAX) {
+    return { error: `Category name must be ${CATEGORY_NAME_MAX} characters or fewer.` };
+  }
 
   const slugInput = String(form.get('slug') ?? '').trim();
 

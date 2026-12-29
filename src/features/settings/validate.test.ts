@@ -4,6 +4,8 @@ import {
   isStripeTestKey,
   opennodeUrlError,
   stripeSecretKeyError,
+  storeNameError,
+  STORE_NAME_MAX,
   stripeWebhookSecretError,
 } from './validate';
 
@@ -53,5 +55,14 @@ describe('opennodeUrlError', () => {
   it('rejects non-URLs and other schemes', () => {
     expect(opennodeUrlError('dev-api.opennode.com')).toContain('OpenNode');
     expect(opennodeUrlError('ftp://example.com', 'zh-CN')).toContain('未保存');
+  });
+});
+
+describe('storeNameError', () => {
+  it('accepts blank and names up to the bound, rejects longer bilingually', () => {
+    expect(storeNameError('')).toBeNull();
+    expect(storeNameError('x'.repeat(STORE_NAME_MAX))).toBeNull();
+    expect(storeNameError('x'.repeat(STORE_NAME_MAX + 1))).toContain(String(STORE_NAME_MAX));
+    expect(storeNameError('x'.repeat(STORE_NAME_MAX + 1), 'zh-CN')).toContain('商店名称');
   });
 });

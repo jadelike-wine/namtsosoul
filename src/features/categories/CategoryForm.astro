@@ -3,7 +3,7 @@ import { formError, localeFromCookie as storeLocaleFromCookie } from '../i18n/lo
 const storeChinese = storeLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 
 import type { Category, CategoryOption } from './db';
-import { CATEGORY_DESCRIPTION_MAX } from './form';
+import { CATEGORY_DESCRIPTION_MAX, CATEGORY_NAME_MAX } from './form';
 import { getConfig } from '../../config';
 import MediaPicker from '../media/MediaPicker.astro';
 import { mediaUrl } from '../media/url';
@@ -36,7 +36,7 @@ const imageSrc = category?.image_key
 
   <div>
     <label class="block text-sm font-medium" for="name">{storeChinese ? '名称' : 'Name'}</label>
-    <input id="name" name="name" type="text" required value={category?.name ?? ''} class={inputClass} />
+    <input id="name" name="name" type="text" required maxlength={CATEGORY_NAME_MAX} value={category?.name ?? ''} class={inputClass} />
   </div>
 
   <div>
