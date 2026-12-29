@@ -115,6 +115,20 @@ summary:active {
   filter: brightness(0.92);
 }
 
+/* Field focus floor for BOTH entries: dozens of fields pair
+   focus:border-brand with focus:outline-none, leaving border colour as
+   the only focus cue — near-invisible with colour-vision deficiency and
+   weaker than the 2px floor above (the utilities layer beats @layer
+   base, so that floor never reaches them). Unlayered so it wins over
+   outline-none; fields that draw their own ring opt out via the class
+   check, and checkbox/radio/hidden keep their native/sr-only handling. */
+input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([class*='focus-visible:ring']):focus-visible,
+select:not([class*='focus-visible:ring']):focus-visible,
+textarea:not([class*='focus-visible:ring']):focus-visible {
+  outline: 2px solid var(--color-brand, #d2a668);
+  outline-offset: 1px;
+}
+
 /* Disabled cursor floor for BOTH entries: permanent disabled states
    (sold out, already-added) draw their own look per component, so this
    adds cursor semantics only — no global opacity, which would double-dim
