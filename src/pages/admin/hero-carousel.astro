@@ -10,6 +10,7 @@ import {
   HERO_SLIDES_KEY,
   HERO_SLIDES_LIMITS,
   HERO_SLIDES_MAX,
+  heroSlidesWithPlaceholderCopy,
   readHeroSlidesForm,
   serializeHeroSlides,
   type HeroSlide,
@@ -83,6 +84,10 @@ const visibleCount = Math.min(HERO_SLIDES_MAX, Math.max(1, model.slides.length +
 const fieldClass =
   'mt-1 w-full rounded-md border border-line px-3 py-2 text-sm focus:border-brand focus:outline-none';
 const rowErrors = (index: number) => errors.filter((error) => error.index === index);
+// Slides with an image render their copy verbatim on the homepage; flag
+// leftover placeholder wording (non-blocking) so a prefilled draft saved
+// with images cannot go live unnoticed.
+const placeholderSlides = heroSlidesWithPlaceholderCopy(model.slides);
 ---
 
 <AdminLayout title={zh ? '首页 Hero 走马灯' : 'Hero Carousel'} active="hero-carousel">
@@ -105,6 +110,13 @@ const rowErrors = (index: number) => errors.filter((error) => error.index === in
   {notice && (
     <p class="mb-6 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
       {formError(locale, notice)}
+    </p>
+  )}
+  {placeholderSlides.length > 0 && (
+    <p class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
+      {zh
+        ? `注意：第 ${placeholderSlides.map((i) => i + 1).join('、')} 张 slide 的文案仍含 Placeholder 字样，保存后会原样显示在首页，请改成正式文案。`
+        : `Heads up: slide ${placeholderSlides.map((i) => i + 1).join(', ')} still contains placeholder wording and will show on the homepage as-is once saved. Replace it with final copy.`}
     </p>
   )}
   {errors.filter((error) => error.index == null).length > 0 && (

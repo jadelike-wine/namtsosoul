@@ -82,3 +82,16 @@ export function validateHomeSelectionPicks(
   }
   return { pickIds, errors };
 }
+
+/**
+ * Stored pick ids whose product no longer exists (deleted since the picks
+ * were saved). They render nowhere and the next save drops them silently,
+ * so the admin page names the count instead of letting the selection
+ * quietly shrink.
+ */
+export function missingHomeSelectionIds(
+  pickIds: readonly number[],
+  knownIds: ReadonlySet<number>,
+): number[] {
+  return pickIds.filter((id) => !knownIds.has(id));
+}

@@ -113,3 +113,26 @@ export async function getCustomerOrders(
     .all<Order>();
   return results ?? [];
 }
+
+/**
+ * Whether this email also has a registered customer account (vs guest
+ * checkout only), for the admin customer detail page. Account emails are
+ * stored lowercased; compare NOCASE anyway so order-email casing variants
+ * still match. Returns null when the accounts table is unavailable
+ * (pre-migration database) so the page can omit the line rather than
+ * claim "guest".
+ */
+export async function hasCustomerAccount(
+  db: D1Database,
+  email: string,
+): Promise<boolean | null> {
+  try {
+    const row = await db
+      .prepare('SELECT 1 AS found FROM customer_accounts WHERE email = ? COLLATE NOCASE LIMIT 1')
+      .bind(email.trim())
+      .first<{ found: number }>();
+    return row !== null;
+  } catch {
+    return null;
+  }
+}

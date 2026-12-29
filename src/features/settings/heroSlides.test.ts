@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   activeHeroSlides,
   heroSlideImageKeys,
+  heroSlidesWithPlaceholderCopy,
   HERO_DEFAULT_SLIDES,
   parseHeroSlides,
   readHeroSlidesForm,
@@ -104,5 +105,23 @@ describe('HERO_DEFAULT_SLIDES', () => {
       expect(slide.srcset).toContain('768w');
       expect(slide.srcset).toContain('1280w');
     }
+  });
+});
+
+describe('heroSlidesWithPlaceholderCopy', () => {
+  const slide = (imageKey: string, title: string, subtitle = '', ctaLabel = '') => ({
+    imageKey, title, subtitle, ctaLabel, ctaHref: '',
+  });
+  it('flags imaged slides with placeholder wording in any copy field', () => {
+    expect(heroSlidesWithPlaceholderCopy([
+      slide('a.jpg', 'Placeholder — replace in admin'),
+      slide('b.jpg', 'Real title', 'Lorem ipsum dolor'),
+      slide('c.jpg', 'Real title', '', 'PLACEHOLDER'),
+      slide('d.jpg', 'Light a Flame, Receive a Blessing'),
+    ])).toEqual([0, 1, 2]);
+  });
+  it('ignores imageless drafts (they never render)', () => {
+    expect(heroSlidesWithPlaceholderCopy([slide('', 'Placeholder')])).toEqual([]);
+    expect(heroSlidesWithPlaceholderCopy([])).toEqual([]);
   });
 });
