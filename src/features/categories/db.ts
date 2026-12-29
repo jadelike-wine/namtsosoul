@@ -433,6 +433,25 @@ export function buildTree(cats: Category[]): CategoryNode[] {
 }
 
 /**
+ * Ancestor chain from root down to the category itself, derived from an
+ * already-loaded tree — the in-memory twin of `ancestors()`, so a route
+ * holding the middleware tree pays no extra query for breadcrumbs. A cycle
+ * or dangling parent stops the walk instead of looping or dropping rows.
+ */
+export function ancestorTrail(cats: Category[], id: number): Category[] {
+  const byId = new Map(cats.map((c) => [c.id, c]));
+  const trail: Category[] = [];
+  const seen = new Set<number>();
+  let current = byId.get(id);
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    trail.unshift(current);
+    current = current.parent_id != null ? byId.get(current.parent_id) : undefined;
+  }
+  return trail;
+}
+
+/**
  * The topmost ancestor of a category (the category itself when it has no
  * parent). Null only when the id is not in the list. A cycle stops at the last
  * reachable row instead of looping forever — bad data must not hang a render.

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  ancestorTrail,
   cardCategoryNames,
   categoriesWithProducts,
   categoryHasProducts,
@@ -52,6 +53,26 @@ describe('rootCategory', () => {
       category({ id: 2, parent_id: 1 }),
     ];
     expect([1, 2]).toContain(rootCategory(cats, 1)?.id);
+  });
+});
+
+describe('ancestorTrail', () => {
+  it('returns root-to-self order from a loaded tree', () => {
+    const cats = [
+      category({ id: 1, name: 'Root' }),
+      category({ id: 2, parent_id: 1 }),
+      category({ id: 3, parent_id: 2 }),
+      category({ id: 4 }),
+    ];
+    expect(ancestorTrail(cats, 3).map((c) => c.id)).toEqual([1, 2, 3]);
+    expect(ancestorTrail(cats, 1).map((c) => c.id)).toEqual([1]);
+    expect(ancestorTrail(cats, 99)).toEqual([]);
+  });
+
+  it('stops on cycles and dangling parents', () => {
+    const cyclic = [category({ id: 1, parent_id: 2 }), category({ id: 2, parent_id: 1 })];
+    expect(ancestorTrail(cyclic, 1).map((c) => c.id)).toEqual([2, 1]);
+    expect(ancestorTrail([category({ id: 1, parent_id: 42 })], 1).map((c) => c.id)).toEqual([1]);
   });
 });
 

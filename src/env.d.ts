@@ -41,6 +41,8 @@ declare namespace App {
     /** Category tree read in the same batch as settings and menus, used by the
      *  header to group dropdown children under their root category. */
     categories?: import('./features/categories/db').Category[];
+    /** Per-request segment timing collector (middleware-created). */
+    timing?: import('./features/perf/timing').RequestTiming;
   }
 }
 

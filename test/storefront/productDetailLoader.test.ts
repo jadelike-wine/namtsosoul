@@ -75,8 +75,15 @@ vi.mock('../../src/features/search', () => ({
 vi.mock('../../src/features/payments', () => ({
   enabledMethods: vi.fn(() => []),
 }));
+const storyFaq = vi.hoisted(() => ({
+  blocks: vi.fn(async () => [{ id: 1, name: 'Story' }]),
+  productFaqs: vi.fn(async () => [{ id: 2, question: 'Q?' }]),
+}));
+vi.mock('../../src/features/product-story/db', () => ({ blocks: storyFaq.blocks }));
+vi.mock('../../src/features/product-faq/db', () => ({ productFaqs: storyFaq.productFaqs }));
 
 const { loadProductDetail } = await import('../../src/features/storefront/productDetail');
+const { listCategories } = await import('../../src/features/categories/db');
 
 type DetailSettings = Parameters<typeof loadProductDetail>[1]['settings'];
 
@@ -455,5 +462,34 @@ describe('loadProductDetail blessing add-on bar', () => {
     const loaded = await load();
     if (loaded.status !== 'ok') throw new Error('expected ok');
     expect(loaded.model.addonServices).toEqual([]);
+  });
+});
+
+
+describe('loadProductDetail TTFB phase 2', () => {
+  it('reuses a supplied category tree instead of reading it again', async () => {
+    vi.mocked(listCategories).mockClear();
+    const loaded = await load(undefined, { categoryTree: [] });
+    expect(loaded.status).toBe('ok');
+    expect(listCategories).not.toHaveBeenCalled();
+  });
+
+  it('reads story blocks and FAQs in the loader graph by product id', async () => {
+    storyFaq.blocks.mockClear();
+    storyFaq.productFaqs.mockClear();
+    const loaded = await load({ productStoryBlocksEnabled: true } as DetailSettings);
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+    expect(storyFaq.blocks).toHaveBeenCalledWith(expect.anything(), 42);
+    expect(storyFaq.productFaqs).toHaveBeenCalledWith(expect.anything(), 42);
+    expect(loaded.storyBlocks).toHaveLength(1);
+    expect(loaded.faqs).toHaveLength(1);
+  });
+
+  it('skips the story read when story blocks are disabled', async () => {
+    storyFaq.blocks.mockClear();
+    const loaded = await load({ productStoryBlocksEnabled: false } as DetailSettings);
+    if (loaded.status !== 'ok') throw new Error('expected ok');
+    expect(storyFaq.blocks).not.toHaveBeenCalled();
+    expect(loaded.storyBlocks).toEqual([]);
   });
 });

@@ -10,6 +10,7 @@ import { categoriesWithProducts, listCategories, childrenOf, type Category } fro
 import { getPublishedPageBySlug } from '../pages/db';
 import type { ImageDelivery } from '../products/image';
 import { buildStorefrontImage, loadProductCards } from './productCard';
+import { timed, type RequestTiming } from '../perf/timing';
 import type { HomeCollectionModel, HomeHeroModel, HomeHeroSlideModel, HomeModel } from './models';
 import {
   activeHeroSlides,
@@ -217,6 +218,8 @@ export interface HomeModelOptions {
   /** Admin-configured KAILASH SELECTION picks (settings home_selection_product_ids),
    *  in display order. Absent/empty = tags + newest backfill only. */
   selectionProductIds?: readonly number[];
+  /** Segment timing collector from middleware (TTFB instrumentation). */
+  timing?: RequestTiming;
 }
 
 export async function loadHomeModel(
@@ -228,15 +231,19 @@ export async function loadHomeModel(
   // across the whole catalog. Variant summaries then apply one shared
   // purchasability rule to both pools before either window is cut.
   const configuredIds = options.selectionProductIds ?? [];
+  const poolsStart = performance.now();
   const [dropsPool, selectionPool, categories, brandPage] = await Promise.all([
     listProducts(db, CANDIDATE_POOL),
     listSelectionCandidates(db, configuredIds, CANDIDATE_POOL),
     options.categoryTree ?? listCategories(db),
     getPublishedPageBySlug(db, 'about'),
   ]);
+  options.timing?.mark('home-pools', performance.now() - poolsStart);
   const poolById = new Map<number, Product>();
   for (const product of [...dropsPool, ...selectionPool]) poolById.set(product.id, product);
-  const summaries = await variantSummaries(db, [...poolById.values()]);
+  const summaries = await timed(options.timing, 'home-summaries', () =>
+    variantSummaries(db, [...poolById.values()]),
+  );
   const { drops: products, selection: selectionProducts } = selectHomeSections(
     dropsPool,
     selectionPool,
@@ -302,6 +309,7 @@ export async function loadHomeModel(
       placeholder: false,
     }));
   }
+  const cardsStart = performance.now();
   const [cards, dropsImages] = await Promise.all([
     loadProductCards(db, ordered, {
       locale: options.locale,
@@ -316,6 +324,7 @@ export async function loadHomeModel(
     }),
     ordered.length > 0 ? listNewDropsImages(db, ordered.map((product) => product.id)) : null,
   ]);
+  options.timing?.mark('home-cards', performance.now() - cardsStart);
   const homeCards = cards.map((card, index) => {
     const product = ordered[index];
     const selectedImage = dropsImages?.get(product.id);

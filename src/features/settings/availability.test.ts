@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StoreSettings } from './db';
 import {
+  accountsAvailable,
   emailConfigured,
   featureAvailability,
   lightningConfigurationError,
@@ -60,6 +61,25 @@ describe('settings availability', () => {
     const cloudflare = settings({ emailEnabled: true, emailProvider: 'cloudflare' });
     expect(emailConfigured(cloudflare, caps({ emailBinding: false }))).toBe(false);
     expect(emailConfigured(cloudflare, caps({ emailBinding: true }))).toBe(true);
+  });
+
+  it('derives account-entry availability without a vault read', () => {
+    const ready = settings({
+      accountsEnabled: true,
+      emailEnabled: true,
+      emailProvider: 'resend',
+      configuredSecrets: ['resend_api_key'],
+    });
+    const capsReady = caps({ vault: true, authSecret: true });
+    expect(accountsAvailable(ready, capsReady, false)).toBe(true);
+    // Each gate independently hides the entry.
+    expect(accountsAvailable({ ...ready, accountsEnabled: false }, capsReady, true)).toBe(false);
+    expect(accountsAvailable(ready, caps({ vault: true }), false)).toBe(false);
+    expect(accountsAvailable({ ...ready, emailEnabled: false }, capsReady, false)).toBe(false);
+    expect(accountsAvailable(ready, caps({ authSecret: true }), false)).toBe(false);
+    // Null setting inherits the build-time default.
+    expect(accountsAvailable({ ...ready, accountsEnabled: null }, capsReady, true)).toBe(true);
+    expect(accountsAvailable({ ...ready, accountsEnabled: null }, capsReady, false)).toBe(false);
   });
 
   it('reports binding-backed features as unavailable when bindings are absent', () => {
