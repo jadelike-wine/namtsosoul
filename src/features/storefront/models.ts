@@ -239,6 +239,8 @@ export interface HomeCollectionModel {
   text: string;
   href: string;
   image: StorefrontImage | null;
+  /** Active products in the category subtree; absent = render no count. */
+  productCount?: number;
 }
 
 /**
@@ -303,8 +305,8 @@ export interface HomeModel {
    * (sold-out and ritual/service products are skipped and backfilled).
    */
   products: HomeProductModel[];
-  /** NEW DROPS "view all" target (the new-arrivals collection), or null to
-   *  hide the link when no such collection exists. */
+  /** NEW DROPS "view all" target: the new-arrivals collection when one
+   *  exists, else the generic catalog (never a dead end). */
   productsViewAllHref?: string | null;
   /**
    * KAILASH SELECTION: admin-configured picks first, then featured/selection-
@@ -312,7 +314,8 @@ export interface HomeModel {
    * sold-out or service. Empty = render no selection section.
    */
   selection: HomeProductModel[];
-  /** SELECTION "view all" target (the curated collection), or null to hide. */
+  /** SELECTION "view all" target: the curated collection when one exists,
+   *  else the generic catalog. */
   selectionViewAllHref?: string | null;
   /** Published brand/about page link, or null when none is available. */
   brandLink?: StorefrontLink | null;
