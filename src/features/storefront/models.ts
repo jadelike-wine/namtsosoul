@@ -518,6 +518,14 @@ export interface ProductDetailModel {
   /** Localized new-arrival badge (same 30-day window as catalog cards);
    *  absent outside the window or when sold out (sold-out pill wins). */
   badge?: string;
+  /** Buy-box expectation line (shipping/timing, config-derived, already
+   *  localized); null/absent = service or digital, render nothing. */
+  buyBoxExpectation?: string | null;
+  /** Shopper-facing names of rails that can actually take money (demo
+   *  excluded upstream); empty/absent = render no payment marks. */
+  paymentMarks?: string[];
+  /** Printed SKU, set only when every option row agrees on one value. */
+  sku?: string | null;
   /** Low-stock nudge, already gated: never set for a product with variants. */
   lowStock: boolean;
   styleStock?: number;
