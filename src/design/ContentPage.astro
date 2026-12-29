@@ -27,9 +27,54 @@ interface Props {
 }
 
 const { model } = Astro.props;
+const showToc = (model.toc?.length ?? 0) >= 3;
+const isEmpty = !model.html.trim();
 ---
 
 <article class="markdown-content" data-page-layout={model.layout} style={model.layoutStyle}>
+  {
+    model.breadcrumbHomeLabel && (
+      <nav
+        class="mb-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs uppercase tracking-widest text-faint"
+        aria-label={model.breadcrumbLabel ?? 'Breadcrumb'}
+      >
+        <a href="/" class="transition-colors hover:text-brand">
+          {model.breadcrumbHomeLabel}
+        </a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page" class="font-semibold text-ink">
+          {model.title}
+        </span>
+      </nav>
+    )
+  }
   <h1>{model.title}</h1>
-  <Fragment set:html={model.html} />
+  {
+    showToc && (
+      <nav aria-label={model.tocLabel ?? 'On this page'} class="mb-10">
+        <p class="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-faint">
+          {model.tocLabel ?? 'On this page'}
+        </p>
+        <ul class="space-y-1">
+          {model.toc!.map((heading) => (
+            <li class={heading.level === 3 ? 'pl-4' : undefined}>
+              <a href={`#${heading.id}`} class="inline-block py-1 hover:text-brand">
+                {heading.text}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    )
+  }
+  {isEmpty && model.emptyLabel ? <p class="text-muted">{model.emptyLabel}</p> : <Fragment set:html={model.html} />}
+  {
+    model.shopHref && model.shopLabel && (
+      <p class="mt-12 border-t border-line pt-6">
+        <a href={model.shopHref} class="inline-block py-1 font-medium hover:text-brand">
+          {model.shopLabel} →
+        </a>
+      </p>
+    )
+  }
 </article>

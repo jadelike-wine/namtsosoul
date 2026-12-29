@@ -116,6 +116,59 @@ function installImageRule(
   };
 }
 
+/**
+ * Anchor id for a heading's text. Unicode letters/numbers survive (Chinese
+ * headings keep readable ids); everything else collapses to single hyphens.
+ * Shared by the renderer and markdownHeadings() so TOC links always match
+ * the ids actually emitted.
+ */
+function headingSlug(text: string): string {
+  const slug = text
+    .toLowerCase()
+    .trim()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || 'section';
+}
+
+/** Dedupe state for one document: repeated headings get -2, -3, … */
+function slugger() {
+  const seen = new Map<string, number>();
+  return (text: string): string => {
+    const base = headingSlug(text);
+    const count = (seen.get(base) ?? 0) + 1;
+    seen.set(base, count);
+    return count === 1 ? base : `${base}-${count}`;
+  };
+}
+
+export interface MarkdownHeading {
+  id: string;
+  text: string;
+  level: 2 | 3;
+}
+
+/**
+ * The h2/h3 outline of a page body, for an in-page table of contents.
+ * Ids come from the same slugger the renderer uses, in the same order,
+ * so every TOC entry lands on its heading.
+ */
+export function markdownHeadings(markdown: string): MarkdownHeading[] {
+  const nextId = slugger();
+  const headings: MarkdownHeading[] = [];
+  const tokens = md.parse(markdown, {});
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.type !== 'heading_open') continue;
+    const level = Number(token.tag.slice(1));
+    if (level !== 2 && level !== 3) continue;
+    const text = inlineTextOf(tokens[i + 1]?.children ?? []).trim();
+    if (!text) continue;
+    headings.push({ id: nextId(text), text, level });
+  }
+  return headings;
+}
+
 export function renderMarkdown(markdown: string, options: RenderOptions = {}): string {
   const baseUrl = options.baseUrl ?? '';
   const instance = new MarkdownIt({
@@ -125,6 +178,20 @@ export function renderMarkdown(markdown: string, options: RenderOptions = {}): s
     typographer: false,
   });
   installImageRule(instance, baseUrl, options.dimensions);
+
+  // Anchor ids on h2/h3 so long pages (policies run to a dozen sections)
+  // can be deep-linked and carry a table of contents. The page title is
+  // the h1, so body headings start at h2 by convention.
+  const nextId = slugger();
+  instance.renderer.rules.heading_open = (tokens, idx, opts, _env, self) => {
+    const token = tokens[idx];
+    const level = Number(token.tag.slice(1));
+    if (level === 2 || level === 3) {
+      const text = inlineTextOf(tokens[idx + 1]?.children ?? []).trim();
+      if (text) token.attrSet('id', nextId(text));
+    }
+    return self.renderToken(tokens, idx, opts);
+  };
 
   if (options.sourceMap) {
     // Block tokens carry `map: [startLine, endLine]`. Stamping the start line on
