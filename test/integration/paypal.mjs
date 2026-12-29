@@ -192,7 +192,7 @@ try {
   assert.equal(await stock(), 9);
   const confirmed = await fetch(origin + confirmation.confirmation, { headers: { cookie } });
   const confirmedHtml = await confirmed.text();
-  assert.match(confirmedHtml, /Thank you for your order!/);
+  assert.match(confirmedHtml, /Thank you! Your order is confirmed\./);
   assert.match(confirmedHtml, /Test order note/);
   assert.match(confirmedHtml, /123 Example Street/);
   assert.match(confirmedHtml, /Sandbox test order/);

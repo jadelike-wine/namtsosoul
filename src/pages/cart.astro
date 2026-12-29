@@ -54,6 +54,9 @@ const METHOD: Record<string, { label: string; hint: string; setupHint: string }>
 const cart = readCart(Astro.cookies);
 const { lines, subtotalCents, unavailableStyleLines } = await resolveCart(env.DB, cart);
 const error = Astro.url.searchParams.get('error');
+// Hosted-checkout cancel returns here with ?canceled=1 — say what happened
+// (and that nothing was charged) instead of silently showing the cart.
+const canceled = Astro.url.searchParams.get('canceled') === '1';
 
 // Destination pre-selector for Stripe's hosted checkout: Stripe shows a static
 // rate list set before it knows the address, so let the shopper pick the country
@@ -91,6 +94,17 @@ const promoHint =
 
 <Layout title={tr('Cart', '购物车')}>
   <h1 class="mb-10 font-serif text-4xl tracking-tight">{tr('Your cart', '购物车')}</h1>
+
+  {
+    canceled && (
+      <p role="status" class="mb-8 rounded-md border border-line bg-surface px-3 py-2 text-sm">
+        {tr(
+          'Checkout canceled — no payment was taken. Your cart is unchanged; you can check out whenever you are ready.',
+          '结账已取消，未收取任何费用。购物车内容保持不变，您随时可以重新结账。',
+        )}
+      </p>
+    )
+  }
 
   {
     error && (
