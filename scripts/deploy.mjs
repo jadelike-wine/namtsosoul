@@ -150,7 +150,14 @@ const ops = {
   build: () => run('npx', ['astro', 'build']),
   loadCacheConfig: () => deploymentCacheConfig(),
   migrate: () => run('npx', ['wrangler', 'd1', 'migrations', 'apply', 'DB', '--remote']),
-  deploy: () => run('npx', ['wrangler', 'deploy']),
+  // Stamp the deployed revision for /api/health when CI provides BUILD_SHA
+  // (a plain --var, not a secret). Local deploys without it keep commit:null.
+  deploy: () => {
+    const sha = process.env.BUILD_SHA?.trim();
+    const args = ['wrangler', 'deploy'];
+    if (sha && /^[0-9a-f]{7,40}$/i.test(sha)) args.push('--var', `BUILD_SHA:${sha}`);
+    run('npx', args);
+  },
   purge: (cacheConfig) => purgeAfterDeploy(cacheConfig.origin, cacheConfig.secret),
 };
 

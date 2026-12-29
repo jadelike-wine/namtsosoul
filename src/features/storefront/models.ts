@@ -68,6 +68,10 @@ export interface ProductCardModel {
   /** Availability as a boolean, deliberately not a quantity: exact stock counts
    *  stay private, and bucket-level changes avoid cache invalidation. */
   inStock: boolean;
+  /** Localized new-arrival badge ("New" / "新品") for recently listed
+   *  products, same 30-day window as the home selector. Absent/undefined =
+   *  render no badge; copy is already localized. */
+  badge?: string;
   /** Outlined chips in display order: the product's most specific category
    *  names (at most two, leaf categories first), then its material tags,
    *  deduplicated. Empty/absent = render no chip row at all. */
@@ -240,9 +244,6 @@ export type SelectorItem = ProductCardModel & {
     thumbnail: StorefrontImage;
   };
   price: SelectorPrice;
-  /** Restrained new-arrival badge (NEW DROPS only, recently listed).
-   *  Absent = render no badge. Copy is already localized. */
-  badge?: string;
   /** Material/craft curation reason (SELECTION only), sourced from the
    *  product's own specs/material tags. Absent = render nothing; the
    *  loader never invents copy. */

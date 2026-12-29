@@ -14,6 +14,13 @@ describe('production deployment gate', () => {
     expect(deploy.steps.some((step) => step.run === 'npm run deploy')).toBe(true);
   });
 
+  it('stamps BUILD_SHA on both deploy jobs for /api/health', () => {
+    const prod = workflow.jobs.deploy.steps.find((step) => step.run === 'npm run deploy');
+    expect(prod.env.BUILD_SHA).toContain('github.sha');
+    const dev = workflow.jobs['deploy-dev'].steps.map((step) => step.run ?? '').join('\n');
+    expect(dev).toContain('--var BUILD_SHA:${{ github.sha }}');
+  });
+
   it('does not cancel an active deployment when a newer push arrives', () => {
     expect(workflow.concurrency['cancel-in-progress']).toBe(false);
   });

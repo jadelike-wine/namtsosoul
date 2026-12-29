@@ -66,6 +66,8 @@ export function buildStorefrontImage(
 
 export interface ProductCardOptions extends StorefrontImageOptions {
   locale?: 'en' | 'zh-CN';
+  /** Clock for the new-arrival badge window; tests pin it, loaders omit it. */
+  now?: Date;
   /**
    * Currency to format the price in. Required, not defaulted: a default would
    * either read the store config — making this builder binding-aware, which is
@@ -86,6 +88,30 @@ export interface ProductCardOptions extends StorefrontImageOptions {
    *  key the card shows), from the batched listCardImageAlts read. Omitted or
    *  blank = fall back to the localized product name. */
   imageAlt?: string | null;
+}
+
+/**
+ * NEW badge window, shared by catalog cards and the home NEW DROPS selector
+ * so both surfaces badge the same products. Restrained by design: only items
+ * listed within this many days carry a badge, so a slow catalog does not
+ * badge everything forever (30 days from `created_at`).
+ */
+export const NEW_BADGE_DAYS = 30;
+
+/** Localized new-arrival badge, or undefined outside the window. */
+export function newArrivalBadge(
+  product: Pick<Product, 'created_at'>,
+  locale: 'en' | 'zh-CN' | undefined,
+  now: Date = new Date(),
+): string | undefined {
+  // D1 stores `datetime('now')` as 'YYYY-MM-DD HH:MM:SS' (UTC, no zone).
+  const raw = product.created_at?.trim();
+  if (!raw) return undefined;
+  const listed = Date.parse(raw.includes('T') ? raw : `${raw.replace(' ', 'T')}Z`);
+  if (!Number.isFinite(listed)) return undefined;
+  const ageMs = now.getTime() - listed;
+  if (ageMs < 0 || ageMs > NEW_BADGE_DAYS * 24 * 60 * 60 * 1000) return undefined;
+  return locale === 'zh-CN' ? '新品' : 'New';
 }
 
 /** Options for a whole page's card grid, built from one bulk category read. */
@@ -166,6 +192,9 @@ export function buildProductCard(
     // purchasability rule the home sections filter by; without one it is the
     // product row's own stock bucket.
     inStock: summary ? summary.in_stock : stockState(product.stock) !== 'out',
+    // Same 30-day window as the home selector; the card template gives the
+    // sold-out pill precedence, so a fresh-but-sold-out row never shows both.
+    badge: newArrivalBadge(product, options.locale, options.now),
     // The detail page's parser, so both surfaces read one tags column the same way.
     chips: productCardChips(
       cardCategoryNamesFor(options),

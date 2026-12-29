@@ -9,7 +9,7 @@ import { displayMaterialTags, localizedSpecs, materialTagList, parseSpecsJson } 
 import { categoriesWithProducts, listCategories, childrenOf, type Category } from '../categories/db';
 import { getPublishedPageBySlug } from '../pages/db';
 import type { ImageDelivery } from '../products/image';
-import { buildStorefrontImage, loadProductCards } from './productCard';
+import { buildStorefrontImage, loadProductCards, newArrivalBadge } from './productCard';
 import { timed, type RequestTiming } from '../perf/timing';
 import type { HomeCollectionModel, HomeHeroModel, HomeHeroSlideModel, HomeModel } from './models';
 import {
@@ -17,6 +17,10 @@ import {
   HERO_DEFAULT_SLIDES,
   type ParsedHeroSlides,
 } from '../settings/heroSlides';
+
+export { NEW_BADGE_DAYS } from './productCard';
+/** Home NEW DROPS badge; same window/logic as catalog cards. */
+export const selectorBadge = newArrivalBadge;
 
 /**
  * The brand-homepage loader.
@@ -75,30 +79,6 @@ const SELECTION_TAGS = new Set(['featured', 'selection', '精选']);
 
 function isSelectionTagged(product: Product): boolean {
   return materialTagList(product.tags).some((tag) => SELECTION_TAGS.has(tag.toLowerCase()));
-}
-
-/**
- * NEW DROPS badge window. Restrained by design: only section items listed
- * within this many days carry a badge, so a slow catalog does not badge the
- * whole rail forever. Assumption (B 定稿 asks for restraint, no number):
- * 30 days from `created_at`.
- */
-export const NEW_BADGE_DAYS = 30;
-
-/** Localized new-arrival badge for a NEW DROPS item, or undefined. */
-export function selectorBadge(
-  product: Pick<Product, 'created_at'>,
-  locale: 'en' | 'zh-CN' | undefined,
-  now: Date = new Date(),
-): string | undefined {
-  // D1 stores `datetime('now')` as 'YYYY-MM-DD HH:MM:SS' (UTC, no zone).
-  const raw = product.created_at?.trim();
-  if (!raw) return undefined;
-  const listed = Date.parse(raw.includes('T') ? raw : `${raw.replace(' ', 'T')}Z`);
-  if (!Number.isFinite(listed)) return undefined;
-  const ageMs = now.getTime() - listed;
-  if (ageMs < 0 || ageMs > NEW_BADGE_DAYS * 24 * 60 * 60 * 1000) return undefined;
-  return locale === 'zh-CN' ? '新品' : 'New';
 }
 
 /** Spec names that carry a material/craft curation reason. */
@@ -355,8 +335,11 @@ export async function loadHomeModel(
     // Both optional: absent means the component renders nothing.
     const badge = index < products.length ? selectorBadge(product, options.locale) : undefined;
     const reason = index >= products.length ? selectionReason(product, options.locale) : undefined;
+    // Strip the card-level badge: on the home page it is a NEW DROPS-only
+    // signal, so SELECTION items must not inherit it from the card builder.
+    const { badge: _cardBadge, ...cardRest } = card;
     return {
-      ...card,
+      ...cardRest,
       price,
       ...(badge ? { badge } : {}),
       ...(reason ? { selectionReason: reason } : {}),

@@ -53,6 +53,12 @@ export function emailLabel(text: string): string {
 
 export interface ShellOptions {
   storeName: string;
+  /** BCP-47 language of the copy, for screen readers / translation prompts.
+   *  Order emails are English today; the code email passes its locale. */
+  lang?: string;
+  /** Plain-text inbox preview line (hidden in the body). Defaults to the
+   *  heading so previews never start with the store name alone. */
+  preheader?: string;
   /** Big line at the top of the card. */
   heading: string;
   /** Optional smaller line under the heading. */
@@ -69,12 +75,16 @@ export interface ShellOptions {
  */
 export function emailShell({
   storeName,
+  lang = 'en',
+  preheader,
   heading,
   subheading,
   body,
   footer,
 }: ShellOptions): string {
-  return `<div style="margin:0;padding:24px 12px;background:${PALETTE.paper};font-family:${SANS};color:${PALETTE.text};-webkit-font-smoothing:antialiased;">
+  const preview = (preheader ?? heading).trim();
+  return `<div lang="${escapeHtml(lang)}" style="margin:0;padding:24px 12px;background:${PALETTE.paper};font-family:${SANS};color:${PALETTE.text};-webkit-font-smoothing:antialiased;">
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${escapeHtml(preview)}${'&nbsp;&zwnj;'.repeat(40)}</div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;margin:0 auto;">
     <tr>
       <td style="padding:0 4px 16px;font-family:${SERIF};font-size:22px;letter-spacing:-0.01em;color:${PALETTE.brand};">
