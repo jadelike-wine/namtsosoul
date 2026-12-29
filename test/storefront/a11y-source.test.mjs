@@ -85,3 +85,26 @@ describe('navigation current-page hooks', () => {
     expect(nav.match(/aria-current=\{current\(/g)?.length).toBeGreaterThanOrEqual(5);
   });
 });
+
+describe('form error focus and input hints', () => {
+  it('layouts focus the first invalid field after a server error reload', () => {
+    const layout = readFileSync('src/layouts/Layout.astro', 'utf8');
+    const admin = readFileSync('src/layouts/AdminLayout.astro', 'utf8');
+    expect(layout).toContain(`querySelector('[aria-invalid="true"]')?.focus()`);
+    expect(admin).toContain(`querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()`);
+  });
+
+  it('admin login error is announced and tied to the password field', () => {
+    const login = readFileSync('src/pages/admin/login.astro', 'utf8');
+    expect(login).toContain('id="admin-login-error" role="alert"');
+    expect(login).toContain("aria-describedby={error ? 'admin-login-error' : undefined}");
+  });
+
+  it('search inputs hint the mobile search key and cap length', () => {
+    for (const file of ['src/pages/search.astro', 'src/features/storefront/controls/StoreSearch.astro']) {
+      const src = readFileSync(file, 'utf8');
+      expect(src).toContain('enterkeyhint="search"');
+      expect(src).toContain('maxlength="200"');
+    }
+  });
+});

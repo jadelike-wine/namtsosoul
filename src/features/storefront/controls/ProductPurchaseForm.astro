@@ -198,6 +198,7 @@ const buyNowClass =
                 value={styles?.customSize}
                 type="text"
                 inputmode="decimal"
+                maxlength="10"
                 autocomplete="off"
                 placeholder={zh ? '16.5' : '16.5'}
                 class="wrist-size-input"
@@ -238,7 +239,7 @@ const buyNowClass =
                   placeholder={zh ? '定制要求、礼物说明，或其他需要我们了解的内容。' : 'A custom request, a gift message, or anything else we should know about this item.'}
                 >{styles?.note ?? ''}</textarea>
                 <p class="item-note-hint">
-                  {zh ? '选填，仅针对这件商品。配送说明请在结账时的“订单备注”中填写。' : 'Optional, and only for this item. Delivery instructions go in the order note at checkout.'}
+                  {zh ? `选填，仅针对这件商品，最多 ${model.noteMaxLength} 字。配送说明请在结账时的“订单备注”中填写。` : `Optional, and only for this item (up to ${model.noteMaxLength} characters). Delivery instructions go in the order note at checkout.`}
                 </p>
               </div>
             </details>

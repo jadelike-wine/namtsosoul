@@ -83,6 +83,8 @@ const fillerCards = allCards.slice(products.length);
       placeholder={storeChinese ? '搜索商品…' : 'Search products…'}
       aria-label={storeChinese ? '搜索商品' : 'Search products'}
       autofocus={!q}
+      enterkeyhint="search"
+      maxlength="200"
       class="min-w-0 flex-1 border-0 border-b border-line bg-transparent px-1 py-2 text-base transition-colors focus:border-brand focus:outline-none"
     />
     <button

@@ -83,6 +83,8 @@ const panelId = 'site-search-panel';
           placeholder={zh ? '搜索商品…' : 'Search products…'}
           aria-label={zh ? '搜索商品' : 'Search products'}
           autocomplete="off"
+          enterkeyhint="search"
+          maxlength="200"
           class={inputClass}
           data-search-input
         />
