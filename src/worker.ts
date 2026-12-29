@@ -3,7 +3,7 @@ import { env } from 'cloudflare:workers';
 import { sweepStaleNotifications } from './features/email/outbox';
 import { releaseExpiredReservations } from './features/orders/reservations';
 import { getSetting, getStoreSettings } from './features/settings/db';
-import { getStorage } from './features/storage';
+import { getFileStorage } from './features/storage';
 import { cleanupExpiredExports } from './features/shopify/export';
 import { redirectStoreHost } from './features/http/redirectStoreHost';
 import { handleDevGate } from './features/auth/devGate';
@@ -73,7 +73,7 @@ async function runScheduledSweeps(): Promise<void> {
   // signed link can never outlive its usefulness and the bucket stays small.
   // The audit row stays (status 'cleaned'); only the object is deleted.
   try {
-    const n = await cleanupExpiredExports(env.DB, getStorage(), 30);
+    const n = await cleanupExpiredExports(env.DB, getFileStorage(), 30);
     if (n > 0) console.info(`Scheduled export sweep cleaned ${n} expired ZIP(s).`);
   } catch (err) {
     console.error('Scheduled export sweep failed:', err);
@@ -94,8 +94,8 @@ export default {
     // but no WWW-Authenticate header is ever sent, so browsers show the
     // login form instead of the native popup). Fail-closed: no secret set
     // means locked (503), never public. Production hostnames pass straight
-    // through. Only the signature-verified payment webhooks are exempt
-    // (see devGate.ts).
+    // through. Only the signature-verified payment webhooks and read-only
+    // media images are exempt (see devGate.ts).
     const gateResponse = await handleDevGate(request, env.DEV_SITE_PASSWORD);
     if (gateResponse) return gateResponse;
     const response = await (redirectStoreHost(request) ?? handle(request, env, ctx));

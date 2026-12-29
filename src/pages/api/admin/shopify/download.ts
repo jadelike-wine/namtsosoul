@@ -1,7 +1,7 @@
 import { localeFromCookie, localized } from '../../../../features/i18n/locale';
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
-import { getStorage } from '../../../../features/storage';
+import { getFileStorage } from '../../../../features/storage';
 import { fetchExportZip } from '../../../../features/shopify/export';
 
 export const prerender = false;
@@ -24,7 +24,7 @@ export const GET: APIRoute = async ({ url , cookies}) => {
 
   let result: Awaited<ReturnType<typeof fetchExportZip>>;
   try {
-    result = await fetchExportZip(env.DB, getStorage(), env.AUTH_SECRET ?? '', token);
+    result = await fetchExportZip(env.DB, getFileStorage(), env.AUTH_SECRET ?? '', token);
   } catch (err) {
     console.error('Export download failed:', err);
     return new Response(localized(localeFromCookie(cookies.get('locale')?.value), 'Download unavailable', '下载不可用'), { status: 500 });

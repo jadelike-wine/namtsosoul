@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { imageFallbackUrl, isProxyableMediaType } from './fallback';
+import { imageFallbackUrl, isProxyableMediaType, isPublicImageKey } from './fallback';
 
 describe('imageFallbackUrl', () => {
   it('builds the same key under the fallback origin', () => {
@@ -38,5 +38,24 @@ describe('isProxyableMediaType', () => {
     expect(isProxyableMediaType('text/html')).toBe(false);
     expect(isProxyableMediaType('image/svg+xml')).toBe(false);
     expect(isProxyableMediaType(null)).toBe(false);
+  });
+});
+
+describe('isPublicImageKey', () => {
+  it('allows only the media library namespace', () => {
+    expect(isPublicImageKey('media/abc123.webp')).toBe(true);
+    expect(isPublicImageKey('media/clip.mp4')).toBe(true);
+    expect(isPublicImageKey('shopify-exports/exp_abc.zip')).toBe(false);
+    expect(isPublicImageKey('deliverables/file.pdf')).toBe(false);
+    expect(isPublicImageKey('abc123.webp')).toBe(false);
+    expect(isPublicImageKey('media')).toBe(false);
+    expect(isPublicImageKey('')).toBe(false);
+  });
+
+  it('rejects traversal and empty segments', () => {
+    expect(isPublicImageKey('media/../shopify-exports/exp_abc.zip')).toBe(false);
+    expect(isPublicImageKey('media//abc.webp')).toBe(false);
+    expect(isPublicImageKey('media/./abc.webp')).toBe(false);
+    expect(isPublicImageKey('media\\..\\secret')).toBe(false);
   });
 });

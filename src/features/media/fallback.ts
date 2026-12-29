@@ -46,3 +46,16 @@ export function isProxyableMediaType(contentType: string | null): boolean {
     type === 'video/mp4'
   );
 }
+
+/**
+ * Keys the public /images route may serve. The image bucket is public by
+ * design, but it must only ever expose the media library namespace: anything
+ * else that lands in the bucket by mistake (a private export ZIP once did)
+ * stays unreachable instead of downloadable by anyone who learns the key.
+ * Traversal/empty segments are rejected so a crafted key cannot normalize
+ * into the namespace from outside it.
+ */
+export function isPublicImageKey(key: string): boolean {
+  if (!key.startsWith('media/') || key.includes('\\')) return false;
+  return key.split('/').every((segment) => segment && segment !== '.' && segment !== '..');
+}

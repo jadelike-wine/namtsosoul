@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { getConfig } from '../../../../config';
 import { getStoreSettings } from '../../../../features/settings/db';
-import { getStorage } from '../../../../features/storage';
+import { getFileStorage } from '../../../../features/storage';
 import { createExportService } from '../../../../features/shopify/export';
 import { publicOrigin } from '../../../../features/http/origin';
 
@@ -37,7 +37,7 @@ export const POST: APIRoute = async ({ locals, url }) => {
 
   const service = createExportService({
     db: env.DB,
-    storage: getStorage(),
+    storage: getFileStorage(),
     authSecret: env.AUTH_SECRET ?? '',
     actor,
     storeName: settings.storeName ?? cfg.storeName,
