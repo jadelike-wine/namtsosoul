@@ -137,6 +137,7 @@ export function orderConfirmationEmail(
 
   const html = emailShell({
     storeName,
+    preheader: `Order #${num} is confirmed. We'll email you again when it ships.`,
     heading: 'Thanks for your order',
     subheading: `Order #${num} is confirmed. We'll email you again when it ships.`,
     body:
@@ -291,6 +292,7 @@ export function orderShippedEmail(
 
   const html = emailShell({
     storeName,
+    preheader: `Order #${num} shipped.`,
     heading: 'Your order is on its way',
     subheading: `Order #${num} shipped.`,
     body:

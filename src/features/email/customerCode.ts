@@ -20,6 +20,8 @@ export function customerCodeEmail(
     text: `${heading}\n\n${code}\n\n${expiry}\n${footer}`,
     html: emailShell({
       storeName,
+      lang: chinese ? 'zh-CN' : 'en',
+      preheader: expiry,
       heading,
       subheading: expiry,
       body: `<p style="font-size:28px;font-weight:600;letter-spacing:0.2em;">${escapeHtml(code)}</p>`,

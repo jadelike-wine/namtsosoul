@@ -41,10 +41,16 @@ const chips = card.chips ?? [];
         class={`card-img h-full w-full object-cover${card.inStock ? '' : ' opacity-60'}`}
       />
       {
-        !card.inStock && (
+        !card.inStock ? (
           <span class="card-soldout absolute left-3 top-3 inline-flex items-center rounded-full bg-ink px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.14em] text-paper">
             <Localized en="Sold out" zh="已售罄" />
           </span>
+        ) : (
+          card.badge && (
+            <span class="card-new absolute left-3 top-3 inline-flex items-center rounded-full bg-brand px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.14em] text-paper">
+              {card.badge}
+            </span>
+          )
         )
       }
     </div>

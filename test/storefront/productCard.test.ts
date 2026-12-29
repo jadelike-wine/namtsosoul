@@ -61,6 +61,14 @@ describe('buildProductCard', () => {
     expect(() => cardFor(product({ public_id: null }))).toThrow(/no public_id/);
   });
 
+  it('badges recently listed products, same 30-day window as home', () => {
+    const now = new Date('2026-12-28T00:00:00Z');
+    expect(cardFor(product({ created_at: '2026-12-20 00:00:00' }), { now }).badge).toBe('New');
+    expect(cardFor(product({ created_at: '2026-12-20 00:00:00' }), { now, locale: 'zh-CN' }).badge).toBe('新品');
+    expect(cardFor(product({ created_at: '2026-11-01 00:00:00' }), { now }).badge).toBeUndefined();
+    expect(cardFor(product({ created_at: 'not-a-date' }), { now }).badge).toBeUndefined();
+  });
+
   it('reports availability as a boolean, never a count', () => {
     expect(cardFor(product({ stock: 7 })).inStock).toBe(true);
     expect(cardFor(product({ stock: 3 })).inStock).toBe(true); // low, still purchasable
@@ -181,6 +189,19 @@ describe('the store-owned product card', () => {
     // Availability must still be *expressible* — the two states cannot render
     // identically, or a shopper cannot tell them apart.
     expect(soldOut).not.toBe(inStock);
+  });
+
+  it('renders the New badge, with sold-out taking precedence', async () => {
+    const now = new Date('2026-12-28T00:00:00Z');
+    const fresh = await render(ProductCard, cardFor(product({ created_at: '2026-12-20 00:00:00' }), { now }));
+    expect(fresh).toContain('card-new');
+    expect(fresh).toContain('New');
+    const freshSoldOut = await render(
+      ProductCard,
+      cardFor(product({ created_at: '2026-12-20 00:00:00', stock: 0 }), { now }),
+    );
+    expect(freshSoldOut).toContain('card-soldout');
+    expect(freshSoldOut).not.toContain('card-new');
   });
 
   it('emits eager/high only for the LCP card', async () => {
