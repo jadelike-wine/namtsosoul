@@ -1,6 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import type { APIContext, MiddlewareNext } from 'astro';
 import { env } from 'cloudflare:workers';
+import { getConfig } from './config';
 import { verifyAccessJwt } from './features/auth/access';
 import { accessGateDecision } from './features/auth/accessGate';
 import { verifySession } from './features/auth/session';
@@ -104,6 +105,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
         ]);
         context.locals.settings = parseStoreSettings(
           (settings.results ?? []) as Array<{ key: string; value: string }>,
+          getConfig().images.transformsEnabled,
         );
         context.locals.menus = groupMenus(
           (menus.results ?? []) as unknown as MenuItemRow[],
@@ -111,7 +113,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
         );
         context.locals.categories = (categories.results ?? []) as unknown as Category[];
       } else {
-        context.locals.settings = await getStoreSettings(env.DB);
+        context.locals.settings = await getStoreSettings(env.DB, getConfig().images.transformsEnabled);
       }
     } catch {
       // A batch is all-or-nothing, so a missing `menu_items` table (pre-migration)
@@ -120,7 +122,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
       // Empty menus render a bare header and a copyright-only footer: degraded
       // but navigable. Losing settings is not.
       try {
-        context.locals.settings = await getStoreSettings(env.DB);
+        context.locals.settings = await getStoreSettings(env.DB, getConfig().images.transformsEnabled);
         context.locals.menus = EMPTY_MENUS;
       } catch {
         // Settings table missing too → fall back to build-time defaults.

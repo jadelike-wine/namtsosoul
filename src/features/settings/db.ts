@@ -10,7 +10,7 @@ import { parseBrandValues, type ParsedBrandValues } from './brandValues';
 import { parseProductStory, type ParsedProductStory } from './productStory';
 import { parseHeroSlides, type ParsedHeroSlides } from './heroSlides';
 import { parseHomeSelectionIds, serializeHomeSelectionIds } from './homeSelection';
-import type { ImageDelivery } from '../products/image';
+import { effectiveImageDelivery, type ImageDelivery } from '../products/image';
 
 /**
  * Runtime settings — the small set of values the setup wizard persists to D1 so
@@ -184,17 +184,25 @@ export async function setSetting(
 export const STORE_SETTINGS_SQL = 'SELECT key, value FROM settings';
 
 /** All overlay settings in one read (used by middleware to populate locals). */
-export async function getStoreSettings(db: D1Database): Promise<StoreSettings> {
+export async function getStoreSettings(
+  db: D1Database,
+  transformsEnabled = true,
+): Promise<StoreSettings> {
   const { results } = await db.prepare(STORE_SETTINGS_SQL).all<{
     key: string;
     value: string;
   }>();
-  return parseStoreSettings(results ?? []);
+  return parseStoreSettings(results ?? [], transformsEnabled);
 }
 
-/** Rows → settings. Split from the query so a batched read parses identically. */
+/** Rows → settings. Split from the query so a batched read parses identically.
+ *  `transformsEnabled` is the deployment kill switch (config.images): when
+ *  false the stored image_delivery is overridden to originals, because every
+ *  transform URL would 403 on that deployment. Callers that only display the
+ *  stored value (admin settings) omit it and see the raw setting. */
 export function parseStoreSettings(
   results: Array<{ key: string; value: string }>,
+  transformsEnabled = true,
 ): StoreSettings {
   const map = new Map((results ?? []).map((r) => [r.key, r.value]));
   const imageDelivery = map.get('image_delivery');
@@ -236,9 +244,12 @@ export function parseStoreSettings(
     taxEnabled: map.get('tax_enabled') == null ? null : map.get('tax_enabled') === '1',
     accountsEnabled: map.get('accounts_enabled') == null ? null : map.get('accounts_enabled') === '1',
     imageOptimize: map.get('image_optimize') == null ? null : map.get('image_optimize') === '1',
-    imageDelivery: imageDelivery === 'cloudflare' || imageDelivery === 'cloudflare-home'
-      ? imageDelivery
-      : 'original',
+    imageDelivery: effectiveImageDelivery(
+      imageDelivery === 'cloudflare' || imageDelivery === 'cloudflare-home'
+        ? imageDelivery
+        : 'original',
+      transformsEnabled,
+    ),
     // Parsed from the rows we already have — no extra query, and the storefront
     // never has to decide what a malformed document means on its own.
     shippingConfig: parseRuntimeShippingConfig(map.get('shipping_config')),
