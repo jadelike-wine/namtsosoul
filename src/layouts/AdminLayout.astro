@@ -106,6 +106,15 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? translate(local
     <title>{pageTitle}</title>
   </head>
   <body class="min-h-screen bg-paper text-ink antialiased">
+    {/* First tab stop, mirroring the storefront Layout: keyboard and
+        screen-reader users skip the admin sidebar nav instead of tabbing
+        through every section on each page. Visually hidden until focused. */}
+    <a
+      href="#admin-main-content"
+      class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-brand focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-on-brand"
+    >
+      {locale === 'zh-CN' ? '跳到主要内容' : 'Skip to main content'}
+    </a>
     <div class="mx-auto flex max-w-6xl flex-col gap-8 px-6 py-8 sm:flex-row sm:gap-10">
       <aside class="w-full shrink-0 sm:w-52 sm:border-r sm:border-line sm:pr-6">
         <a href="/" class="mb-4 block font-serif text-xl tracking-tight sm:mb-8">{storeName}</a>
@@ -179,7 +188,7 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? translate(local
         </div>
       </aside>
 
-      <main class="min-w-0 flex-1">
+      <main id="admin-main-content" tabindex="-1" class="min-w-0 flex-1">
         {
           showSetupNudge && (
             <a
