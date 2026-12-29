@@ -1,4 +1,6 @@
 import type { APIRoute } from 'astro';
+import { getConfig } from '../../config';
+import { imageFallbackUrl, isProxyableMediaType } from '../../features/media/fallback';
 import { getStorage } from '../../features/storage';
 
 export const prerender = false;
@@ -13,6 +15,11 @@ const IMMUTABLE = 'public, max-age=31536000, immutable';
 // header only helps the browser). We check caches.default first and store on a
 // miss, so each colo fetches a given image from R2 once and serves the rest from
 // the edge. `caches` is absent under `astro dev`, so the whole step is guarded.
+//
+// Bucket miss + IMAGE_FALLBACK_BASE_URL set (dev, whose catalog was copied
+// from production while uploads land in the dev bucket): proxy the same key
+// from the fallback origin so copied images keep rendering alongside new
+// uploads. Unset in production — a miss there is a plain 404, as before.
 export const GET: APIRoute = async ({ params, request, locals }) => {
   const key = params.key;
   if (!key) return new Response('Not found', { status: 404 });
@@ -26,11 +33,31 @@ export const GET: APIRoute = async ({ params, request, locals }) => {
   }
 
   const obj = await getStorage().get(key);
-  if (!obj) return new Response('Not found', { status: 404 });
+  let body: ReadableStream | null = obj?.body ?? null;
+  let contentType = obj?.contentType ?? null;
 
-  const response = new Response(obj.body, {
+  if (!obj) {
+    const fallbackUrl = imageFallbackUrl(key, getConfig().images.fallbackBaseUrl);
+    if (!fallbackUrl) return new Response('Not found', { status: 404 });
+    let upstream: Response;
+    try {
+      // No request headers forwarded: the fallback origin is a public image
+      // domain and must never see this deployment's cookies.
+      upstream = await fetch(fallbackUrl, { signal: AbortSignal.timeout(15_000) });
+    } catch {
+      return new Response('Not found', { status: 404 });
+    }
+    contentType = upstream.headers.get('content-type');
+    if (!upstream.ok || !upstream.body || !isProxyableMediaType(contentType)) {
+      await upstream.body?.cancel().catch(() => undefined);
+      return new Response('Not found', { status: 404 });
+    }
+    body = upstream.body;
+  }
+
+  const response = new Response(body, {
     headers: {
-      'content-type': obj.contentType,
+      'content-type': contentType ?? 'application/octet-stream',
       'cache-control': IMMUTABLE,
     },
   });
