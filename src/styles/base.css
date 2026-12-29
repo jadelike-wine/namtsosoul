@@ -84,6 +84,16 @@
     color: #9ca3af;
     opacity: 1; /* Firefox dims placeholders by default; undo it */
   }
+
+  /* Headings break evenly instead of stranding one word on the last line;
+     body copy avoids a lone final word. Both are progressive: browsers
+     without text-wrap support keep today's wrapping. */
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  p, li {
+    text-wrap: pretty;
+  }
 }
 
 /* One orchestrated page-load reveal (staggered via inline animation-delay).

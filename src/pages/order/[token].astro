@@ -169,8 +169,8 @@ const contactPage = await getPublishedPageBySlug(env.DB, 'contact');
                       </span>
                     )}
                   </td>
-                  <td class="px-4 py-2">{it.quantity}</td>
-                  <td class="px-4 py-2">
+                  <td class="px-4 py-2 tabular-nums">{it.quantity}</td>
+                  <td class="px-4 py-2 tabular-nums">
                     {formatPrice(it.price_cents * it.quantity, order.currency)}
                   </td>
                 </tr>
