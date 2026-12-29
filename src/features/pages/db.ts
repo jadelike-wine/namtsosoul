@@ -47,6 +47,12 @@ export async function getPageByPublicId(db: D1Database, publicId: string): Promi
   return db.prepare('SELECT * FROM pages WHERE public_id = ?').bind(publicId).first<Page>();
 }
 
+/** Any-status slug existence: a draft reusing an old slug must not 301 away. */
+export async function pageSlugExists(db: D1Database, slug: string): Promise<boolean> {
+  const row = await db.prepare('SELECT id FROM pages WHERE slug = ?').bind(slug).first();
+  return row != null;
+}
+
 export async function getPublishedPageBySlug(
   db: D1Database,
   slug: string,

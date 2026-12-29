@@ -9,6 +9,7 @@ import { catalogJson, catalogPreflight } from '../../../features/catalog/http';
 import { getConfig } from '../../../config';
 import { publicOrigin } from '../../../features/http/origin';
 import { addCacheTags, productCacheTags } from '../../../features/cache/tags';
+import { resolveUrlAlias } from '../../../features/aliases/db';
 
 export const prerender = false;
 
@@ -19,6 +20,18 @@ export const OPTIONS: APIRoute = () => catalogPreflight();
 export const GET: APIRoute = async ({ params, url }) => {
   const product = params.slug ? await getProductBySlug(env.DB, params.slug) : null;
   if (!product || product.active !== 1) {
+    // Renamed slug: 301 to the product's current API URL. An inactive product
+    // reusing the slug owns it, so only a truly missing slug consults aliases.
+    if (!product && params.slug) {
+      const target = await resolveUrlAlias(env.DB, `/products/${params.slug}`).catch(() => null);
+      const match = target?.match(/^\/products\/([^/?#]+)$/);
+      if (match) {
+        return new Response(null, {
+          status: 301,
+          headers: { Location: `/api/products/${match[1]}${url.search}` },
+        });
+      }
+    }
     return catalogJson({ error: 'Product not found' }, 404);
   }
   const [cats, { variants, styles }, extras] = await Promise.all([
