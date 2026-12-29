@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   getLabelRecord: vi.fn(),
   isPurchaseStale: vi.fn(),
   listLabelAttempts: vi.fn(),
+  listOrderNotifications: vi.fn(),
 }));
 
 vi.mock('../../layouts/AdminLayout.astro', async () => {
@@ -72,6 +73,7 @@ vi.mock('../settings/db', () => ({
   getSetting: mocks.getSetting,
 }));
 vi.mock('../orders/checkoutNote', () => ({ getCheckoutNote: mocks.getCheckoutNote }));
+vi.mock('../email/outboxStore', () => ({ listOrderNotifications: mocks.listOrderNotifications }));
 vi.mock('../shipping/labelStore', () => ({
   getLabelRecord: mocks.getLabelRecord,
   isPurchaseStale: mocks.isPurchaseStale,
@@ -188,6 +190,10 @@ beforeEach(() => {
   mocks.getLabelRecord.mockResolvedValue(null);
   mocks.isPurchaseStale.mockReturnValue(false);
   mocks.listLabelAttempts.mockResolvedValue([]);
+  mocks.listOrderNotifications.mockResolvedValue([
+    { kind: 'customer-receipt', state: 'dead', attempts: 5, last_error: 'Mailbox full', sent_at: null, created_at: '2026-01-02 03:04:05' },
+    { kind: 'owner-notification', state: 'sent', attempts: 1, last_error: null, sent_at: '2026-01-02 03:05:05', created_at: '2026-01-02 03:04:05' },
+  ]);
 });
 
 describe('orders list', () => {
@@ -363,6 +369,10 @@ describe('order detail', () => {
     expect(html).toContain('所选运费已不再提供。');
     expect(html).toContain('订单备注');
     expect(html).toContain('Leave at the door');
+    expect(html).toContain('邮件投递');
+    expect(html).toContain('客户确认信');
+    expect(html).toContain('发送失败（已放弃）');
+    expect(html).toContain('Mailbox full');
 
     for (const english of [
       'data-label="Unit price"',
@@ -397,6 +407,9 @@ describe('order detail', () => {
     expect(html).toContain('Purchased');
     expect(html).toContain('Shippo answered 500.');
     expect(html).toContain('Selected rate no longer offered.');
+    expect(html).toContain('Email delivery');
+    expect(html).toContain('Customer receipt');
+    expect(html).toContain('Failed (gave up)');
     expect(html).not.toContain('data-label="单价"');
     expect(html).not.toContain('已强制丢弃');
   });

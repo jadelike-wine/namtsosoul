@@ -27,6 +27,7 @@ import {
   listLabelAttempts,
 } from '../../../features/shipping/labelStore';
 import { shouldSendCustomerOrderEmail } from '../../../features/email/orderPolicy';
+import { listOrderNotifications } from '../../../features/email/outboxStore';
 import RefundPanel from '../../../features/refunds/RefundPanel.astro';
 import { formatWeight } from '../../../features/shipping/weight';
 import { parsePublicId } from '../../../features/ids/publicId';
@@ -58,6 +59,27 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
 const items = await listOrderItemsWithImages(env.DB, order.id);
 const orderNote = await getCheckoutNote(env.DB, order.public_id);
 const inventoryExceptions = await listOrderInventoryExceptions(env.DB, order.id);
+// Email delivery state for THIS order: a 'dead' row means the confirmation /
+// shipped email never arrived — the dashboard counts them, this names them.
+const notifications = await listOrderNotifications(env.DB, order.id);
+const NOTIFICATION_KIND_LABELS: Record<string, [string, string]> = {
+  'customer-receipt': ['Customer receipt', '客户确认信'],
+  'owner-notification': ['Owner notification', '店主通知'],
+  'order-shipped': ['Shipped email', '发货通知'],
+};
+const notificationKindLabel = (kind: string) =>
+  kind.startsWith('guest-link-reissue:')
+    ? adminChinese ? '订单链接重发' : 'Guest-link reissue'
+    : (NOTIFICATION_KIND_LABELS[kind]?.[adminChinese ? 1 : 0] ?? kind);
+const NOTIFICATION_STATE_LABELS: Record<string, [string, string]> = {
+  pending: ['Pending', '待发送'],
+  processing: ['Sending', '发送中'],
+  sent: ['Sent', '已发送'],
+  skipped: ['Skipped', '已跳过'],
+  dead: ['Failed (gave up)', '发送失败（已放弃）'],
+};
+const notificationStateLabel = (state: string) =>
+  NOTIFICATION_STATE_LABELS[state]?.[adminChinese ? 1 : 0] ?? state;
 const fulfilled = order.fulfillment_status === 'fulfilled';
 const weightUnit = Astro.locals.settings?.weightUnit ?? 'g';
 
@@ -733,6 +755,23 @@ const carrierLabel = (code: string | null) =>
   }
 
   {orderNote && <section class="mb-6 rounded-md border border-gray-200 p-4"><h2 class="mb-2 text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '订单备注' : 'Order note'}</h2><p class="whitespace-pre-wrap text-sm">{orderNote}</p></section>}
+  {
+    notifications.length > 0 && (
+      <section class="mb-6 rounded-md border border-gray-200 p-4">
+        <h2 class="mb-2 text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '邮件投递' : 'Email delivery'}</h2>
+        <ul class="space-y-1 text-sm">
+          {notifications.map((n) => (
+            <li class={n.state === 'dead' ? 'font-medium text-red-700' : undefined}>
+              {notificationKindLabel(n.kind)} — {notificationStateLabel(n.state)}
+              {n.attempts > 0 && (adminChinese ? `（尝试 ${n.attempts} 次）` : ` (${n.attempts} attempt${n.attempts === 1 ? '' : 's'})`)}
+              {n.sent_at && ` · ${formatDate(n.sent_at, undefined, timeZone, adminChinese ? 'zh-CN' : 'en')}`}
+              {n.state === 'dead' && n.last_error && <span class="block break-words text-xs font-normal">{n.last_error.slice(0, 300)}</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
   <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '商品明细' : 'Items'}</h2>
   <div class="sm:overflow-x-auto">
     <table class="admin-table w-full text-left text-sm sm:min-w-[34rem]">

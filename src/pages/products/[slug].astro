@@ -49,7 +49,12 @@ if (loaded.status === 'not_found') {
 
 const { model, purchase, seo } = loaded;
 const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
-if (purchase.styles || styleForm) Astro.response.headers.set('Cache-Control', 'private, no-store');
+// Quick-buy hosted-checkout cancel returns here with ?canceled=1 (the cart
+// path already explains itself): say nothing was charged instead of silently
+// redisplaying the product. The banner is query-driven, so keep this variant
+// out of the shared cache.
+const checkoutCanceled = Astro.url.searchParams.get('canceled') === '1';
+if (purchase.styles || styleForm || checkoutCanceled) Astro.response.headers.set('Cache-Control', 'private, no-store');
 // Story blocks and FAQs arrive with the loader's parallel graph.
 const productStories = loaded.storyBlocks;
 const faqs = loaded.faqs;
@@ -77,6 +82,15 @@ if (loaded.backfillRelated) {
   ]}
   fullBleed
 >
+  {
+    checkoutCanceled && (
+      <p role="status" class="mx-auto mt-6 w-[min(72rem,calc(100%-3rem))] rounded-md border border-line bg-surface px-3 py-2 text-sm">
+        {zh
+          ? '结账已取消，未收取任何费用。您可以随时重新购买。'
+          : 'Checkout canceled — no payment was taken. You can buy whenever you are ready.'}
+      </p>
+    )
+  }
   <ProductDetail model={model} purchase={purchase}>
     <StoryBlocks slot="product-stories" blocks={productStories} baseUrl={getConfig().images.baseUrl} delivery={Astro.locals.settings?.imageDelivery} zh={Astro.cookies.get('locale')?.value==='zh-CN'}/>
     <Faqs slot="product-faqs" faqs={faqs} baseUrl={getConfig().images.baseUrl} zh={Astro.cookies.get('locale')?.value==='zh-CN'}/>

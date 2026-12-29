@@ -11,6 +11,7 @@ import { countOrdersByEmail, listOrdersByEmail } from '../../features/orders/db'
 import { orderReference } from '../../features/orders/number';
 import { carrierName, trackingUrl } from '../../features/orders/tracking';
 import { guestOrderUrl } from '../../features/orders/guestAccess.ts';
+import { getCheckoutNotes } from '../../features/orders/checkoutNote';
 import { getCustomerSummary } from '../../features/customers/db';
 import { paginate } from '../../pagination';
 import Pagination from '../../components/Pagination.astro';
@@ -69,7 +70,12 @@ const orderLinks = new Map(
     orders.map(async (o) => [o.id, await guestOrderUrl(env.DB, o.public_id, '')] as const),
   ),
 );
+// The customer's own order notes, one query for the page — the confirmation
+// page already echoes the note; the list should not make them open each order
+// to recall what they wrote (e.g. a blessing name).
+const orderNotes = await getCheckoutNotes(env.DB, orders.map((o) => o.public_id));
 const rows = orders.map((o) => ({
+  note: o.public_id ? (orderNotes.get(o.public_id) ?? null) : null,
   id: o.id,
   reference: orderReference(o.public_id),
   date: formatDate(o.created_at, undefined, timeZone, locale),
@@ -238,6 +244,11 @@ const lastOrder = summary?.last_order
                             </span>
                           </div>
                           <p class="mt-1.5 text-xs text-faint">{row.date}</p>
+                          {row.note && (
+                            <p class="mt-1 whitespace-pre-wrap break-words text-xs text-muted">
+                              {storeChinese ? '订单备注' : 'Order note'}: {row.note}
+                            </p>
+                          )}
                           {row.tracking && (
                             <p class="mt-1 text-xs text-muted">
                               {storeChinese ? '物流' : 'Tracking'}: {row.tracking.carrier}{' '}
