@@ -96,7 +96,7 @@ export default {
     // means locked (503), never public. Production hostnames pass straight
     // through. Only the signature-verified payment webhooks and read-only
     // media images are exempt (see devGate.ts).
-    const gateResponse = await handleDevGate(request, env.DEV_SITE_PASSWORD);
+    const gateResponse = await handleDevGate(request, env.DEV_SITE_PASSWORD, { limiter: env.AUTH_RATE_LIMITER });
     if (gateResponse) return gateResponse;
     const response = await (redirectStoreHost(request) ?? handle(request, env, ctx));
     // Dev environment: keep every page out of search indexes, on top of

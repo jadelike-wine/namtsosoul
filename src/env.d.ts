@@ -70,6 +70,9 @@ declare namespace Cloudflare {
     VECTORIZE?: import('@cloudflare/workers-types').VectorizeIndex;
     // Search backend selector (overrides config.search.provider): 'fts' | 'vector'.
     SEARCH_PROVIDER?: string;
+    // Build commit stamped by CI/deploy (optional). Surfaced by /api/health
+    // so the deployed revision is checkable without dashboard access.
+    BUILD_SHA?: string;
     STORE_NAME: string;
     // Fallback IANA time zone; setup/admin settings store the runtime override.
     TIME_ZONE?: string;
