@@ -263,6 +263,7 @@ const buyNowClass =
                 />
                 <button type="button" data-qty-step="1" aria-label={zh ? '增加数量' : 'Increase quantity'} hidden>+</button>
               </div>
+              <span class="sr-only" role="status" data-qty-status></span>
             </div>
 
             <div class="flex flex-wrap gap-3">
@@ -330,6 +331,8 @@ const buyNowClass =
   .qty-stepper { display: inline-flex; align-items: stretch; border: 1px solid var(--color-line); border-radius: 0.375rem; overflow: hidden; }
   .qty-stepper button { width: 2.75rem; min-height: 2.75rem; background: transparent; color: inherit; font-size: 1.05rem; line-height: 1; cursor: pointer; }
   .qty-stepper button:hover { background: var(--color-surface); color: var(--color-brand); }
+  .qty-stepper button:disabled { opacity: .35; cursor: not-allowed; }
+  .qty-stepper button:disabled:hover { background: transparent; color: inherit; }
   .qty-input { width: 3.25rem; min-height: 2.75rem; border: 0; border-inline: 1px solid var(--color-line); background: transparent; color: inherit; text-align: center; font-size: 1rem; font-variant-numeric: tabular-nums; }
   .qty-input:focus-visible { outline: 2px solid var(--color-brand); outline-offset: -2px; }
   /* With script the − / + buttons replace the browser's own spinners; without
@@ -367,20 +370,40 @@ const buyNowClass =
     // The − / + buttons exist for script only: revealed here so that without
     // script there are no dead controls, and the browser's own spinners remain.
     form.setAttribute('data-qty-js', '');
-    for (const button of form.querySelectorAll<HTMLButtonElement>('[data-qty-step]')) {
+    const status = form.querySelector<HTMLElement>('[data-qty-status]');
+    const steppers = [...form.querySelectorAll<HTMLButtonElement>('[data-qty-step]')];
+    // At a bound the stepper that can go no further says so: disabled, not
+    // a live-looking button that silently does nothing.
+    const syncSteppers = () => {
+      const value = clampQuantity(qty.value, min, max);
+      for (const button of steppers) {
+        button.disabled = Number(button.dataset.qtyStep) < 0 ? value <= min : value >= max;
+      }
+    };
+    for (const button of steppers) {
       button.hidden = false;
       button.addEventListener('click', () => {
         // Step FIRST, clamp SECOND: clamping the current value first lets the
         // ends escape by one (1 - 1 = 0, 99 + 1 = 100), which the browser then
         // refuses to submit.
         qty.value = String(stepQuantity(qty.value, Number(button.dataset.qtyStep), min, max));
+        syncSteppers();
+        // Focus stays on the button, so the new value is announced rather
+        // than left for the shopper to go and read.
+        if (status) {
+          const zh = document.documentElement.lang.startsWith('zh');
+          status.textContent = zh ? `数量 ${qty.value}` : `Quantity ${qty.value}`;
+        }
         qty.dispatchEvent(new Event('input', { bubbles: true }));
       });
     }
+    qty.addEventListener('input', syncSteppers);
+    syncSteppers();
     // Whatever was typed or pasted becomes a whole number in range before it can
     // be sent — corrected in the field itself, so it is never a silent change.
     qty.addEventListener('change', () => {
       qty.value = String(clampQuantity(qty.value, min, max));
+      syncSteppers();
     });
 
     // A custom-size option needs the measurement in its OWN field: reveal it (and

@@ -5,6 +5,7 @@ import { getProductBySlug, getProductsBySlugs, listProductImages, type Product }
 import {
   ADDON_SERVICE_SLUGS,
   addonSubtitle,
+  isAddonServiceSlug,
   isServiceProduct,
   selectAddonServices,
 } from './addonServices';
@@ -488,8 +489,10 @@ export async function loadProductDetail(
         priceDeltaCents: extra.price_delta_cents,
       })),
       // Quantity cap stays the cart-wide maximum: capping at a pool size
-      // would publish the exact stock count in the markup.
-      maxQty: CART_QTY_MAX,
+      // would publish the exact stock count in the markup. A blessing
+      // service is one per order (the cart route forces qty 1), so its own
+      // page must not offer a stepper up to 99 that silently becomes 1.
+      maxQty: isAddonServiceSlug(product.slug) ? 1 : CART_QTY_MAX,
       noteMaxLength: MAX_ITEM_NOTE_LENGTH,
     },
   };

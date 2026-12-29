@@ -37,7 +37,8 @@ describe('stock presentation', () => {
     const detail = read('src/features/storefront/productDetail.ts');
     expect(detail).toContain('poolsLowStock(stockPools)');
     expect(detail).not.toContain("lowStock: !hasStyles && !hasVariants");
-    expect(detail).toContain('maxQty: CART_QTY_MAX');
+    // Cart-wide cap (no exact stock in markup); blessing services cap at 1.
+    expect(detail).toContain('maxQty: isAddonServiceSlug(product.slug) ? 1 : CART_QTY_MAX');
   });
 
   it('keeps sold-out options unselectable in the purchase form', () => {
