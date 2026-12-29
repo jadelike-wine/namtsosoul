@@ -41,6 +41,7 @@ import {
   type RuntimeCapabilities,
 } from '../../features/settings/availability';
 import { getEmailProvider } from '../../features/email';
+import { emailTestSenderWarning } from '../../features/email/readiness';
 import { normalizeTimeZone, allTimeZones } from '../../features/settings/timeZone';
 import {
   emailFieldError,
@@ -320,6 +321,18 @@ if (Astro.request.method === 'POST') {
         ? !!env.EMAIL
         : !!(await getSecret(env.DB, 'resend_api_key'));
     await setSetting(env.DB, 'email_enabled', requestedEnabled && ready ? null : '0');
+    // A key alone is not deliverability: still on Resend's test sender, mail
+    // only reaches the account owner. Save, but warn like a Stripe test key.
+    if (
+      emailTestSenderWarning({
+        enabled: requestedEnabled,
+        credentialReady: ready,
+        effectiveFrom: String(form.get('email_from') ?? '').trim() || getConfig().email.from,
+        hostname: Astro.url.hostname,
+      })
+    ) {
+      saveWarning = 'email-test-sender';
+    }
     if (requestedEnabled && !ready) {
       validationError =
         provider === 'cloudflare'
@@ -445,7 +458,11 @@ if (Astro.request.method === 'POST') {
       ? adminChinese
         ? '已保存，但这是 Stripe 测试密钥（sk_test_）：当前域名下结账将走测试模式，正式收款请换 sk_live_。'
         : 'Saved, but this is a Stripe TEST key (sk_test_): checkout on this host runs in test mode. Use sk_live_ to take real payments.'
-      : adminChinese ? '设置已更新' : 'Settings updated', {
+      : saveWarning === 'email-test-sender'
+        ? adminChinese
+          ? '已保存，但发件地址仍是 Resend 测试地址（onboarding@resend.dev）：只能发到账户本人邮箱，顾客邮件发不出去。请填已验证域名的发件地址。'
+          : 'Saved, but the sender is still the Resend test address (onboarding@resend.dev): it only delivers to the account owner, so customer email will not arrive. Set a sender on a verified domain.'
+        : adminChinese ? '设置已更新' : 'Settings updated', {
       path: '/admin/settings',
       maxAge: 15,
       httpOnly: true,
@@ -656,6 +673,14 @@ const resendReady = !!(await getSecret(env.DB, 'resend_api_key'));
 const emailBindingReady = !!env.EMAIL;
 const selectedEmailReady =
   email.provider === 'cloudflare' ? emailBindingReady : resendReady;
+// Credential present ≠ deliverable: enabled on Resend's test sender means
+// customer mail silently fails while this page looks ready (audit ⑧).
+const emailTestSender = emailTestSenderWarning({
+  enabled: email.enabled,
+  credentialReady: selectedEmailReady,
+  effectiveFrom: email.from || cfg.email.from,
+  hostname: Astro.url.hostname,
+});
 
 // Turnstile (bot protection) — enabled + sitekey in D1, secret in the vault.
 const turnstile = {
@@ -1374,6 +1399,13 @@ const sections = [
           )
         }
       </label>
+      {emailTestSender && (
+        <p class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800" role="alert">
+          {adminChinese
+            ? '密钥已填，但发件地址仍是 Resend 测试地址（onboarding@resend.dev），只能发到账户本人邮箱——顾客确认信与验证码发不出去。请填已验证域名的发件地址，并用非账户本人的外部邮箱做测试。'
+            : 'A key is saved, but the sender is still the Resend test address (onboarding@resend.dev), which only delivers to the account owner — customer confirmations and codes will not arrive. Set a sender on a verified domain and test to an external inbox that is not the account owner.'}
+        </p>
+      )}
       <div class="flex flex-wrap gap-4">
         <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-500">
           {adminChinese ? '服务商' : 'Provider'}
@@ -1891,6 +1923,10 @@ const sections = [
                       ? zh
                         ? '已保存，但这是 Stripe 测试密钥，正式收款请换 sk_live_'
                         : 'Saved, but this is a Stripe TEST key — use sk_live_ for real payments'
+                      : saveWarning === 'email-test-sender'
+                        ? zh
+                          ? '已保存，但发件仍是 Resend 测试地址，顾客邮件发不出去——请填已验证域名发件地址'
+                          : 'Saved, but the sender is the Resend test address — customer email will not arrive. Set a verified-domain sender'
                       : cacheStale
                         ? zh
                           ? '已保存——商店页面缓存未清除'

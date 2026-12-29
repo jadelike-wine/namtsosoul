@@ -18,6 +18,10 @@ import { sessionId, SESSION_COOKIE, type CheckoutSnapshot } from '../../features
 import type { ShippingAddress } from '../../features/orders/db';
 import { cartCookieValue, clearCart, readCart } from '../../features/cart/cart';
 import { catalogPath } from '../../features/settings/home';
+import { getEmailProvider } from '../../features/email';
+import { receiptPromiseAllowed } from '../../features/email/readiness';
+import { shouldSendCustomerOrderEmail } from '../../features/email/orderPolicy';
+import { getStoreSettings } from '../../features/settings/db';
 
 // Guest access: orders are addressed ONLY by their otk_ access token (resolved
 // through the registry). A bare ord_ public ID never grants access — same
@@ -93,6 +97,17 @@ const adjusted = order
 // Help links only when the merchant actually published those pages — a
 // hardcoded /pages/track-order would 404 on a shop without one.
 const trackPage = order ? await getPublishedPageBySlug(env.DB, 'track-order') : null;
+// Only promise a receipt when email can actually reach the customer: enabled
+// with a credential AND not still on Resend's test sender (audits ⑧㉗).
+// Otherwise this page is the only order record — say to save the link.
+let receiptOnItsWay = false;
+if (order?.email && shouldSendCustomerOrderEmail(order.payment_method)) {
+  const settings = Astro.locals.settings ?? (await getStoreSettings(env.DB));
+  receiptOnItsWay = receiptPromiseAllowed({
+    providerConfigured: (await getEmailProvider(settings)) !== null,
+    effectiveFrom: settings.emailFrom ?? getConfig().email.from,
+  });
+}
 const contactPage = await getPublishedPageBySlug(env.DB, 'contact');
 ---
 
@@ -114,9 +129,16 @@ const contactPage = await getPublishedPageBySlug(env.DB, 'contact');
         <p class="mb-2 text-sm text-muted">
           {storeChinese ? '订单号' : 'Order #'}{orderRef}
           {' · '}{storeChinese ? '下单时间' : 'Placed'} {formatDate(order.created_at, undefined, timeZone, locale)}
-          {order.email && (
+          {order.email && receiptOnItsWay && (
             <Fragment>
               {storeChinese ? ' · 收据正在发送至 ' : ' · a receipt is on its way to '}{order.email}
+            </Fragment>
+          )}
+          {order.email && !receiptOnItsWay && shouldSendCustomerOrderEmail(order.payment_method) && (
+            <Fragment>
+              {storeChinese
+                ? ' · 请保存本页链接，这是您查看订单与物流的入口'
+                : ' · please save this page link — it is your way back to this order and its tracking'}
             </Fragment>
           )}
         </p>
