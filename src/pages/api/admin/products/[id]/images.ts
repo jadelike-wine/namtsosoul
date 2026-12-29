@@ -16,7 +16,7 @@ import { clearVariantImage } from '../../../../../features/products/variants';
 import { validateImage } from '../../../../../features/products/image';
 import { optimizeUpload } from '../../../../../features/products/imageOptimize';
 import { isProductVideoKey } from '../../../../../features/media/url';
-import { PRODUCT_VIDEO_MIME, uploadMedia, validateProductVideo } from '../../../../../features/media/upload';
+import { MAX_UPLOAD_FILES, PRODUCT_VIDEO_MIME, uploadMedia, validateProductVideo } from '../../../../../features/media/upload';
 import { attachMediaToProduct, getMediaByPublicId } from '../../../../../features/media/db';
 import { getStorage } from '../../../../../features/storage';
 import { parsePublicId } from '../../../../../features/ids/publicId';
@@ -73,6 +73,9 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
 
   if (action === 'add') {
     const files = form.getAll('images').filter((f): f is File => f instanceof File && f.size > 0);
+    if (files.length > MAX_UPLOAD_FILES) {
+      return back(tr(`Upload at most ${MAX_UPLOAD_FILES} files at a time.`, `一次最多上传 ${MAX_UPLOAD_FILES} 个文件。`));
+    }
     for (const file of files) {
       const imgErr = file.type === PRODUCT_VIDEO_MIME ? await validateProductVideo(file) : await validateImage(file);
       if (imgErr) return back(`${file.name}: ${imgErr}`);
@@ -80,7 +83,14 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
     for (const file of files) {
       const media = await uploadMedia(env.DB, storage, file.type === PRODUCT_VIDEO_MIME ? file : await optimizeUpload(file), file.name);
       const attached = await attachMediaToProduct(env.DB, id, media.id);
-      if (!attached.ok) return back(`${file.name}: ${attached.error}`);
+      if (!attached.ok) {
+        // Earlier files in this batch are already attached: re-sync the
+        // primary and purge before reporting, or the storefront keeps a
+        // stale cover until cache expiry.
+        await syncPrimaryImage(env.DB, id);
+        await purgeProduct();
+        return back(`${file.name}: ${attached.error}`);
+      }
     }
     await syncPrimaryImage(env.DB, id); // first image stays primary
     await purgeProduct();

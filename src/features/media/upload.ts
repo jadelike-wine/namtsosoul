@@ -4,6 +4,7 @@ import type { StorageProvider } from '../storage';
 // stripping, which does not resolve extensionless relative imports.
 import { createMediaRecord, type Media } from './db.ts';
 import { readImageDimensions } from './dimensions.ts';
+import { stripImageMetadata } from './stripMetadata.ts';
 
 export const PRODUCT_VIDEO_MIME = 'video/mp4';
 const MAX_VIDEO_BYTES = 25 * 1024 * 1024;
@@ -17,6 +18,14 @@ export async function validateProductVideo(file: File): Promise<string | null> {
 }
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+
+/**
+ * Files per upload request. Each file is capped at 5 MB, but the batch was
+ * unbounded and formData holds it all in memory — one multi-select of a
+ * whole camera roll could exhaust the Worker. Every upload route enforces
+ * this before storing anything.
+ */
+export const MAX_UPLOAD_FILES = 20;
 
 /**
  * SVG is deliberately absent: uploaded objects are served from the store's own
@@ -115,15 +124,21 @@ export async function uploadMedia(
   // One read of the bytes, used for both the upload and the header parse. `file`
   // is already the OPTIMIZED file — every caller passes optimizeUpload(file) —
   // so these dimensions describe the object actually stored, not the original.
-  const buffer = await file.arrayBuffer();
+  // Strip EXIF/text metadata here, at the single storage owner: the
+  // optimizer re-encode drops it, but the no-binding / skipped-format /
+  // fallback paths store originals, and a phone photo's GPS must not ride
+  // along into a publicly served immutable object. Video passes through
+  // (stripImageMetadata only knows the four image types).
+  const bytes = stripImageMetadata(new Uint8Array(await file.arrayBuffer()), file.type);
+  const buffer = new Uint8Array(bytes).buffer;
   await storage.put(key, buffer, file.type);
-  const dimensions = readImageDimensions(new Uint8Array(buffer));
+  const dimensions = readImageDimensions(bytes);
   try {
     return await createMediaRecord(db, {
       image_key: key,
       original_name: originalName,
       mime_type: file.type,
-      size_bytes: file.size,
+      size_bytes: bytes.byteLength,
       width: dimensions?.width ?? null,
       height: dimensions?.height ?? null,
     });
