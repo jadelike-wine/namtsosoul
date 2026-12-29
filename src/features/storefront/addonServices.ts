@@ -141,3 +141,25 @@ export function cartHasProduct(
     (key) => parseCartKey(key)?.productPublicId === productPublicId,
   );
 }
+
+/**
+ * Drop every cart line holding this product (any variant/note), with the
+ * lines' notes. The add-on bar toggles a service off without knowing the
+ * exact line key — a service added from its own page may carry a note, so
+ * the key is not just the product id. Returns fresh records; the caller's
+ * cart is untouched.
+ */
+export function withoutProductLines(
+  items: Readonly<Record<string, number>>,
+  notes: Readonly<Record<string, string>>,
+  productPublicId: string,
+): { items: Record<string, number>; notes: Record<string, string> } {
+  const nextItems: Record<string, number> = {};
+  const nextNotes: Record<string, string> = {};
+  for (const [key, qty] of Object.entries(items)) {
+    if (parseCartKey(key)?.productPublicId === productPublicId) continue;
+    nextItems[key] = qty;
+    if (notes[key] !== undefined) nextNotes[key] = notes[key];
+  }
+  return { items: nextItems, notes: nextNotes };
+}

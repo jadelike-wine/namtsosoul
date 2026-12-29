@@ -1250,11 +1250,14 @@ describe('the blessing add-on bar', () => {
     expect(html).toContain('+$38.00');
     expect(html).toContain('data-addon-slug="himalayan-dedication-ritual-for-your-jewelry"');
     expect(html).toContain('name="product_id" value="prod_aaaaaaaaaa"');
-    // Button label carries name + price; the added-state label is ready for
-    // the script to swap in, and no strikethrough is fabricated without
-    // compare-at data.
+    // Button label carries name + price; the toggle labels are ready for
+    // the script to swap between add/remove, and no strikethrough is
+    // fabricated without compare-at data.
     expect(html).toContain('aria-label="Add Jewelry Blessing Ritual (+$38.00) to cart"');
-    expect(html).toContain('data-addon-added-label="Jewelry Blessing Ritual (+$38.00) added to cart"');
+    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain(
+      'data-addon-remove-label="Remove Jewelry Blessing Ritual (+$38.00) from cart"',
+    );
     expect(html).not.toContain('addon-bar__compare');
   });
 

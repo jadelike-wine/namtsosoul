@@ -20,7 +20,11 @@ import { getStoreSettings } from '../../features/settings/db';
 import { localeFromCookie, localized } from '../../features/i18n/locale';
 import { MAX_ITEM_NOTE_LENGTH, parseItemNote } from '../../features/orders/itemNote.ts';
 import { isCustomSizeVariant, parseCustomSizeField } from '../../features/products/braceletSize';
-import { cartHasProduct, isAddonServiceSlug } from '../../features/storefront/addonServices';
+import {
+  cartHasProduct,
+  isAddonServiceSlug,
+  withoutProductLines,
+} from '../../features/storefront/addonServices';
 
 export const prerender = false;
 
@@ -72,6 +76,24 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
       field,
       backTo,
     );
+
+  // ── remove a blessing service by product: the add-on bar toggles a card
+  // off without knowing the exact line key (a service added from its own
+  // page may carry a note). Restricted to add-on services — every other
+  // product still removes by exact line key below.
+  if (action === 'remove' && !String(form.get('key') ?? '')) {
+    const productPublicId = parsePublicId(form.get('product_id'), 'product');
+    const product = productPublicId
+      ? await getProductByPublicId(env.DB, productPublicId)
+      : null;
+    if (product?.public_id && isAddonServiceSlug(product.slug)) {
+      const next = withoutProductLines(cart.items, cart.notes, product.public_id);
+      cart.items = next.items;
+      cart.notes = next.notes;
+      if (!writeCart(cookies, cart, secure)) return tooLarge('', '/cart');
+    }
+    return done();
+  }
 
   // ── update / remove: operate on the exact line key ──────────────────────────
   if (action === 'update' || action === 'remove') {

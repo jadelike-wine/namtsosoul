@@ -6,6 +6,7 @@ import {
   isAddonServiceSlug,
   isServiceProduct,
   selectAddonServices,
+  withoutProductLines,
   type AddonServiceRow,
 } from './addonServices';
 
@@ -125,6 +126,31 @@ describe('cartHasProduct', () => {
     expect(cartHasProduct({ 'prod_aaaaaaaaaa@abcdefghjkmnpq': 1 }, 'prod_aaaaaaaaaa')).toBe(true);
     expect(cartHasProduct({ prod_cccccccccc: 2 }, 'prod_aaaaaaaaaa')).toBe(false);
     expect(cartHasProduct({}, 'prod_aaaaaaaaaa')).toBe(false);
+  });
+});
+
+describe('withoutProductLines', () => {
+  it('drops plain and noted lines for the product, keeping others and their notes', () => {
+    const items = {
+      prod_aaaaaaaaaa: 1,
+      'prod_aaaaaaaaaa@abcdefghjkmnpq': 1,
+      'prod_cccccccccc@abcdefghjkmnpq': 2,
+    };
+    const notes = {
+      'prod_aaaaaaaaaa@abcdefghjkmnpq': 'for mother',
+      'prod_cccccccccc@abcdefghjkmnpq': 'keep me',
+    };
+    const next = withoutProductLines(items, notes, 'prod_aaaaaaaaaa');
+    expect(next.items).toEqual({ 'prod_cccccccccc@abcdefghjkmnpq': 2 });
+    expect(next.notes).toEqual({ 'prod_cccccccccc@abcdefghjkmnpq': 'keep me' });
+    // The caller's cart is untouched.
+    expect(items.prod_aaaaaaaaaa).toBe(1);
+  });
+
+  it('is a no-op copy when the product is not in the cart', () => {
+    const next = withoutProductLines({ prod_cccccccccc: 1 }, {}, 'prod_aaaaaaaaaa');
+    expect(next.items).toEqual({ prod_cccccccccc: 1 });
+    expect(next.notes).toEqual({});
   });
 });
 
