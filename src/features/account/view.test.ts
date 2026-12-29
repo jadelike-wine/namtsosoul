@@ -3,6 +3,7 @@ import {
   accountOrderStatus,
   accountOrdersPageHref,
   accountTabHref,
+  accountTimeZoneLabel,
   orderCountLabel,
   parseAccountTab,
 } from './view';
@@ -85,5 +86,23 @@ describe('orderCountLabel', () => {
     expect(orderCountLabel(0, 'zh-CN')).toBe('共 0 笔订单');
     expect(orderCountLabel(1, 'zh-CN')).toBe('共 1 笔订单');
     expect(orderCountLabel(3, 'zh-CN')).toBe('共 3 笔订单');
+  });
+});
+
+describe('accountTimeZoneLabel', () => {
+  it('names the store zone in both locales', () => {
+    expect(accountTimeZoneLabel('America/Los_Angeles', 'en')).toBe(
+      'Times shown in store time (America/Los_Angeles)',
+    );
+    expect(accountTimeZoneLabel('Asia/Shanghai', 'zh-CN')).toBe(
+      '时间按商店时区（Asia/Shanghai）显示',
+    );
+  });
+
+  it('falls back to a generic caption for a blank zone', () => {
+    expect(accountTimeZoneLabel('', 'en')).toBe('Times shown in store time');
+    expect(accountTimeZoneLabel('  ', 'zh-CN')).toBe('时间按商店时区显示');
+    expect(accountTimeZoneLabel(null, 'en')).toBe('Times shown in store time');
+    expect(accountTimeZoneLabel(undefined, 'zh-CN')).toBe('时间按商店时区显示');
   });
 });

@@ -55,3 +55,17 @@ export function orderCountLabel(count: number, locale: Locale): string {
   if (locale === 'zh-CN') return `共 ${count} 笔订单`;
   return `${count} ${count === 1 ? 'order' : 'orders'}`;
 }
+
+/**
+ * Caption naming the zone order dates are formatted in. Dates use the store
+ * time zone, not the visitor's, so an unlabelled date can look a day off.
+ * Blank/unknown zones fall back to a generic caption rather than printing
+ * an empty pair of parentheses.
+ */
+export function accountTimeZoneLabel(timeZone: string | null | undefined, locale: Locale): string {
+  const zone = timeZone?.trim();
+  if (!zone) return locale === 'zh-CN' ? '时间按商店时区显示' : 'Times shown in store time';
+  return locale === 'zh-CN'
+    ? `时间按商店时区（${zone}）显示`
+    : `Times shown in store time (${zone})`;
+}

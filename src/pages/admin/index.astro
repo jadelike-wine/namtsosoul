@@ -141,7 +141,8 @@ const todoItems = [
           {adminChinese ? '查看全部' : 'View all'}
         </a>
       </div>
-      <table class="w-full text-left text-sm">
+      <div class="overflow-x-auto">
+      <table class="w-full min-w-[28rem] text-left text-sm">
         <tbody>
           {
             recent.map((o) => (
@@ -188,6 +189,7 @@ const todoItems = [
           }
         </tbody>
       </table>
+      </div>
     </section>
 
     <section>
@@ -200,7 +202,8 @@ const todoItems = [
           {adminChinese ? '查看全部' : 'View all'}
         </a>
       </div>
-      <table class="w-full text-left text-sm">
+      <div class="overflow-x-auto">
+      <table class="w-full min-w-[16rem] text-left text-sm">
         <tbody>
           {
             lowStock.map((p) => (
@@ -227,6 +230,7 @@ const todoItems = [
           }
         </tbody>
       </table>
+      </div>
     </section>
   </div>
 </AdminLayout>
