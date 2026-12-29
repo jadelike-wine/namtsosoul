@@ -19,6 +19,7 @@ import {
 import {
   applyVariantForm,
   validateVariantWeights,
+  validateVariantForm,
   listVariants,
   listExtras,
   seedBraceletSizes,
@@ -173,6 +174,11 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
   const badReference = await resolveVariantFormIds(form, env.DB, id, tr);
   if (badReference) return fail(badReference);
 
+  // Same pre-write rule for variant/add-on prices, stock, and cleared labels:
+  // a typo must refuse the whole edit, not silently store 0.
+  const badVariant = validateVariantForm(form, tr);
+  if (badVariant) return fail(badVariant);
+
   // products.image_key is owned by the gallery API, which re-derives it from the
   // gallery after every mutation. The edit form never uploads or replaces photos,
   // so the current primary is carried through untouched.
@@ -248,7 +254,7 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
   // Variants + extras edited inline on the same form (no-op if none submitted).
   // A bad variant weight is reported rather than dropped: applyVariantForm
   // validates every weight before it writes anything.
-  const variantResult = await applyVariantForm(env.DB, id, form, parsed.data.currency, weightUnit);
+  const variantResult = await applyVariantForm(env.DB, id, form, parsed.data.currency, weightUnit, tr);
   if (variantResult.error) return fail(variantResult.error);
   if (form.get('bracelet_size_defaults')) {
     try {

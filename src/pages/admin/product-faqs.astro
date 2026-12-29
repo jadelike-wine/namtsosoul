@@ -3,7 +3,7 @@ import {env} from 'cloudflare:workers';
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import RemoteAssociations from '../../features/admin/RemoteAssociations.astro';
 import Faqs from '../../features/product-faq/Faqs.astro';
-import {saveFaq,searchFaqs} from '../../features/product-faq/db';
+import {faqSyncOthers,saveFaq,searchFaqs} from '../../features/product-faq/db';
 import {CATEGORIES,categoryLabel,parseFaq,validIds,type Faq} from '../../features/product-faq/model';
 import {invalidateCacheTags} from '../../features/cache/purge';
 import {CACHE_TAG} from '../../features/cache/tags';
@@ -48,6 +48,10 @@ if(Astro.request.method==='POST'){
   if(!preview){const cache=await invalidateCacheTags([CACHE_TAG.catalog]);return Astro.redirect(withAdminWarnings('/admin/product-faqs',cacheWarningCodes(cache.status)),303);}
  }catch(e){error=formError(locale,e instanceof Error&&!e.message.includes('D1_')?e.message:'Unable to save. A product may have been removed. Reload and try again.');}
 }
+// Answer-sync blast radius for the questions currently in the form: saving
+// overwrites both answers on every FAQ in this group, so name the count.
+const syncOthers=model&&model.question.trim()
+ ?await faqSyncOthers(env.DB,id,model.question,model.question_zh):0;
 const q=(Astro.url.searchParams.get('q')??'').slice(0,200);
 const category=Astro.url.searchParams.get('category')??'';
 const enabled=['0','1'].includes(Astro.url.searchParams.get('enabled')??'')?Astro.url.searchParams.get('enabled')!:'';
@@ -66,7 +70,7 @@ const labels=zh?{name:'内部名称',question:'问题',question_zh:'问题 · �
  {model?<>
  <form method="POST" class="mt-6">
   {Object.entries(labels).map(([key,label])=><label class="block mb-4">{label}{key.startsWith('answer_')?<textarea name={key} rows="7" maxlength="30000" required={key==='answer_markdown'} class="block mt-2 w-full border border-line p-3">{model![key as keyof Faq]}</textarea>:<input name={key} value={model![key as keyof Faq]} maxlength="500" required={key==='name'||key==='question'} class="block mt-2 w-full border border-line p-3"/>}</label>)}
-  <p class="mb-4 text-sm">{t('Saving updates both answers wherever the English or Chinese question matches (ignoring case and surrounding spaces), including linked matches.','保存后，相同英文或中文问题（忽略大小写和首尾空格）及其关联的同名问题，中英文答案会一并更新。')}</p>
+  <p class="mb-4 text-sm">{t('Saving updates both answers wherever the English or Chinese question matches (ignoring case and surrounding spaces), including linked matches.','保存后，相同英文或中文问题（忽略大小写和首尾空格）及其关联的同名问题，中英文答案会一并更新。')}{syncOthers>0&&<strong> {t(`This will also overwrite the answers on ${syncOthers} other FAQ${syncOthers===1?'':'s'} with a matching question.`,`本次保存还会覆盖另外 ${syncOthers} 条同名 FAQ 的答案。`)}</strong>}</p>
   <p class="mb-4 text-sm">{t('Chinese content falls back to English unless both question and answer are provided.','中文问题与答案未完整填写时使用英文。')}</p>
   <label class="block mb-4">{t('Category','分类')}<select name="category" class="block border border-line p-3">{categoryKeys.map(key=><option value={key} selected={model!.category===key}>{categoryLabel(locale,key)}</option>)}</select></label>
   <label class="block mb-6"><input type="checkbox" name="enabled" checked={!!model.enabled}/> {t('Enabled','启用')}</label>

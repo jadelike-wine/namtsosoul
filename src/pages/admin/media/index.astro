@@ -142,7 +142,19 @@ function formatSize(bytes: number | null): string | null {
                   {adminChinese ? '复制链接' : 'Copy URL'}
                 </button>
                 {unused && (
-                  <form method="post" action={`/api/admin/media/${m.public_id}`}>
+                  <form
+                    method="post"
+                    action={`/api/admin/media/${m.public_id}`}
+                    data-confirm={
+                      adminChinese
+                        ? `永久删除「${m.original_name}」？文件将从媒体库彻底移除，无法恢复。`
+                        : `Permanently delete “${m.original_name}”? The file is removed from the media library and cannot be recovered.`
+                    }
+                    onsubmit={`return confirm('${(adminChinese
+                      ? `永久删除「${m.original_name}」？文件将从媒体库彻底移除，无法恢复。`
+                      : `Permanently delete “${m.original_name}”? The file is removed from the media library and cannot be recovered.`
+                    ).replace(/'/g, "\\'")}')`}
+                  >
                     <input type="hidden" name="_action" value="delete" />
                     <button
                       type="submit"
