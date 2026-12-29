@@ -96,7 +96,7 @@ const trackPage = order ? await getPublishedPageBySlug(env.DB, 'track-order') : 
 const contactPage = await getPublishedPageBySlug(env.DB, 'contact');
 ---
 
-<Layout
+<Layout noindex
   title={order
     ? storeChinese
       ? '订单已确认'
