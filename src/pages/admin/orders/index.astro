@@ -247,6 +247,23 @@ const refundErrorLabel = (code: string) =>
       >
         {filtered ? (adminChinese ? '导出筛选结果' : 'Export these') : (adminChinese ? '导出 CSV' : 'Export CSV')}
       </a>
+      <button
+        type="button"
+        id="paypal-export-btn"
+        class="rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-gray-700 hover:border-brand hover:text-brand"
+      >
+        {adminChinese ? '导出 PayPal Excel' : 'Export PayPal Excel'}
+      </button>
+      <script is:inline>
+        document.getElementById('paypal-export-btn')?.addEventListener('click', async (e) => {
+          const btn = e.currentTarget; btn.disabled = true;
+          try {
+            const r = await fetch('/api/admin/orders/paypal-export', { method: 'POST' });
+            const d = await r.json();
+            if (d.downloadUrl) location.href = d.downloadUrl;
+          } finally { btn.disabled = false; }
+        });
+      </script>
     </div>
   </div>
 
