@@ -34,6 +34,7 @@ import {
   securityHeaders,
   SECURITY_HEADER_DEFAULTS,
 } from './features/http/securityHeaders';
+import { maskLogPath } from './features/http/logPath';
 import {
   createRequestTiming,
   timingExposed,
@@ -161,7 +162,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
           : env.SEARCH_RATE_LIMITER;
     try {
       if (!(await checkRateLimit(limiter, context.request, path))) {
-        console.warn(JSON.stringify({ event: 'rate_limited', bucket, path }));
+        console.warn(JSON.stringify({ event: 'rate_limited', bucket, path: maskLogPath(path) }));
         return rateLimitedResponse(path, localeFromCookie(context.cookies.get('locale')?.value));
       }
     } catch (error) {
@@ -171,7 +172,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
         JSON.stringify({
           event: 'rate_limit_error',
           bucket,
-          path,
+          path: maskLogPath(path),
           message: error instanceof Error ? error.message : String(error),
         }),
       );
@@ -313,7 +314,7 @@ async function route(context: APIContext, next: MiddlewareNext): Promise<Respons
       }
     } else if (timingSampled()) {
       console.log(
-        JSON.stringify({ event: 'request_timing', path, segments: timing.segments() }),
+        JSON.stringify({ event: 'request_timing', path: maskLogPath(path), segments: timing.segments() }),
       );
     }
   }

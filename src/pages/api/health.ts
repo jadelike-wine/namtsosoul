@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
+import { buildVersion } from '../../features/http/buildVersion';
 
 export const prerender = false;
 
@@ -9,6 +10,8 @@ export const prerender = false;
  * everything else the store needs degrades gracefully, so the DB is the one
  * hard dependency worth gating on. 200 = healthy, 503 = the DB check failed.
  * No auth and no sensitive detail in the body (safe to expose publicly).
+ * Carries the build version/commit (see buildVersion) so the deployed
+ * revision is verifiable from outside after a deploy.
  */
 export const GET: APIRoute = async () => {
   const started = Date.now();
@@ -22,6 +25,7 @@ export const GET: APIRoute = async () => {
   return new Response(
     JSON.stringify({
       status: healthy ? 'ok' : 'error',
+      ...buildVersion(env.BUILD_SHA),
       db,
       latency_ms: Date.now() - started,
       time: new Date().toISOString(),

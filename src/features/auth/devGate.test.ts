@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEV_GATE_COOKIE, handleDevGate, sanitizeReturnTo } from './devGate';
 
 const SECRET = 's3cret';
@@ -196,6 +196,70 @@ describe('handleDevGate', () => {
     expect(res?.headers.get('set-cookie')).toBeNull();
   });
 
+  it('rate-limits form posts through the shared auth limiter', async () => {
+    const keys: string[] = [];
+    const limiter = {
+      limit: async ({ key }: { key: string }) => {
+        keys.push(key);
+        return { success: false };
+      },
+    };
+    const res = await handleDevGate(
+      login({ username: 'team', password: SECRET, returnTo: '/cart' }, { 'cf-connecting-ip': '203.0.113.9' }),
+      SECRET,
+      { ...opts, limiter: limiter as never },
+    );
+    expect(res?.status).toBe(429);
+    expect(res?.headers.get('retry-after')).toBe('60');
+    expect(res?.headers.get('set-cookie')).toBeNull();
+    const html = await res?.text();
+    expect(html).toContain('Too many attempts');
+    expect(html).toContain('尝试次数过多');
+    expect(html).toContain('value="/cart"');
+    expect(keys).toEqual(['dev.kailashorigin.com:/dev-login:203.0.113.9']);
+  });
+
+  it('fails open when the limiter binding errors or is absent', async () => {
+    const broken = { limit: async () => { throw new Error('binding down'); } };
+    const res = await handleDevGate(
+      login({ username: 'team', password: SECRET, returnTo: '/' }),
+      SECRET,
+      { ...opts, limiter: broken as never },
+    );
+    expect(res?.status).toBe(302);
+  });
+
+  it('delays and logs a wrong Basic credential, without the password', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const started = Date.now();
+    const res = await handleDevGate(
+      req('/order/some-token', { headers: { authorization: basic('team', 'wrong-guess') } }),
+      SECRET,
+      { nowSeconds: NOW, failedLoginDelayMs: 60 },
+    );
+    expect(Date.now() - started).toBeGreaterThanOrEqual(50);
+    expect(res?.status).toBe(302);
+    const line = String(warn.mock.calls.at(-1)?.[0] ?? '');
+    expect(line).toContain('dev_gate_basic_failed');
+    expect(line).toContain('/order/[redacted]');
+    expect(line).not.toContain('wrong-guess');
+    expect(line).not.toContain(SECRET);
+  });
+
+  it('logs form login success and failure without credentials', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    await handleDevGate(login({ username: 'team', password: 'wrong-guess', returnTo: '/' }), SECRET, opts);
+    await handleDevGate(login({ username: 'team', password: SECRET, returnTo: '/' }), SECRET, opts);
+    const lines = [...warn.mock.calls, ...info.mock.calls].map((c) => String(c[0]));
+    expect(lines.some((l) => l.includes('dev_gate_login_failed'))).toBe(true);
+    expect(lines.some((l) => l.includes('dev_gate_login_succeeded'))).toBe(true);
+    for (const line of lines) {
+      expect(line).not.toContain('wrong-guess');
+      expect(line).not.toContain(SECRET);
+    }
+  });
+
   it('logout clears the cookie and returns to the login page', async () => {
     const cookie = await sessionCookie();
     const res = await handleDevGate(req('/dev-logout', { headers: { cookie } }), SECRET, opts);
@@ -216,4 +280,8 @@ describe('sanitizeReturnTo', () => {
       expect(sanitizeReturnTo(raw), String(raw)).toBe('/');
     }
   });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });

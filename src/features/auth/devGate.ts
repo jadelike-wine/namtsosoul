@@ -38,7 +38,18 @@
  * sits behind the gate; admin then still runs its own login behind it (two
  * layers). `_astro/*` static assets are served by the assets layer before
  * the Worker runs and remain fetchable by exact URL; they contain no data.
+ *
+ * Brute-force posture: form posts share the AUTH_RATE_LIMITER edge counter
+ * (10/60s/IP, wired in worker.ts — the gate runs before Astro middleware,
+ * so the middleware bucket cannot see these requests), a wrong Basic
+ * credential waits the same 500ms as a wrong form post, and login
+ * success/failure/rate-limit events are structured-logged (never the
+ * password or session token) so guessing is at least visible.
  */
+
+import type { RateLimit } from '@cloudflare/workers-types';
+import { checkRateLimit } from './rateLimit';
+import { maskLogPath } from '../http/logPath';
 
 /** Fixed login username; the shared secret is the password. */
 export const DEV_GATE_USERNAME = 'team';
@@ -187,7 +198,7 @@ function escapeHtml(value: string): string {
     .replaceAll('"', '&quot;');
 }
 
-function loginPage(returnTo: string, error: boolean): Response {
+function loginPage(returnTo: string, error: false | 'credentials' | 'rate'): Response {
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -219,7 +230,8 @@ function loginPage(returnTo: string, error: boolean): Response {
 <main>
   <h1>Kailash Origin · Dev</h1>
   <p class="sub">Team access only · 团队内部访问</p>
-  ${error ? '<p class="error" role="alert">Incorrect username or password. 用户名或密码不正确。</p>' : ''}
+  ${error === 'credentials' ? '<p class="error" role="alert">Incorrect username or password. 用户名或密码不正确。</p>' : ''}
+  ${error === 'rate' ? '<p class="error" role="alert">Too many attempts. Try again in a minute. 尝试次数过多，请一分钟后重试。</p>' : ''}
   <form method="post" action="${DEV_LOGIN_PATH}">
     <input type="hidden" name="returnTo" value="${escapeHtml(returnTo)}">
     <label>Username 用户名
@@ -234,8 +246,12 @@ function loginPage(returnTo: string, error: boolean): Response {
 </body>
 </html>`;
   return new Response(html, {
-    status: error ? 401 : 200,
-    headers: { 'content-type': 'text/html; charset=utf-8', ...GATE_HEADERS },
+    status: error === 'rate' ? 429 : error ? 401 : 200,
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      ...(error === 'rate' ? { 'retry-after': '60' } : {}),
+      ...GATE_HEADERS,
+    },
   });
 }
 
@@ -252,6 +268,23 @@ function sessionCookie(token: string): string {
 
 const CLEAR_COOKIE = `${DEV_GATE_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
 
+/** Structured gate event log; never includes credentials or tokens. */
+function logGateEvent(event: string, request: Request, pathname: string, method: string): void {
+  const line = JSON.stringify({
+    event,
+    ip: request.headers.get('cf-connecting-ip')?.trim() || 'unknown-client',
+    path: maskLogPath(pathname),
+    method,
+  });
+  if (event.endsWith('_succeeded')) console.info(line);
+  else console.warn(line);
+}
+
+async function failedDelay(options: { failedLoginDelayMs?: number }): Promise<void> {
+  const delay = options.failedLoginDelayMs ?? FAILED_LOGIN_DELAY_MS;
+  if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+}
+
 /**
  * Returns a Response when the gate handles the request itself (login page,
  * logout, redirect, 401, 503), or null to let the request continue into the
@@ -261,7 +294,7 @@ const CLEAR_COOKIE = `${DEV_GATE_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; 
 export async function handleDevGate(
   request: Request,
   secret: string | undefined,
-  options: { failedLoginDelayMs?: number; nowSeconds?: number } = {},
+  options: { failedLoginDelayMs?: number; nowSeconds?: number; limiter?: RateLimit } = {},
 ): Promise<Response | null> {
   const url = new URL(request.url);
   if (!url.hostname.startsWith('dev.')) return null;
@@ -278,9 +311,16 @@ export async function handleDevGate(
 
   const nowSeconds = options.nowSeconds ?? Math.floor(Date.now() / 1000);
   const basic = parseBasicCredentials(request.headers.get('authorization'));
+  const basicOk = basic !== null && credentialsOk(basic.username, basic.password, secret);
   const authenticated =
-    (basic !== null && credentialsOk(basic.username, basic.password, secret)) ||
-    (await sessionValid(cookieValue(request, DEV_GATE_COOKIE), secret, nowSeconds));
+    basicOk || (await sessionValid(cookieValue(request, DEV_GATE_COOKIE), secret, nowSeconds));
+  // A presented-but-wrong Basic credential is a guessing attempt on the
+  // fastest channel: same delay + log as a wrong form post. (No credential
+  // at all is just an anonymous visit and is neither delayed nor logged.)
+  if (basic !== null && !basicOk && !authenticated && url.pathname !== DEV_LOGOUT_PATH) {
+    logGateEvent('dev_gate_basic_failed', request, url.pathname, 'basic');
+    await failedDelay(options);
+  }
 
   if (url.pathname === DEV_LOGOUT_PATH) {
     return redirect(DEV_LOGIN_PATH, { 'set-cookie': CLEAR_COOKIE });
@@ -301,15 +341,29 @@ export async function handleDevGate(
           headers: { 'content-type': 'text/plain; charset=utf-8', ...GATE_HEADERS },
         });
       }
+      // Share the auth edge counter with /admin/login. Fail open on a
+      // limiter outage, matching middleware: a broken binding must not
+      // lock the team out of dev (the 500ms delay still applies).
+      let withinLimit = true;
+      try {
+        withinLimit = await checkRateLimit(options.limiter, request, DEV_LOGIN_PATH);
+      } catch {
+        withinLimit = true;
+      }
       const form = await request.formData().catch(() => null);
       const username = String(form?.get('username') ?? '');
       const password = String(form?.get('password') ?? '');
       const destination = sanitizeReturnTo(String(form?.get('returnTo') ?? ''));
-      if (!credentialsOk(username, password, secret)) {
-        const delay = options.failedLoginDelayMs ?? FAILED_LOGIN_DELAY_MS;
-        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
-        return loginPage(destination, true);
+      if (!withinLimit) {
+        logGateEvent('dev_gate_rate_limited', request, url.pathname, 'form');
+        return loginPage(destination, 'rate');
       }
+      if (!credentialsOk(username, password, secret)) {
+        logGateEvent('dev_gate_login_failed', request, url.pathname, 'form');
+        await failedDelay(options);
+        return loginPage(destination, 'credentials');
+      }
+      logGateEvent('dev_gate_login_succeeded', request, url.pathname, 'form');
       const token = await signSession(nowSeconds + SESSION_TTL_SECONDS, secret);
       return redirect(destination, { 'set-cookie': sessionCookie(token) });
     }
