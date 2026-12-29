@@ -4,11 +4,14 @@ import { getConfig } from '../../../config';
 import {
   listMedia,
   countMedia,
+  deleteMediaRecord,
+  getMediaByPublicId,
   MEDIA_PAGE_SIZE,
   type Media,
 } from '../../../features/media/db';
-import { mediaUsageForIds, isUnused } from '../../../features/media/usage';
-import { parseMediaSearch } from '../../../features/media/search';
+import { mediaUsageForIds, mediaUsage, describeUsage, isUnused } from '../../../features/media/usage';
+import { parseMediaSearch, parseMediaUnused } from '../../../features/media/search';
+import { parsePublicId } from '../../../features/ids/publicId';
 import { mediaUrl } from '../../../features/media/url';
 import { uploadMedia, validateUpload } from '../../../features/media/upload';
 import { optimizeUpload } from '../../../features/products/imageOptimize';
@@ -59,8 +62,9 @@ export async function loadMediaPage(
   offset: number,
   photosOnly = false,
   search: string | null = null,
+  unusedOnly = false,
 ) {
-  const items = await listMedia(env.DB, limit, offset, photosOnly, search);
+  const items = await listMedia(env.DB, limit, offset, photosOnly, search, unusedOnly);
   // One bulk resolve for the whole page — never one usage query per row.
   const usage = await mediaUsageForIds(
     env.DB,
@@ -87,8 +91,9 @@ export const GET: APIRoute = async ({ url }) => {
   const { limit, offset } = parseMediaListQuery(url.searchParams);
   const photosOnly = url.searchParams.get('photos') === '1';
   const search = parseMediaSearch(url.searchParams);
-  const total = await countMedia(env.DB, photosOnly, search);
-  const { items, usage, baseUrl } = await loadMediaPage(limit, offset, photosOnly, search);
+  const unusedOnly = parseMediaUnused(url.searchParams);
+  const total = await countMedia(env.DB, photosOnly, search, unusedOnly);
+  const { items, usage, baseUrl } = await loadMediaPage(limit, offset, photosOnly, search, unusedOnly);
 
   return new Response(
     JSON.stringify({
@@ -127,6 +132,60 @@ export const POST: APIRoute = async ({ request, redirect, locals, cookies }) => 
           headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store' },
         })
       : redirect(`/admin/media?error=${encodeURIComponent(msg)}`, 303);
+
+  // Batch delete of unused media: each item still goes through the same
+  // single-statement guard as the per-item delete, so a file that gained a
+  // reference after the grid rendered is skipped, never force-deleted.
+  if (String(form.get('_action')) === 'batch_delete') {
+    const ids = [...new Set(form.getAll('ids').map(String))].slice(0, MEDIA_PAGE_SIZE);
+    if (ids.length === 0) return fail(tr('Select at least one unused file.', '请至少勾选一个未引用文件。'));
+    const deleted: string[] = [];
+    const skipped: Array<{ name: string; error: string }> = [];
+    for (const raw of ids) {
+      const publicId = parsePublicId(raw, 'media');
+      const media = publicId ? await getMediaByPublicId(env.DB, publicId) : null;
+      if (!media) {
+        skipped.push({ name: raw, error: tr('Not found.', '未找到。') });
+        continue;
+      }
+      const deletedKey = await deleteMediaRecord(env.DB, media.id);
+      if (!deletedKey) {
+        const usedBy = describeUsage(await mediaUsage(env.DB, media.id), locale);
+        skipped.push({
+          name: media.original_name,
+          error: tr(`Still used by ${usedBy}.`, `仍被${usedBy}使用。`),
+        });
+        continue;
+      }
+      try {
+        await getStorage().delete(deletedKey);
+      } catch (err) {
+        console.error(
+          JSON.stringify({
+            event: 'media_object_delete_failed',
+            mediaId: media.id,
+            key: deletedKey,
+            message: err instanceof Error ? err.message : String(err),
+          }),
+        );
+      }
+      deleted.push(media.original_name);
+    }
+    const summary = tr(
+      `Deleted ${deleted.length} unused file${deleted.length === 1 ? '' : 's'}` +
+        (skipped.length ? `; skipped: ${skipped.map((f) => `${f.name} (${f.error})`).join(', ')}.` : '.'),
+      `已删除 ${deleted.length} 个未引用文件` +
+        (skipped.length ? `；跳过：${skipped.map((f) => `${f.name}（${f.error}）`).join('、')}。` : '。'),
+    );
+    if (wantsJson) {
+      return new Response(JSON.stringify({ deleted, skipped, summary }), {
+        status: deleted.length ? 200 : 409,
+        headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store' },
+      });
+    }
+    const param = skipped.length ? 'error' : 'notice';
+    return redirect(`/admin/media?${param}=${encodeURIComponent(summary)}`, 303);
+  }
 
   if (files.length === 0) return fail(tr('Choose at least one image.', '请至少选择一张图片。'));
 

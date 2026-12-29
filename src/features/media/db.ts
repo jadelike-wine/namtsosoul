@@ -19,6 +19,34 @@ export interface Media {
 /** Grid/picker page size. Bounds both the admin page and the JSON API. */
 export const MEDIA_PAGE_SIZE = 48;
 
+/**
+ * "Nothing references this media row" — the exact predicate the delete guard
+ * enforces, shared so the unused filter can never promise a deletable file
+ * the guard then refuses (or hide one it would allow). References `media`.
+ */
+const UNUSED_MEDIA_SQL = `
+  NOT EXISTS (SELECT 1 FROM product_story_blocks b WHERE b.image_key = media.image_key)
+  AND NOT EXISTS (SELECT 1 FROM product_story_block_media r WHERE r.image_key = media.image_key)
+  AND NOT EXISTS (SELECT 1 FROM product_faq_media r WHERE r.image_key = media.image_key)
+  AND NOT EXISTS (SELECT 1 FROM product_images WHERE product_images.image_key = media.image_key)
+  AND NOT EXISTS (SELECT 1 FROM products WHERE products.image_key = media.image_key)
+  AND NOT EXISTS (SELECT 1 FROM page_media WHERE page_media.media_id = media.id)
+  AND NOT EXISTS (SELECT 1 FROM categories WHERE categories.image_key = media.image_key)
+  AND NOT EXISTS (
+    SELECT 1 FROM settings
+     WHERE settings.key = 'logo_image_key' AND settings.value = media.image_key
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM settings
+     WHERE settings.key = 'product_story'
+       AND settings.value LIKE '%"' || media.image_key || '"%'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM settings
+     WHERE settings.key = 'home_hero_slides'
+       AND settings.value LIKE '%"' || media.image_key || '"%'
+  )`;
+
 export async function getMedia(db: D1Database, id: number): Promise<Media | null> {
   return db.prepare('SELECT * FROM media WHERE id = ?').bind(id).first<Media>();
 }
@@ -43,15 +71,17 @@ export async function listMedia(
   offset: number,
   photosOnly = false,
   search: string | null = null,
+  unusedOnly = false,
 ): Promise<Media[]> {
   const { results } = await db
     .prepare(
       `SELECT * FROM media
         WHERE (NOT ?3 OR mime_type IS NOT 'video/mp4')
           AND (?4 IS NULL OR original_name LIKE ?4 ESCAPE '\\' COLLATE NOCASE)
+          AND (NOT ?5 OR (${UNUSED_MEDIA_SQL}))
         ORDER BY created_at DESC, id DESC LIMIT ?1 OFFSET ?2`,
     )
-    .bind(limit, offset, Number(photosOnly), search ? mediaSearchPattern(search) : null)
+    .bind(limit, offset, Number(photosOnly), search ? mediaSearchPattern(search) : null, Number(unusedOnly))
     .all<Media>();
   return results ?? [];
 }
@@ -60,14 +90,16 @@ export async function countMedia(
   db: D1Database,
   photosOnly = false,
   search: string | null = null,
+  unusedOnly = false,
 ): Promise<number> {
   const row = await db
     .prepare(
       `SELECT COUNT(*) AS c FROM media
         WHERE (NOT ?1 OR mime_type IS NOT 'video/mp4')
-          AND (?2 IS NULL OR original_name LIKE ?2 ESCAPE '\\' COLLATE NOCASE)`,
+          AND (?2 IS NULL OR original_name LIKE ?2 ESCAPE '\\' COLLATE NOCASE)
+          AND (NOT ?3 OR (${UNUSED_MEDIA_SQL}))`,
     )
-    .bind(Number(photosOnly), search ? mediaSearchPattern(search) : null)
+    .bind(Number(photosOnly), search ? mediaSearchPattern(search) : null, Number(unusedOnly))
     .first<{ c: number }>();
   return row?.c ?? 0;
 }
@@ -148,35 +180,7 @@ export async function deleteMediaRecord(
     .prepare(
       `DELETE FROM media
         WHERE id = ?1
-          AND NOT EXISTS (SELECT 1 FROM product_story_blocks b WHERE b.image_key = media.image_key)
-          AND NOT EXISTS (SELECT 1 FROM product_story_block_media r WHERE r.image_key = media.image_key)
-          AND NOT EXISTS (SELECT 1 FROM product_faq_media r WHERE r.image_key = media.image_key)
-          AND NOT EXISTS (
-            SELECT 1 FROM product_images WHERE product_images.image_key = media.image_key
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM products WHERE products.image_key = media.image_key
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM page_media WHERE page_media.media_id = media.id
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM categories WHERE categories.image_key = media.image_key
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM settings
-             WHERE settings.key = 'logo_image_key' AND settings.value = media.image_key
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM settings
-             WHERE settings.key = 'product_story'
-               AND settings.value LIKE '%"' || media.image_key || '"%'
-          )
-          AND NOT EXISTS (
-            SELECT 1 FROM settings
-             WHERE settings.key = 'home_hero_slides'
-               AND settings.value LIKE '%"' || media.image_key || '"%'
-          )
+          AND (${UNUSED_MEDIA_SQL})
         RETURNING image_key`,
     )
     .bind(id)
@@ -341,4 +345,42 @@ export async function setLogoFromMedia(db: D1Database, imageKey: string): Promis
     .bind(imageKey)
     .run();
   return (result.meta?.changes ?? 0) > 0;
+}
+
+/** One product gallery image with no alt text — the admin fix-up list. */
+export interface MissingAltImage {
+  product_public_id: string | null;
+  product_name: string;
+  product_name_zh: string | null;
+  position: number;
+  image_key: string;
+}
+
+const MISSING_ALT_WHERE = "(pi.alt IS NULL OR TRIM(pi.alt) = '')";
+
+/** Gallery images whose alt is empty (read-only report; capped by caller). */
+export async function listMissingAltProductImages(
+  db: D1Database,
+  limit = 50,
+): Promise<MissingAltImage[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT p.public_id AS product_public_id, p.name AS product_name,
+              p.name_zh AS product_name_zh, pi.position, pi.image_key
+         FROM product_images pi JOIN products p ON p.id = pi.product_id
+        WHERE ${MISSING_ALT_WHERE}
+        ORDER BY p.name, pi.position, pi.id LIMIT ?`,
+    )
+    .bind(limit)
+    .all<MissingAltImage>();
+  return results ?? [];
+}
+
+export async function countMissingAltProductImages(db: D1Database): Promise<number> {
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS c FROM product_images pi WHERE ${MISSING_ALT_WHERE}`,
+    )
+    .first<{ c: number }>();
+  return row?.c ?? 0;
 }

@@ -23,3 +23,8 @@ export function parseMediaSearch(params: URLSearchParams): string | null {
 export function mediaSearchPattern(term: string): string {
   return `%${escapeLike(term)}%`;
 }
+
+/** The `unused=1` filter flag (only media nothing references). */
+export function parseMediaUnused(params: URLSearchParams): boolean {
+  return params.get('unused') === '1';
+}
