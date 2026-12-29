@@ -166,6 +166,7 @@ const {
 
     async function load() {
       clearError();
+      grid.setAttribute('aria-busy', 'true');
       grid.innerHTML = `<p class="col-span-full py-8 text-center text-sm text-muted">${zh ? '正在加载…' : 'Loading…'}</p>`;
       let payload: PickerPage;
       try {
@@ -176,9 +177,11 @@ const {
         payload = (await res.json()) as PickerPage;
       } catch (err) {
         grid.innerHTML = '';
+        grid.removeAttribute('aria-busy');
         showError(err instanceof Error ? err.message : zh ? '无法加载媒体。' : 'Could not load media.');
         return;
       }
+      grid.removeAttribute('aria-busy');
 
       total = payload.total;
       grid.innerHTML = '';
@@ -237,6 +240,7 @@ const {
       if (!file) return showError(zh ? '请先选择文件。' : 'Choose a file first.');
       clearError();
       uploadBtn.disabled = true;
+      uploadBtn.setAttribute('aria-busy', 'true');
       try {
         const body = new FormData();
         body.append('files', file);
@@ -254,6 +258,7 @@ const {
         showError(err instanceof Error ? err.message : zh ? '上传失败。' : 'Upload failed.');
       } finally {
         uploadBtn.disabled = false;
+        uploadBtn.removeAttribute('aria-busy');
       }
     });
   });

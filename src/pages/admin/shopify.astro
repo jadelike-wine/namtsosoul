@@ -290,6 +290,7 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
     exportBtn?.addEventListener('click', async () => {
       const original = exportBtn.textContent;
       exportBtn.disabled = true;
+      exportBtn.setAttribute('aria-busy', 'true');
       exportBtn.textContent = zh ? '准备中…' : 'Preparing…';
       setFlash(
         'info',
@@ -318,6 +319,7 @@ const bySeverity: Record<'error' | 'warning' | 'info', typeof report.findings> =
         );
       } finally {
         exportBtn.disabled = false;
+        exportBtn.removeAttribute('aria-busy');
         exportBtn.textContent = original;
       }
     });

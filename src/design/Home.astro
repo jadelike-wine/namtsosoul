@@ -425,6 +425,9 @@ const collectionLabel =
     position: absolute;
     inset: 0;
     pointer-events: none;
+    /* Placeholder tone while the hero bitmap loads (split layout already
+       paints its frame surface; full-bleed/carousel sat on bare paper). */
+    background: var(--color-surface);
   }
   .home-hero--full-bleed .hero-media :global(img) {
     width: 100%;
@@ -562,6 +565,7 @@ const collectionLabel =
     position: absolute;
     inset: 0;
     pointer-events: none;
+    background: var(--color-surface);
   }
   .home-hero--carousel .hero-media :global(img) {
     width: 100%;
