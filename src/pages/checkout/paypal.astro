@@ -6,6 +6,8 @@ import ProductImage from '../../features/products/ProductImage.astro';
 import { formatPrice } from '../../config';
 import { localeFromCookie, shippingOptionLabel } from '../../features/i18n/locale';
 import { FREE_SHIPPING_LABEL } from '../../features/shipping/calculator';
+import { EMPTY_MENUS, visibleItems } from '../../features/navigation/db';
+import { trustPolicyLinks } from '../../features/storefront/trustLinks';
 const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
 const tr = (en: string, cn: string) => (zh ? cn : en);
 import { paypalConfig } from '../../features/payments/paypal/api';
@@ -55,12 +57,18 @@ const shippingFields = [
   { name: 'postal', label: tr('ZIP / Postal code', '邮政编码'), autocomplete: 'shipping postal-code', max: 20, required: POSTAL_REQUIRED.includes(country) },
   { name: 'phone', label: tr('Phone number', '电话号码'), autocomplete: 'shipping tel', max: 32, required: true, type: 'tel', wide: true },
 ] as const;
-const policies = [
-  [tr('Shipping Policy', '配送政策'), '/pages/shipping-payment'],
-  [tr('Refund Policy', '退款政策'), '/pages/return-warranty'],
-  [tr('Privacy Policy', '隐私政策'), '/pages/privacy-policy'],
-  [tr('Terms of Service', '服务条款'), '/pages/terms-of-service'],
-];
+// Policy links from the visible footer menu, like every other commitment
+// point — an unpublished page drops out instead of leaving a dead link.
+const policies = trustPolicyLinks(
+  visibleItems((Astro.locals.menus ?? EMPTY_MENUS).footer),
+  zh,
+  [
+    '/pages/shipping-payment',
+    '/pages/return-warranty',
+    '/pages/privacy-policy',
+    '/pages/terms-of-service',
+  ],
+).map((link) => [link.text, link.href] as const);
 ---
 
 <Layout title={tr('Checkout', '结账')} noindex>
@@ -202,9 +210,11 @@ const policies = [
         </dl>
       </aside>
     </form>
-    <nav aria-label={tr('Checkout policies', '结账相关政策')}  class="checkout-rule checkout-muted mt-6 flex flex-wrap gap-x-5 gap-y-2 border-t pt-4 text-xs">
-      {policies.map(([label, href]) => <a href={href} class="underline hover:text-ink">{label}</a>)}
-    </nav>
+    {policies.length > 0 && (
+      <nav aria-label={tr('Checkout policies', '结账相关政策')} class="checkout-rule checkout-muted mt-6 flex flex-wrap gap-x-5 gap-y-2 border-t pt-4 text-xs">
+        {policies.map(([label, href]) => <a href={href} class="inline-flex min-h-11 items-center underline hover:text-ink">{label}</a>)}
+      </nav>
+    )}
   </div>
 </Layout>
 
