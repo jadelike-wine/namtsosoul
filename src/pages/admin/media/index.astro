@@ -206,6 +206,7 @@ function formatSize(bytes: number | null): string | null {
                       name="ids"
                       value={m.public_id}
                       form="batch-delete-form"
+                      data-name={m.original_name}
                       aria-label={adminChinese ? `勾选 ${m.original_name} 以便批量删除` : `Select ${m.original_name} for batch delete`}
                       class="h-4 w-4"
                     />
@@ -288,6 +289,28 @@ function formatSize(bytes: number | null): string | null {
 </AdminLayout>
 
 <script>
+  import { batchDeleteConfirm } from '../../../features/media/batchDelete';
+
+  // The batch-delete dialog must report how many files (and which) are about
+  // to go: the layout reads data-confirm at submit time, so keep it in sync
+  // with the live checkbox state. Without JS the static copy still confirms.
+  const batchForm = document.getElementById('batch-delete-form') as HTMLFormElement | null;
+  if (batchForm) {
+    const syncConfirm = () => {
+      const names = [...document.querySelectorAll<HTMLInputElement>('input[name="ids"]:checked')].map(
+        (box) => box.dataset.name ?? box.value,
+      );
+      batchForm.dataset.confirm = batchDeleteConfirm(
+        names,
+        document.documentElement.lang === 'zh-CN',
+      );
+    };
+    document.addEventListener('change', (event) => {
+      if ((event.target as HTMLElement)?.matches?.('input[name="ids"]')) syncConfirm();
+    });
+    syncConfirm();
+  }
+
   // Copy-to-clipboard needs JS by nature; everything else on this page is plain
   // forms, so the grid still works with scripting off.
   document.addEventListener('click', async (event) => {

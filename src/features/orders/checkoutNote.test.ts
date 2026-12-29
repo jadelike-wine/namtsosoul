@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getCheckoutNotes, parseOrderNote } from './checkoutNote';
+import { getCheckoutNotes, orderPublicIdsWithNotes, parseOrderNote } from './checkoutNote';
 
 /**
  * The order note is order-level instructions and nothing else. Custom
@@ -53,5 +53,29 @@ describe('order notes', () => {
     expect(calls[0].slice(1)).toEqual(['ord_a', 'ord_b']);
     expect(await getCheckoutNotes(db as never, [null])).toEqual(new Map());
     expect(calls).toHaveLength(1);
+  });
+
+  it('badges orders noted at either level, in two bounded queries', async () => {
+    const sqls: string[] = [];
+    const db = {
+      prepare: (sql: string) => ({
+        bind: () => ({
+          all: async () => {
+            sqls.push(sql);
+            return sql.includes('checkout_notes')
+              ? { results: [{ order_public_id: 'ord_a', note: 'For Mei' }] }
+              : { results: [{ public_id: 'ord_b' }] };
+          },
+        }),
+      }),
+    };
+    const noted = await orderPublicIdsWithNotes(db as never, [
+      { id: 1, public_id: 'ord_a' },
+      { id: 2, public_id: 'ord_b' },
+      { id: 3, public_id: 'ord_c' },
+    ]);
+    expect([...noted].sort()).toEqual(['ord_a', 'ord_b']);
+    expect(sqls).toHaveLength(2);
+    expect(sqls[1]).toContain('order_items');
   });
 });

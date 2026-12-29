@@ -259,9 +259,9 @@ const tagLines = product ? materialTagList(product.tags) : [];
     </label>
     <p class="mt-1 text-xs text-muted">
       {storeChinese ? (
-        <span>数字商品（电子书、礼品卡）请取消勾选。它们不计入包裹重量，也不会因缺少重量而阻止结账。</span>
+        <span>数字商品（如电子书）请取消勾选。本店尚无礼品卡体系，请勿把礼品卡建为数字商品。它们不计入包裹重量，也不会因缺少重量而阻止结账。</span>
       ) : (
-        <span>Uncheck for digital goods (ebooks, gift cards). They are excluded from shipment weight and never block checkout for a missing weight.</span>
+        <span>Uncheck for digital goods (e.g. ebooks). There is no gift-card system yet — do not list gift cards as digital goods. They are excluded from shipment weight and never block checkout for a missing weight.</span>
       )}
     </p>
     <div class="mt-3">
