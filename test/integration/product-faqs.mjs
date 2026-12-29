@@ -51,7 +51,7 @@ try{
  assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM product_faq_media WHERE faq_id IN (?,?)').bind(sharedA,sharedB).first()).n,0);
  await db.prepare('DELETE FROM product_faqs WHERE id IN (?,?,?)').bind(sharedA,sharedB,sharedC).run();
  const search=async(q,extra={})=>searchFaqs(db,{q,enabled:'1',...extra});
- assert.equal((await search('冷珐琅')).items.length,1);assert.ok((await search('Cultural Symbolism')).items.length>0);assert.ok((await search('Sacred Protection')).items.length>0);
+ assert.equal((await search('冷珐琅')).items.length,2);assert.equal((await search('高温烧制')).items.length,1);assert.ok((await search('Cultural Symbolism')).items.length>0);assert.ok((await search('Sacred Protection')).items.length>0);
  assert.equal((await search('no such question')).total,0);assert.equal((await search('Edited',{exclude:[first.id]})).total,0);
  assert.equal((await search('%')).total,0);
  await db.batch(assignmentStatements(db,1,[second.id]));await seedDb(db);assert.equal((await productFaqs(db,1)).length,1);assert.equal((await productFaqs(db,2))[1].question,'Edited');

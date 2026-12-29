@@ -46,8 +46,17 @@ const zh = locale === 'zh-CN';
           window.dataLayer = window.dataLayer || [];
           function gtag() { window.dataLayer.push(arguments); }
           gtag('js', new Date());
-          // Query strings, fragments and full referrers may contain personal data.
-          gtag('config', root.dataset.analyticsId, { page_location: location.origin + location.pathname, page_referrer: document.referrer ? new URL(document.referrer).origin : '', send_page_view: true, allow_google_signals: false, allow_ad_personalization_signals: false });
+          // Query strings, fragments and full referrers may contain personal
+          // data — except campaign tags: utm_* (and only utm_*) is kept so
+          // GA can attribute the visit to its campaign. Ad click ids
+          // stay stripped with everything else.
+          const campaign = new URLSearchParams();
+          for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']) {
+            const value = new URLSearchParams(location.search).get(key);
+            if (value) campaign.set(key, value.slice(0, 200));
+          }
+          const query = campaign.toString();
+          gtag('config', root.dataset.analyticsId, { page_location: location.origin + location.pathname + (query ? '?' + query : ''), page_referrer: document.referrer ? new URL(document.referrer).origin : '', send_page_view: true, allow_google_signals: false, allow_ad_personalization_signals: false });
           const script = document.createElement('script');
           script.async = true;
           script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(root.dataset.analyticsId);
