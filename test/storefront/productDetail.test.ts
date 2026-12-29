@@ -155,7 +155,7 @@ describe('the purchase form', () => {
     expect(html).toContain('Large');
   });
 
-  it('pre-selects the first purchasable variant so the form can submit', async () => {
+  it('renders the model-selected variant checked and required', async () => {
     const html = await render(ProductPurchaseForm, { model: withOptions() });
     // Read the actual radio elements rather than a window around the value:
     // attribute order is the renderer's business, not the contract's.
@@ -170,6 +170,15 @@ describe('the purchase form', () => {
     // unpurchasable option by default.
     expect(soldOut).not.toContain('checked');
     expect(soldOut).toContain('disabled');
+  });
+
+  it('loader does not silently pre-select a size; guide icon is wired', async () => {
+    const { readFileSync } = await import('node:fs');
+    const loader = readFileSync('src/features/storefront/productDetail.ts', 'utf8');
+    expect(loader).not.toContain('firstInStockIndex');
+    expect(loader).toContain('defaultSelected: index === requestedVariantIndex');
+    const detailPage = readFileSync('src/design/ProductDetail.astro', 'utf8');
+    expect(detailPage).toContain("sizeGuideHref={hasJewelrySizeGuide ? '#size-guide' : undefined}");
   });
 
   it('renders no purchase controls at all when sold out', async () => {

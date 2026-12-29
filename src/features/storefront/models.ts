@@ -321,7 +321,7 @@ export interface StorefrontVariant {
   formattedPrice: string;
   priceCents: number;
   soldOut: boolean;
-  /** The first in-stock variant, pre-selected so the form is submittable. */
+  /** Pre-selected only when deep-linked/re-rendered or the lone option; otherwise the shopper must choose. */
   defaultSelected: boolean;
   /** Gallery anchor to scroll to when this variant is chosen; '' when none. */
   imageAnchor: string;

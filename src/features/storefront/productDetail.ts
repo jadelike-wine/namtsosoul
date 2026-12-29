@@ -260,8 +260,14 @@ export async function loadProductDetail(
     const image = imageId == null ? undefined : gallery.find((g) => g.id === imageId);
     return image ? requirePublicId(image.public_id, image.id, 'product image') : '';
   };
-  const requestedSizeIndex = hasStyles && wantedVariant ? variants.findIndex((v) => v.public_id === wantedVariant) : -1;
-  const firstInStockIndex = hasStyles ? Math.max(0, requestedSizeIndex) : variants.findIndex((v) => availableStock(product, v) > 0);
+  // No silent pre-selection: with several options the shopper must choose
+  // (the radios are required), or the first in-stock size ships by default
+  // and cross-border size exchanges are the expensive kind. A deep link
+  // (?size=) or a re-rendered form still pre-selects what was asked for,
+  // and a lone option selects itself.
+  const requestedVariantIndex = wantedVariant
+    ? variants.findIndex((v) => v.public_id === wantedVariant && (hasStyles || availableStock(product, v) > 0))
+    : variants.length === 1 && (hasStyles || availableStock(product, variants[0]!) > 0) ? 0 : -1;
 
   // More than one gallery row is a tile in the desktop two-column grid (and a
   // full slide in the phone carousel); one or none is the single full-width
@@ -510,7 +516,7 @@ export async function loadProductDetail(
         formattedPrice: hasStyles ? '' : formatMoney(variant.price_cents, options.currency),
         priceCents: hasStyles ? displayPriceCents : variant.price_cents,
         soldOut: !hasStyles && availableStock(product, variant) <= 0,
-        defaultSelected: index === firstInStockIndex,
+        defaultSelected: index === requestedVariantIndex,
         imageAnchor: hasStyles ? '' : galleryAnchor(variant.image_id),
         sizeLabels: variant.size_kind === 1 ? sizeLabels(variant.label) : null,
         customSize: isCustomSizeVariant(variant),

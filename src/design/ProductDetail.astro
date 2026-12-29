@@ -184,7 +184,7 @@ const shippingFaq: InfoFaq[] = [
           </ul>
         )}
 
-        <div class="product-commerce"><ProductPurchaseForm model={purchase} /></div>
+        <div class="product-commerce"><ProductPurchaseForm model={purchase} sizeGuideHref={hasJewelrySizeGuide ? '#size-guide' : undefined} /></div>
 
         {/* Blessing add-on bar: toggle cards under the buy buttons. Clicking
             a card adds the service, clicking again removes it — the card's

@@ -20,6 +20,7 @@ import {
   accountOrderStatus,
   accountOrdersPageHref,
   accountTabHref,
+  accountTimeZoneLabel,
   orderCountLabel,
   parseAccountTab,
 } from '../../features/account/view';
@@ -211,6 +212,7 @@ const lastOrder = summary?.last_order
                   <p class="text-sm text-muted">{orderCountLabel(totalOrders, locale)}</p>
                 )}
               </div>
+              <p class="-mt-2 mb-4 text-xs text-faint">{accountTimeZoneLabel(timeZone, locale)}</p>
 
               {rows.length === 0 ? (
                 <div class="rounded-lg border border-dashed border-line bg-surface px-6 py-12 text-center">

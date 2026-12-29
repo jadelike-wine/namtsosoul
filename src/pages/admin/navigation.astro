@@ -143,6 +143,18 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
       </p>
     )
   }
+  <p
+    data-reorder-failed
+    role="alert"
+    hidden
+    class="mb-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+  >
+    {
+      adminChinese
+        ? '排序未能保存，已恢复为上次保存的顺序。请重试。'
+        : 'The new order could not be saved, so the last saved order was restored. Please try again.'
+    }
+  </p>
   {
     saved && !error && (
       <p class="mb-6 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
@@ -745,6 +757,19 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
   // language from there instead of serialising a second copy into the markup.
   const zh = document.documentElement.lang === 'zh-CN';
 
+  // A failed drag-reorder reloads to the saved order (see persistOrder); the
+  // marker it leaves behind is what turns that silent reload into a message.
+  try {
+    if (sessionStorage.getItem('nav-reorder-failed')) {
+      sessionStorage.removeItem('nav-reorder-failed');
+      const banner = document.querySelector('[data-reorder-failed]') as HTMLElement | null;
+      if (banner) banner.hidden = false;
+    }
+  } catch {
+    // Storage can throw (private mode quotas); the reload already restored
+    // the saved order, so a missing banner is the only loss.
+  }
+
   const form = document.querySelector('[data-add-item]') as HTMLFormElement | null;
   const typeSel = form?.querySelector('select[name="target_type"]') as HTMLSelectElement | null;
   const search = form?.querySelector('input[name="q"]') as HTMLInputElement | null;
@@ -899,7 +924,14 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
         reloadPage();
       }
     };
-    const reloadPage = () => window.location.reload();
+    const reloadPage = () => {
+      try {
+        sessionStorage.setItem('nav-reorder-failed', '1');
+      } catch {
+        // See the banner check above: reload still restores the saved order.
+      }
+      window.location.reload();
+    };
 
     // Drag-and-drop, mirroring the product gallery so the two reorderable lists
     // in admin work the same way. Up/Down stay as the keyboard-accessible and
