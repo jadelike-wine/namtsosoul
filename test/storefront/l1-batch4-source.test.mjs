@@ -19,8 +19,12 @@ describe('l1 batch4 guards', () => {
 
   it('counts customer lifetime from paid non-demo orders and searches email', () => {
     const db = read('src/features/customers/db.ts');
-    expect(db).toContain("status = 'paid'");
-    expect(db).toContain("payment_method != 'demo'");
+    // Paid/non-demo caliber is the shared PAID_REAL_ORDER predicate now
+    // (orders/caliber.ts), not a local copy in this file.
+    expect(db).toContain('PAID_REAL_ORDER');
+    const caliber = read('src/features/orders/caliber.ts');
+    expect(caliber).toContain("status = 'paid'");
+    expect(caliber).toContain("payment_method != 'demo'");
     expect(db).toContain('ESCAPE');
     const index = read('src/pages/admin/customers/index.astro');
     expect(index).toContain('name="q"');

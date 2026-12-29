@@ -2,6 +2,7 @@ import { isProductVideoKey } from '../media/url.ts';
 import type { D1Database } from '@cloudflare/workers-types';
 import { generatePublicId, withPublicId } from '../ids/publicId.ts';
 import { poolStockExpr } from './stock.ts';
+import { paidRealOrderSql } from '../orders/caliber.ts';
 
 export interface Product {
   id: number;
@@ -156,8 +157,7 @@ export async function listAllProducts(
                 SELECT SUM(oi.quantity)
                   FROM order_items oi
                   JOIN orders o ON o.id = oi.order_id
-                 WHERE oi.product_id = p.id AND o.status = 'paid'
-                   AND (o.payment_method IS NULL OR o.payment_method != 'demo')
+                 WHERE oi.product_id = p.id AND ${paidRealOrderSql('o')}
               ), 0) AS sold
          FROM products p
         ${filter.where}
