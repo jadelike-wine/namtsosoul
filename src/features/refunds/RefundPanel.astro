@@ -2,6 +2,7 @@
 import { formatPrice, formatDate } from '../../config';
 import type { Order } from '../orders/db';
 import { listRefunds, reversedRefundIds, refundableCents } from './db';
+import { listDisputesForOrder, isTerminalDisputeStatus } from './disputes';
 import { env } from 'cloudflare:workers';
 import { localeFromCookie, localized } from '../i18n/locale';
 
@@ -16,6 +17,7 @@ const tr = (en: string, zh: string) =>
   localized(localeFromCookie(Astro.cookies.get('locale')?.value), en, zh);
 
 const history = await listRefunds(env.DB, order.id);
+const disputes = await listDisputesForOrder(env.DB, order.id);
 const reversed = reversedRefundIds(history);
 const remaining = refundableCents(order);
 const method = order.payment_method;
@@ -49,6 +51,10 @@ const REVIEW_COPY: Record<string, string> = {
   exceeds_order_total: tr(
     'The provider’s refund total plus what was recorded here is more than the order total.',
     '服务商的退款合计加上此处记录的手工退款，已超过订单总额。',
+  ),
+  payment_dispute: tr(
+    'The customer’s bank has opened a payment dispute (chargeback) on this order. The order status and totals were left untouched — check the dispute below before shipping anything.',
+    '顾客的银行已对该订单发起支付争议（拒付）。订单状态与金额未做改动——发货前请先查看下方争议详情。',
   ),
 };
 
@@ -98,6 +104,40 @@ const dollars = (cents: number) => (cents / 100).toFixed(2);
             {tr('Mark reviewed', '标记为已复核')}
           </button>
         </form>
+      </div>
+    )
+  }
+
+  {
+    disputes.length > 0 && (
+      <div class="border-b border-line bg-red-50 px-5 py-4">
+        <p class="text-sm font-medium text-red-900">
+          {tr('Payment dispute (chargeback)', '支付争议（拒付）')}
+        </p>
+        <ul class="mt-2 space-y-2 text-sm text-red-900">
+          {disputes.map((d) => (
+            <li>
+              <span class="tabular-nums font-medium">
+                {formatPrice(d.amount_cents, d.currency ?? order.currency)}
+              </span>{' '}
+              <span class="text-xs uppercase tracking-widest">{d.status}</span>
+              {d.reason && <span class="text-xs"> · {d.reason}</span>}
+              <span class="font-mono text-xs text-red-700"> · {d.provider_dispute_id}</span>
+              {d.evidence_due_by && !isTerminalDisputeStatus(d.status) && (
+                <span class="block text-xs">
+                  {tr('Evidence due by', '举证截止')}{' '}
+                  {formatDate(d.evidence_due_by, undefined, timeZone, localeFromCookie(Astro.cookies.get('locale')?.value))}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+        <p class="mt-2 text-xs text-red-800">
+          {tr(
+            'Recorded from the provider — the order status, totals and fulfillment were not changed automatically. Respond in your payment provider’s dashboard, and think twice before shipping a disputed order.',
+            '此记录来自支付服务商——订单状态、金额与履约均未自动更改。请在支付服务商后台处理举证；争议未决的订单发货前请慎重。',
+          )}
+        </p>
       </div>
     )
   }
@@ -224,8 +264,8 @@ const dollars = (cents: number) => (cents / 100).toFixed(2);
             </button>
             <p class="mt-2 text-xs text-muted">
               {tr(
-                'Sends the money back. For a partial refund, use your provider’s dashboard — it syncs back here automatically.',
-                '这会把资金退回。若要做部分退款，请在支付服务商后台操作——变更会自动同步回这里。',
+                'Sends the money back. For a partial refund, use your provider’s dashboard — it syncs back here automatically. Inventory is not restocked automatically; adjust stock by hand if the item comes back.',
+                '这会把资金退回。若要做部分退款，请在支付服务商后台操作——变更会自动同步回这里。库存不会自动回补；商品退回后请手动调整库存。',
               )}
             </p>
           </form>

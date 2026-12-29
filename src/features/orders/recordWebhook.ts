@@ -3,6 +3,7 @@ import type { WebhookResult } from '../payments/provider';
 import { recordPaidOrder, getOrderByProviderSessionId } from './db';
 import { deliverOrderNotifications, sweepStaleNotifications } from '../email/outbox';
 import { persistRefundEvent, applyRefundEvent } from '../refunds/sync';
+import { persistDisputeEvent } from '../refunds/disputes';
 import { sendRefundNotice } from '../refunds/notify';
 import type { StoreSettings } from '../settings/db';
 import {
@@ -68,6 +69,16 @@ export async function recordPaidWebhookOrder(
     if (outcome.status === 'processed') {
       await sendRefundNotice(outcome.orderId, outcome.deltaCents, origin);
     }
+    return;
+  }
+
+  // A dispute reported by the provider. Like the refund event above, the
+  // persist is deliberately NOT wrapped: if we can't record it, the caller
+  // should 5xx so the provider retries — a dropped dispute is money leaving
+  // with no trace. Recording is all it does; order status and totals are
+  // untouched until a human decides what the dispute means.
+  if (result.dispute) {
+    await persistDisputeEvent(env.DB, paymentMethod, result.dispute);
     return;
   }
 

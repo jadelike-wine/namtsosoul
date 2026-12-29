@@ -221,7 +221,13 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
           ),
         );
       }
-      await provider.refund(order.provider_session_id);
+      // Same key the ledger sync below uses: one intended refund, one
+      // identity at the provider and in our books. A double-click replays
+      // the first refund instead of failing as already-refunded.
+      await provider.refund(
+        order.provider_session_id,
+        `admin:provider-refund:${id}:${order.amount_total_cents}`,
+      );
     } catch (err) {
       return fail(
         tr(`Refund failed: ${(err as Error).message}`, `退款失败：${(err as Error).message}`),
@@ -235,6 +241,7 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
       cumulativeRefundedCents: order.amount_total_cents,
       provider: order.payment_method ?? 'stripe',
       idempotencyKey: `admin:provider-refund:${id}:${order.amount_total_cents}`,
+      kind: 'provider_api',
       reason: reason ?? 'Full refund issued from minshop',
       createdBy: admin,
     });
