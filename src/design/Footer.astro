@@ -2,6 +2,7 @@
 import StoreLanguageSelector from '../features/storefront/controls/StoreLanguageSelector.astro';
 import type { StorefrontLink, StorefrontShellModel } from '../features/storefront/models';
 import { isCurrentPath } from './navigation';
+import KailashWordmark from './KailashWordmark.astro';
 
 /**
  * STORE-OWNED. Edit freely — this file belongs to your store.
@@ -22,6 +23,8 @@ interface Props {
 
 const { model } = Astro.props;
 const zh = model.locale === 'zh-CN';
+/** Same brand-mark rule as the header: emblem + wordmark for Kailash Origin. */
+const isKailashOrigin = model.storeName.trim().toLowerCase().replace(/\s+/g, '') === 'kailashorigin';
 /** Current pathname (returnTo is path+query) for aria-current on footer links. */
 const currentPath = model.returnTo.split(/[?#]/)[0] || '/';
 const current = (href: string) =>
@@ -123,7 +126,7 @@ const configuredSocialLinks = [
           href="/"
           aria-label={model.storeName}
           aria-current={current('/')}
-          class="inline-flex min-h-11 items-center font-serif text-2xl tracking-tight text-ink transition-colors hover:text-brand"
+          class="inline-flex min-h-11 items-center gap-2 font-serif text-2xl tracking-tight text-ink transition-colors hover:text-brand"
         >
           {
             model.logo ? (
@@ -132,6 +135,11 @@ const configuredSocialLinks = [
                 alt={model.logo.alt}
                 class="h-10 w-auto max-w-48 object-contain"
               />
+            ) : isKailashOrigin ? (
+              <>
+                <img src="/favicon.svg" alt="" width="42" height="42" class="footer-brand-emblem" />
+                <KailashWordmark />
+              </>
             ) : (
               <span class="block">{model.storeName}</span>
             )
@@ -299,6 +307,7 @@ const configuredSocialLinks = [
 </footer>
 
 <style>
+  .footer-brand-emblem { width: 2.625rem; height: auto; flex: none; border-radius: 50%; }
   .footer-disclosure { border-top: 1px solid var(--color-line); }
   .footer-disclosure summary { display: flex; min-height: 3.5rem; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; font-size: .8rem; font-weight: 600; letter-spacing: .12em; }
   .footer-disclosure summary::-webkit-details-marker { display: none; }

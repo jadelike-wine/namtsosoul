@@ -15,7 +15,8 @@ import { normalizeSearchQuery } from './query';
  * empty, suggest a correction → search again" flow the /search page used inline.
  *
  * Between FTS and the typo suggestion sits a substring pass over the fields
- * FTS does not index (name_zh, tags, short_description, slug): a Chinese
+ * FTS does not index (name_zh, tags, short_description, slug, variant SKU):
+ * a Chinese
  * query or a tag-only term is an exact match there, not a typo to correct.
  */
 export function createFtsSearch(db: D1Database): SearchProvider {

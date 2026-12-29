@@ -25,7 +25,8 @@ function exclusionSql(ids: number[]): string {
  * character, so a Chinese query (手链) or a tag-only term matched nothing
  * even when name_zh/tags contain it verbatim. The whole normalized phrase
  * is matched as a substring of name, name_zh, short_description, tags, or
- * slug — no tokenization, so it stays predictable for CJK. Returns null
+ * slug, or a variant SKU — no tokenization, so it stays predictable for
+ * CJK. Returns null
  * when there is nothing to match.
  */
 export function likeSearchPattern(raw: string): string | null {
@@ -40,6 +41,10 @@ const LIKE_WHERE = `p.active = 1 AND (
   OR p.short_description LIKE ? ESCAPE '\\' COLLATE NOCASE
   OR p.tags LIKE ? ESCAPE '\\' COLLATE NOCASE
   OR p.slug LIKE ? ESCAPE '\\' COLLATE NOCASE
+  OR EXISTS (
+    SELECT 1 FROM product_variants v
+     WHERE v.product_id = p.id AND v.sku LIKE ? ESCAPE '\\' COLLATE NOCASE
+  )
 )`;
 
 /** Count active substring matches (see likeSearchPattern). */
@@ -54,7 +59,7 @@ export async function countLikeSearchProducts(
     .prepare(
       `SELECT COUNT(*) AS n FROM products p WHERE ${LIKE_WHERE}${exclusionSql(excludeIds)}`,
     )
-    .bind(pattern, pattern, pattern, pattern, pattern, ...excludeIds)
+    .bind(pattern, pattern, pattern, pattern, pattern, pattern, ...excludeIds)
     .first<{ n: number }>();
   return row?.n ?? 0;
 }
@@ -75,7 +80,7 @@ export async function likeSearchProducts(
         ORDER BY p.created_at DESC, p.id DESC
         LIMIT ? OFFSET ?`,
     )
-    .bind(pattern, pattern, pattern, pattern, pattern, ...excludeIds, limit, offset)
+    .bind(pattern, pattern, pattern, pattern, pattern, pattern, ...excludeIds, limit, offset)
     .all<Product>();
   return results ?? [];
 }
