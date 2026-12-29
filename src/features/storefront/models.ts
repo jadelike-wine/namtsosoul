@@ -261,6 +261,8 @@ export type HomeProductModel = ProductCardModel & {
  * published brand page when one exists.
  */
 export interface HomeModel {
+  /** Interface language for this request; templates branch on this for aria labels. */
+  locale?: Locale;
   /** Resolved hero, or null when there is no usable banner or product photo. */
   hero: HomeHeroModel | null;
   /** Carousel slides; when non-empty they replace the classic hero. */

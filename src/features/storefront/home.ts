@@ -390,6 +390,7 @@ export async function loadHomeModel(
     }));
 
   return {
+    locale: options.locale ?? 'en',
     hero,
     heroSlides,
     collections,

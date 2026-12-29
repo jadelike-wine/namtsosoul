@@ -42,7 +42,7 @@ const chips = card.chips ?? [];
       />
       {
         !card.inStock && (
-          <span class="card-soldout absolute left-3 top-3 inline-flex items-center rounded-sm bg-paper/90 px-2.5 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-ink ring-1 ring-brand/50">
+          <span class="card-soldout absolute left-3 top-3 inline-flex items-center rounded-full bg-ink px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-[0.14em] text-paper">
             <Localized en="Sold out" zh="已售罄" />
           </span>
         )
