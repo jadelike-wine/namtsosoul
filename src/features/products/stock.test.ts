@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { stockState, LOW_STOCK, visibleStockChanged, poolsLowStock } from './stock';
+import { DatabaseSync } from 'node:sqlite';
+import { stockState, LOW_STOCK, visibleStockChanged, poolsLowStock, poolStockExpr } from './stock';
 
 describe('stockState', () => {
   it('is "out" at zero or negative stock', () => {
@@ -48,5 +49,46 @@ describe('poolsLowStock', () => {
     expect(poolsLowStock([])).toBe(false);
     expect(poolsLowStock([3, 3])).toBe(false);
     expect(poolsLowStock([-2, 1])).toBe(true);
+  });
+});
+
+describe('poolStockExpr', () => {
+  // Mirrors summarizeVariants: the admin pool total must agree with what the
+  // storefront can sell, for every variant shape.
+  function pool(productStock: number, variants: Array<[number, number, number, number]>): number {
+    const sqlite = new DatabaseSync(':memory:');
+    sqlite.exec(`CREATE TABLE products (id INTEGER PRIMARY KEY, stock INTEGER);
+      CREATE TABLE product_variants (id INTEGER PRIMARY KEY, product_id INTEGER,
+        stock INTEGER, active INTEGER, is_style INTEGER, stock_shared INTEGER);
+      INSERT INTO products VALUES (1, ${productStock});`);
+    variants.forEach(([stock, active, isStyle, shared], i) =>
+      sqlite.exec(`INSERT INTO product_variants VALUES (${i + 1}, 1, ${stock}, ${active}, ${isStyle}, ${shared});`));
+    const row = sqlite
+      .prepare(`SELECT ${poolStockExpr('p')} AS pool FROM products p WHERE p.id = 1`)
+      .get() as { pool: number };
+    sqlite.close();
+    return row.pool;
+  }
+
+  it('falls back to the product row without purchasable variants', () => {
+    expect(pool(7, [])).toBe(7);
+    expect(pool(-2, [])).toBe(0);
+    // All ordinary variants inactive: product row is the unit again.
+    expect(pool(7, [[3, 0, 0, 0]])).toBe(7);
+  });
+
+  it('sums active variant pools, ignoring inactive and non-positive rows', () => {
+    expect(pool(0, [[3, 1, 0, 0], [4, 1, 0, 0], [9, 0, 0, 0], [-1, 1, 0, 0]])).toBe(7);
+    expect(pool(99, [[0, 1, 0, 0]])).toBe(0);
+  });
+
+  it('counts the shared pool once', () => {
+    expect(pool(6, [[0, 1, 0, 1], [0, 1, 0, 1], [2, 1, 0, 0]])).toBe(8);
+    expect(pool(0, [[5, 1, 0, 1]])).toBe(0);
+  });
+
+  it('styles are the pool; all-disabled styles stay sold out', () => {
+    expect(pool(99, [[2, 1, 1, 0], [50, 1, 0, 0]])).toBe(2);
+    expect(pool(99, [[2, 0, 1, 0]])).toBe(0);
   });
 });
