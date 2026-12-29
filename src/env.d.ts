@@ -76,6 +76,10 @@ declare namespace Cloudflare {
     // Absolute base URL for product images (e.g. an R2 custom domain) so they
     // bypass the Worker's /images route. Absent = serve via /images.
     IMAGE_BASE_URL?: string;
+    // Fallback image origin the /images route proxies on a bucket miss
+    // (non-production deployments with a production-copied catalog). Absent =
+    // no proxying. See features/media/fallback.ts.
+    IMAGE_FALLBACK_BASE_URL?: string;
     /** This store's MCP endpoint, advertised in llms.txt. Unset = not advertised. */
     MCP_URL?: string;
     // Stable HTTPS origin for absolute URLs embedded in public cached responses.

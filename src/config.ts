@@ -58,6 +58,12 @@ export interface SiteConfig {
      *  https://images.example.com) so they bypass the Worker's /images route, or
      *  '' to serve via that route. Set with the IMAGE_BASE_URL var. No trailing slash. */
     baseUrl: string;
+    /** Fallback origin the /images route proxies on a bucket miss, for a
+     *  non-production deployment whose catalog was copied from production:
+     *  new uploads live in its own bucket, copied keys only in production's.
+     *  Set with IMAGE_FALLBACK_BASE_URL; '' (production) disables proxying.
+     *  See features/media/fallback.ts. No trailing slash. */
+    fallbackBaseUrl: string;
   };
   /**
    * Shipping. Provider-agnostic destination ZONES of flat rates (see
@@ -204,6 +210,7 @@ function defaultConfig(): SiteConfig {
       // 1536w) without upscaling, stops multi-MB camera files landing raw.
       maxWidth: 1600,
       baseUrl: (env.IMAGE_BASE_URL ?? '').replace(/\/+$/, ''),
+      fallbackBaseUrl: (env.IMAGE_FALLBACK_BASE_URL ?? '').replace(/\/+$/, ''),
     },
     shipping: {
       enabled: true,

@@ -49,7 +49,14 @@
 	// so a request that bypasses the edge is rejected instead of trusted.
 	"vars": {
 		"CANONICAL_ORIGIN": "https://dev.kailashorigin.com",
-		"IMAGE_BASE_URL": "https://images.kailashorigin.com",
+		// Dev uploads land in the dev bucket (kailashorigin-dev-images), so image
+		// URLs must resolve through this Worker's own /images route — pointing
+		// IMAGE_BASE_URL at production's image domain 404'd every dev upload.
+		// The catalog was copied from production, so copied keys only exist in
+		// the production bucket: on a dev-bucket miss the /images route proxies
+		// the same key from IMAGE_FALLBACK_BASE_URL (features/media/fallback.ts).
+		"IMAGE_BASE_URL": "https://dev.kailashorigin.com/images",
+		"IMAGE_FALLBACK_BASE_URL": "https://images.kailashorigin.com",
 		"GA_MEASUREMENT_ID": "G-LYJPQVLKPY",
 		"CACHE_ENABLED": "false",
 		"PAYPAL_ENABLED": "false",
