@@ -38,7 +38,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
   <div class="sm:overflow-x-auto">
     <table class="admin-table w-full text-left text-sm sm:min-w-[40rem]">
     <thead>
-      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
+      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-500">
         <th scope="col" class="py-3 pr-4 font-normal">
           <a href={sortHref('email')} class="hover:text-brand">{adminChinese ? '邮箱' : 'Email'}{arrow('email')}</a>
         </th>
@@ -74,7 +74,7 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
       {
         customers.length === 0 && (
           <tr>
-            <td colspan="4" class="py-8 text-center text-gray-400">
+            <td colspan="4" class="py-8 text-center text-gray-500">
               {adminChinese ? '暂无客户。' : 'No customers yet.'}
             </td>
           </tr>

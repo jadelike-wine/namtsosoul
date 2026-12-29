@@ -115,7 +115,7 @@ const stockOptions = PRODUCT_STOCK_OPTIONS.map((o) => ({
   <div class="sm:overflow-x-auto">
     <table class="admin-table w-full text-left text-sm sm:min-w-[42rem]">
     <thead>
-      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
+      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-500">
         <th scope="col" class="py-3 pr-4 font-normal">
           <a href={sortHref('name')} class="hover:text-brand">{adminChinese ? '商品' : 'Product'}{arrow('name')}</a>
         </th>
@@ -157,7 +157,7 @@ const stockOptions = PRODUCT_STOCK_OPTIONS.map((o) => ({
             <td data-label={adminChinese ? '已售' : 'Sold'} class="py-3 pr-4 tabular-nums">
               {p.sold > 0 ? p.sold : <span class="text-gray-300">0</span>}
             </td>
-            <td data-label={adminChinese ? '启用' : 'Active'} class="py-3 pr-4">{p.active ? (adminChinese ? '是' : 'Yes') : <span class="text-gray-400">{adminChinese ? '否' : 'No'}</span>}</td>
+            <td data-label={adminChinese ? '启用' : 'Active'} class="py-3 pr-4">{p.active ? (adminChinese ? '是' : 'Yes') : <span class="text-gray-500">{adminChinese ? '否' : 'No'}</span>}</td>
             <td data-label="" class="py-3 text-right">
               <div class="flex justify-end gap-4 text-xs uppercase tracking-widest">
                 <a
@@ -206,7 +206,7 @@ const stockOptions = PRODUCT_STOCK_OPTIONS.map((o) => ({
       {
         products.length === 0 && (
           <tr>
-            <td colspan="6" class="py-8 text-center text-gray-400">
+            <td colspan="6" class="py-8 text-center text-gray-500">
               {/* "No products yet" would be wrong — and confusing — when the
                   store has plenty and the filter simply excluded them all. */}
               {filtered

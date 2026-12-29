@@ -104,8 +104,8 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
 
   <section id="gallery" class="mt-12 scroll-mt-20 border-t border-line pt-8">
     <div class="mb-4 flex items-baseline justify-between gap-3">
-      <h2 class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '图片' : 'Images'}</h2>
-      <span class="text-xs text-gray-400">{adminChinese ? '此处的更改会自动保存' : 'Changes here save automatically'}</span>
+      <h2 class="text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '图片' : 'Images'}</h2>
+      <span class="text-xs text-gray-500">{adminChinese ? '此处的更改会自动保存' : 'Changes here save automatically'}</span>
     </div>
     <p class="mb-4 text-sm text-gray-500">{adminChinese
       ? 'NEW DROPS 大图可选择一张佩戴或场景图；未选择时使用商品封面。左下小图和右侧缩略图始终使用商品封面。'
@@ -181,7 +181,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
 
               {/* ↑/↓ stacked vertically in a fixed slot — a hidden arrow keeps its
                   space (visibility, not display) so the stack stays aligned on every row. */}
-              <div class="flex shrink-0 flex-col text-base leading-none text-gray-400">
+              <div class="flex shrink-0 flex-col text-base leading-none text-gray-500">
                 <form data-js-action="up" method="POST" action={`/api/admin/products/${product.public_id}/images`}>
                   <input type="hidden" name="_action" value="move" />
                   <input type="hidden" name="direction" value="up" />
@@ -239,7 +239,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 />
                 <button
                   type="submit"
-                  class="shrink-0 text-xs uppercase tracking-widest text-gray-400 hover:text-brand"
+                  class="shrink-0 text-xs uppercase tracking-widest text-gray-500 hover:text-brand"
                 >
                   {adminChinese ? '保存' : 'Save'}
                 </button>
@@ -284,7 +284,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
 
   <section id="options" class="mt-12 scroll-mt-20 border-t border-line pt-8">
     <div class="mb-5">
-      <h2 class="text-xs uppercase tracking-widest text-gray-400">{hasStyles
+      <h2 class="text-xs uppercase tracking-widest text-gray-500">{hasStyles
         ? (adminChinese ? '尺码与附加选项' : 'Sizes & add-ons')
         : (adminChinese ? '规格与附加选项' : 'Variants & add-ons')}</h2>
       <p class="mt-1 max-w-prose text-xs text-gray-500">{hasStyles ? (adminChinese
@@ -308,7 +308,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
     </div>
 
     {/* Variant group label (e.g. "Size") — submits with the product form. */}
-    {!hasStyles && <label class="mb-8 flex max-w-xs flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
+    {!hasStyles && <label class="mb-8 flex max-w-xs flex-col gap-1 text-xs uppercase tracking-widest text-gray-500">
       {adminChinese ? '规格分组名称' : 'Variant group label'}
       <input
         form="product-form"
@@ -352,7 +352,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                     <span
                       data-photo-empty
                       class:list={[
-                        'flex h-full w-full items-center justify-center text-center text-[8px] uppercase leading-tight tracking-widest text-gray-400',
+                        'flex h-full w-full items-center justify-center text-center text-[8px] uppercase leading-tight tracking-widest text-gray-500',
                         (sel || mainPhoto) && 'hidden',
                       ]}
                     >
@@ -372,7 +372,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                         aria-pressed={!v?.image_id ? 'true' : 'false'}
                         title={adminChinese ? '使用商品主图' : 'Use the main product photo'}
                         class:list={[
-                          'relative flex h-12 w-12 items-center justify-center overflow-hidden rounded border border-line text-center text-[8px] uppercase leading-tight tracking-widest text-gray-400 hover:border-brand',
+                          'relative flex h-12 w-12 items-center justify-center overflow-hidden rounded border border-line text-center text-[8px] uppercase leading-tight tracking-widest text-gray-500 hover:border-brand',
                           !v?.image_id && 'ring-2 ring-brand',
                         ]}
                       >
@@ -397,7 +397,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                         </button>
                       ))}
                       {images.length === 0 && (
-                        <span class="px-1 py-2 text-[10px] normal-case text-gray-400">
+                        <span class="px-1 py-2 text-[10px] normal-case text-gray-500">
                           {adminChinese ? '请先添加图片库图片' : 'Add gallery images first'}
                         </span>
                       )}
@@ -406,7 +406,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 </div>
               );
             })()}
-            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
+            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-500">
               {adminChinese ? '名称' : 'Label'}
               <input
                 form="product-form"
@@ -418,7 +418,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
               />
             </label>
             {!hasStyles && <>
-            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
+            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-500">
               {adminChinese ? '价格' : 'Price'} ({product.currency.toUpperCase()})
               <input
                 form="product-form"
@@ -431,7 +431,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 class="w-28 rounded-md border border-line bg-transparent px-3 py-1.5 text-sm tracking-normal text-gray-900 focus:border-brand focus:outline-none"
               />
             </label>
-            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
+            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-500">
               {v?.stock_shared === 1 ? (adminChinese ? '共用商品库存' : 'Shared product stock') : (adminChinese ? '库存' : 'Stock')}
               {v?.stock_shared === 1 ? <>
                 <span class="px-3 py-1.5 text-sm normal-case tracking-normal text-gray-900">{product.stock}</span>
@@ -446,7 +446,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 class="w-20 rounded-md border border-line bg-transparent px-3 py-1.5 text-sm tracking-normal text-gray-900 focus:border-brand focus:outline-none"
               />}
             </label>
-            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
+            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-500">
               SKU
               <input
                 form="product-form"
@@ -458,7 +458,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
               />
             </label>
             </>}
-            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
+            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-500">
               {adminChinese ? '尺寸类型' : 'Size type'}
               <select form="product-form" name="v_size_kind" class="rounded-md border border-line bg-transparent px-2 py-1.5 text-sm normal-case text-gray-900">
                 <option value="0" selected={!v?.size_kind}>{adminChinese ? '普通规格' : 'Standard'}</option>
@@ -466,7 +466,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 <option value="2" selected={v?.size_kind === 2}>{adminChinese ? '定制手腕尺寸' : 'Custom wrist size'}</option>
               </select>
             </label>
-            {!hasStyles && <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
+            {!hasStyles && <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-500">
               {adminChinese ? '重量' : 'Weight'} ({weightUnit})
               <input
                 form="product-form"
@@ -519,7 +519,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
         [...extras, null].map((ex) => (
           <div data-extra-row data-blank={ex ? undefined : ''} class="flex flex-wrap items-end gap-3 border-b border-line pb-3">
             <input form="product-form" type="hidden" name="e_id" value={ex?.public_id ?? ''} />
-            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
+            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-500">
               {adminChinese ? '名称' : 'Label'}
               <input
                 form="product-form"
@@ -530,7 +530,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                 class="w-48 rounded-md border border-line bg-transparent px-3 py-1.5 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
               />
             </label>
-            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-400">
+            <label class="flex flex-col gap-1 text-[10px] uppercase tracking-widest text-gray-500">
               {adminChinese ? '价格增量' : 'Price delta'} ({product.currency.toUpperCase()})
               <input
                 form="product-form"

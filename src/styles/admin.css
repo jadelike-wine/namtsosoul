@@ -74,12 +74,12 @@
 .admin-dialog-title { margin: 0; color: #303133; font: 600 18px/1.5 var(--font-sans); }
 .admin-dialog-close {
   display: inline-grid; place-items: center; width: 32px; height: 32px;
-  border: 0; border-radius: 4px; color: #909399; background: transparent;
+  border: 0; border-radius: 4px; color: #6b7280; background: transparent;
   font-size: 24px; line-height: 1; cursor: pointer;
 }
-.admin-dialog-close:hover { color: #409eff; background: #ecf5ff; }
+.admin-dialog-close:hover { color: #1860b8; background: #ecf5ff; }
 .admin-dialog :focus-visible, .admin-upload-bar :focus-visible {
-  outline: 2px solid #409eff; outline-offset: 2px;
+  outline: 2px solid #1860b8; outline-offset: 2px;
 }
 .admin-upload-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
@@ -95,19 +95,19 @@
   border-radius: 4px; color: #606266; background: #fff; font: 500 13px var(--font-sans); cursor: pointer;
 }
 .admin-upload-bar input[type='file']::file-selector-button:hover, [data-picker-file]::file-selector-button:hover {
-  color: #409eff; border-color: #a0cfff; background: #ecf5ff;
+  color: #1860b8; border-color: #a0cfff; background: #ecf5ff;
 }
 .admin-upload-bar button[type='submit'], .admin-upload-bar [data-picker-upload] {
-  padding: 8px 15px; border: 1px solid #409eff; border-radius: 4px;
-  color: #fff; background: #409eff; font: 500 13px var(--font-sans); cursor: pointer;
+  padding: 8px 15px; border: 1px solid #1860b8; border-radius: 4px;
+  color: #fff; background: #1860b8; font: 500 13px var(--font-sans); cursor: pointer;
 }
 .admin-upload-bar button:hover { filter: brightness(1.08); }
 .admin-upload-bar button:disabled { opacity: .55; cursor: wait; }
 .admin-media-tile { border: 1px solid #e4e7ed; border-radius: 6px; background: white; transition: border-color .16s, box-shadow .16s; }
-.admin-media-tile:hover { border-color: #409eff; box-shadow: 0 2px 10px rgb(64 158 255 / 15%); }
+.admin-media-tile:hover { border-color: #1860b8; box-shadow: 0 2px 10px rgb(64 158 255 / 15%); }
 .admin-alert { padding: 12px 16px; border-radius: 4px; font-size: 14px; line-height: 1.6; }
-.admin-alert-warning { color: #a66b17; background: #fdf6ec; }
-.admin-alert-error { margin: 12px 20px 0; color: #c45656; background: #fef0f0; }
+.admin-alert-warning { color: #8f5a10; background: #fdf6ec; }
+.admin-alert-error { margin: 12px 20px 0; color: #b03a3a; background: #fef0f0; }
 .admin-alert[hidden], .admin-alert.hidden { display: none; }
 .admin-confirm { width: min(420px, calc(100vw - 2rem)); }
 .admin-confirm-header { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px 0; }
@@ -115,7 +115,7 @@
 .admin-confirm-icon { display: inline-grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: white; background: #e6a23c; font-weight: 700; }
 .admin-confirm-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 0 20px 18px; }
 .admin-button { padding: 8px 15px; border: 1px solid #dcdfe6; border-radius: 4px; color: #606266; background: white; font-size: 14px; cursor: pointer; }
-.admin-button:hover { color: #409eff; border-color: #a0cfff; background: #ecf5ff; }
-.admin-button-danger { border-color: #f56c6c; color: #fff; background: #f56c6c; }
-.admin-button-danger:hover { border-color: #f89898; color: #fff; background: #f89898; }
+.admin-button:hover { color: #1860b8; border-color: #a0cfff; background: #ecf5ff; }
+.admin-button-danger { border-color: #d93a3a; color: #fff; background: #d93a3a; }
+.admin-button-danger:hover { border-color: #c92f2f; color: #fff; background: #c92f2f; }
 .admin-quick-dialog { padding: 24px; }

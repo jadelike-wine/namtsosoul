@@ -192,7 +192,7 @@ const carrierLabel = (code: string | null) =>
 <AdminLayout title={adminChinese ? `订单 #${num}` : `Order #${num}`} active="orders">
   <a
     href="/admin/orders"
-    class="text-xs uppercase tracking-widest text-gray-400 hover:text-brand"
+    class="text-xs uppercase tracking-widest text-gray-500 hover:text-brand"
   >
     &larr; {adminChinese ? '返回订单' : 'Back to orders'}
   </a>
@@ -256,19 +256,19 @@ const carrierLabel = (code: string | null) =>
 
   <dl class="mb-8 grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:max-w-lg">
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '状态' : 'Status'}</dt>
+      <dt class="text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '状态' : 'Status'}</dt>
       <dd class="font-medium">{orderStatus(adminChinese ? 'zh-CN' : 'en', order.status)}</dd>
     </div>
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '下单时间' : 'Placed'}</dt>
+      <dt class="text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '下单时间' : 'Placed'}</dt>
       <dd>{formatDate(order.created_at, undefined, timeZone, adminChinese ? 'zh-CN' : 'en')}</dd>
     </div>
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '电子邮箱' : 'Email'}</dt>
+      <dt class="text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '电子邮箱' : 'Email'}</dt>
       <dd>{order.email ?? '—'}</dd>
     </div>
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '配送' : 'Shipping'}</dt>
+      <dt class="text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '配送' : 'Shipping'}</dt>
       <dd class="tabular-nums">
         {formatPrice(order.shipping_cents, order.currency)}
         {/* The snapshot taken when this order was paid. Never recomputed from the
@@ -284,7 +284,7 @@ const carrierLabel = (code: string | null) =>
     {
       order.discount_cents > 0 && (
         <div>
-          <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '折扣' : 'Discount'}</dt>
+          <dt class="text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '折扣' : 'Discount'}</dt>
           <dd class="tabular-nums">&minus;{formatPrice(order.discount_cents, order.currency)}</dd>
         </div>
       )
@@ -292,19 +292,19 @@ const carrierLabel = (code: string | null) =>
     {
       order.tax_cents > 0 && (
         <div>
-          <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '税费' : 'Tax'}</dt>
+          <dt class="text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '税费' : 'Tax'}</dt>
           <dd class="tabular-nums">{formatPrice(order.tax_cents, order.currency)}</dd>
         </div>
       )
     }
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '总计' : 'Total'}</dt>
+      <dt class="text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '总计' : 'Total'}</dt>
       <dd class="font-medium tabular-nums">{formatPrice(order.amount_total_cents, order.currency)}</dd>
     </div>
     {
       ship && (
         <div class="col-span-2">
-          <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '收货地址' : 'Ship to'}</dt>
+          <dt class="text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '收货地址' : 'Ship to'}</dt>
           <dd class="whitespace-pre-line">
             {[
               ship.name,
@@ -320,11 +320,11 @@ const carrierLabel = (code: string | null) =>
       )
     }
     <div>
-      <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '支付方式' : 'Payment method'}</dt>
+      <dt class="text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '支付方式' : 'Payment method'}</dt>
       <dd>{paymentLabel}</dd>
     </div>
     <div class="col-span-2">
-      <dt class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '支付流水号' : 'Payment reference'}</dt>
+      <dt class="text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '支付流水号' : 'Payment reference'}</dt>
       <dd class="font-mono text-xs break-all">{order.provider_session_id ?? '—'}</dd>
     </div>
   </dl>
@@ -332,7 +332,7 @@ const carrierLabel = (code: string | null) =>
   {!sandbox && <RefundPanel order={order} timeZone={timeZone} />}
 
   <div class="mb-8 rounded-lg border border-line p-5">
-    <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '履约' : 'Fulfillment'}</h2>
+    <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '履约' : 'Fulfillment'}</h2>
     {
       labelUnreconciled && labelRecord && (
         <div class="mb-4 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
@@ -403,7 +403,7 @@ const carrierLabel = (code: string | null) =>
         <div class="space-y-2 text-sm">
           <p>
             <span class="font-medium text-green-700">{adminChinese ? '已履约' : 'Fulfilled'}</span>
-            {order.fulfilled_at && <span class="text-gray-400"> · {formatDate(order.fulfilled_at, undefined, timeZone, adminChinese ? 'zh-CN' : 'en')}</span>}
+            {order.fulfilled_at && <span class="text-gray-500"> · {formatDate(order.fulfilled_at, undefined, timeZone, adminChinese ? 'zh-CN' : 'en')}</span>}
           </p>
           {order.tracking_number && (
             <p>
@@ -426,7 +426,7 @@ const carrierLabel = (code: string | null) =>
           )}
           <form method="POST" action={`/api/admin/orders/${order.public_id}`}>
             <input type="hidden" name="_action" value="unfulfill" />
-            <button type="submit" class="text-xs uppercase tracking-widest text-gray-400 hover:text-red-600">
+            <button type="submit" class="text-xs uppercase tracking-widest text-gray-500 hover:text-red-600">
               {adminChinese ? '标记为未履约' : 'Mark unfulfilled'}
             </button>
           </form>
@@ -435,7 +435,7 @@ const carrierLabel = (code: string | null) =>
         <div class="space-y-6">
           {canLabel && (
             <div class="rounded-md border border-line bg-white/60 p-4 text-sm">
-              <p class="mb-3 text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '购买运单' : 'Buy shipping label'}</p>
+              <p class="mb-3 text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '购买运单' : 'Buy shipping label'}</p>
               {labelInFlight ? (
                 <p class="rounded-md border border-line bg-paper px-3 py-2 text-gray-600">
                   {adminChinese
@@ -535,7 +535,7 @@ const carrierLabel = (code: string | null) =>
                     <button
                       type="submit"
                       form="label-discard"
-                      class="text-xs uppercase tracking-widest text-gray-400 hover:text-brand"
+                      class="text-xs uppercase tracking-widest text-gray-500 hover:text-brand"
                     >
                       {adminChinese ? '重新开始' : 'Start over'}
                     </button>
@@ -561,43 +561,43 @@ const carrierLabel = (code: string | null) =>
                   <input type="hidden" name="_action" value="label_rates" />
                   <div class="grid gap-3 sm:grid-cols-3">
                     <label class="block sm:col-span-3">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '发货人姓名' : 'Ship from — name'}</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '发货人姓名' : 'Ship from — name'}</span>
                       <input name="from_name" value={shipFrom.name ?? ''} required class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block sm:col-span-3">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '街道地址' : 'Street'}</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '街道地址' : 'Street'}</span>
                       <input name="from_street1" value={shipFrom.street1 ?? ''} required class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '城市' : 'City'}</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '城市' : 'City'}</span>
                       <input name="from_city" value={shipFrom.city ?? ''} required class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '省 / 州' : 'State'}</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '省 / 州' : 'State'}</span>
                       <input name="from_state" value={shipFrom.state ?? ''} class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '邮政编码' : 'Postal code'}</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '邮政编码' : 'Postal code'}</span>
                       <input name="from_zip" value={shipFrom.zip ?? ''} required class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '国家或地区' : 'Country'}</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '国家或地区' : 'Country'}</span>
                       <input name="from_country" value={shipFrom.country ?? 'US'} required maxlength="2" class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2 uppercase" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? `长 (${dimUnit})` : `Length (${dimUnit})`}</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-500">{adminChinese ? `长 (${dimUnit})` : `Length (${dimUnit})`}</span>
                       <input name="parcel_length" value={parcelDefault.length ?? ''} required inputmode="decimal" class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? `宽 (${dimUnit})` : `Width (${dimUnit})`}</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-500">{adminChinese ? `宽 (${dimUnit})` : `Width (${dimUnit})`}</span>
                       <input name="parcel_width" value={parcelDefault.width ?? ''} required inputmode="decimal" class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? `高 (${dimUnit})` : `Height (${dimUnit})`}</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-500">{adminChinese ? `高 (${dimUnit})` : `Height (${dimUnit})`}</span>
                       <input name="parcel_height" value={parcelDefault.height ?? ''} required inputmode="decimal" class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                     <label class="block">
-                      <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? `包装重量 (${weightUnit})` : `Packed weight (${weightUnit})`}</span>
+                      <span class="block text-xs uppercase tracking-widest text-gray-500">{adminChinese ? `包装重量 (${weightUnit})` : `Packed weight (${weightUnit})`}</span>
                       <input name="parcel_weight" value={parcelWeightValue} required inputmode="decimal" class="mt-1 w-full rounded-md border border-line bg-paper px-3 py-2" />
                     </label>
                   </div>
@@ -625,7 +625,7 @@ const carrierLabel = (code: string | null) =>
         >
           <input type="hidden" name="_action" value="fulfill" />
           <label class="block">
-            <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '承运商' : 'Carrier'}</span>
+            <span class="block text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '承运商' : 'Carrier'}</span>
             <select name="carrier" class="mt-1 rounded-md border border-line bg-paper px-3 py-2">
               {CARRIERS.map((c) => (
                 <option value={c.code}>{carrierLabel(c.code)}</option>
@@ -633,7 +633,7 @@ const carrierLabel = (code: string | null) =>
             </select>
           </label>
           <label class="block">
-            <span class="block text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '物流单号' : 'Tracking #'}</span>
+            <span class="block text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '物流单号' : 'Tracking #'}</span>
             <input
               name="tracking_number"
               type="text"
@@ -705,7 +705,7 @@ const carrierLabel = (code: string | null) =>
   {
     canReissue && (
       <div class="mb-8 rounded-lg border border-line p-5">
-        <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '客户链接' : 'Customer link'}</h2>
+        <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '客户链接' : 'Customer link'}</h2>
         {/* Support remedy for a forwarded or leaked guest link: rotates the
             stored access token and emails the customer the replacement. The
             token is never shown here — the email is the only delivery path. */}
@@ -732,12 +732,12 @@ const carrierLabel = (code: string | null) =>
     )
   }
 
-  {orderNote && <section class="mb-6 rounded-md border border-gray-200 p-4"><h2 class="mb-2 text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '订单备注' : 'Order note'}</h2><p class="whitespace-pre-wrap text-sm">{orderNote}</p></section>}
-  <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '商品明细' : 'Items'}</h2>
+  {orderNote && <section class="mb-6 rounded-md border border-gray-200 p-4"><h2 class="mb-2 text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '订单备注' : 'Order note'}</h2><p class="whitespace-pre-wrap text-sm">{orderNote}</p></section>}
+  <h2 class="mb-3 text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '商品明细' : 'Items'}</h2>
   <div class="sm:overflow-x-auto">
     <table class="admin-table w-full text-left text-sm sm:min-w-[34rem]">
     <thead>
-      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
+      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-500">
         <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '商品' : 'Product'}</th>
         <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '单价' : 'Unit price'}</th>
         <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '数量' : 'Qty'}</th>
@@ -776,7 +776,7 @@ const carrierLabel = (code: string | null) =>
       {
         items.length === 0 && (
           <tr>
-            <td colspan="4" class="py-8 text-center text-gray-400">
+            <td colspan="4" class="py-8 text-center text-gray-500">
               {adminChinese ? '此订单没有记录任何商品明细。' : 'No line items recorded for this order.'}
             </td>
           </tr>

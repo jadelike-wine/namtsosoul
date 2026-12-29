@@ -128,12 +128,12 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? translate(local
           class="flex cursor-pointer select-none items-center justify-between gap-3 rounded-md border border-line bg-white/60 px-4 py-3 transition hover:border-brand sm:hidden"
         >
           <span class="flex flex-col gap-0.5">
-            <span class="text-[0.625rem] uppercase tracking-[0.25em] text-gray-400">{locale === 'zh-CN' ? '管理后台' : 'Admin'}</span>
+            <span class="text-[0.625rem] uppercase tracking-[0.25em] text-gray-500">{locale === 'zh-CN' ? '管理后台' : 'Admin'}</span>
             <span class="font-serif text-lg leading-none tracking-tight text-gray-900">{currentLabel}</span>
           </span>
           <svg
             data-admin-nav-chevron
-            class="size-4 shrink-0 text-gray-400 transition-transform duration-300"
+            class="size-4 shrink-0 text-gray-500 transition-transform duration-300"
             viewBox="0 0 20 20"
             fill="none"
             stroke="currentColor"
@@ -169,7 +169,7 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? translate(local
         </nav>
 
         <LanguageSelector locale={locale} returnTo={returnTo} placement="admin" />
-        <div class="mt-4 flex gap-4 text-xs uppercase tracking-widest text-gray-400 sm:mt-8 sm:flex-col sm:gap-2">
+        <div class="mt-4 flex gap-4 text-xs uppercase tracking-widest text-gray-500 sm:mt-8 sm:flex-col sm:gap-2">
           <a href="/" class="hover:text-brand">&larr; {locale === 'zh-CN' ? '查看商店' : 'View store'}</a>
           {showLogout && <a href="/admin/logout" class="hover:text-brand">{locale === 'zh-CN' ? '退出登录' : 'Log out'}</a>}
         </div>

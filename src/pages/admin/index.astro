@@ -46,9 +46,9 @@ const cards = [
     {
       cards.map((c) => (
         <div class="rounded-lg border border-line p-5">
-          <p class="text-xs uppercase tracking-widest text-gray-400">{c.label}</p>
+          <p class="text-xs uppercase tracking-widest text-gray-500">{c.label}</p>
           <p class="mt-2 font-serif text-2xl tabular-nums">{c.value}</p>
-          {c.sub && <p class="mt-1 text-xs tabular-nums text-gray-400">{c.sub}</p>}
+          {c.sub && <p class="mt-1 text-xs tabular-nums text-gray-500">{c.sub}</p>}
         </div>
       ))
     }
@@ -61,7 +61,7 @@ const cards = [
   <div class="grid gap-12 lg:grid-cols-2">
     <section>
       <div class="mb-3 flex items-baseline justify-between">
-        <h2 class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '最近订单' : 'Recent orders'}</h2>
+        <h2 class="text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '最近订单' : 'Recent orders'}</h2>
         <a href="/admin/orders" class="text-xs uppercase tracking-widest text-accent hover:underline">
           {adminChinese ? '查看全部' : 'View all'}
         </a>
@@ -89,7 +89,7 @@ const cards = [
           {
             recent.length === 0 && (
               <tr>
-                <td class="py-6 text-center text-gray-400">{adminChinese ? '暂无订单。' : 'No orders yet.'}</td>
+                <td class="py-6 text-center text-gray-500">{adminChinese ? '暂无订单。' : 'No orders yet.'}</td>
               </tr>
             )
           }
@@ -99,7 +99,7 @@ const cards = [
 
     <section>
       <div class="mb-3 flex items-baseline justify-between">
-        <h2 class="text-xs uppercase tracking-widest text-gray-400">{adminChinese ? '库存紧张' : 'Low stock'}</h2>
+        <h2 class="text-xs uppercase tracking-widest text-gray-500">{adminChinese ? '库存紧张' : 'Low stock'}</h2>
         <a
           href="/admin/products?sort=stock&dir=asc"
           class="text-xs uppercase tracking-widest text-accent hover:underline"
@@ -128,7 +128,7 @@ const cards = [
           {
             lowStock.length === 0 && (
               <tr>
-                <td class="py-6 text-center text-gray-400">{adminChinese ? '所有商品库存充足。' : "Everything's well-stocked."}</td>
+                <td class="py-6 text-center text-gray-500">{adminChinese ? '所有商品库存充足。' : "Everything's well-stocked."}</td>
               </tr>
             )
           }

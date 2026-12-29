@@ -113,7 +113,7 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
       <section class="rounded-lg border border-line bg-white p-5">
         <h2 class="text-sm font-semibold uppercase tracking-widest text-gray-500">{tr('Store basics', '商店基本信息')}</h2>
         <div class="mt-4 flex flex-wrap items-end gap-3">
-          <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
+          <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-500">
             {tr('Store name', '商店名称')}
             <input
               type="text"
@@ -122,7 +122,7 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
               class="w-64 rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal focus:border-brand focus:outline-none"
             />
           </label>
-          <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
+          <label class="flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-500">
             {tr('Store time zone', '商店时区')}
             <input
               type="text"
@@ -141,7 +141,7 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
           </label>
         </div>
         {timeZoneError && <p class="mt-2 text-xs text-red-600">{timeZoneError}</p>}
-        <p class="mt-3 text-xs text-gray-400">
+        <p class="mt-3 text-xs text-gray-500">
           {tr('Currency is a build-time setting. Current:', '货币为构建时配置。当前：')} {cfg.currency.toUpperCase()}.
           {tr('Configure it in', '请在以下文件中配置：')} <code class="rounded bg-gray-100 px-1">src/store.config.ts</code>.
         </p>
@@ -155,7 +155,7 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
           {hasPassword ? tr('A password is already set; leave blank to keep it.', '已设置密码；留空可保留原密码。') : tr('Required to finish.', '完成设置必须填写。')}
           {' '}{tr('Cloudflare Access is the recommended production auth; this is the simpler stopgap.', '生产环境推荐使用 Cloudflare Access；此处提供简单的备用方式。')}
         </p>
-        <label class="mt-4 flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-400">
+        <label class="mt-4 flex flex-col gap-1 text-xs uppercase tracking-widest text-gray-500">
           {hasPassword ? tr('New password (optional)', '新密码（选填）') : tr('New password', '新密码')}
           <input
             type="password"
