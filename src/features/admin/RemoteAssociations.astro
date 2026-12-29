@@ -35,8 +35,8 @@ const messages={
   <button type="button" data-remove aria-label={`${t('Unlink','解除关联')}${colon}${item.label}`}>{t('Unlink','解除关联')}</button>
  </li>)}</ul>
  {quickCreate&&<><button type="button" data-create class="border border-line p-2">{t('Create New FAQ','新建 FAQ')}</button>
- <dialog data-quick-dialog class="admin-dialog admin-quick-dialog p-6 max-w-xl w-full">
-  <h3 class="text-xl mb-4">{t('Create New FAQ','新建 FAQ')}</h3>
+ <dialog data-quick-dialog class="admin-dialog admin-quick-dialog p-6 max-w-xl w-full" aria-modal="true" aria-labelledby={`${id}-quick-title`}>
+  <h3 id={`${id}-quick-title`} class="text-xl mb-4">{t('Create New FAQ','新建 FAQ')}</h3>
   <p class="mb-4 text-sm">{t('Matching questions share both answers across products. Saving replaces both, including clearing a blank Chinese answer.','相同问题在所有商品共用中英文答案，保存会同时替换；中文答案留空会清除已有中文答案。')}</p>
   <label class="block">{t('Internal name','内部名称')}<input data-field="name" class="block w-full border border-line p-2 mb-3" maxlength="500"/></label>
   <label class="block">{t('Question','问题')}<input data-field="question" class="block w-full border border-line p-2 mb-3" maxlength="500"/></label>
@@ -51,6 +51,7 @@ const messages={
 </div>
 <script>
  import {latestSearch} from './remoteSearch';
+ import {lockScroll,unlockScroll} from '../http/scrollLock';
  interface Item {id:number;label:string;meta:string;href:string}
  interface Messages {loading:string;searchFailed:string;added:string;saved:string;unlink:string;moveUp:string;moveDown:string;separator:string;cacheWarning:string;createFailed:string}
  document.querySelectorAll<HTMLElement>('[data-remote-associations]').forEach(root=>{
@@ -103,7 +104,11 @@ const messages={
    request.cancel();close();status.textContent=msg.saved;
   });
   const dialog=root.querySelector<HTMLDialogElement>('dialog');
-  root.querySelector('[data-create]')?.addEventListener('click',()=>dialog?.showModal());
+  // No backdrop-click close here: this dialog holds an unsaved form, so
+  // only the explicit Cancel button (and Escape) dismiss it. Scroll is
+  // locked like the other admin dialogs; close is the single unlock.
+  root.querySelector('[data-create]')?.addEventListener('click',()=>{lockScroll();dialog?.showModal();});
+  dialog?.addEventListener('close',unlockScroll);
   root.querySelector('[data-create-cancel]')?.addEventListener('click',()=>dialog?.close());
   root.querySelector('[data-create-save]')?.addEventListener('click',async e=>{
    const button=e.currentTarget as HTMLButtonElement;button.disabled=true;button.setAttribute('aria-busy','true');

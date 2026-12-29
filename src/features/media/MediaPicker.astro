@@ -56,6 +56,7 @@ const {
 
   <dialog
     data-picker-dialog
+    aria-modal="true"
     aria-label={storeChinese ? '选择图片' : 'Choose an image'}
     class="admin-dialog admin-media-dialog"
   >
@@ -120,6 +121,7 @@ const {
 </div>
 
 <script>
+  import { lockScroll, unlockScroll } from '../http/scrollLock';
   // The host page's layout sets <html lang>, so the dialog's own copy — including
   // the strings it writes from script — reads the language from there.
   const zh = document.documentElement.lang === 'zh-CN';
@@ -230,8 +232,17 @@ const {
 
     openBtn.addEventListener('click', () => {
       offset = 0;
+      // showModal inerts the page but does not stop it scrolling behind
+      // the backdrop; the close event (button, Escape, backdrop, pick)
+      // is the single unlock point.
+      lockScroll();
       dialog.showModal();
       load();
+    });
+    dialog.addEventListener('close', unlockScroll);
+    // Backdrop clicks report as clicks on the dialog element itself.
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) dialog.close();
     });
     root.querySelector('[data-picker-close]')!.addEventListener('click', () => dialog.close());
     prev.addEventListener('click', () => {

@@ -121,11 +121,12 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? translate(local
           data-admin-nav-toggle
           class="peer sr-only"
           aria-label={locale === 'zh-CN' ? '展开后台导航' : 'Toggle admin sections'}
+          aria-controls="admin-nav-list"
         />
         <label
           for="admin-nav"
           data-admin-nav-summary
-          class="flex cursor-pointer select-none items-center justify-between gap-3 rounded-md border border-line bg-white/60 px-4 py-3 transition hover:border-brand sm:hidden"
+          class="flex cursor-pointer select-none items-center justify-between gap-3 rounded-md border border-line bg-white/60 px-4 py-3 transition hover:border-brand peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand sm:hidden"
         >
           <span class="flex flex-col gap-0.5">
             <span class="text-[0.625rem] uppercase tracking-[0.25em] text-gray-500">{locale === 'zh-CN' ? '管理后台' : 'Admin'}</span>
@@ -145,6 +146,7 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? translate(local
         </label>
 
         <nav
+          id="admin-nav-list"
           data-admin-nav-list
           class="mt-2 hidden overflow-hidden rounded-md border border-line bg-white/60 text-xs uppercase tracking-widest peer-checked:block sm:mt-0 sm:block sm:space-y-0.5 sm:rounded-none sm:border-0 sm:bg-transparent"
         >
@@ -251,7 +253,7 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? translate(local
         <slot />
       </main>
     </div>
-    <dialog data-admin-confirm class="admin-dialog admin-confirm" aria-labelledby="admin-confirm-title" aria-describedby="admin-confirm-message">
+    <dialog data-admin-confirm class="admin-dialog admin-confirm" aria-modal="true" aria-labelledby="admin-confirm-title" aria-describedby="admin-confirm-message">
       <div class="admin-confirm-header">
         <h2 id="admin-confirm-title" class="admin-dialog-title">{locale === 'zh-CN' ? '请确认' : 'Confirm action'}</h2>
         <button type="button" data-confirm-cancel class="admin-dialog-close" aria-label={locale === 'zh-CN' ? '关闭' : 'Close'}>&times;</button>
@@ -273,6 +275,14 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? translate(local
       // Native Admin save forms: pending state + double-submit guard
       // (fetch-intercepted saves and the confirm dialog stand down).
       installPendingSubmitGuard();
+      // The mobile admin nav is a pure-CSS checkbox disclosure; Escape is
+      // the one dismissal every other panel offers, so add just that.
+      const navToggle = document.querySelector<HTMLInputElement>('[data-admin-nav-toggle]');
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !navToggle?.checked) return;
+        navToggle.checked = false;
+        navToggle.focus();
+      });
       const dialog = document.querySelector<HTMLDialogElement>('[data-admin-confirm]');
       if (dialog && typeof dialog.showModal === 'function') {
         document.querySelectorAll<HTMLFormElement>('form[data-confirm]').forEach((form) => {
