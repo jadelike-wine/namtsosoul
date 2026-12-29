@@ -4,6 +4,7 @@ import type { StoreSettings } from '../settings/db';
 import { getProductBySlug, getProductsBySlugs, listProductImages, type Product } from '../products/db';
 import {
   ADDON_SERVICE_SLUGS,
+  addonBarCopy,
   addonSubtitle,
   isAddonServiceSlug,
   isServiceProduct,
@@ -357,9 +358,10 @@ export async function loadProductDetail(
     model: {
       id: requirePublicId(product.public_id, product.id, 'product'),
       name: options.locale === 'zh-CN' ? product.name_zh?.trim() || product.name : product.name,
-      // Blessing-service add-on bar under the buy buttons. Prices, names and
-      // images come from the service rows; a service never offers itself, and
-      // the bar disappears entirely when the cart is switched off.
+      // Blessing-service add-on bar under the buy buttons. Prices and images
+      // come from the service rows (short card copy per ADDON_BAR_COPY); a
+      // service never offers itself, and the bar disappears entirely when
+      // the cart is switched off.
       addonServices: cartEnabled
         ? selectAddonServices(addonRows, product.slug).map((service) => {
             const sources = productImageSources(service.image_key, {
@@ -368,15 +370,27 @@ export async function loadProductDetail(
               usage: 'thumbnail',
               sizes: '96px',
             });
+            const copy = addonBarCopy(service.slug, options.locale);
             return {
               id: requirePublicId(service.public_id, service.id, 'product'),
               slug: service.slug,
+              // Short captain-approved card copy; DB name/price untouched.
               name:
-                options.locale === 'zh-CN'
+                copy?.name ??
+                (options.locale === 'zh-CN'
                   ? service.name_zh?.trim() || service.name
-                  : service.name,
-              subtitle: addonSubtitle(service),
+                  : service.name),
+              subtitle: copy?.subtitle ?? addonSubtitle(service),
               formattedPrice: formatMoney(service.price_cents, options.currency),
+              ...(service.compare_at_cents != null &&
+              service.compare_at_cents > service.price_cents
+                ? {
+                    formattedCompareAtPrice: formatMoney(
+                      service.compare_at_cents,
+                      options.currency,
+                    ),
+                  }
+                : {}),
               image: { ...sources, alt: '', priority: false },
               href: `/products/${service.slug}`,
             };

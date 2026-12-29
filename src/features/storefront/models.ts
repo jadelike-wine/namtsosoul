@@ -437,6 +437,9 @@ export interface AddonServiceModel {
   subtitle: string;
   /** Server-formatted price, shown with a leading + by the template. */
   formattedPrice: string;
+  /** Strikethrough compare-at price; present only when the row's
+   *  compare_at_cents exceeds the price — never fabricated. */
+  formattedCompareAtPrice?: string;
   image: StorefrontImage;
   /** Root-relative product URL for shoppers who want the full story first. */
   href: string;

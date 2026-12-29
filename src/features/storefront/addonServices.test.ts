@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addonBarCopy,
   addonSubtitle,
   cartHasProduct,
   isAddonServiceSlug,
@@ -69,6 +70,31 @@ describe('selectAddonServices', () => {
       'himalayan-dedication-ritual-for-your-jewelry',
       'butter-lamps-offered-at-jokhang-temple',
     ]);
+  });
+});
+
+describe('addonBarCopy', () => {
+  it('gives the three short card copies in English', () => {
+    expect(addonBarCopy('himalayan-dedication-ritual-for-your-jewelry', 'en')).toEqual({
+      name: 'Jewelry Blessing Ritual',
+      subtitle: 'For your jewelry',
+    });
+    expect(addonBarCopy('butter-lamps-offered-at-jokhang-temple', 'en')).toEqual({
+      name: 'Butter Lamp Offering',
+      subtitle: 'Ritual in Tibet',
+    });
+    expect(addonBarCopy('sacred-winds-of-tibet-prayer-flag-offering', 'en')).toEqual({
+      name: 'Prayer Flag Offering',
+      subtitle: 'Ritual in Tibet',
+    });
+  });
+
+  it('gives Chinese card copy for zh-CN and nothing for unknown slugs', () => {
+    expect(addonBarCopy('butter-lamps-offered-at-jokhang-temple', 'zh-CN')).toEqual({
+      name: '酥油灯供奉',
+      subtitle: '在西藏举行的仪式',
+    });
+    expect(addonBarCopy('some-bracelet', 'en')).toBeUndefined();
   });
 });
 
