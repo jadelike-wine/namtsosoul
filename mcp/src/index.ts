@@ -225,6 +225,7 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
     this.server.registerTool(
       'browse_products',
       {
+        annotations: { readOnlyHint: true, openWorldHint: true },
         description:
           'Search or list products a shopper can buy. Active, in-stock-aware public ' +
           'catalog with prod_… public IDs, prices, and absolute URLs.',
@@ -247,6 +248,7 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
     this.server.registerTool(
       'get_product_details',
       {
+        annotations: { readOnlyHint: true, openWorldHint: true },
         description: 'Full public detail for one product, by its storefront slug.',
         inputSchema: { slug: z.string().min(1).describe('Product slug from browse_products') },
       },
@@ -257,6 +259,7 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
     this.server.registerTool(
       'payment_methods',
       {
+        annotations: { readOnlyHint: true, openWorldHint: true },
         description: 'Which payment rails this store accepts, and its default.',
         inputSchema: {},
       },
@@ -266,6 +269,7 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
     this.server.registerTool(
       'create_checkout',
       {
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
         description:
           'Start a purchase. Returns checkout_url, order_status_url, and — on the ' +
           'lightning rail — a payable BOLT11 invoice an agent can settle with no human. ' +
@@ -303,6 +307,7 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
     this.server.registerTool(
       'check_order_status',
       {
+        annotations: { readOnlyHint: true, openWorldHint: true },
         description:
           'Poll a checkout using the order_status_url token from create_checkout. ' +
           'Reports confirming/paid/refunded and any download URLs for digital goods.',
@@ -319,6 +324,7 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
     this.server.registerTool(
       'list_products',
       {
+        annotations: { readOnlyHint: true, openWorldHint: false },
         description:
           'List products (admin view: includes inactive + units sold), one page at a time. ' +
           'Each product id is its prod_… public ID.',
@@ -339,6 +345,7 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
     this.server.registerTool(
       'get_product',
       {
+        annotations: { readOnlyHint: true, openWorldHint: false },
         description: 'Get one product by its prod_… public ID, or by slug as a convenience.',
         inputSchema: { id: z.string().min(1).describe('prod_… public ID, or a slug') },
       },
@@ -352,6 +359,7 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
     this.server.registerTool(
       'list_orders',
       {
+        annotations: { readOnlyHint: true, openWorldHint: false },
         description:
           'List orders, newest first, one page at a time. Each order id is its ord_… public ID; ' +
           'reference is the customer-facing order reference.',
@@ -372,6 +380,7 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
     this.server.registerTool(
       'get_order',
       {
+        annotations: { readOnlyHint: true, openWorldHint: false },
         description:
           'Get an order plus its line items and refund history, by its ord_… public ID. ' +
           'Refunds are read-only: order.provider_refunded_cents ' +
@@ -397,13 +406,14 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
 
     this.server.registerTool(
       'order_stats',
-      { description: 'Store totals: order count, net revenue (cents), refunded (cents).', inputSchema: {} },
+      { annotations: { readOnlyHint: true, openWorldHint: false }, description: 'Store totals: order count, net revenue (cents), refunded (cents).', inputSchema: {} },
       async () => result(await orderStats(db)),
     );
 
     this.server.registerTool(
       'daily_totals',
       {
+        annotations: { readOnlyHint: true, openWorldHint: false },
         description: 'Orders + net revenue per day for the last N days (UTC).',
         inputSchema: { days: z.number().int().min(1).max(90).default(14) },
       },
@@ -414,6 +424,7 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
     this.server.registerTool(
       'create_product',
       {
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
         description:
           'Create a product. price_cents is integer cents; slug is auto-generated from the ' +
           'name. Optional content fields: short_description (plain intro), tags (label list), ' +
@@ -461,6 +472,7 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
     this.server.registerTool(
       'update_product',
       {
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
         description:
           'Update an existing product by its prod_… public ID (or slug). Only the fields you ' +
           'pass change; the rest are kept.',
@@ -511,6 +523,7 @@ export class StoreMcp extends McpAgent<Env, Record<string, never>, SessionProps>
     this.server.registerTool(
       'fulfill_order',
       {
+        annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         description:
           'Mark an order fulfilled (shipped) by its ord_… public ID, with optional carrier + ' +
           'tracking number.',

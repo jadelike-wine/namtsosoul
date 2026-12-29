@@ -530,12 +530,40 @@ export async function setProductFile(
 }
 
 export async function deleteProduct(db: D1Database, id: number): Promise<void> {
-  // Clear category links first (FKs aren't enforced on D1).
+  // FKs aren't enforced on D1, so every product-owned row must go explicitly
+  // or it orphans: variants/styles, extras, metafields, and slug aliases
+  // (a leftover alias would 301 shoppers to a deleted product). Order rows
+  // are history and deliberately kept — they snapshot name/price.
   await db.batch([
     db.prepare('DELETE FROM product_categories WHERE product_id = ?').bind(id),
+    db.prepare('DELETE FROM product_variants WHERE product_id = ?').bind(id),
+    db.prepare('DELETE FROM product_extras WHERE product_id = ?').bind(id),
+    db
+      .prepare("DELETE FROM product_metafields WHERE resource_kind = 'product' AND resource_id = ?")
+      .bind(id),
+    db
+      .prepare("DELETE FROM url_aliases WHERE resource_kind = 'product' AND resource_id = ?")
+      .bind(id),
     db.prepare('DELETE FROM product_images WHERE product_id = ?').bind(id),
     db.prepare('DELETE FROM products WHERE id = ?').bind(id),
   ]);
+  // Assignment tables from later migrations: best-effort so a database that
+  // has not applied them yet can still delete products. Style-image links
+  // reference variant/image rows deleted above.
+  const optional = [
+    'DELETE FROM product_style_images WHERE style_id NOT IN (SELECT id FROM product_variants) OR image_id NOT IN (SELECT id FROM product_images)',
+    'DELETE FROM product_faq_assignments WHERE product_id = ?',
+    'DELETE FROM product_story_block_assignments WHERE product_id = ?',
+    'DELETE FROM product_new_drops_images WHERE product_id = ?',
+  ];
+  for (const sql of optional) {
+    try {
+      const stmt = db.prepare(sql);
+      await (sql.includes('?') ? stmt.bind(id) : stmt).run();
+    } catch {
+      // Table not migrated yet — nothing to orphan there.
+    }
+  }
 }
 
 /** One-click visibility toggle from the admin list (no other fields touched). */
