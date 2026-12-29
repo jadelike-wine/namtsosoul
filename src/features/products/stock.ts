@@ -19,6 +19,14 @@ export function stockState(stock: number): StockState {
   return 'in';
 }
 
+/** True when the total purchasable units across distinct inventory pools
+ *  (shared pools counted once by the caller) sit in the low bucket. Exact
+ *  counts stay server-side; only this boolean reaches the page. */
+export function poolsLowStock(pools: readonly number[]): boolean {
+  const total = pools.reduce((sum, n) => sum + Math.max(0, n), 0);
+  return total > 0 && total <= LOW_STOCK;
+}
+
 /**
  * Products render in/low/out; individual variants render available/sold-out.
  * Exact quantities are deliberately absent, so changes within a bucket do not

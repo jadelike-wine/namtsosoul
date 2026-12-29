@@ -29,8 +29,9 @@ describe('badges / tags', () => {
     // as catalog cards.
     expect(selector).toContain('<a class="ps-large" href={item.href}>');
     expect(selector).not.toContain('aria-label={item.name}');
-    // Thumbnail/small buttons keep a name and append the badge.
-    expect(selector).toContain('`${item.name} (${item.badge})`');
+    // Thumbnail/small buttons keep a name and append badge + sold-out.
+    expect(selector).toContain("item.badge ? ` (${item.badge})` : ''");
+    expect(selector).toContain("item.inStock ? '' : ` (${soldOutLabel})`");
   });
 
   it('localizes the chooser group label', () => {
