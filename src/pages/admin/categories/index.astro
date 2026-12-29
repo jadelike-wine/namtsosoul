@@ -41,7 +41,16 @@ const deleteConfirm = new Map(
 
 <AdminLayout title={adminChinese ? '分类' : 'Categories'} active="categories">
   <div class="mb-8 flex items-center justify-between">
-    <h1 class="font-serif text-3xl tracking-tight">{adminChinese ? '分类' : 'Categories'}</h1>
+    <div>
+      <h1 class="font-serif text-3xl tracking-tight">{adminChinese ? '分类' : 'Categories'}</h1>
+      <p class="mt-2 max-w-2xl text-sm text-gray-500">
+        {
+          adminChinese
+            ? '「商品」列：大数字为直属本分类的商品数（含下架），下方小字为前台口径——含子分类的在售商品数。子树无在售商品的分类在前台隐藏。'
+            : 'Products column: the large number counts products assigned directly to the category (including inactive); the small line is the storefront count — active products including sub-categories. A category whose subtree has no active product is hidden on the storefront.'
+        }
+      </p>
+    </div>
     <a
       href="/admin/categories/new"
       class="rounded-md bg-brand px-4 py-2 text-xs font-medium uppercase tracking-wider text-white hover:bg-brand-hover"
@@ -73,9 +82,21 @@ const deleteConfirm = new Map(
                 {c.depth > 0 && <span class="text-gray-500">↳ </span>}
                 {c.name}
               </a>
+              {c.product_count === 0 && (
+                <span class="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
+                  {adminChinese ? '前台隐藏（无在售商品）' : 'Hidden on storefront (no active products)'}
+                </span>
+              )}
             </td>
             <td data-label={adminChinese ? '网址标识' : 'Slug'} class="py-3 pr-4 text-gray-500">{c.slug}</td>
-            <td data-label={adminChinese ? '商品' : 'Products'} class="py-3 pr-4 tabular-nums text-gray-500">{counts.get(c.id) ?? 0}</td>
+            <td data-label={adminChinese ? '商品' : 'Products'} class="py-3 pr-4 tabular-nums text-gray-500">
+              {counts.get(c.id) ?? 0}
+              <span class="block text-xs">
+                {adminChinese
+                  ? `前台含子分类在售 ${c.product_count ?? 0}`
+                  : `Storefront incl. sub-categories: ${c.product_count ?? 0} active`}
+              </span>
+            </td>
             <td data-label="" class="py-3 text-right">
               <div class="flex justify-end gap-4 text-xs uppercase tracking-widest">
                 <a href={`/admin/categories/${c.public_id}/edit`} class="text-accent hover:underline">

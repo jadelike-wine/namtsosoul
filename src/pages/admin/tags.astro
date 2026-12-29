@@ -1,0 +1,76 @@
+---
+import { localeFromCookie as adminLocaleFromCookie } from '../../features/i18n/locale';
+const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
+
+import { env } from 'cloudflare:workers';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { summarizeTags } from '../../features/products/tags';
+
+// Read-only inventory: tags live on each product's comma-separated column,
+// so there is no tag table to edit here. This page exists to make spelling
+// drift and curation-marker usage visible at a glance; fixing a tag means
+// editing the product that carries it.
+const { results } = await env.DB.prepare(
+  "SELECT tags, active FROM products WHERE tags IS NOT NULL AND tags != ''",
+).all<{ tags: string | null; active: number }>();
+const tags = summarizeTags(results ?? []);
+---
+
+<AdminLayout title={adminChinese ? '标签' : 'Tags'} active="tags">
+  <div class="mb-8">
+    <h1 class="font-serif text-3xl tracking-tight">{adminChinese ? '标签' : 'Tags'}</h1>
+    <p class="mt-2 max-w-2xl text-sm text-gray-500">
+      {
+        adminChinese
+          ? '只读清单：汇总全部商品的标签与商品数。标记词（featured、selection、精选 等）决定首页 KAILASH SELECTION 候选池，不会显示为材质标签；其余为材质标签。修改标签请到对应商品编辑页。'
+          : 'Read-only inventory of every product tag and how many products carry it. Marker tags (featured, selection, 精选 …) steer the home KAILASH SELECTION pool and never render as material chips; the rest are material tags. Edit tags on the product itself.'
+      }
+    </p>
+  </div>
+
+  <div class="sm:overflow-x-auto">
+    <table class="admin-table w-full text-left text-sm sm:min-w-[36rem]">
+      <thead>
+        <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-500">
+          <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '标签' : 'Tag'}</th>
+          <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '类型' : 'Kind'}</th>
+          <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '商品' : 'Products'}</th>
+          <th scope="col" class="py-3 font-normal">{adminChinese ? '在售' : 'Active'}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          tags.map((t) => (
+            <tr class="border-b border-line">
+              <td class="py-3 pr-4 font-medium">{t.tag}</td>
+              <td data-label={adminChinese ? '类型' : 'Kind'} class="py-3 pr-4">
+                {t.marker ? (
+                  <span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
+                    {adminChinese ? '标记词' : 'Marker'}
+                  </span>
+                ) : (
+                  <span class="text-gray-500">{adminChinese ? '材质标签' : 'Material'}</span>
+                )}
+              </td>
+              <td data-label={adminChinese ? '商品' : 'Products'} class="py-3 pr-4 tabular-nums text-gray-500">
+                {t.products}
+              </td>
+              <td data-label={adminChinese ? '在售' : 'Active'} class="py-3 tabular-nums text-gray-500">
+                {t.activeProducts}
+              </td>
+            </tr>
+          ))
+        }
+        {
+          tags.length === 0 && (
+            <tr>
+              <td colspan="4" class="py-8 text-center text-gray-500">
+                {adminChinese ? '还没有商品带标签。' : 'No product carries a tag yet.'}
+              </td>
+            </tr>
+          )
+        }
+      </tbody>
+    </table>
+  </div>
+</AdminLayout>
