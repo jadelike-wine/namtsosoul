@@ -1,6 +1,6 @@
 import { isProductVideoKey } from '../media/url.ts';
 import type { D1Database } from '@cloudflare/workers-types';
-import { withPublicId } from '../ids/publicId.ts';
+import { generatePublicId, withPublicId } from '../ids/publicId.ts';
 
 export interface Product {
   id: number;
@@ -536,4 +536,116 @@ export async function deleteProduct(db: D1Database, id: number): Promise<void> {
     db.prepare('DELETE FROM product_images WHERE product_id = ?').bind(id),
     db.prepare('DELETE FROM products WHERE id = ?').bind(id),
   ]);
+}
+
+/** One-click visibility toggle from the admin list (no other fields touched). */
+export async function setProductActive(db: D1Database, id: number, active: boolean): Promise<void> {
+  await db.prepare('UPDATE products SET active = ? WHERE id = ?').bind(active ? 1 : 0, id).run();
+}
+
+/**
+ * Duplicate a product as an inactive draft. Copies scalar fields, category
+ * links, gallery rows (same image_key — associations only, originals are
+ * never touched), variants/styles (image refs remapped to the copied
+ * gallery), style-image links, extras, and the NEW DROPS pick. Deliberately
+ * NOT copied: the digital deliverable file (private object), related_ids
+ * (recomputed), and home-selection/menu references. Stock and SKUs copy
+ * as-is; the draft stays inactive until the merchant reviews it.
+ */
+export async function duplicateProduct(
+  db: D1Database,
+  source: Product,
+  slug: string,
+): Promise<{ id: number; publicId: string }> {
+  const publicId = generatePublicId('product');
+  const row = await db
+    .prepare(
+      `INSERT INTO products (name, name_zh, slug, description, short_description, tags, specs_json,
+         design_story, price_cents, compare_at_cents, currency, image_key, stock, active,
+         variant_label, weight_grams, requires_shipping, public_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)
+       RETURNING id`,
+    )
+    .bind(
+      `${source.name} (Copy)`,
+      source.name_zh ? `${source.name_zh}（副本）` : null,
+      slug, source.description, source.short_description, source.tags, source.specs_json,
+      source.design_story, source.price_cents, source.compare_at_cents ?? null, source.currency,
+      source.image_key, source.stock, source.variant_label, source.weight_grams,
+      source.requires_shipping, publicId,
+    )
+    .first<{ id: number }>();
+  const newId = row!.id;
+  try {
+    await db.prepare(
+      'INSERT INTO product_categories (product_id, category_id) SELECT ?, category_id FROM product_categories WHERE product_id = ?',
+    ).bind(newId, source.id).run();
+    const imageMap = new Map<number, number>();
+    for (const img of await listProductImages(db, source.id)) {
+      const inserted = await db
+        .prepare('INSERT INTO product_images (product_id, image_key, position, alt, public_id) VALUES (?, ?, ?, ?, ?) RETURNING id')
+        .bind(newId, img.image_key, img.position, img.alt, generatePublicId('productImage'))
+        .first<{ id: number }>();
+      imageMap.set(img.id, inserted!.id);
+    }
+    const { results: variants } = await db
+      .prepare('SELECT * FROM product_variants WHERE product_id = ? ORDER BY position, id')
+      .bind(source.id)
+      .all<Record<string, unknown>>();
+    const variantMap = new Map<number, number>();
+    for (const v of variants ?? []) {
+      const inserted = await db
+        .prepare(
+          `INSERT INTO product_variants (product_id, label, price_cents, stock, sku, position, active,
+             image_id, weight_grams, public_id, compare_at_cents, cost_cents, barcode, size_kind,
+             stock_shared, is_style, short_description)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+        )
+        .bind(
+          newId, v.label, v.price_cents, v.stock, v.sku, v.position, v.active,
+          typeof v.image_id === 'number' ? (imageMap.get(v.image_id) ?? null) : null,
+          v.weight_grams, generatePublicId('variant'), v.compare_at_cents, v.cost_cents,
+          v.barcode, v.size_kind ?? 0, v.stock_shared ?? 0, v.is_style ?? 0, v.short_description ?? null,
+        )
+        .first<{ id: number }>();
+      variantMap.set(v.id as number, inserted!.id);
+    }
+    const { results: styleImages } = await db
+      .prepare(
+        `SELECT si.style_id, si.image_id FROM product_style_images si
+         JOIN product_variants v ON v.id = si.style_id WHERE v.product_id = ?`,
+      )
+      .bind(source.id)
+      .all<{ style_id: number; image_id: number }>();
+    for (const link of styleImages ?? []) {
+      const styleId = variantMap.get(link.style_id);
+      const imageId = imageMap.get(link.image_id);
+      if (styleId && imageId) {
+        await db.prepare('INSERT OR IGNORE INTO product_style_images (style_id, image_id) VALUES (?, ?)')
+          .bind(styleId, imageId).run();
+      }
+    }
+    const { results: extras } = await db
+      .prepare('SELECT * FROM product_extras WHERE product_id = ? ORDER BY position, id')
+      .bind(source.id)
+      .all<Record<string, unknown>>();
+    for (const e of extras ?? []) {
+      await db
+        .prepare('INSERT INTO product_extras (product_id, label, price_delta_cents, position, active, public_id) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind(newId, e.label, e.price_delta_cents, e.position, e.active, generatePublicId('extra'))
+        .run();
+    }
+    const drops = await db
+      .prepare('SELECT image_id FROM product_new_drops_images WHERE product_id = ?')
+      .bind(source.id)
+      .first<{ image_id: number }>();
+    if (drops && imageMap.has(drops.image_id)) {
+      await db.prepare('INSERT INTO product_new_drops_images (product_id, image_id) VALUES (?, ?)')
+        .bind(newId, imageMap.get(drops.image_id)).run();
+    }
+  } catch (err) {
+    await deleteProduct(db, newId).catch(() => {});
+    throw err;
+  }
+  return { id: newId, publicId };
 }

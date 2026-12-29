@@ -7,6 +7,8 @@ import {
   updateProduct,
   deleteProduct,
   setProductFile,
+  setProductActive,
+  duplicateProduct,
 } from '../../../../features/products/db';
 import { parseProductForm } from '../../../../features/products/form';
 import { zonesRequireWeight } from '../../../../features/shipping/calculator';
@@ -146,6 +148,23 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
     const warnings: AdminWarningCode[] =
       cache.status === 'failed' ? ['cache-not-refreshed'] : [];
     return redirect(withAdminWarnings('/admin/products', warnings), 303);
+  }
+
+  const action = String(form.get('_action'));
+  if (action === 'toggle-active' || action === 'duplicate') {
+    if (action === 'toggle-active') {
+      await setProductActive(env.DB, id, !existing.active);
+      try {
+        if (existing.active) await unindexProduct(id);
+        else { const updated = await getProduct(env.DB, id); if (updated) await indexProduct(updated); }
+      } catch (err) { console.error('Search index (toggle) failed:', err); }
+      const cache = await invalidateCacheTags([CACHE_TAG.catalog, CACHE_TAG.shell, CACHE_TAG.product(publicId)]);
+      const warnings: AdminWarningCode[] = cache.status === 'failed' ? ['cache-not-refreshed'] : [];
+      return redirect(withAdminWarnings('/admin/products', warnings), 303);
+    }
+    const slug = await uniqueSlug(env.DB, `${existing.slug}-copy`);
+    const copy = await duplicateProduct(env.DB, existing, slug);
+    return redirect(`/admin/products/${copy.publicId}/edit`, 303);
   }
 
   const fail = (msg: string) =>
