@@ -210,12 +210,12 @@ const promoHint =
                     max="99"
                     value={l.qty}
                     aria-label={tr(`Quantity for ${l.product.name}`, `${l.product.name} 的数量`)}
-                    class="w-14 border-b border-line bg-transparent py-1 text-center tabular-nums focus:border-brand focus:outline-none"
+                    class="w-14 border-b border-line bg-transparent py-2 text-center text-base tabular-nums focus:border-brand focus:outline-none"
                   />
                   <button
                     type="submit"
                     aria-label={tr(`Update quantity for ${l.product.name}`, `更新 ${l.product.name} 的数量`)}
-                    class="text-xs uppercase tracking-widest text-faint hover:text-brand"
+                    class="inline-flex min-h-11 items-center px-1 text-xs uppercase tracking-widest text-faint hover:text-brand"
                   >
                     {tr('Update', '更新')}
                   </button>
@@ -227,7 +227,7 @@ const promoHint =
                   <button
                     type="submit"
                     aria-label={tr(`Remove ${l.product.name}`, `移除 ${l.product.name}`)}
-                    class="text-xs uppercase tracking-widest text-faint hover:text-red-300"
+                    class="inline-flex min-h-11 items-center px-1 text-xs uppercase tracking-widest text-faint hover:text-red-300"
                   >
                     {tr('Remove', '移除')}
                   </button>
@@ -283,7 +283,7 @@ const promoHint =
                   {tr('Ship to', '配送至')}
                   <select
                     name="country"
-                    class="rounded-md border border-line px-2 py-1.5 text-sm normal-case tracking-normal text-ink"
+                    class="rounded-md border border-line px-2 py-2.5 text-base normal-case tracking-normal text-ink"
                   >
                     {destination.countries.map((c) => (
                       <option value={c} selected={c === destination.defaultCountry}>

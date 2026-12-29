@@ -348,7 +348,7 @@ const METHOD: Record<string, { label: string; hint: string }> = {
       {methods.includes('stripe') && destination.showSelect && (
         <label class="flex items-center justify-between gap-2 text-xs uppercase tracking-widest text-muted">
           {storeChinese ? '配送至' : 'Ship to'}
-          <select name="country" class="rounded-md border border-line px-2 py-1.5 text-sm normal-case tracking-normal text-ink">
+          <select name="country" class="rounded-md border border-line px-2 py-2.5 text-base normal-case tracking-normal text-ink">
             {destination.countries.map((c) => <option value={c} selected={c === destination.defaultCountry}>{destination.label(c)}</option>)}
           </select>
         </label>
