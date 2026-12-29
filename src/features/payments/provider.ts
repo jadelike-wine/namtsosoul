@@ -107,6 +107,30 @@ export interface WebhookResult {
   order?: PaidOrderInput;
   /** Present only when the event reports a refund made at the provider. */
   refundSync?: RefundSyncInput;
+  /** Present only when the event reports a payment dispute (chargeback). */
+  dispute?: DisputeInput;
+}
+
+/**
+ * A provider reporting a dispute against a payment. Recorded verbatim and
+ * surfaced to the merchant; it never changes order status or refunded totals
+ * by itself — what to do about a dispute (hold shipment, submit evidence,
+ * accept the loss) is a human decision.
+ */
+export interface DisputeInput {
+  /** Provider event id — redeliveries of the same event are no-ops. */
+  eventId: string;
+  eventType: string;
+  providerDisputeId: string;
+  providerPaymentId: string | null;
+  providerChargeId: string | null;
+  amountCents: number;
+  currency: string | null;
+  /** Provider status verbatim (e.g. Stripe needs_response / won / lost). */
+  status: string;
+  reason: string | null;
+  /** Evidence deadline as an ISO timestamp, when the provider gives one. */
+  evidenceDueBy: string | null;
 }
 
 /**
@@ -137,6 +161,10 @@ export interface PaymentProvider {
    * Fully refund the payment for a provider session id. Throws on failure.
    * OPTIONAL — Lightning has no native refund (you'd pay a new invoice back to
    * the buyer), so those adapters omit it; callers must handle its absence.
+   *
+   * `idempotencyKey` identifies this one intended refund (order + total): a
+   * double-click or a retried request replays the provider's first answer
+   * instead of erroring as already-refunded after the money already moved.
    */
-  refund?(providerSessionId: string): Promise<void>;
+  refund?(providerSessionId: string, idempotencyKey?: string): Promise<void>;
 }

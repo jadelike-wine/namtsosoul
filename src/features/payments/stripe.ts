@@ -3,6 +3,7 @@ import type {
   PaymentProvider,
   CreateCheckoutParams,
   CheckoutResult,
+  DisputeInput,
   WebhookResult,
 } from './provider';
 import { STRIPE_CHECKOUT_TTL_SECONDS } from './provider';
@@ -20,6 +21,55 @@ export function classifyRateDelivery(
 ): 'pickup' | 'shipping' | 'unknown' {
   const d = metadata?.delivery;
   return d === 'pickup' ? 'pickup' : d === 'shipping' ? 'shipping' : 'unknown';
+}
+
+/** Stripe dispute lifecycle events worth recording (created → closed). */
+export const STRIPE_DISPUTE_EVENTS = new Set([
+  'charge.dispute.created',
+  'charge.dispute.updated',
+  'charge.dispute.closed',
+  'charge.dispute.funds_withdrawn',
+  'charge.dispute.funds_reinstated',
+]);
+
+type StripeDisputeShape = {
+  id: string;
+  amount?: number | null;
+  currency?: string | null;
+  status?: string | null;
+  reason?: string | null;
+  charge?: string | { id: string } | null;
+  payment_intent?: string | { id: string } | null;
+  evidence_details?: { due_by?: number | null } | null;
+};
+
+/**
+ * Normalize a Stripe dispute object into the provider-agnostic record.
+ * Pure so the mapping is unit-testable without a signed webhook. The status
+ * and reason stay verbatim — translating them is a display concern, and a
+ * status Stripe invents tomorrow must still be stored, not dropped.
+ */
+export function disputeInputFromStripe(
+  eventType: string,
+  eventId: string,
+  dispute: StripeDisputeShape,
+): DisputeInput {
+  const refId = (ref: string | { id: string } | null | undefined) =>
+    typeof ref === 'string' ? ref : (ref?.id ?? null);
+  const dueBy = dispute.evidence_details?.due_by;
+  return {
+    eventId,
+    eventType,
+    providerDisputeId: dispute.id,
+    providerPaymentId: refId(dispute.payment_intent),
+    providerChargeId: refId(dispute.charge),
+    amountCents: dispute.amount ?? 0,
+    currency: dispute.currency ?? null,
+    status: dispute.status ?? 'unknown',
+    reason: dispute.reason ?? null,
+    evidenceDueBy:
+      typeof dueBy === 'number' && dueBy > 0 ? new Date(dueBy * 1000).toISOString() : null,
+  };
 }
 
 // Shipping details have moved across Stripe API versions (session.shipping_details
@@ -300,10 +350,26 @@ export function createStripeProvider(
         };
       }
 
+      // A dispute (chargeback) against a payment. Recorded and surfaced to
+      // the merchant, never acted on automatically: the bank has taken (or
+      // may take) the money, but whether to hold shipment or submit evidence
+      // is a human call. Dropping these events — the old behaviour — left
+      // disputed orders looking paid and fulfillable with no warning at all.
+      if (STRIPE_DISPUTE_EVENTS.has(event.type)) {
+        return {
+          type: event.type,
+          dispute: disputeInputFromStripe(
+            event.type,
+            event.id,
+            event.data.object as StripeDisputeShape,
+          ),
+        };
+      }
+
       return { type: event.type };
     },
 
-    async refund(sessionId: string): Promise<void> {
+    async refund(sessionId: string, idempotencyKey?: string): Promise<void> {
       const session = await stripe.checkout.sessions.retrieve(sessionId);
       const pi =
         typeof session.payment_intent === 'string'
@@ -312,7 +378,14 @@ export function createStripeProvider(
       if (!pi) {
         throw new Error('No payment intent found for this session');
       }
-      await stripe.refunds.create({ payment_intent: pi });
+      // Without a key, a double-click races itself: both requests pass the
+      // local refundable guard, the second gets charge_already_refunded, and
+      // the merchant is told the refund FAILED after it succeeded. The key
+      // makes the second call replay the first refund instead.
+      await stripe.refunds.create(
+        { payment_intent: pi },
+        { idempotencyKey: idempotencyKey ?? `refund:${pi}` },
+      );
     },
 
   };

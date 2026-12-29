@@ -250,6 +250,14 @@ export interface ProviderSyncInput {
   cumulativeRefundedCents: number;
   provider: string;
   idempotencyKey: string;
+  /**
+   * Ledger kind for the delta row. 'provider_api' when minshop itself called
+   * the provider's refund API (the admin button), 'provider_sync' (default)
+   * when the provider merely told us a total — webhook or manual sync. The
+   * distinction is who initiated the money movement, which the reason text
+   * alone used to carry.
+   */
+  kind?: Extract<RefundKind, 'provider_api' | 'provider_sync'>;
   providerRefundId?: string | null;
   providerEventId?: string | null;
   reason?: string | null;
@@ -288,6 +296,7 @@ export async function syncProviderRefund(
     cumulativeRefundedCents,
     provider,
     idempotencyKey,
+    kind = 'provider_sync',
     providerRefundId = null,
     providerEventId = null,
     reason = null,
@@ -319,7 +328,7 @@ export async function syncProviderRefund(
            provider_refund_id, provider_event_id, reason, created_by,
            idempotency_key, created_at, updated_at
          )
-         SELECT ?, ?, 'provider_sync', 'pending', ? - provider_refunded_cents, ?,
+         SELECT ?, ?, ?, 'pending', ? - provider_refunded_cents, ?,
                 ?, ?, ?, ?, ?, datetime('now'), datetime('now')
            FROM orders
           WHERE id = ? AND provider_refunded_cents < ?
@@ -329,6 +338,7 @@ export async function syncProviderRefund(
       .bind(
         publicId,
         orderId,
+        kind,
         cumulativeRefundedCents,
         provider,
         providerRefundId,
