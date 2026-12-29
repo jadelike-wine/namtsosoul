@@ -109,6 +109,32 @@ describe('form error focus and input hints', () => {
   });
 });
 
+describe('field focus floor and gallery keys (audit 7)', () => {
+  it('fields that reset outline still get a visible focus ring', () => {
+    const base = readFileSync('src/styles/base.css', 'utf8');
+    // Unlayered floor: focus:outline-none utilities beat @layer base, so
+    // the field rule must live outside a layer and skip ring-drawn fields.
+    expect(base).toContain("input:not([type='checkbox'])");
+    expect(base).toContain(":not([class*='focus-visible:ring']):focus-visible");
+    const form = readFileSync(
+      'src/features/storefront/controls/ProductPurchaseForm.astro',
+      'utf8',
+    );
+    expect(form).not.toContain('button:focus-visible { outline: none;');
+    expect(form).toContain('.style-options button:focus-visible { outline: 2px solid');
+  });
+
+  it('gallery carousel track answers arrow/Home/End keys', () => {
+    const slug = readFileSync('src/pages/products/[slug].astro', 'utf8');
+    expect(slug).toContain("track.addEventListener('keydown'");
+    for (const key of ['ArrowRight', 'ArrowLeft', 'Home', 'End']) {
+      expect(slug).toContain(`event.key === '${key}'`);
+    }
+    // Focus inside a slide (zoom/video) must not be hijacked.
+    expect(slug).toContain('event.target !== track');
+  });
+});
+
 describe('admin accessibility hooks', () => {
   it('renders a skip link as the first tab stop, targeting admin <main>', () => {
     const admin = readFileSync('src/layouts/AdminLayout.astro', 'utf8');

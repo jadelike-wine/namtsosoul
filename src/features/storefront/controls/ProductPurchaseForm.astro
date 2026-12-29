@@ -302,7 +302,7 @@ const buyNowClass =
   .style-options button { min-height: 2.75rem; max-width: 100%; border: 1px solid var(--color-line); padding: .45rem .75rem; font-size: .85rem; overflow-wrap: anywhere; cursor: pointer; }
   .style-options button:hover { background: #000; }
   .style-options button[aria-pressed='true'] { color: var(--color-brand); border-color: var(--color-brand); background: #000; }
-  .style-options button:focus-visible { outline: none; text-decoration: underline; text-underline-offset: .25em; }
+  .style-options button:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; text-decoration: underline; text-underline-offset: .25em; }
   form[data-styled-product] button[type='submit']:disabled { opacity: .55; cursor: not-allowed; }
   /* The note: a bordered disclosure so it reads as part of the purchase block
      rather than page copy. Everything here uses design tokens, so the design's

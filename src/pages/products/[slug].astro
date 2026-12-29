@@ -174,6 +174,26 @@ if (loaded.backfillRelated) {
         },
         { passive: true },
       );
+      // Carousel pattern keys: when the track itself holds focus, arrows
+      // move one frame (Home/End jump to the ends) instead of the small
+      // native scroll step. Only while the track actually scrolls (the
+      // phone carousel) — the desktop grid keeps native page keys, and
+      // focus inside a slide (zoom button, video) is left alone.
+      track.addEventListener('keydown', (event) => {
+        if (event.target !== track || slides.length === 0) return;
+        if (track.scrollWidth <= track.clientWidth + 1) return;
+        const current = currentFrame();
+        const target =
+          event.key === 'ArrowRight' ? Math.min(current + 1, slides.length - 1)
+          : event.key === 'ArrowLeft' ? Math.max(current - 1, 0)
+          : event.key === 'Home' ? 0
+          : event.key === 'End' ? slides.length - 1
+          : -1;
+        if (target < 0) return;
+        event.preventDefault();
+        showFrame(slides[target], true);
+        setCurrentDot(target);
+      });
       dots.forEach((dot, index) => {
         dot.addEventListener('click', (event) => {
           const frame = slides[index];
