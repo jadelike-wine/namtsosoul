@@ -104,6 +104,23 @@ describe('toCatalogProduct', () => {
     ]);
   });
 
+  it('list shape: variantSummary wins over base price and product-row stock', () => {
+    // Base price 2400 / stock 120, but the cheapest purchasable variant is
+    // 1900 and the pool is sold out — the list must match the card.
+    const summary = {
+      product_id: 4, price_cents: 1900, compare_at_cents: null,
+      price_varies: true, in_stock: false,
+    };
+    const c = toCatalogProduct(base, [], ORIGIN, { variantSummary: summary });
+    expect(c.price).toEqual({ amount: 19, cents: 1900, currency: 'USD' });
+    expect(c.in_stock).toBe(false);
+    // And the reverse: product row empty, variant pool purchasable.
+    const c2 = toCatalogProduct({ ...base, stock: 0 }, [], ORIGIN, {
+      variantSummary: { ...summary, in_stock: true },
+    });
+    expect(c2.in_stock).toBe(true);
+  });
+
   it('uses product stock for sizes sharing one inventory pool', () => {
     const variant = { id: 1, public_id: 'var_n9fx2km7qc', product_id: 4, label: 'S 7-8 in', price_cents: 2400,
       stock: 0, stock_shared: 1, sku: null, position: 0, active: 1, image_id: null, weight_grams: null,

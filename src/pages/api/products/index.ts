@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { env } from 'cloudflare:workers';
 import { listProducts, countProducts } from '../../../features/products/db';
 import { categoriesForProducts } from '../../../features/categories/db';
-import { styleSummaries } from '../../../features/products/styles';
+import { styleSummaries, variantSummaries } from '../../../features/products/styles';
 import { getSearchProvider } from '../../../features/search';
 import { toCatalogProduct } from '../../../features/catalog/serialize';
 import { catalogJson, catalogPreflight } from '../../../features/catalog/http';
@@ -39,16 +39,24 @@ export const GET: APIRoute = async ({ url }) => {
 
   const imageBaseUrl = getConfig().images.baseUrl;
   const ids = page.map((p) => p.id);
-  const [categories, styles] = await Promise.all([
+  const [categories, styles, summaries] = await Promise.all([
     categoriesForProducts(env.DB, ids),
     styleSummaries(env.DB, ids),
+    // Same summary the storefront cards use: lowest purchasable variant
+    // price + pool in_stock, so list price/stock match the card exactly.
+    variantSummaries(env.DB, page),
   ]);
   const products = page.map((p) =>
     toCatalogProduct(
       p,
       (categories.get(p.id) ?? []).map((c) => c.name),
       origin,
-      { imageBaseUrl, styleSummary: styles.get(p.id), currency: getConfig().currency },
+      {
+        imageBaseUrl,
+        styleSummary: styles.get(p.id),
+        variantSummary: summaries.get(p.id),
+        currency: getConfig().currency,
+      },
     ),
   );
 

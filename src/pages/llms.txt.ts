@@ -4,6 +4,7 @@ import { PUBLIC_CACHE_CONTROL } from '../features/cache/public';
 import { env } from 'cloudflare:workers';
 import { getConfig, formatPrice } from '../config';
 import { listProducts, countProducts } from '../features/products/db';
+import { variantSummaries } from '../features/products/styles';
 import { categoriesWithProducts, listCategories } from '../features/categories/db';
 import { listPublishedPages } from '../features/pages/db';
 import { publicOrigin } from '../features/http/origin';
@@ -31,12 +32,16 @@ export const GET: APIRoute = async ({ url }) => {
   const categories = categoriesWithProducts(await listCategories(env.DB));
   const pages = await listPublishedPages(env.DB);
 
+  // Card-caliber prices (lowest purchasable variant), same summary as the
+  // storefront cards and the catalog list — never the raw base price.
+  const summaries = await variantSummaries(env.DB, products);
   const productLines = products.map((p) => {
     const desc = oneLine(p.description ? markdownExcerpt(p.description, 300) : null);
     // This whole-catalog response carries coarse tags, so checkout-frequency
     // product-tag purges cannot keep stock honest here. Omit availability; the
     // catalog API and checkout resolve it through product-scoped/live reads.
-    return `- [${linkText(p.name)}](${origin}/products/${p.slug}): ${formatPrice(p.price_cents, currency)}${desc ? ` — ${desc}` : ''}`;
+    const priceCents = summaries.get(p.id)?.price_cents ?? p.price_cents;
+    return `- [${linkText(p.name)}](${origin}/products/${p.slug}): ${formatPrice(priceCents, currency)}${desc ? ` — ${desc}` : ''}`;
   });
 
   const categoryLines = categories.map(
