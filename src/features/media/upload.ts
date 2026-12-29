@@ -29,13 +29,42 @@ const ALLOWED = new Map([
   ['image/gif', 'gif'],
 ]);
 
+/**
+ * Magic bytes per allowed type. The declared MIME type is caller-controlled,
+ * so a renamed script/HTML file would otherwise be stored and served from the
+ * store origin under an image content type. Same approach as the MP4 ftyp
+ * check above.
+ */
+function matchesMagic(type: string, head: Uint8Array): boolean {
+  const ascii = (from: number, to: number) => String.fromCharCode(...head.slice(from, to));
+  switch (type) {
+    case 'image/jpeg':
+      return head.length >= 3 && head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+    case 'image/png':
+      return (
+        head.length >= 8 &&
+        [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((b, i) => head[i] === b)
+      );
+    case 'image/gif':
+      return head.length >= 6 && (ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a');
+    case 'image/webp':
+      return head.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP';
+    default:
+      return false;
+  }
+}
+
 /** Returns a user-facing error string if the upload is invalid, else null. */
-export function validateUpload(file: File): string | null {
+export async function validateUpload(file: File): Promise<string | null> {
   if (!ALLOWED.has(file.type)) {
     return 'Image must be JPEG, PNG, WebP, or GIF.';
   }
   if (file.size > MAX_BYTES) {
     return 'Image must be 5 MB or smaller.';
+  }
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  if (!matchesMagic(file.type, head)) {
+    return 'That file is not a valid image of its declared type.';
   }
   return null;
 }

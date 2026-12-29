@@ -102,6 +102,7 @@ export function formError(locale: Locale, message: string): string {
     'Title is required.': '请输入标题。',
     'Image must be JPEG, PNG, WebP, or GIF.': '图片格式必须为 JPEG、PNG、WebP 或 GIF。',
     'Image must be 5 MB or smaller.': '图片大小不能超过 5 MB。',
+    'That file is not a valid image of its declared type.': '该文件内容与其声明的图片类型不符。',
     'Video must be 25 MB or smaller.': '视频大小不能超过 25 MB。',
     'Choose a valid MP4 video.': '请选择有效的 MP4 视频。',
     'Choose a non-empty deliverable file.': '请选择非空的交付文件。',
