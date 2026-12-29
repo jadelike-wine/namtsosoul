@@ -23,12 +23,21 @@
  * every non-webhook request is locked out (503) rather than served publicly.
  * Production hostnames are never gated by this module.
  *
- * The only exemptions are the signature-verified payment webhooks, whose
- * senders cannot log in. Everything else — storefront, catalog API,
- * sitemap, robots.txt, admin — sits behind the gate; admin then still runs
- * its own login behind it (two layers). `_astro/*` static assets are served
- * by the assets layer before the Worker runs and remain fetchable by exact
- * URL; they contain no data.
+ * The exemptions are the signature-verified payment webhooks, whose senders
+ * cannot log in, and read-only media images (`GET|HEAD /images/media/<key>`).
+ * Media must be exempt or the dev storefront renders broken images: dev's
+ * IMAGE_BASE_URL points at its own /images route, and Cloudflare's
+ * /cdn-cgi/image/ transform fetches that origin without the visitor's
+ * session cookie, so a gated origin 401s/403s every transformed image. The
+ * exposure is bounded: keys are 80-bit random hex (see media/upload), the
+ * same objects are already public on production's image domain, and the
+ * exemption is a single path segment with a media extension — the bucket's
+ * private prefixes (`deliverables/`, `shopify-exports/`) are not under
+ * `media/` and their extensions are not whitelisted, so they stay gated.
+ * Everything else — storefront, catalog API, sitemap, robots.txt, admin —
+ * sits behind the gate; admin then still runs its own login behind it (two
+ * layers). `_astro/*` static assets are served by the assets layer before
+ * the Worker runs and remain fetchable by exact URL; they contain no data.
  */
 
 /** Fixed login username; the shared secret is the password. */
@@ -46,6 +55,21 @@ const WEBHOOK_EXEMPT = (pathname: string): boolean =>
   pathname === '/api/webhook' ||
   pathname.startsWith('/api/webhook/') ||
   pathname === '/api/paypal/webhook';
+
+/**
+ * Read-only media image under the upload prefix: exactly one segment (no
+ * nested keys, no `..`, no percent-encoding tricks — `%` is outside the
+ * charset) ending in an extension the upload pipeline can store, plus the
+ * legacy avif/jpeg spellings the fallback proxy also whitelists. Anything
+ * else under /images/ (deliverables, export zips, svg, …) stays gated.
+ */
+const PUBLIC_MEDIA_PATH = /^\/images\/media\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:jpg|jpeg|png|webp|gif|avif|mp4)$/i;
+
+function publicMediaExempt(request: Request, pathname: string): boolean {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return false;
+  if (pathname.includes('..')) return false;
+  return PUBLIC_MEDIA_PATH.test(pathname);
+}
 
 /** Constant-time string comparison (length difference still folds into the result). */
 function timingSafeEqual(a: string, b: string): boolean {
@@ -228,7 +252,8 @@ const CLEAR_COOKIE = `${DEV_GATE_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; 
 /**
  * Returns a Response when the gate handles the request itself (login page,
  * logout, redirect, 401, 503), or null to let the request continue into the
- * app. Production hostnames and signature-verified webhooks always continue.
+ * app. Production hostnames, signature-verified webhooks, and read-only
+ * media images (see PUBLIC_MEDIA_PATH) always continue.
  */
 export async function handleDevGate(
   request: Request,
@@ -244,6 +269,9 @@ export async function handleDevGate(
       headers: { 'content-type': 'text/plain; charset=utf-8', ...GATE_HEADERS },
     });
   }
+  // After the fail-closed check on purpose: a dev deployment with no secret
+  // configured serves nothing at all, images included.
+  if (publicMediaExempt(request, url.pathname)) return null;
 
   const nowSeconds = options.nowSeconds ?? Math.floor(Date.now() / 1000);
   const basic = parseBasicCredentials(request.headers.get('authorization'));
