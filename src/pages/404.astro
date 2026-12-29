@@ -10,7 +10,7 @@ const storeChinese = localeFromCookie(Astro.cookies.get('locale')?.value) === 'z
 Astro.response.status = 404;
 ---
 
-<Layout
+<Layout noindex
   title={storeChinese ? '页面不存在' : 'Page not found'}
   description={storeChinese ? '你要找的页面不存在。' : "The page you're looking for doesn't exist."}
 >

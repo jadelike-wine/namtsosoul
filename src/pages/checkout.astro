@@ -471,7 +471,7 @@ const generatedFree = zone?.freeOverCents != null && subtotalCents >= zone.freeO
 const hasErrors = errors.length > 0;
 ---
 
-<Layout title={tr("Checkout", "结账")} description={tr("Enter your shipping details.", "请输入配送信息。")} >
+<Layout noindex title={tr("Checkout", "结账")} description={tr("Enter your shipping details.", "请输入配送信息。")} >
   <div class="mx-auto max-w-lg">
     {
       rail === 'demo' && (

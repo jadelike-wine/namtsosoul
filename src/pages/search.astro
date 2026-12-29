@@ -67,7 +67,7 @@ const cards = allCards.slice(0, products.length);
 const fillerCards = allCards.slice(products.length);
 ---
 
-<Layout title={q ? (storeChinese ? `搜索：${q}` : `Search: ${q}`) : (storeChinese ? '搜索' : 'Search')}>
+<Layout noindex title={q ? (storeChinese ? `搜索：${q}` : `Search: ${q}`) : (storeChinese ? '搜索' : 'Search')}>
   <div class="mb-8">
     <p class="text-xs uppercase tracking-[0.25em] text-muted">{storeChinese ? '搜索' : 'Search'}</p>
     <h1 class="mt-2 font-serif text-4xl tracking-tight sm:text-5xl">
@@ -98,7 +98,7 @@ const fillerCards = allCards.slice(products.length);
   {
     q &&
       (autoCorrected ? (
-        <p class="mb-8 text-sm text-muted">
+        <p class="mb-8 text-sm text-muted" role="status">
           {
             storeChinese ? (
               <span>
@@ -114,7 +114,7 @@ const fillerCards = allCards.slice(products.length);
           }
         </p>
       ) : products.length > 0 ? (
-        <p class="mb-8 text-xs uppercase tracking-widest text-muted">
+        <p class="mb-8 text-xs uppercase tracking-widest text-muted" role="status">
           {
             storeChinese
               ? `“${q}”共 ${total} 个结果`

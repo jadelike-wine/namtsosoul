@@ -18,6 +18,8 @@ export const GET: APIRoute = ({ url }) => {
 Allow: /
 Disallow: /admin
 Disallow: /api/
+Disallow: /account
+Disallow: /order/
 Sitemap: ${origin}/sitemap.xml
 `;
   return new Response(body, {
