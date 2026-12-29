@@ -15,7 +15,7 @@ const zh = locale === 'zh-CN';
 
 {enabled && (
   <div data-analytics-id={measurementId} class="contents">
-    <aside data-analytics-consent hidden class="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-xl rounded-lg border border-line bg-paper p-5 text-ink shadow-xl" aria-label={zh ? '分析 Cookie 设置' : 'Analytics cookie preferences'}>
+    <aside data-analytics-consent hidden class="fixed bottom-4 left-4 right-4 z-30 mx-auto max-w-xl rounded-lg border border-line bg-paper p-5 text-ink shadow-xl" aria-label={zh ? '分析 Cookie 设置' : 'Analytics cookie preferences'}>
       <p class="text-sm">{zh ? '我们希望使用 Google Analytics 了解网站的使用情况。您可以选择是否允许分析 Cookie。' : 'We use Google Analytics to understand how our site is used. You can choose whether to allow analytics cookies.'} <a class="underline" href="/pages/privacy-policy">{zh ? '隐私政策' : 'Privacy policy'}</a></p>
       <div class="mt-4 flex flex-wrap gap-3">
         <button type="button" data-analytics-accept class="rounded border border-ink bg-ink px-4 py-2 text-sm text-paper">{zh ? '允许分析' : 'Allow analytics'}</button>

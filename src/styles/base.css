@@ -7,6 +7,12 @@
  *
  * Design-specific styling belongs in src/design/tokens.css; Admin-specific
  * tokens in admin.css. This file is layout and mechanics.
+ *
+ * Stacking ladder (storefront, Tailwind z utilities): page content 0,
+ * sticky header 20 (its dropdowns/search/language menu 30–40 live inside
+ * the header's stacking context), cookie consent 30, cart drawer 40,
+ * skip link 50. Native <dialog> (lightbox, size guide) sits in the top
+ * layer above all of these. Keep new fixed/sticky layers on this ladder.
  */
 
 /* Tailwind v4 dropped the default pointer cursor on <button>. Restore it for
