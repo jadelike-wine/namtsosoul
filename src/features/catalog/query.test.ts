@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_CATALOG_LIMIT,
   MAX_CATALOG_LIMIT,
+  MAX_CATALOG_OFFSET,
   parseCatalogListQuery,
 } from './query';
 
@@ -23,6 +24,7 @@ describe('parseCatalogListQuery', () => {
       offset: 0,
     });
     expect(parse('limit=3.9&offset=8.8')).toMatchObject({ limit: 3, offset: 8 });
+    expect(parse('offset=999999999').offset).toBe(MAX_CATALOG_OFFSET);
   });
 
   it('normalizes and bounds the search query', () => {

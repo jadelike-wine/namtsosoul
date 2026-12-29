@@ -31,6 +31,9 @@ const registered = await hasCustomerAccount(env.DB, email);
 const base = `/admin/customers/${encodeURIComponent(email)}`;
 const hrefFor = (p: number) => queryHref(base, { page: p > 1 ? p : undefined });
 const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
+// Encode mailto header separators (?subject=…) in a crafted address while
+// keeping the readable @; the summary lookup above already proved orders exist.
+const mailtoHref = `mailto:${encodeURIComponent(email).replace('%40', '@')}`;
 ---
 
 <AdminLayout title={email} active="customers">
@@ -41,6 +44,11 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
     &larr; {adminChinese ? '返回客户列表' : 'Back to customers'}
   </a>
   <h1 class="mt-4 mb-2 font-serif text-3xl tracking-tight break-all">{email}</h1>
+  <p class="mb-4 text-sm">
+    <a href={mailtoHref} class="text-accent hover:underline">
+      {adminChinese ? '发送邮件' : 'Email customer'}
+    </a>
+  </p>
   <p class="mb-8 text-sm text-gray-500">
     {adminChinese
       ? `${summary.orders} 个订单 · 累计消费 ${formatPrice(summary.lifetime_cents)}`

@@ -2,6 +2,8 @@ import { normalizeSearchQuery } from '../search/query';
 
 export const DEFAULT_CATALOG_LIMIT = 24;
 export const MAX_CATALOG_LIMIT = 100;
+/** Deep offsets make both SQL and search backends scan discarded rows. */
+export const MAX_CATALOG_OFFSET = 10_000;
 
 function clampInt(raw: string | null, fallback: number, min: number, max: number): number {
   if (raw == null || raw.trim() === '') return fallback;
@@ -21,6 +23,6 @@ export function parseCatalogListQuery(params: URLSearchParams): CatalogListQuery
   return {
     query: normalizeSearchQuery(params.get('q') ?? ''),
     limit: clampInt(params.get('limit'), DEFAULT_CATALOG_LIMIT, 1, MAX_CATALOG_LIMIT),
-    offset: clampInt(params.get('offset'), 0, 0, Number.MAX_SAFE_INTEGER),
+    offset: clampInt(params.get('offset'), 0, 0, MAX_CATALOG_OFFSET),
   };
 }

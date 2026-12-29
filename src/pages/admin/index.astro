@@ -42,6 +42,11 @@ const demoNote =
       ? `不含 ${stats.demo_count} 笔演示订单`
       : `Excludes ${stats.demo_count} demo ${stats.demo_count === 1 ? 'order' : 'orders'}`
     : null;
+// orderStats sums amount_total_cents (shipping + tax included) minus refunds;
+// state that caliber on the card instead of letting "net" imply profit.
+const netRevenueNote = adminChinese
+  ? '订单总额（含运费/税）减退款'
+  : 'Order totals (incl. shipping & tax) minus refunds';
 const refundNote =
   stats.refunded_cents > 0
     ? adminChinese
@@ -53,7 +58,7 @@ const cards = [
   {
     label: adminChinese ? '净收入' : 'Net revenue',
     value: formatPrice(stats.revenue_cents),
-    sub: [refundNote, demoNote].filter(Boolean).join(' · ') || null,
+    sub: [netRevenueNote, refundNote, demoNote].filter(Boolean).join(' · '),
   },
   { label: adminChinese ? '订单' : 'Orders', value: String(stats.count), sub: demoNote },
   { label: adminChinese ? '商品' : 'Products', value: String(productCount), sub: null },

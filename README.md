@@ -776,8 +776,8 @@ A small, **public**, machine-readable API so an AI agent can **browse and buy** 
 
 | Method & path | Purpose |
 |---|---|
-| `GET /api/products` | Active catalog. `?q=` (uses the active **search** backend — semantic when on), `?limit=` (1–100, default 24), `?offset=` |
-| `GET /api/products/:slug` | One product as JSON (404 if missing/inactive) |
+| `GET /api/products` | Active catalog. `?q=` (uses the active **search** backend — semantic when on), `?limit=` (1–100, default 24), `?offset=` (0–10000). Object responses carry `api_version` |
+| `GET /api/products/:slug` | One product as JSON with `api_version` (404 if missing/inactive) |
 | `GET /api/checkout` | Available payment methods and the current default |
 | `POST /api/checkout` | Programmatic checkout. Body `{ "items": [{ "product_id", "quantity" }] }` → `{ checkout_url, order_status_url, … }` |
 | `GET /order/:token/status` | Poll checkout state (`confirming`, `expired`, `paid`, or `refunded`) and receive paid item download URLs |
