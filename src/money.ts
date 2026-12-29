@@ -49,6 +49,17 @@ const priceFormatters = new Map<string, Intl.NumberFormat>();
  * route, but it makes any caller binding-aware. Presentation builders take the
  * currency from their caller instead, so they stay pure and unit-testable.
  */
+/**
+ * The one-line currency disclosure shown beside prices (audit ⑳): the store
+ * charges a single build-time currency, but a bare `$` reads as CAD/AUD/HKD
+ * to much of the sellable world, so the ISO code is named outright. Pure —
+ * callers pass the code (and language) in.
+ */
+export function currencyNote(currency: string, zh = false): string {
+  const code = currency.trim().toUpperCase() || 'USD';
+  return zh ? `所有价格以 ${code} 计价` : `All prices in ${code}`;
+}
+
 export function formatMoney(cents: number, currency: string): string {
   const code = currency.toUpperCase();
   let formatter = priceFormatters.get(code);

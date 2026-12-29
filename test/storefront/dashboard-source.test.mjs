@@ -25,7 +25,8 @@ describe('dashboard caliber', () => {
   });
 
   it('chart buckets by store time zone, passed from settings', () => {
-    expect(dashboard).toContain('dailyOrderTotals(env.DB, 14, timeZone)');
+    expect(dashboard).toContain('dailyOrderTotals(env.DB, 14, timeZone, getConfig().currency)');
+    expect(dashboard).toContain('orderStats(env.DB, getConfig().currency)');
     expect(ordersDb).toContain('bucketDailyTotals');
   });
 

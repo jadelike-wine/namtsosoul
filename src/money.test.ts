@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { currencyDecimals, minorUnitsPerMajor, toMinorUnits, toMajorUnits } from './money';
+import { currencyDecimals, currencyNote, minorUnitsPerMajor, toMinorUnits, toMajorUnits } from './money';
 
 describe('currency scaling', () => {
   it('knows decimal places per currency (ISO 4217)', () => {
@@ -48,6 +48,12 @@ describe('currency scaling', () => {
     ] as const) {
       expect(toMajorUnits(toMinorUnits(amount, cur), cur)).toBe(amount);
     }
+  });
+
+  it('names the ISO code in the price disclosure, both languages', () => {
+    expect(currencyNote('usd')).toBe('All prices in USD');
+    expect(currencyNote('eur', true)).toBe('所有价格以 EUR 计价');
+    expect(currencyNote('')).toBe('All prices in USD');
   });
 
   it('falls back to 2 decimals for an unknown currency code', () => {
