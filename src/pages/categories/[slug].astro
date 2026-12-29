@@ -11,7 +11,6 @@ import {
   categoriesWithProducts,
   listCategories,
   childrenOf,
-  productCounts,
   productsInCategory,
   countProductsInCategory,
 } from '../../features/categories/db';
@@ -25,11 +24,10 @@ import { parseStoreSortQuery, storeOrderByClause } from '../../features/products
 import {
   MAX_PUBLIC_PAGE,
   paginate,
-  queryHref,
 } from '../../pagination';
 import Pagination from '../../components/Pagination.astro';
 import CatalogSort from '../../features/storefront/controls/CatalogSort.astro';
-import { buildSortModel } from '../../features/storefront/catalog';
+import { buildSortModel, catalogHref, resultRange } from '../../features/storefront/catalog';
 import { addCacheTags, productCacheTags } from '../../features/cache/tags';
 import { categoryMetaDescription } from '../../features/seo/meta';
 import { resolveUrlAlias } from '../../features/aliases/db';
@@ -79,15 +77,9 @@ const { page, offset, totalPages } = paginate(
   PAGE_SIZE,
   MAX_PUBLIC_PAGE,
 );
-// Direct counts (subnav labels) keep their own query — their semantics
-// (direct assignments, any active state) differ from the subtree counts —
-// but they no longer wait behind the head reads.
-const [products, counts] = await Promise.all([
-  timed(Astro.locals.timing, 'category-products', () =>
-    productsInCategory(env.DB, category.id, PAGE_SIZE, offset, order),
-  ),
-  productCounts(env.DB),
-]);
+const products = await timed(Astro.locals.timing, 'category-products', () =>
+  productsInCategory(env.DB, category.id, PAGE_SIZE, offset, order),
+);
 addCacheTags(Astro.response.headers, productCacheTags(products.map((product) => product.public_id)));
 // Same resolved-image path as every other storefront image: original
 // /images delivery by default, the shared responsive ladder when on-demand
@@ -116,12 +108,8 @@ const cards = await loadProductCards(env.DB, products, {
 });
 Astro.locals.timing?.mark('category-cards', performance.now() - cardsStart);
 const base = `/categories/${category.slug}`;
-const hrefFor = (p: number) =>
-  queryHref(base, {
-    sort: sort === 'newest' ? undefined : sort,
-    dir: dir === 'desc' ? undefined : dir,
-    page: p > 1 ? p : undefined,
-  });
+const hrefFor = (p: number) => catalogHref(base, sort, dir, p);
+const range = resultRange(page, PAGE_SIZE, total);
 // `/` is the brand home; the catalog (this breadcrumb's Shop level)
 // lives at /products.
 const shopHref = '/products';
@@ -186,8 +174,16 @@ const shopHref = '/products';
         }
         <p class="category-total" data-category-total>
           <Localized
-            en={`${total} ${total === 1 ? 'product' : 'products'}`}
-            zh={`${total} 件商品`}
+            en={
+              total === 0
+                ? '0 products'
+                : `Showing ${range.from}–${range.to} of ${total} ${total === 1 ? 'product' : 'products'}`
+            }
+            zh={
+              total === 0
+                ? '0 件商品'
+                : `显示第 ${range.from}–${range.to} 件，共 ${total} 件商品`
+            }
           />
         </p>
       </div>
@@ -202,23 +198,23 @@ const shopHref = '/products';
         >
           <p class="sr-only">
             {storeChinese
-              ? '括号内为直接挂在该分类的商品数，不含其子分类。'
-              : 'Counts in parentheses are for products directly in that category, not its subcategories.'}
+              ? '括号内为该分类及其子分类的在售商品数。'
+              : 'Counts in parentheses include products in that category and its subcategories.'}
           </p>
           <ul class="no-scrollbar flex items-center gap-1.5 overflow-x-auto p-1.5">
             <li class="shrink-0">
-              <a href={base} aria-current="page" class="category-subnav__link category-subnav__link--all">
+              <a href={catalogHref(base, sort, dir)} aria-current="page" class="category-subnav__link category-subnav__link--all">
                 {storeChinese ? '全部' : 'All'}
               </a>
             </li>
             {subcats.map((c) => {
-              const count = counts.get(c.id) ?? 0;
+              const count = c.product_count ?? 0;
               const countLabel = storeChinese
                 ? `该分类 ${count} 件商品`
                 : `${count} ${count === 1 ? 'product' : 'products'} in this category`;
               return (
                 <li class="shrink-0">
-                  <a href={`/categories/${c.slug}`} class="category-subnav__link">
+                  <a href={catalogHref(`/categories/${c.slug}`, sort, dir)} class="category-subnav__link">
                     {c.name}{' '}
                     <span class="category-subnav__count tabular-nums" title={countLabel}>
                       ({count})

@@ -2,7 +2,12 @@ import type { D1Database } from '@cloudflare/workers-types';
 import { listProducts, countProducts } from '../products/db';
 import { categoriesWithProducts, listCategories, childrenOf, type Category } from '../categories/db';
 import { timed, type RequestTiming } from '../perf/timing';
-import { parseStoreSortQuery, storeOrderByClause, STORE_SORTS } from '../products/sort';
+import {
+  parseStoreSortQuery,
+  storeOrderByClause,
+  STORE_SORTS,
+  type StoreSort,
+} from '../products/sort';
 import { MAX_PUBLIC_PAGE, paginate, queryHref } from '../../pagination';
 import { addCacheTags, productCacheTags } from '../cache/tags';
 import type { ImageDelivery } from '../products/image';
@@ -51,9 +56,37 @@ export function buildSortModel(base: string, sort: string, dir: 'asc' | 'desc'):
         href: queryHref(base, { sort: option.sort, dir: nextDir }),
         current,
         direction: current ? dir : null,
+        nextDirection: nextDir,
       };
     }),
   };
+}
+
+/** Catalog/category href preserving sort. Only the global default
+ * (newest/desc) collapses to the bare path; other fields keep dir explicit
+ * so page/chip links never depend on bare-parameter defaults. */
+export function catalogHref(
+  base: string,
+  sort: StoreSort,
+  dir: 'asc' | 'desc',
+  page?: number,
+): string {
+  return queryHref(base, {
+    sort: sort === 'newest' ? undefined : sort,
+    dir: sort === 'newest' && dir === 'desc' ? undefined : dir,
+    page: page && page > 1 ? page : undefined,
+  });
+}
+
+/** Inclusive 1-based result range for one page; 0–0 for an empty list. */
+export function resultRange(
+  page: number,
+  pageSize: number,
+  total: number,
+): { from: number; to: number } {
+  if (total <= 0) return { from: 0, to: 0 };
+  const from = Math.min(total, (Math.max(1, page) - 1) * pageSize + 1);
+  return { from, to: Math.min(total, from + pageSize - 1) };
 }
 
 /** Compact page list with gaps, e.g. 1 … 4 5 6 … 20. */
@@ -80,11 +113,7 @@ export function buildPaginationModel(
   // Defaults are omitted from the query so page 1 of the default sort is the
   // bare path — the same URL the canonical points at.
   const hrefFor = (target: number) =>
-    queryHref(base, {
-      sort: sort === 'newest' ? undefined : sort,
-      dir: dir === 'desc' ? undefined : dir,
-      page: target > 1 ? target : undefined,
-    });
+    catalogHref(base, sort as StoreSort, dir, target);
 
   const items: StorefrontPaginationItem[] =
     totalPages > 1
@@ -169,14 +198,31 @@ export async function loadCatalogPage(
     productCacheTags(products.map((product) => product.public_id)),
   );
 
+  const range = resultRange(page, PAGE_SIZE, total);
   return {
     eyebrow: options.eyebrow,
     heading: options.heading,
     total,
-    categories: childrenOf(visibleCategories, null).map((category) => ({
-      text: category.name,
-      href: `/categories/${category.slug}`,
-    })),
+    resultFrom: range.from,
+    resultTo: range.to,
+    categories: [
+      ...(childrenOf(visibleCategories, null).length > 0
+        ? [
+            {
+              text: options.locale === 'zh-CN' ? '全部' : 'All',
+              href: catalogHref(options.base, sort, dir),
+              count: total,
+              current: true,
+            },
+          ]
+        : []),
+      ...childrenOf(visibleCategories, null).map((category) => ({
+        text: category.name,
+        href: catalogHref(`/categories/${category.slug}`, sort, dir),
+        count: category.product_count ?? 0,
+        current: false,
+      })),
+    ],
     products: cards,
     sort: buildSortModel(options.base, sort, dir),
     pagination: buildPaginationModel(options.base, page, totalPages, sort, dir),

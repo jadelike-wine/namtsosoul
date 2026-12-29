@@ -5,6 +5,23 @@ const storeChinese = storeLocaleFromCookie(Astro.cookies.get('locale')?.value) =
 // Preset labels only: a store that adds its own sort keeps its own wording.
 const SORT_ZH: Record<string, string> = { Newest: '最新', Price: '价格', Name: '名称' };
 
+// Direction in words, not just an arrow: shoppers should not have to click
+// to learn whether Price means low-to-high or the reverse.
+const DIRECTION_EN: Record<string, Record<'asc' | 'desc', string>> = {
+  Newest: { asc: 'oldest first', desc: 'newest first' },
+  Price: { asc: 'low to high', desc: 'high to low' },
+  Name: { asc: 'A to Z', desc: 'Z to A' },
+};
+const DIRECTION_ZH: Record<string, Record<'asc' | 'desc', string>> = {
+  Newest: { asc: '最早优先', desc: '最新优先' },
+  Price: { asc: '低到高', desc: '高到低' },
+  Name: { asc: 'A 到 Z', desc: 'Z 到 A' },
+};
+const directionText = (label: string, dir: 'asc' | 'desc') =>
+  (storeChinese ? DIRECTION_ZH : DIRECTION_EN)[label]?.[dir] ??
+  (dir === 'asc' ? (storeChinese ? '升序' : 'ascending') : storeChinese ? '降序' : 'descending');
+const sortLabel = (label: string) => (storeChinese ? (SORT_ZH[label] ?? label) : label);
+
 import type { StorefrontSortModel } from '../models';
 
 /**
@@ -28,15 +45,29 @@ const {
 <div class={className}>
   <span>{storeChinese ? '排序' : 'Sort'}</span>
   {
-    model.options.map((option) => (
-      <a
-        href={option.href}
-        aria-current={option.current ? 'true' : undefined}
-        class={`hover:text-brand ${option.current ? 'text-brand' : ''}`}
-      >
-        {storeChinese ? (SORT_ZH[option.label] ?? option.label) : option.label}
-        {option.direction === 'asc' ? ' ↑' : option.direction === 'desc' ? ' ↓' : ''}
-      </a>
-    ))
+    model.options.map((option) => {
+      const shownDir = option.direction ?? option.nextDirection;
+      const ariaLabel = option.current
+        ? storeChinese
+          ? `当前按${sortLabel(option.label)}${directionText(option.label, shownDir)}排序，点击改为${directionText(option.label, option.nextDirection)}`
+          : `Currently sorted by ${option.label}, ${directionText(option.label, shownDir)}. Activate to sort ${directionText(option.label, option.nextDirection)}`
+        : storeChinese
+          ? `按${sortLabel(option.label)}${directionText(option.label, option.nextDirection)}排序`
+          : `Sort by ${option.label}, ${directionText(option.label, option.nextDirection)}`;
+      return (
+        <a
+          href={option.href}
+          aria-current={option.current ? 'true' : undefined}
+          aria-label={ariaLabel}
+          title={ariaLabel}
+          class={`hover:text-brand ${option.current ? 'text-brand' : ''}`}
+        >
+          {sortLabel(option.label)}: {directionText(option.label, shownDir)}
+          <span aria-hidden="true">
+            {option.direction === 'asc' ? ' ↑' : option.direction === 'desc' ? ' ↓' : ''}
+          </span>
+        </a>
+      );
+    })
   }
 </div>

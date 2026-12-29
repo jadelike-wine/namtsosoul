@@ -41,6 +41,12 @@ export const STORE_SORTS: { sort: string; dir: 'asc' | 'desc'; label: string }[]
 
 export type StoreSort = 'newest' | 'price' | 'name';
 
+/** Natural first-click direction for each storefront field. Bare links such
+ * as `?sort=price` use the same direction as clicking Price in the UI. */
+export function defaultStoreSortDir(sort: StoreSort): 'asc' | 'desc' {
+  return sort === 'newest' ? 'desc' : 'asc';
+}
+
 export interface StoreSortQuery {
   sort: StoreSort;
   dir: 'asc' | 'desc';
@@ -97,6 +103,8 @@ export function parseStoreSortQuery(
 ): StoreSortQuery {
   const normalizedSort: StoreSort =
     sort === 'price' || sort === 'name' || sort === 'newest' ? sort : 'newest';
-  const normalizedDir = dir?.toLowerCase() === 'asc' ? 'asc' : 'desc';
+  const rawDir = dir?.toLowerCase();
+  const normalizedDir =
+    rawDir === 'asc' || rawDir === 'desc' ? rawDir : defaultStoreSortDir(normalizedSort);
   return { sort: normalizedSort, dir: normalizedDir };
 }

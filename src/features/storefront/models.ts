@@ -156,6 +156,16 @@ export interface StorefrontSortOption {
   current: boolean;
   /** Direction currently applied, on the current option only. */
   direction: 'asc' | 'desc' | null;
+  /** Direction this link will apply (the flip on the current option, the
+   * field's natural direction otherwise), so controls can name the outcome
+   * instead of leaving shoppers to guess from an arrow. */
+  nextDirection: 'asc' | 'desc';
+}
+
+/** A catalog category chip: subtree active-product count plus current state. */
+export interface CatalogCategoryLink extends StorefrontLink {
+  count: number;
+  current: boolean;
 }
 
 export interface StorefrontSortModel {
@@ -191,7 +201,10 @@ export interface CatalogPageModel {
   heading: string;
   /** Total active products across every page, not the cards on this page. */
   total: number;
-  categories: StorefrontLink[];
+  /** 1-based inclusive range shown on this page; both 0 when empty. */
+  resultFrom: number;
+  resultTo: number;
+  categories: CatalogCategoryLink[];
   products: ProductCardModel[];
   sort: StorefrontSortModel;
   pagination: StorefrontPaginationModel;
