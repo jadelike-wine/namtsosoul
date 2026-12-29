@@ -622,19 +622,18 @@ const shippingFaq: InfoFaq[] = [
   /* Kailash-style portrait frames: the shared control crops gallery cells to
      squares; this design's product photography is 3:4 portrait, so restore the
      full frame here rather than changing the control for every theme.
-     Frame ratio is fixed for a tidy grid, but the bitmap is letterboxed with
-     `contain` instead of `cover`-cropped: uploads keep their natural ratio, and
-     a square photo in a 3:4 frame would lose its sides to `cover`. Portrait
-     shots (most of the catalog) fill the frame edge to edge, so the reference
-     look is unchanged where it matters. */
-  .product-gallery :global(img.aspect-square) { aspect-ratio: 3 / 4; object-fit: contain; background: var(--canvas); }
+     The bitmap fills the frame edge to edge (`cover`, center-cropped) like
+     the reference store: a square photo in a 3:4 frame loses its sides
+     rather than letterboxing with canvas bars. The full stored composition
+     is one tap away — the lightbox keeps `contain` at natural ratio. */
+  .product-gallery :global(img.aspect-square) { aspect-ratio: 3 / 4; object-fit: cover; object-position: center; background: var(--canvas); }
   /* A single photo has the whole gallery column to itself: use a 4:5 frame
-     that fills the available left area and `contain` the product inside it so
-     the stored composition is never cropped. Multi-photo galleries keep the
-     desktop 3:4 grid tiles and the phone scroll-snap track. */
+     that fills the available left area, `cover`-cropped the same way.
+     Multi-photo galleries keep the desktop 3:4 grid tiles and the phone
+     scroll-snap track. */
   .product-gallery--single { width: 100%; }
   .product-gallery--single :global(.gallery-root) { width: 100%; }
-  .product-gallery--single :global(img.aspect-square) { aspect-ratio: 4 / 5; width: 100%; height: auto; background: var(--canvas); object-fit: contain; }
+  .product-gallery--single :global(img.aspect-square) { aspect-ratio: 4 / 5; width: 100%; height: auto; background: var(--canvas); object-fit: cover; object-position: center; }
   /* The carousel's slides are plain wrappers: on desktop they are the grid
      cells, on phones they are the full-width scroll stops. */
   .product-gallery :global(.gallery-slide) { min-width: 0; }
