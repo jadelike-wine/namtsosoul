@@ -32,7 +32,7 @@ const baseUrl=getConfig().images.baseUrl;
    <a href={`/admin/story-blocks?id=${b.id}`}>{b.name}{!b.enabled && (zh?'（已禁用）':' (Disabled)')}</a>
    <button type="button" data-move="up" aria-label={`${zh?'上移':'Move up'} ${b.name}`}>↑</button><button type="button" data-move="down" aria-label={`${zh?'下移':'Move down'} ${b.name}`}>↓</button><button type="button" data-remove aria-label={`${zh?'移除':'Remove'} ${b.name}`}>{zh?'移除':'Remove'}</button>
   </li>)}</ul>
-  <p data-assigned-empty class={selected.length===0?'my-3 text-sm text-gray-500':'hidden my-3 text-sm text-gray-500'}>{zh?'暂未关联任何故事。':'No stories assigned yet.'}</p>
+  <p data-assigned-empty role="status" class={selected.length===0?'my-3 text-sm text-gray-500':'hidden my-3 text-sm text-gray-500'}>{zh?'暂未关联任何故事。':'No stories assigned yet.'}</p>
   <select data-story-choice aria-label={zh?'故事':'Story'} class="border border-line p-2" disabled={library.length===0}>{library.map(b=><option value={b.id} data-name={b.name} data-enabled={b.enabled?'1':'0'} data-image={b.image_key ? mediaUrl(b.image_key,baseUrl):''}>{b.name}</option>)}</select>
   <button type="button" data-add-story class="m-2 border border-line p-2" disabled={library.length===0}>{zh?'添加':'Add'}</button>
   <button class="rounded-md bg-brand px-4 py-2 text-on-brand">{zh?'保存故事关联':'Save stories'}</button>

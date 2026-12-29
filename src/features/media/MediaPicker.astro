@@ -186,7 +186,17 @@ const {
       total = payload.total;
       grid.innerHTML = '';
       if (payload.media.length === 0) {
-        grid.innerHTML = `<p class="col-span-full py-8 text-center text-sm text-muted">${zh ? '还没有图片。' : 'No images yet.'}</p>`;
+        // Point at the upload bar when this picker has one; role="status"
+        // because the grid content is swapped in after the fetch.
+        const canUpload = !!root.querySelector('[data-picker-upload]');
+        const emptyCopy = canUpload
+          ? zh
+            ? '还没有图片。可在上方上传。'
+            : 'No images yet. Upload one above.'
+          : zh
+            ? '还没有图片。'
+            : 'No images yet.';
+        grid.innerHTML = `<p role="status" class="col-span-full py-8 text-center text-sm text-muted">${emptyCopy}</p>`;
       }
       for (const item of payload.media) {
         const button = document.createElement('button');
