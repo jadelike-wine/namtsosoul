@@ -201,12 +201,17 @@ describe('the store-owned header', () => {
   it('spans the full header width with competitor-sized icons', async () => {
     const html = await render(Header, buildShellModel(input({ announcement: 'Sale' })));
 
-    // Full-bleed like the hero: no centred max-width column pinning the
-    // logo/icons inward on wide screens; desktop gutter is ~50px.
+    // Full-bleed like the hero: no centred max-width column narrowing
+    // the bar. Logo/icons sit at the edges with symmetric gutters
+    // measured on the competitor: ~52px at 1920px desktop, scaling
+    // down proportionally (24px tablet, 16px phone).
     expect(html).not.toContain('max-w-6xl');
-    expect(html).toContain('xl:px-[50px]');
-    // Search/cart glyphs are 24px (h-6), matching the competitor icons.
-    expect(html.match(/class="h-6 w-6"/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(html).toContain('xl:px-[52px]');
+    expect(html).toContain('px-4 py-2.5');
+    expect(html).toContain('sm:px-6');
+    // Search/cart glyphs are 28px (h-7) inside 44px hit boxes.
+    expect(html.match(/class="h-7 w-7"/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(html.match(/h-11 w-11/g)?.length).toBeGreaterThanOrEqual(2);
   });
 
   it('never invents a brand dropdown for pages the merchant has not published', async () => {
@@ -348,10 +353,10 @@ describe('the store-owned header', () => {
     expect(html).toContain('sr-only">Account<');
     expect(html).toContain('sr-only">Search<');
     expect(html).toContain('sr-only">Cart<');
-    // One 24-unit grid, 20px rendered, 1.5 stroke across all three icons.
+    // One 24-unit grid, 28px rendered, 1.5 stroke across all three icons.
     expect(html.match(/viewBox="0 0 24 24"/g)?.length).toBe(3);
     expect(html.match(/stroke-width="1.5"/g)?.length).toBe(3);
-    expect(html.match(/class="h-6 w-6"/g)?.length).toBe(3);
+    expect(html.match(/class="h-7 w-7"/g)?.length).toBe(3);
   });
 
   it('shows the initial cart count and hides a zero badge', async () => {

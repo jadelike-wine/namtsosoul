@@ -10,8 +10,8 @@ const zh = localeFromCookie(Astro.cookies.get('locale')?.value) === 'zh-CN';
  * somewhere that redirects (or dead-ends when accounts are off). The visible
  * name moves to an sr-only span so the link keeps an accessible name.
  *
- * Icon geometry matches the search and cart controls: a 24px grid drawn at
- * 20px with a 1.5px stroke inside a 44px hit box.
+ * Icon geometry matches the search and cart controls: a 24-unit grid drawn
+ * at 28px with a 1.5px stroke inside a 44px hit box.
  */
 interface Props {
   href: string;
@@ -38,7 +38,7 @@ const { href, class: className = '' } = Astro.props;
     stroke-linecap="round"
     stroke-linejoin="round"
     aria-hidden="true"
-    class="h-6 w-6"
+    class="h-7 w-7"
   >
     <circle cx="12" cy="8" r="3.5" />
     <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />

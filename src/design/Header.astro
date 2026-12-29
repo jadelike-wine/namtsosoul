@@ -131,7 +131,7 @@ const oneLineLinks: StorefrontLink[] = brandLinks.length
     {/* `xl:relative` is the containing block for the merchant mega panels at
         desktop; it is deliberately absent below xl so StoreSearch's panel hangs
         from the sticky <header> there instead of from this row. */}
-    <div class="header-row grid w-full items-center gap-x-2 px-4 py-2.5 sm:gap-x-4 sm:px-6 sm:py-3 xl:relative xl:px-[50px]">
+    <div class="header-row grid w-full items-center gap-x-2 px-4 py-2.5 sm:gap-x-4 sm:px-6 sm:py-3 xl:relative xl:px-[52px]">
       <a
         href="/"
         aria-label={model.storeName}
@@ -417,8 +417,9 @@ const oneLineLinks: StorefrontLink[] = brandLinks.length
   }
   @media (width >= 80rem) {
     .header-row {
-      /* Equal side columns: logo pinned left (~50px gutter), icons pinned
-         right, menu centred in the full-width bar like the competitor. */
+      /* Equal side columns: logo at the left edge, icons at the right edge,
+         symmetric ~52px gutter measured on the competitor at 1920px,
+         menu centred in the full-width bar. */
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     }
     .brand-link {
