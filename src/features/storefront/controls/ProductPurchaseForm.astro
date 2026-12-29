@@ -236,12 +236,14 @@ const buyNowClass =
                   name="item_note"
                   rows="3"
                   maxlength={model.noteMaxLength}
+                  aria-describedby="item-note-hint"
                   placeholder={model.serviceProduct ? (zh ? '例如：为某某祈福，愿平安健康。' : 'For example: a blessing for someone, with the wording you would like included.') : (zh ? '定制要求、礼物说明，或其他需要我们了解的内容。' : 'A custom request, a gift message, or anything else we should know about this item.')}
                 >{styles?.note ?? ''}</textarea>
-                <p class="item-note-hint">
+                <p class="item-note-hint" id="item-note-hint">
                   {model.serviceProduct
                     ? (zh ? `选填，最多 ${model.noteMaxLength} 字。也可以改在结账时的“订单备注”中填写，一处即可。` : `Optional, up to ${model.noteMaxLength} characters. You can also put it in the order note at checkout — one place is enough.`)
                     : (zh ? `选填，仅针对这件商品，最多 ${model.noteMaxLength} 字。配送说明请在结账时的“订单备注”中填写。` : `Optional, and only for this item (up to ${model.noteMaxLength} characters). Delivery instructions go in the order note at checkout.`)}
+                  <span class="item-note-count" data-note-count aria-hidden="true">{(styles?.note ?? '').length} / {model.noteMaxLength}</span>
                 </p>
               </div>
             </details>
@@ -316,6 +318,7 @@ const buyNowClass =
   .item-note textarea:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
   .item-note textarea::placeholder { color: var(--color-faint); }
   .item-note-hint { margin: .45rem 0 0; font-size: .72rem; line-height: 1.5; color: var(--color-muted); }
+  .item-note-count { float: right; font-variant-numeric: tabular-nums; }
   /* The wrist size: its own field beside the options. Script hides it for a
      non-custom choice; without script it stays visible so the field is never
      unreachable, and the server still refuses a custom line with no size. */
@@ -401,6 +404,19 @@ const buyNowClass =
     }
     qty.addEventListener('input', syncSteppers);
     syncSteppers();
+
+    // Live note counter: the hint already states the limit for no-JS and
+    // assistive tech (aria-describedby); the counter is a visual aid only,
+    // so it stays aria-hidden rather than announcing every keystroke.
+    const note = form.querySelector<HTMLTextAreaElement>('textarea[name="item_note"]');
+    const noteCount = form.querySelector<HTMLElement>('[data-note-count]');
+    if (note && noteCount) {
+      const syncNoteCount = () => {
+        noteCount.textContent = `${note.value.length} / ${note.maxLength}`;
+      };
+      note.addEventListener('input', syncNoteCount);
+      syncNoteCount();
+    }
     // Whatever was typed or pasted becomes a whole number in range before it can
     // be sent — corrected in the field itself, so it is never a silent change.
     qty.addEventListener('change', () => {

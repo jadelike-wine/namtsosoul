@@ -11,6 +11,12 @@ describe('securityHeaders', () => {
     );
   });
 
+  it('isolates the opener context but allows checkout popups', () => {
+    expect(securityHeaders('https:')['cross-origin-opener-policy']).toBe(
+      'same-origin-allow-popups',
+    );
+  });
+
   it('defaults referrer-policy without overriding stricter page values', () => {
     const h = securityHeaders('https:');
     expect(h['referrer-policy']).toBe('strict-origin-when-cross-origin');

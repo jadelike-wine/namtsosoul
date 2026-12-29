@@ -35,6 +35,7 @@ import {
   SECURITY_HEADER_DEFAULTS,
 } from './features/http/securityHeaders';
 import { maskLogPath } from './features/http/logPath';
+import { resolveRequestId } from './features/http/requestId';
 import {
   createRequestTiming,
   timingExposed,
@@ -162,7 +163,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
           : env.SEARCH_RATE_LIMITER;
     try {
       if (!(await checkRateLimit(limiter, context.request, path))) {
-        console.warn(JSON.stringify({ event: 'rate_limited', bucket, path: maskLogPath(path) }));
+        console.warn(JSON.stringify({ event: 'rate_limited', bucket, path: maskLogPath(path), request_id: context.locals.requestId }));
         return rateLimitedResponse(path, localeFromCookie(context.cookies.get('locale')?.value));
       }
     } catch (error) {
@@ -173,6 +174,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
           event: 'rate_limit_error',
           bucket,
           path: maskLogPath(path),
+          request_id: context.locals.requestId,
           message: error instanceof Error ? error.message : String(error),
         }),
       );
@@ -314,7 +316,7 @@ async function route(context: APIContext, next: MiddlewareNext): Promise<Respons
       }
     } else if (timingSampled()) {
       console.log(
-        JSON.stringify({ event: 'request_timing', path: maskLogPath(path), segments: timing.segments() }),
+        JSON.stringify({ event: 'request_timing', path: maskLogPath(path), request_id: context.locals.requestId, segments: timing.segments() }),
       );
     }
   }
@@ -326,8 +328,8 @@ async function route(context: APIContext, next: MiddlewareNext): Promise<Respons
  *  when the response's headers are immutable (e.g. a Response.redirect to a
  *  payment provider, or a Cache API hit). Default headers (referrer-policy)
  *  only fill in when the route did not set a stricter value. */
-function withSecurityHeaders(res: Response, protocol: string): Response {
-  const headers = securityHeaders(protocol);
+function withSecurityHeaders(res: Response, protocol: string, requestId: string): Response {
+  const headers = { ...securityHeaders(protocol), 'x-request-id': requestId };
   const apply = (target: Headers) => {
     for (const [k, v] of Object.entries(headers)) {
       if (SECURITY_HEADER_DEFAULTS.has(k) && target.has(k)) continue;
@@ -349,5 +351,7 @@ function withSecurityHeaders(res: Response, protocol: string): Response {
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {
-  return withSecurityHeaders(await route(context, next), context.url.protocol);
+  const requestId = resolveRequestId(context.request.headers.get('x-request-id'));
+  context.locals.requestId = requestId;
+  return withSecurityHeaders(await route(context, next), context.url.protocol, requestId);
 });

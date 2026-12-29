@@ -70,6 +70,10 @@ export function securityHeaders(protocol: string): Record<string, string> {
   return {
     'x-content-type-options': 'nosniff', // don't MIME-sniff responses
     'x-frame-options': 'DENY', // block framing (clickjacking) — nothing here is meant to be embedded
+    // Isolate the browsing-context group from cross-origin openers
+    // (Spectre-class window-reference leaks), while still allowing the
+    // popups hosted checkout / wallet flows may open to talk back.
+    'cross-origin-opener-policy': 'same-origin-allow-popups',
     'strict-transport-security': 'max-age=31536000; includeSubDomains', // force HTTPS for a year
     // Full URL same-origin, origin only cross-origin. Token pages override
     // with no-referrer (see above); this default stops path/query leakage

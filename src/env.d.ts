@@ -43,6 +43,8 @@ declare namespace App {
     categories?: import('./features/categories/db').Category[];
     /** Per-request segment timing collector (middleware-created). */
     timing?: import('./features/perf/timing').RequestTiming;
+    /** Correlation id echoed as x-request-id and included in middleware logs. */
+    requestId?: string;
   }
 }
 
