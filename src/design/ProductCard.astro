@@ -32,7 +32,7 @@ const chips = card.chips ?? [];
 <li class="card reveal group" style={`animation-delay:${Math.min(index, 8) * 60}ms`}>
   <a
     href={card.href}
-    class="card-link block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-paper"
+    class="card-link flex h-full flex-col rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-4 focus-visible:ring-offset-paper"
   >
     <div class="card-media relative overflow-hidden rounded-md bg-surface">
       <StoreImage
@@ -95,6 +95,9 @@ const chips = card.chips ?? [];
     transform: scale(1.035);
   }
   .card-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
     padding-top: 0.9rem;
   }
   .card-name {
@@ -106,6 +109,14 @@ const chips = card.chips ?? [];
     letter-spacing: -0.004em;
     overflow-wrap: anywhere;
     transition: color 0.2s ease;
+    /* Reserve two lines and clamp beyond them (same cap as the homepage
+       selector) so prices line up across a grid row whatever the name
+       length; the full name stays in the DOM and on the product page. */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: calc(2 * 1.42em);
   }
   .card-link:hover .card-name,
   .card-link:focus-visible .card-name {
@@ -117,10 +128,13 @@ const chips = card.chips ?? [];
     font-size: 0.875rem;
     font-variant-numeric: tabular-nums;
     line-height: 1.4;
+    overflow-wrap: anywhere;
   }
   .card-chips {
-    margin: 0.65rem 0 0;
-    padding: 0;
+    /* Pin to the card foot so chip rows align across a grid row even when
+       only some cards carry chips. */
+    margin: auto 0 0;
+    padding: 0.65rem 0 0;
     list-style: none;
   }
   .card-chips li {
