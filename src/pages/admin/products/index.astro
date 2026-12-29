@@ -12,6 +12,7 @@ import { LOW_STOCK } from '../../../features/products/stock';
 import { paginate, queryHref } from '../../../pagination';
 import Pagination from '../../../components/Pagination.astro';
 import { menuReferencesFor } from '../../../features/navigation/admin';
+import { getHomeSelectionProductIds } from '../../../features/settings/db';
 import FilterBar from '../../../components/FilterBar.astro';
 import {
   parseProductFilters,
@@ -46,6 +47,26 @@ const products = await listAllProducts(env.DB, PAGE_SIZE, offset, order, filterC
 // Bounded to this page of rows, so the nav warning costs one query, not one
 // per product.
 const menuRefs = await menuReferencesFor(env.DB, 'product', products.map((p) => p.id));
+const selectionIds = new Set(await getHomeSelectionProductIds(env.DB));
+// Products whose precomputed related list points at a row on this page.
+const relatedRefs = new Set<number>();
+if (products.length > 0) {
+  const { results } = await env.DB.prepare(
+    `SELECT DISTINCT CAST(je.value AS INTEGER) AS ref_id FROM products p, json_each(p.related_ids) je
+     WHERE p.related_ids IS NOT NULL AND CAST(je.value AS INTEGER) IN (${products.map(() => '?').join(',')})`,
+  ).bind(...products.map((p) => p.id)).all<{ ref_id: number }>();
+  for (const r of results ?? []) relatedRefs.add(r.ref_id);
+}
+const deactivateWarning = (p: (typeof products)[number]) => {
+  const refs: string[] = [];
+  if (selectionIds.has(p.id)) refs.push(adminChinese ? '首页精选位' : 'home selection');
+  if (relatedRefs.has(p.id)) refs.push(adminChinese ? '其他商品的相关推荐' : "other products' related lists");
+  if (menuRefs.has(p.id)) refs.push(adminChinese ? '导航菜单' : 'navigation menu');
+  if (refs.length === 0) return adminChinese ? '下架此商品？前台将不再显示。' : 'Deactivate this product? It will disappear from the storefront.';
+  return adminChinese
+    ? `此商品被引用：${refs.join('、')}。下架后这些位置将不再显示它。是否继续？`
+    : `This product is referenced by: ${refs.join(', ')}. Deactivating hides it there. Continue?`;
+};
 // Sort and pagination links carry the active filters, so paging or re-sorting
 // a filtered list doesn't silently drop back to everything.
 const filterQuery = productFilterParams(filters);
@@ -159,7 +180,14 @@ const stockOptions = PRODUCT_STOCK_OPTIONS.map((o) => ({
                 }
               </a>
             </td>
-            <td data-label={adminChinese ? '价格' : 'Price'} class="py-3 pr-4 tabular-nums">{formatPrice(p.price_cents)}</td>
+            <td data-label={adminChinese ? '价格' : 'Price'} class="py-3 pr-4 tabular-nums">
+              {formatPrice(p.price_cents)}
+              {p.price_cents === 0 && (
+                <span class="ml-1 rounded bg-red-100 px-1.5 py-0.5 text-[0.65rem] font-medium text-red-800">
+                  {adminChinese ? '价格为 $0' : '$0 price'}
+                </span>
+              )}
+            </td>
             <td data-label={adminChinese ? '库存' : 'Stock'} class="py-3 pr-4 tabular-nums">{p.stock}</td>
             <td data-label={adminChinese ? '已售' : 'Sold'} class="py-3 pr-4 tabular-nums">
               {p.sold > 0 ? p.sold : <span class="text-gray-300">0</span>}
@@ -178,6 +206,20 @@ const stockOptions = PRODUCT_STOCK_OPTIONS.map((o) => ({
                 <a href={`/admin/products/${p.public_id}/edit`} class="text-accent hover:underline">
                   {adminChinese ? '编辑' : 'Edit'}
                 </a>
+                <form method="POST" action={`/api/admin/products/${p.public_id}`}
+                  data-confirm={p.active ? deactivateWarning(p) : undefined}
+                  onsubmit={p.active ? `return confirm('${deactivateWarning(p).replace(/'/g, "\\'")}')` : undefined}>
+                  <input type="hidden" name="_action" value="toggle-active" />
+                  <button type="submit" class="text-gray-500 hover:text-brand">
+                    {p.active ? (adminChinese ? '下架' : 'Deactivate') : (adminChinese ? '上架' : 'Activate')}
+                  </button>
+                </form>
+                <form method="POST" action={`/api/admin/products/${p.public_id}`}>
+                  <input type="hidden" name="_action" value="duplicate" />
+                  <button type="submit" class="text-gray-500 hover:text-brand">
+                    {adminChinese ? '复制' : 'Duplicate'}
+                  </button>
+                </form>
                 <form
                   method="POST"
                   action={`/api/admin/products/${p.public_id}`}
