@@ -304,6 +304,10 @@ const jsonLdScripts = [
 
     <script>
       // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
+      import { installPendingSubmitGuard } from '../features/http/pendingSubmit';
+      // Native forms (cart page, search, payment buttons) get a pending
+      // state + double-submit guard; fetch-intercepted forms stand down.
+      installPendingSubmitGuard();
       // Server-rendered validation errors reload the page at the top; move
       // focus to the first invalid field so keyboard/screen-reader users
       // land on what needs fixing instead of tabbing from the header.
@@ -456,7 +460,10 @@ const jsonLdScripts = [
           if (form.dataset.cartBusy) return;
           form.dataset.cartBusy = '1';
           const submitter = e.submitter instanceof HTMLButtonElement ? e.submitter : null;
-          if (submitter) submitter.disabled = true;
+          if (submitter) {
+            submitter.disabled = true;
+            submitter.setAttribute('aria-busy', 'true');
+          }
           let response;
           try {
             response = await fetch('/api/cart', {
@@ -467,7 +474,10 @@ const jsonLdScripts = [
           } catch {
             // Offline / dropped connection: say so instead of failing silent.
             delete form.dataset.cartBusy;
-            if (submitter) submitter.disabled = false;
+            if (submitter) {
+              submitter.disabled = false;
+              submitter.removeAttribute('aria-busy');
+            }
             const zh = document.documentElement.lang.startsWith('zh');
             const field = form.querySelector('[name="custom_size"], [name="item_note"], [name="qty"]');
             const message = zh
@@ -503,12 +513,18 @@ const jsonLdScripts = [
               field.addEventListener('input', () => field.setCustomValidity(''), { once: true });
             }
             delete form.dataset.cartBusy;
-            if (submitter) submitter.disabled = false;
+            if (submitter) {
+              submitter.disabled = false;
+              submitter.removeAttribute('aria-busy');
+            }
             return;
           }
           await refresh();
           delete form.dataset.cartBusy;
-          if (submitter) submitter.disabled = false;
+          if (submitter) {
+            submitter.disabled = false;
+            submitter.removeAttribute('aria-busy');
+          }
           open();
         });
       }

@@ -269,6 +269,10 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? translate(local
       // Focus the first server-flagged invalid field after an error reload.
       document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       import { confirmAdmin } from '../features/admin/confirm';
+      import { installPendingSubmitGuard } from '../features/http/pendingSubmit';
+      // Native Admin save forms: pending state + double-submit guard
+      // (fetch-intercepted saves and the confirm dialog stand down).
+      installPendingSubmitGuard();
       const dialog = document.querySelector<HTMLDialogElement>('[data-admin-confirm]');
       if (dialog && typeof dialog.showModal === 'function') {
         document.querySelectorAll<HTMLFormElement>('form[data-confirm]').forEach((form) => {

@@ -1676,7 +1676,7 @@ const sections = [
         var status = document.querySelector('[data-reindex-status]');
         var cursor = form.querySelector('input[name="cursor"]');
         var processed = form.querySelector('input[name="processed"]');
-        if (button) button.disabled = true;
+        if (button) { button.disabled = true; button.setAttribute('aria-busy', 'true'); }
         if (label) label.textContent = adminChinese ? '正在重新索引…' : 'Reindexing…';
         if (status) status.textContent = adminChinese ? '正在开始…' : 'Starting…';
 
@@ -1700,7 +1700,7 @@ const sections = [
               if (data.done) {
                 if (cursor) cursor.value = '';
                 if (processed) processed.value = '0';
-                if (button) button.disabled = false;
+                if (button) { button.disabled = false; button.removeAttribute('aria-busy'); }
                 if (label) label.textContent = adminChinese ? '重新索引所有商品' : 'Reindex all products';
                 if (status) {
                   // The index is rebuilt either way; `cacheInvalidated === false`
@@ -1724,7 +1724,7 @@ const sections = [
         }
 
         nextBatch().catch(function (error) {
-          if (button) button.disabled = false;
+          if (button) { button.disabled = false; button.removeAttribute('aria-busy'); }
           if (label) label.textContent = adminChinese ? '继续重新索引' : 'Continue reindex';
           if (status) {
             status.textContent = error && error.message ? error.message : (adminChinese ? '重新索引失败' : 'Reindex failed');
@@ -1806,7 +1806,7 @@ const sections = [
             if (!section) return;
             var isToggle = !!form.querySelector('[role="switch"]');
             var btn = form.querySelector('button[type="submit"]');
-            if (btn) btn.disabled = true;
+            if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
             // The save itself succeeded; only the storefront cache purge can fail,
             // and its banner sits outside the section this swap replaces — so the
             // server flags it here and the toast says it instead of "Saved ✓".
@@ -1844,7 +1844,7 @@ const sections = [
                 }
               })
               .catch(function () {
-                if (btn) btn.disabled = false;
+                if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); }
                 toast(form, zh ? '保存失败，请重试' : 'Save failed — try again', true);
               });
           });
@@ -1880,7 +1880,7 @@ const sections = [
         e.preventDefault();
         var btn = form.querySelector('button[type="submit"]');
         var out = form.querySelector('[data-email-test-result]');
-        if (btn) btn.disabled = true;
+        if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
         if (out) { out.textContent = zh ? '发送中…' : 'Sending…'; out.className = 'text-xs font-medium text-gray-500'; }
         fetch(form.action, {
           method: 'POST',
@@ -1897,7 +1897,7 @@ const sections = [
           .catch(function () {
             if (out) { out.textContent = zh ? '请求失败。' : 'Request failed.'; out.className = 'text-xs font-medium text-red-600'; }
           })
-          .then(function () { if (btn) btn.disabled = false; });
+          .then(function () { if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); } });
       });
     })();
   </script>

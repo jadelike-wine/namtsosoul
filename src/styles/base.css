@@ -102,6 +102,22 @@
   }
 }
 
+/* Pending floor for BOTH entries: aria-busy on a button is the one marker
+   every async path sets (native-form guard in pendingSubmit.ts, cart
+   interceptor, add-on bar, checkout, Admin fetch buttons), so the visual
+   state lives here once instead of per component. Unlayered on purpose —
+   it must win over Tailwind utilities (hover:bg-…, disabled:opacity-…)
+   while busy. Opacity only, no spinner: a rotating indicator would need
+   an exemption from the reduced-motion floor below, and dimming plus the
+   progress cursor already reads as "working, don't tap again". Permanent
+   disabled states (sold out, already-added) never set aria-busy, so they
+   keep their designed look. */
+button[aria-busy='true'],
+input[type='submit'][aria-busy='true'] {
+  opacity: 0.55;
+  cursor: progress;
+}
+
 /* One orchestrated page-load reveal (staggered via inline animation-delay).
    Ends in the visible state and is disabled for reduced-motion / no-animation,
    so content is never permanently hidden — safe with no JS. */
@@ -471,6 +487,9 @@
   height: auto;
   border-radius: 0.375rem;
   margin: 1.5rem auto;
+  /* Placeholder tone while the bitmap loads (same surface every product
+     frame uses), so a slow image is a quiet block, not a hole. */
+  background: var(--color-surface, #f5f5f4);
 }
 
 /* Safe areas (viewport-fit=cover): keep the header row, footer and cart

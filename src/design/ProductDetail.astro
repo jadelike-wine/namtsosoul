@@ -506,6 +506,7 @@ const shippingFaq: InfoFaq[] = [
       const button = item.querySelector('[data-addon-add]');
       if (!(button instanceof HTMLButtonElement)) return;
       button.disabled = true;
+      button.removeAttribute('aria-busy');
       button.querySelector('[data-addon-plus]')?.setAttribute('hidden', '');
       button.querySelector('[data-addon-added]')?.removeAttribute('hidden');
     };
@@ -542,6 +543,7 @@ const shippingFaq: InfoFaq[] = [
         if (button instanceof HTMLButtonElement) {
           if (button.disabled) return;
           button.disabled = true;
+          button.setAttribute('aria-busy', 'true');
         }
         try {
           const response = await fetch('/api/cart', {
@@ -557,7 +559,10 @@ const shippingFaq: InfoFaq[] = [
             new MouseEvent('click', { bubbles: true, cancelable: true }),
           );
         } catch (err) {
-          if (button instanceof HTMLButtonElement) button.disabled = false;
+          if (button instanceof HTMLButtonElement) {
+            button.disabled = false;
+            button.removeAttribute('aria-busy');
+          }
           if (error instanceof HTMLElement) {
             error.textContent =
               err instanceof Error && err.message

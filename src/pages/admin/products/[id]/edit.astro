@@ -637,6 +637,14 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
         const type = form.dataset.jsAction;
         const li = form.closest('li');
         if (!li) return;
+        // Pending state while the fetch runs; restored below on every
+        // path that keeps the row (delete removes it with the button).
+        const submitter = e.submitter instanceof HTMLButtonElement ? e.submitter : null;
+        if (submitter) {
+          if (submitter.disabled) return;
+          submitter.disabled = true;
+          submitter.setAttribute('aria-busy', 'true');
+        }
         if (type === 'up' && li.previousElementSibling) {
           list.insertBefore(li, li.previousElementSibling);
           await persistOrder();
@@ -647,7 +655,13 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
           list.insertBefore(li, list.firstElementChild);
           await persistOrder();
         } else if (type === 'delete') {
-          if (!(await confirmAdmin(zh ? '确定从商品图集中移除此图片或视频？文件仍保留在媒体库。' : 'Remove this image or video from the product gallery? The file will remain in the media library.'))) return;
+          if (!(await confirmAdmin(zh ? '确定从商品图集中移除此图片或视频？文件仍保留在媒体库。' : 'Remove this image or video from the product gallery? The file will remain in the media library.'))) {
+            if (submitter) {
+              submitter.disabled = false;
+              submitter.removeAttribute('aria-busy');
+            }
+            return;
+          }
           await send({ _action: 'delete', image_id: li.dataset.imageId });
           li.remove();
         } else if (type === 'alt') {
@@ -660,6 +674,10 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
               btn.textContent = original;
             }, 1200);
           }
+        }
+        if (submitter) {
+          submitter.disabled = false;
+          submitter.removeAttribute('aria-busy');
         }
       });
     }
