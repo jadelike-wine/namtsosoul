@@ -14,6 +14,7 @@ import { shipmentWeightFor } from '../../features/shipping/lines';
 import { getMenus, visibleItems } from '../../features/navigation/db';
 import { trustPolicyLinks } from '../../features/storefront/trustLinks';
 import { catalogPath } from '../../features/settings/home';
+import { isAddonServiceSlug } from '../../features/storefront/addonServices';
 
 // Astro partial: renders ONLY this fragment (no surrounding document), so the
 // cart drawer can fetch and inject it. Server-rendered, so pricing/stock still
@@ -134,7 +135,11 @@ const promoHint =
                       type="number"
                       name="qty"
                       min="0"
-                      max="99"
+                      max={isAddonServiceSlug(l.product.slug) ? 1 : 99}
+                      step="1"
+                      required
+                      inputmode="numeric"
+                      autocomplete="off"
                       value={l.qty}
                       aria-label={storeChinese ? `${l.product.name} 的数量` : `Quantity for ${l.product.name}`}
                       class="w-14 border-b border-line bg-transparent py-2 text-center text-base tabular-nums focus:border-brand focus:outline-none"
