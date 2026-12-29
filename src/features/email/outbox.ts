@@ -79,7 +79,7 @@ export async function deliverOrderNotifications(
 ): Promise<void> {
   // Settings resolve once per delivery pass, at send time — a store that
   // enabled email after the order was placed still gets the sends.
-  const s = settings ?? (await getStoreSettings(db));
+  const s = settings ?? (await getStoreSettings(db, getConfig().images.transformsEnabled));
   // This call always has a real request origin behind it; the cron does not.
   await rememberStoreUrl(db, origin);
   let order: Awaited<ReturnType<typeof getOrder>> | undefined;

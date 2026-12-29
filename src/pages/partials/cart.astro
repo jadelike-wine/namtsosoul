@@ -7,6 +7,7 @@ import { formatPrice, getConfig } from '../../config';
 import { enabledMethods, isMethodAvailable } from '../../features/payments';
 import { hasStockShortage, readCart, resolveCart, cartCount } from '../../features/cart/cart';
 import ProductImage from '../../features/products/ProductImage.astro';
+import { effectiveImageDelivery } from '../../features/products/image';
 import { getSetting, getStoreSettings } from '../../features/settings/db';
 import { shippingFor } from '../../features/shipping/effective';
 import { freeShippingThreshold } from '../../features/shipping/calculator';
@@ -27,7 +28,10 @@ const [{ lines, subtotalCents, unavailableStyleLines }, imageDeliverySetting] = 
   resolveCart(env.DB, cart),
   getSetting(env.DB, 'image_delivery'),
 ]);
-const imageDelivery = imageDeliverySetting === 'cloudflare' ? 'cloudflare' : 'original';
+const imageDelivery = effectiveImageDelivery(
+  imageDeliverySetting === 'cloudflare' ? 'cloudflare' : 'original',
+  getConfig().images.transformsEnabled,
+);
 const count = cartCount(cart);
 const stockShortage = hasStockShortage(lines);
 const storeSettings = await getStoreSettings(env.DB);

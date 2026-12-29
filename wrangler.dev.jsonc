@@ -57,6 +57,12 @@
 		// the same key from IMAGE_FALLBACK_BASE_URL (features/media/fallback.ts).
 		"IMAGE_BASE_URL": "https://dev.kailashorigin.com/images",
 		"IMAGE_FALLBACK_BASE_URL": "https://images.kailashorigin.com",
+		// The dev image origin is not in the zone's Transformations allowed
+		// origins, so every /cdn-cgi/image/ URL 403s (ERROR 9401, and
+		// onerror=redirect does not fall back for it). Disable transform URL
+		// generation on dev: pages serve /images/media/ originals directly
+		// (uploads are already WebP ≤1600px). Production keeps transforms.
+		"IMAGE_TRANSFORMS_ENABLED": "false",
 		"GA_MEASUREMENT_ID": "G-LYJPQVLKPY",
 		"CACHE_ENABLED": "false",
 		"PAYPAL_ENABLED": "false",

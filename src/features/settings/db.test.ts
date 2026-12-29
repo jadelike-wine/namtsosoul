@@ -54,3 +54,21 @@ describe('product story display switch',()=>{
   expect((await getStoreSettings(fakeDb([{key:'product_story_blocks_enabled',value:'0'}]))).productStoryBlocksEnabled).toBe(false);
  });
 });
+
+describe('image delivery transform kill switch', () => {
+  it.each(['cloudflare-home', 'cloudflare'])(
+    'overrides stored %s to originals when transforms are disabled (dev)',
+    async (value) => {
+      const settings = await getStoreSettings(fakeDb([{ key: 'image_delivery', value }]), false);
+      expect(settings.imageDelivery).toBe('original');
+    },
+  );
+
+  it('keeps the stored mode when transforms are enabled (production default)', async () => {
+    const settings = await getStoreSettings(
+      fakeDb([{ key: 'image_delivery', value: 'cloudflare-home' }]),
+      true,
+    );
+    expect(settings.imageDelivery).toBe('cloudflare-home');
+  });
+});

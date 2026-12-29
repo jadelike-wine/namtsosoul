@@ -72,6 +72,22 @@ export interface ProductImageSources {
   sizes?: string;
 }
 
+/**
+ * Deployment-level kill switch for on-demand transforms. A non-production
+ * deployment whose image origin is not in the zone's Transformations
+ * allowed-origins list gets 403 (ERROR 9401) for every /cdn-cgi/image/ URL,
+ * and `onerror=redirect` does not fall back for that error — so the stored
+ * delivery mode is overridden to originals there (config.images.
+ * transformsEnabled, IMAGE_TRANSFORMS_ENABLED=false) and pages serve the
+ * /images/media/ originals directly. Production leaves it enabled.
+ */
+export function effectiveImageDelivery(
+  delivery: ImageDelivery,
+  transformsEnabled: boolean,
+): ImageDelivery {
+  return transformsEnabled ? delivery : 'original';
+}
+
 export function onDemandImageDeliveryAvailable(baseUrl: string): boolean {
   try {
     const url = new URL(baseUrl);
