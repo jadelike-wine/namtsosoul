@@ -64,6 +64,13 @@ export interface SiteConfig {
      *  Set with IMAGE_FALLBACK_BASE_URL; '' (production) disables proxying.
      *  See features/media/fallback.ts. No trailing slash. */
     fallbackBaseUrl: string;
+    /** Whether /cdn-cgi/image/ transform URLs may be generated at all.
+     *  Set IMAGE_TRANSFORMS_ENABLED=false on a deployment whose image origin
+     *  is not in the zone's Transformations allowed origins (dev): every
+     *  transform URL would 403, so delivery falls back to originals.
+     *  Absent/'true' (production) keeps transforms. See
+     *  effectiveImageDelivery in features/products/image.ts. */
+    transformsEnabled: boolean;
   };
   /**
    * Shipping. Provider-agnostic destination ZONES of flat rates (see
@@ -211,6 +218,7 @@ function defaultConfig(): SiteConfig {
       maxWidth: 1600,
       baseUrl: (env.IMAGE_BASE_URL ?? '').replace(/\/+$/, ''),
       fallbackBaseUrl: (env.IMAGE_FALLBACK_BASE_URL ?? '').replace(/\/+$/, ''),
+      transformsEnabled: env.IMAGE_TRANSFORMS_ENABLED !== 'false',
     },
     shipping: {
       enabled: true,

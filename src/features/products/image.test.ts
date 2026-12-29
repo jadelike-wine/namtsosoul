@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  effectiveImageDelivery,
   onDemandImageDeliveryAvailable,
   productEmailImageUrl,
   productImageSources,
@@ -249,5 +250,28 @@ describe('validateImage', () => {
 
   it('rejects files larger than 5 MB', () => {
     expect(validateImage(file('image/png', 5 * 1024 * 1024 + 1))).toMatch(/5 MB/);
+  });
+});
+
+describe('effectiveImageDelivery', () => {
+  it('forces originals when transforms are disabled (dev)', () => {
+    expect(effectiveImageDelivery('cloudflare-home', false)).toBe('original');
+    expect(effectiveImageDelivery('cloudflare', false)).toBe('original');
+    expect(effectiveImageDelivery('original', false)).toBe('original');
+  });
+
+  it('keeps the stored mode when transforms are enabled (production)', () => {
+    expect(effectiveImageDelivery('cloudflare-home', true)).toBe('cloudflare-home');
+    expect(effectiveImageDelivery('cloudflare', true)).toBe('cloudflare');
+  });
+
+  it('disabled delivery emits a direct original URL with no srcset', () => {
+    const sources = productImageSources('media/abc.webp', {
+      baseUrl: 'https://dev.kailashorigin.com/images',
+      delivery: effectiveImageDelivery('cloudflare-home', false),
+      usage: 'home-hero',
+    });
+    expect(sources.src).toBe('https://dev.kailashorigin.com/images/media/abc.webp');
+    expect(sources.srcset).toBeUndefined();
   });
 });

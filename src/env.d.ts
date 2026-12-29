@@ -80,6 +80,10 @@ declare namespace Cloudflare {
     // (non-production deployments with a production-copied catalog). Absent =
     // no proxying. See features/media/fallback.ts.
     IMAGE_FALLBACK_BASE_URL?: string;
+    // 'false' disables /cdn-cgi/image/ transform URL generation (delivery
+    // falls back to originals) for deployments whose image origin is not in
+    // the zone's Transformations allowed origins — dev. Absent = enabled.
+    IMAGE_TRANSFORMS_ENABLED?: string;
     /** This store's MCP endpoint, advertised in llms.txt. Unset = not advertised. */
     MCP_URL?: string;
     // Stable HTTPS origin for absolute URLs embedded in public cached responses.

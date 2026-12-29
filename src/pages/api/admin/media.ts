@@ -147,7 +147,7 @@ export const POST: APIRoute = async ({ request, redirect, locals, cookies }) => 
   // delivery-mode read happens inside the background task — middleware doesn't
   // load settings for /api/ routes, and the admin shouldn't wait on it either.
   const ctx = locals.cfContext;
-  if (ctx && baseUrl) {
+  if (ctx && baseUrl && getConfig().images.transformsEnabled) {
     const transformOrigin = new URL(request.url).origin;
     ctx.waitUntil(
       (async () => {
