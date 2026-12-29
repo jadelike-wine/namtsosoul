@@ -1,3 +1,5 @@
+import { lockScroll, unlockScroll } from '../http/scrollLock';
+
 /** Ask for confirmation using the shared admin dialog, falling back if unavailable. */
 export function confirmAdmin(message: string): Promise<boolean> {
   const dialog = document.querySelector<HTMLDialogElement>('[data-admin-confirm]');
@@ -12,13 +14,24 @@ export function confirmAdmin(message: string): Promise<boolean> {
   return new Promise((resolve) => {
     const acceptAction = () => dialog.close('accept');
     const cancelAction = () => dialog.close();
+    // A click on the backdrop reports as a click on the dialog element
+    // itself; treat it as Cancel (never as accept) like Escape does.
+    const backdropAction = (event: MouseEvent) => {
+      if (event.target === dialog) dialog.close();
+    };
     accept.addEventListener('click', acceptAction);
     cancelButtons.forEach((button) => button.addEventListener('click', cancelAction));
+    dialog.addEventListener('click', backdropAction);
     dialog.addEventListener('close', () => {
       accept.removeEventListener('click', acceptAction);
       cancelButtons.forEach((button) => button.removeEventListener('click', cancelAction));
+      dialog.removeEventListener('click', backdropAction);
+      unlockScroll();
       resolve(dialog.returnValue === 'accept');
     }, { once: true });
+    // showModal makes the page inert but does not stop it scrolling
+    // behind the backdrop.
+    lockScroll();
     dialog.showModal();
     cancelButtons[cancelButtons.length - 1]?.focus();
   });

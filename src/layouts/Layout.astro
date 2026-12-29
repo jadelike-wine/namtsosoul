@@ -298,13 +298,14 @@ const jsonLdScripts = [
             &times;
           </button>
         </div>
-        <div data-cart-body class="flex-1 overflow-y-auto px-6 py-5"></div>
+        <div data-cart-body class="flex-1 overflow-y-auto overscroll-contain px-6 py-5"></div>
       </aside>
     </div>
 
     <script>
       // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
       import { installPendingSubmitGuard } from '../features/http/pendingSubmit';
+      import { lockScroll, unlockScroll } from '../features/http/scrollLock';
       // Native forms (cart page, search, payment buttons) get a pending
       // state + double-submit guard; fetch-intercepted forms stand down.
       installPendingSubmitGuard();
@@ -362,6 +363,20 @@ const jsonLdScripts = [
         // behind, and hand focus back to the opener on close — otherwise a
         // keyboard user tabs through the (invisible) page under the drawer.
         let opener = null;
+        // Explicit state, not just the `invisible` class: during the 300ms
+        // slide-out the drawer is still visible, and a reopen in that window
+        // must cancel the pending hide instead of being hidden by it while
+        // the page stays inert + scroll-locked.
+        let drawerOpen = false;
+        let hideTimer = null;
+        const cartOpeners = () => document.querySelectorAll('[data-cart-open]');
+        const setExpanded = (value) => {
+          for (const el of cartOpeners()) el.setAttribute('aria-expanded', String(value));
+        };
+        // The trigger is a plain link without JS; the expanded state only
+        // exists once JS has upgraded it to a drawer control (same pattern
+        // as the search toggle).
+        setExpanded(false);
         const background = () =>
           [...document.body.children].filter((el) => el !== drawer && el instanceof HTMLElement);
         const focusables = () =>
@@ -375,7 +390,21 @@ const jsonLdScripts = [
           // Let the other header panel (search) close through one shared event,
           // so the three controls never stack open on a phone.
           document.dispatchEvent(new CustomEvent('storefront:panel-open', { detail: 'cart' }));
-          if (document.activeElement instanceof HTMLElement) opener = document.activeElement;
+          if (hideTimer !== null) {
+            clearTimeout(hideTimer);
+            hideTimer = null;
+          }
+          // Only a closed -> open transition captures the opener and locks
+          // scroll. Re-opening after an in-drawer update (refresh + open)
+          // must keep the original opener: the active element then is a
+          // just-disabled submitter inside the drawer, and returning focus
+          // to it on close would strand focus on <body>.
+          if (!drawerOpen) {
+            if (document.activeElement instanceof HTMLElement) opener = document.activeElement;
+            lockScroll();
+          }
+          drawerOpen = true;
+          setExpanded(true);
           drawer.classList.remove('invisible', 'pointer-events-none');
           for (const el of background()) el.inert = true;
           requestAnimationFrame(() =>
@@ -385,18 +414,23 @@ const jsonLdScripts = [
               drawer.querySelector('[data-cart-close]')?.focus();
             }),
           );
-          document.body.style.overflow = 'hidden';
         };
         const close = () => {
+          if (!drawerOpen) return;
+          drawerOpen = false;
+          setExpanded(false);
           panel?.classList.add('translate-x-full');
           backdrop?.classList.add('opacity-0');
-          document.body.style.overflow = '';
+          unlockScroll();
           for (const el of background()) el.inert = false;
           // Match the panel's slide-out; under reduced motion the global
           // floor in base.css makes it instant, so don't leave the (already
           // invisible) drawer intercepting the page for 300ms.
           const slideMs = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300;
-          setTimeout(() => drawer.classList.add('invisible', 'pointer-events-none'), slideMs);
+          hideTimer = setTimeout(() => {
+            hideTimer = null;
+            if (!drawerOpen) drawer.classList.add('invisible', 'pointer-events-none');
+          }, slideMs);
           if (opener instanceof HTMLElement && document.contains(opener)) opener.focus();
           opener = null;
         };
@@ -434,11 +468,11 @@ const jsonLdScripts = [
         drawer.querySelector('[data-cart-close]')?.addEventListener('click', close);
         backdrop?.addEventListener('click', close);
         document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape' && !drawer.classList.contains('invisible')) close();
+          if (e.key === 'Escape' && drawerOpen) close();
         });
         // The search panel opened; close the drawer if it was still up.
         document.addEventListener('storefront:panel-open', (e) => {
-          if (e.detail !== 'cart' && !drawer.classList.contains('invisible')) close();
+          if (e.detail !== 'cart' && drawerOpen) close();
         });
 
         // Intercept add/update/remove posts everywhere EXCEPT the full /cart page,

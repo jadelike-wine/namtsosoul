@@ -818,7 +818,8 @@ const shippingFaq: InfoFaq[] = [
      the top layer, dimmed backdrop, Escape handling and focus containment;
      this makes it the reference's el-drawer shape: a light sheet sliding in
      from the right edge, with a dark title bar and its own body scroller. */
-  :global(html.product-info-drawer-open) { overflow: hidden; }
+  :global(html.product-info-drawer-open),
+  :global(html.product-info-drawer-open body) { overflow: hidden; }
   .product-info-drawer {
     position: fixed;
     inset: 0 0 0 auto;

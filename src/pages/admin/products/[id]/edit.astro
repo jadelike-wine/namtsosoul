@@ -340,6 +340,7 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
                   <button
                     type="button"
                     data-photo-trigger
+                    aria-expanded="false"
                     aria-label={adminChinese ? '选择规格图片' : 'Choose variant photo'}
                     class="relative block h-14 w-14 shrink-0 overflow-hidden rounded border border-line hover:border-brand"
                   >
@@ -690,6 +691,9 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
     // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
     const closeAllPalettes = () => {
       for (const p of document.querySelectorAll('[data-palette]')) p.classList.add('hidden');
+      for (const t of document.querySelectorAll('[data-photo-trigger]')) {
+        t.setAttribute('aria-expanded', 'false');
+      }
     };
 
     // Apply a photo choice to a row: store the id, update the left preview, and
@@ -748,7 +752,10 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
           const palette = trigger.parentElement?.querySelector('[data-palette]');
           const isHidden = palette?.classList.contains('hidden');
           closeAllPalettes();
-          if (palette && isHidden) palette.classList.remove('hidden');
+          if (palette && isHidden) {
+            palette.classList.remove('hidden');
+            trigger.setAttribute('aria-expanded', 'true');
+          }
           return;
         }
         const thumb = el.closest('[data-thumb]');
@@ -756,6 +763,9 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
           const row = thumb.closest('[data-variant-row], [data-extra-row]');
           if (row) selectThumb(row, thumb.getAttribute('data-thumb') || '');
           closeAllPalettes();
+          // The chosen tile just hid with the palette; without this focus
+          // falls to <body> instead of back to the row's photo trigger.
+          row?.querySelector('[data-photo-trigger]')?.focus();
           return;
         }
         const rm = el.closest('[data-remove-row]');
@@ -794,6 +804,16 @@ const weightRequired = zonesRequireWeight(shippingFor(Astro.locals.settings).con
     };
     setupRows('[data-variant-rows]', '[data-add-variant]');
     setupRows('[data-extra-rows]', '[data-add-extra]');
+
+    // Escape closes the open palette and returns focus to its trigger,
+    // like every other panel in the admin.
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const open = document.querySelector('[data-palette]:not(.hidden)');
+      if (!open) return;
+      closeAllPalettes();
+      open.parentElement?.querySelector('[data-photo-trigger]')?.focus();
+    });
 
     // Click outside any photo trigger/palette closes the open palette.
     document.addEventListener('click', (e) => {

@@ -219,6 +219,41 @@ const quickLinks = QUICK_LINKS.flatMap((item) => {
         menu.open = false;
         menu.querySelector('summary')?.focus();
       });
+      // One header panel at a time, both directions: opening the menu
+      // stands the search panel (and cart drawer) down through the same
+      // shared event they use, instead of stacking over an open search.
+      menu.addEventListener('toggle', () => {
+        if (menu.open) {
+          document.dispatchEvent(new CustomEvent('storefront:panel-open', { detail: 'nav' }));
+        }
+      });
+      // Click-outside dismissal, matching the search panel and the
+      // language picker; the click's own behaviour still runs.
+      document.addEventListener('pointerdown', (event) => {
+        if (menu.open && event.target instanceof Node && !menu.contains(event.target)) {
+          menu.open = false;
+        }
+      });
+    }
+
+    // Desktop mega dropdowns open on hover/focus-within (pure CSS), so
+    // Escape could not dismiss one without moving the pointer or tabbing
+    // away. Suppress the panel until hover/focus leaves the group, and
+    // hand focus back to the trigger link first so it is not lost when
+    // the focused panel link becomes invisible.
+    (header as HTMLElement).addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      const group = (event.target as Element).closest?.('.nav-group');
+      if (!(group instanceof HTMLElement)) return;
+      group.setAttribute('data-dropdown-suppressed', '');
+      group.querySelector('a')?.focus();
+    });
+    for (const group of header.querySelectorAll('.nav-group')) {
+      const clear = () => group.removeAttribute('data-dropdown-suppressed');
+      group.addEventListener('mouseleave', clear);
+      group.addEventListener('focusout', (event) => {
+        if (!group.contains((event as FocusEvent).relatedTarget as Node)) clear();
+      });
     }
   }
 </script>

@@ -15,7 +15,7 @@ describe('layout alignment and stacking ladder', () => {
 
   it('cookie consent sits below the cart drawer on the z ladder', () => {
     const consent = readFileSync('src/features/analytics/Analytics.astro', 'utf8');
-    expect(consent).toContain('fixed bottom-4 left-4 right-4 z-30');
+    expect(consent).toContain('fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 right-4 z-30');
     const layout = readFileSync('src/layouts/Layout.astro', 'utf8');
     expect(layout).toContain('fixed inset-0 z-40');
     const header = readFileSync('src/design/Header.astro', 'utf8');
