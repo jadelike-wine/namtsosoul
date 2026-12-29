@@ -13,7 +13,7 @@ const shopColumns: { en: string; zh: string; entries: Entry[] }[] = [
     ['woven-braided', 'Woven & Braided', '编织系列'],
     ['style-inheritance', 'Style Inheritance', '传承风格'],
     ['108-mala-beads', '108 Mala Beads', '108 颗念珠'], ['dzi-beads', 'Dzi Beads', '天珠'],
-    ['protection-charm', 'Protection Charm', '守护挂饰'], ['tibetan-rug', 'Tibetan Rug', '藏毯'],
+    ['protection-charm', 'Protection Charm', '守护挂饰'],
   ] },
   { en: 'Sacred Materials', zh: '珍贵材质', entries: [
     ['crystal-gem', 'All Crystal & Gem', '水晶与宝石'], ['turquoise', 'Turquoise', '绿松石'],
@@ -44,7 +44,6 @@ const groups: { en: string; zh: string; entries: Entry[] }[] = [
   { en: 'Blessings by Intention', zh: '心愿祝福', entries: [
     ['wealth', 'Wealth', '财富'], ['love', 'Love', '爱情'], ['health', 'Health', '健康'],
     ['protection', 'Protection', '守护'], ['career', 'Career', '事业'],
-    ['om-mani-padme-hum', 'Om Mani Padme Hum', '六字真言'],
   ] },
 ];
 

@@ -11,6 +11,7 @@ import {
   HERO_SLIDES_LIMITS,
   HERO_SLIDES_MAX,
   heroSlidesWithPlaceholderCopy,
+  heroSlidesWithoutCta,
   readHeroSlidesForm,
   serializeHeroSlides,
   type HeroSlide,
@@ -88,6 +89,9 @@ const rowErrors = (index: number) => errors.filter((error) => error.index === in
 // leftover placeholder wording (non-blocking) so a prefilled draft saved
 // with images cannot go live unnoticed.
 const placeholderSlides = heroSlidesWithPlaceholderCopy(model.slides);
+// An imaged slide missing its CTA label or link renders as a full-screen
+// banner with no exit; warn (non-blocking) like placeholder copy.
+const noCtaSlides = heroSlidesWithoutCta(model.slides);
 ---
 
 <AdminLayout title={zh ? '首页 Hero 走马灯' : 'Hero Carousel'} active="hero-carousel">
@@ -117,6 +121,13 @@ const placeholderSlides = heroSlidesWithPlaceholderCopy(model.slides);
       {zh
         ? `注意：第 ${placeholderSlides.map((i) => i + 1).join('、')} 张 slide 的文案仍含 Placeholder 字样，保存后会原样显示在首页，请改成正式文案。`
         : `Heads up: slide ${placeholderSlides.map((i) => i + 1).join(', ')} still contains placeholder wording and will show on the homepage as-is once saved. Replace it with final copy.`}
+    </p>
+  )}
+  {noCtaSlides.length > 0 && (
+    <p class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
+      {zh
+        ? `注意：第 ${noCtaSlides.map((i) => i + 1).join('、')} 张 slide 已有图片但按钮文案或链接为空，首页上将没有出口；请补齐按钮，或确认这是有意为之。`
+        : `Heads up: slide ${noCtaSlides.map((i) => i + 1).join(', ')} has an image but no button label or link, so it will show on the homepage with no exit. Add a button, or keep it only if that is intentional.`}
     </p>
   )}
   {errors.filter((error) => error.index == null).length > 0 && (

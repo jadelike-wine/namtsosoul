@@ -233,3 +233,19 @@ export function heroSlidesWithPlaceholderCopy(slides: readonly HeroSlide[]): num
   });
   return indexes;
 }
+
+/**
+ * Indexes of imaged slides with no working CTA (label or href missing):
+ * the homepage renders the button only when both are set, so such a slide
+ * is a full-screen banner with no exit. Saving is not blocked — the admin
+ * page warns instead (same pattern as placeholder copy). Imageless drafts
+ * never render and are not flagged.
+ */
+export function heroSlidesWithoutCta(slides: readonly HeroSlide[]): number[] {
+  const indexes: number[] = [];
+  slides.forEach((slide, index) => {
+    if (!slide.imageKey) return;
+    if (!slide.ctaLabel.trim() || !slide.ctaHref.trim()) indexes.push(index);
+  });
+  return indexes;
+}

@@ -190,6 +190,11 @@ const collectionLabel =
                   </span>
                   <span class="collection-meta">
                     <span class="collection-name">{collection.text}</span>
+                    {collection.productCount != null && (
+                      <span class="collection-count">
+                        {zh ? `${collection.productCount} 件` : `${collection.productCount} ${collection.productCount === 1 ? 'piece' : 'pieces'}`}
+                      </span>
+                    )}
                     <span class="collection-arrow" aria-hidden="true">→</span>
                   </span>
                 </a>
@@ -208,6 +213,11 @@ const collectionLabel =
               <li>
                 <a href={collection.href} class="collection-text-link">
                   <span>{collection.text}</span>
+                  {collection.productCount != null && (
+                    <span class="collection-count">
+                      {zh ? `${collection.productCount} 件` : `${collection.productCount} ${collection.productCount === 1 ? 'piece' : 'pieces'}`}
+                    </span>
+                  )}
                   <span class="collection-arrow" aria-hidden="true">→</span>
                 </a>
               </li>
@@ -276,14 +286,20 @@ const collectionLabel =
             zh="灵感来自高原的色彩与安静仪式，每一件都自然地融入你已经珍视的日常。"
           />
         </p>
-        {
-          model.brandLink && (
-            <a href={model.brandLink.href} class="brand-link">
-              <Localized en="Read our story" zh="了解品牌故事" />
-              <span aria-hidden="true">→</span>
-            </a>
-          )
-        }
+        <span class="brand-links">
+          <a href="/products" class="brand-link brand-link--shop">
+            <Localized en="Shop all products" zh="浏览全部商品" />
+            <span aria-hidden="true">→</span>
+          </a>
+          {
+            model.brandLink && (
+              <a href={model.brandLink.href} class="brand-link">
+                <Localized en="Read our story" zh="了解品牌故事" />
+                <span aria-hidden="true">→</span>
+              </a>
+            )
+          }
+        </span>
       </div>
     </div>
   </section>
@@ -883,6 +899,17 @@ const collectionLabel =
     letter-spacing: -0.01em;
     transition: color 0.2s ease;
   }
+  .collection-count {
+    flex: none;
+    margin-inline-start: auto;
+    color: var(--color-muted);
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .collection-text-link .collection-count {
+    margin-inline-start: 0;
+  }
   .collection-arrow {
     flex: none;
     color: var(--color-brand);
@@ -983,6 +1010,16 @@ const collectionLabel =
   }
   .brand-link:hover {
     color: var(--color-brand-hover);
+  }
+  .brand-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.75rem;
+  }
+  .brand-link--shop {
+    color: var(--color-ink);
+    text-decoration: underline;
+    text-underline-offset: 0.35rem;
   }
 
   @media (max-width: 1023px) {

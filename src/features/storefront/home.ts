@@ -145,20 +145,21 @@ export function selectHomeSections(
 
 /**
  * Collection slugs that can serve as a section's "view all" target, in
- * preference order. No matching category with products = hide the link
- * rather than pointing both sections at the generic catalog.
+ * preference order. No matching category with products = fall back to the
+ * generic catalog: a section showing six pieces must never be a dead end
+ * just because the shop has not created a magic-slug category (audit 24).
  */
 const VIEW_ALL_SLUGS = {
   drops: ['new-drops', 'new-arrivals', 'latest-arrivals', 'new'],
   selection: ['kailash-selection', 'selection', 'featured', 'curated'],
 } as const;
 
-function viewAllHref(categories: Category[], candidates: readonly string[]): string | null {
+export function viewAllHref(categories: Category[], candidates: readonly string[]): string {
   const withProducts = categoriesWithProducts(categories);
   for (const slug of candidates) {
     if (withProducts.some((category) => category.slug === slug)) return `/categories/${slug}`;
   }
-  return null;
+  return '/products';
 }
 
 /**
@@ -366,6 +367,9 @@ export async function loadHomeModel(
     .map((category) => ({
       text: category.name,
       href: `/categories/${category.slug}`,
+      // Subtree active-product count (already loaded for visibility), so a
+      // collection card says how much is behind it. Absent count = omit.
+      ...(category.product_count != null ? { productCount: category.product_count } : {}),
       image: category.image_key?.trim()
         ? buildStorefrontImage(category.image_key, category.name, {
             baseUrl: options.imageBaseUrl,

@@ -3,6 +3,7 @@ import {
   activeHeroSlides,
   heroSlideImageKeys,
   heroSlidesWithPlaceholderCopy,
+  heroSlidesWithoutCta,
   HERO_DEFAULT_SLIDES,
   parseHeroSlides,
   readHeroSlidesForm,
@@ -123,5 +124,23 @@ describe('heroSlidesWithPlaceholderCopy', () => {
   it('ignores imageless drafts (they never render)', () => {
     expect(heroSlidesWithPlaceholderCopy([slide('', 'Placeholder')])).toEqual([]);
     expect(heroSlidesWithPlaceholderCopy([])).toEqual([]);
+  });
+});
+
+describe('heroSlidesWithoutCta', () => {
+  const slide = (imageKey: string, ctaLabel: string, ctaHref: string) => ({
+    imageKey, title: 'T', subtitle: '', ctaLabel, ctaHref,
+  });
+  it('flags imaged slides missing a CTA label or link', () => {
+    expect(heroSlidesWithoutCta([
+      slide('a.jpg', '', '/products'),
+      slide('b.jpg', 'Shop', ''),
+      slide('c.jpg', '  ', '  '),
+      slide('d.jpg', 'Shop', '/products'),
+    ])).toEqual([0, 1, 2]);
+  });
+  it('ignores imageless drafts (they never render)', () => {
+    expect(heroSlidesWithoutCta([slide('', '', '')])).toEqual([]);
+    expect(heroSlidesWithoutCta([])).toEqual([]);
   });
 });

@@ -316,7 +316,7 @@ describe('loadHomeModel', () => {
     }, 'zh-CN')).toBe('绿松石');
   });
 
-  it('resolves view-all hrefs from collections and hides them without one', async () => {
+  it('resolves view-all hrefs from collections and falls back to the catalog without one', async () => {
     mocks.listProducts.mockResolvedValue([product(1), product(2)]);
     mocks.listCategories.mockResolvedValue([
       category({ id: 1, name: 'New Drops', slug: 'new-drops', product_count: 3 }),
@@ -328,10 +328,12 @@ describe('loadHomeModel', () => {
 
     mocks.listCategories.mockResolvedValue([]);
     const without = await loadHomeModel({} as D1Database, options);
-    expect(without.productsViewAllHref).toBeNull();
-    expect(without.selectionViewAllHref).toBeNull();
+    expect(without.productsViewAllHref).toBe('/products');
+    expect(without.selectionViewAllHref).toBe('/products');
     const html = await renderHome(without);
-    expect(html).not.toContain('featured-all');
+    expect(html).toContain('href="/products"');
+    // Closing shop CTA at the foot of the page, plus collection counts.
+    expect(html).toContain('Shop all products');
   });
 
   it('renders no selection section when the catalog fits in NEW DROPS', async () => {
