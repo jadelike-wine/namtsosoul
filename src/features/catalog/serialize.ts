@@ -1,5 +1,5 @@
 import type { Product } from '../products/db';
-import { materialTagList, parseSpecsJson, type ProductSpec } from '../products/form';
+import { displayMaterialTags, parseSpecsJson, type ProductSpec } from '../products/form';
 import type { ProductVariant, ProductExtra } from '../products/variants';
 import { productImageUrl } from '../products/image';
 import { toMajorUnits } from '../../money';
@@ -48,7 +48,10 @@ export interface CatalogProduct {
   /** Authored short intro; null when the merchant left it blank (the page then
    *  falls back to a description excerpt). */
   short_description: string | null;
-  /** Material tags as a list (empty = none). */
+  /** Material tags as a list (empty = none). Curation markers
+   *  (featured/selection/精选/new…) are internal merchandising signals,
+   *  not material copy, so they are filtered out here just as on every
+   *  display surface. */
   tags: string[];
   /** Ordered name/value specs (empty = none). */
   specs: ProductSpec[];
@@ -111,7 +114,7 @@ export function toCatalogProduct(
     name: p.name,
     description: p.description,
     short_description: p.short_description,
-    tags: materialTagList(p.tags),
+    tags: displayMaterialTags(p.tags),
     specs: parseSpecsJson(p.specs_json),
     design_story: p.design_story,
     price: money(stylePrice ?? p.price_cents, currency),
