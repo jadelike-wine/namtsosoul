@@ -14,7 +14,7 @@ import { shipmentWeightFor } from '../../features/shipping/lines';
 import { getMenus, visibleItems } from '../../features/navigation/db';
 import { trustPolicyLinks } from '../../features/storefront/trustLinks';
 import { catalogPath } from '../../features/settings/home';
-import { isAddonServiceSlug } from '../../features/storefront/addonServices';
+import { isAddonServiceSlug, isServiceProduct } from '../../features/storefront/addonServices';
 
 // Astro partial: renders ONLY this fragment (no surrounding document), so the
 // cart drawer can fetch and inject it. Server-rendered, so pricing/stock still
@@ -111,6 +111,11 @@ const promoHint =
                 <span class="mt-1 text-xs tabular-nums text-muted">
                   {formatPrice(l.unitPriceCents)}
                 </span>
+                {isServiceProduct(l.product) && !l.note && (
+                  <p class="mt-1 text-xs text-muted">
+                    {storeChinese ? '请在结账时的订单备注中写下名字与祝福语。' : 'Write the name and blessing wording in the order note at checkout.'}
+                  </p>
+                )}
                 {l.customSizeMissing && (
                   <p class="mt-1 text-xs font-medium text-red-300">
                     {storeChinese

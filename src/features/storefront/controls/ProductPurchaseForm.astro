@@ -226,7 +226,7 @@ const buyNowClass =
               open={!!styles?.note}
             >
               <summary>
-                <span>{zh ? '为这件商品添加备注' : 'Add a note for this item'}</span>
+                <span>{model.serviceProduct ? (zh ? '填写名字与祝福语（选填）' : 'Add the name and blessing wording (optional)') : (zh ? '为这件商品添加备注' : 'Add a note for this item')}</span>
                 <span class="item-note-toggle" aria-hidden="true">+</span>
               </summary>
               <div class="item-note-body">
@@ -236,10 +236,12 @@ const buyNowClass =
                   name="item_note"
                   rows="3"
                   maxlength={model.noteMaxLength}
-                  placeholder={zh ? '定制要求、礼物说明，或其他需要我们了解的内容。' : 'A custom request, a gift message, or anything else we should know about this item.'}
+                  placeholder={model.serviceProduct ? (zh ? '例如：为某某祈福，愿平安健康。' : 'For example: a blessing for someone, with the wording you would like included.') : (zh ? '定制要求、礼物说明，或其他需要我们了解的内容。' : 'A custom request, a gift message, or anything else we should know about this item.')}
                 >{styles?.note ?? ''}</textarea>
                 <p class="item-note-hint">
-                  {zh ? `选填，仅针对这件商品，最多 ${model.noteMaxLength} 字。配送说明请在结账时的“订单备注”中填写。` : `Optional, and only for this item (up to ${model.noteMaxLength} characters). Delivery instructions go in the order note at checkout.`}
+                  {model.serviceProduct
+                    ? (zh ? `选填，最多 ${model.noteMaxLength} 字。也可以改在结账时的“订单备注”中填写，一处即可。` : `Optional, up to ${model.noteMaxLength} characters. You can also put it in the order note at checkout — one place is enough.`)
+                    : (zh ? `选填，仅针对这件商品，最多 ${model.noteMaxLength} 字。配送说明请在结账时的“订单备注”中填写。` : `Optional, and only for this item (up to ${model.noteMaxLength} characters). Delivery instructions go in the order note at checkout.`)}
                 </p>
               </div>
             </details>

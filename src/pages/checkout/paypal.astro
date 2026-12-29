@@ -196,9 +196,10 @@ const policies = trustPolicyLinks(
             </li>
           ))}
         </ul>
-        <details class="mt-3 text-sm" open={!!fields.note}>
+        <details class="mt-3 text-sm" open>
           <summary class="checkout-muted cursor-pointer">{tr('Order note (optional)', '订单备注（选填）')}</summary>
-          <textarea name="note" aria-label={tr('Order note', '订单备注')} rows="2" maxlength="500" class={inputClass}>{fields.note}</textarea>
+          <textarea name="note" aria-label={tr('Order note', '订单备注')} rows="2" maxlength="500" placeholder={tr('Instructions for the whole order, such as the name and blessing wording for a blessing service.', '针对整个订单的说明，例如祝福服务的名字与祝福语。')} class={inputClass}>{fields.note}</textarea>
+          <p class="checkout-muted mt-1 text-xs">{tr('Up to 500 characters.', '最多 500 字。')}</p>
         </details>
         <dl id="checkout-totals" class="mt-5 space-y-2 checkout-rule border-t pt-4 text-sm" data-subtotal={subtotal}>
           <div class="flex justify-between gap-2"><dt>{tr('Subtotal', '小计')}</dt><dd id="checkout-subtotal" class="tabular-nums">{formatPrice(subtotal, 'usd')}</dd></div>

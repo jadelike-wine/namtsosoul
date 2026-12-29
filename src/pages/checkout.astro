@@ -626,7 +626,8 @@ const hasErrors = errors.length > 0;
           {carry && carryNote && <input type="hidden" name="item_note" value={carryNote} />}
           <label class="block text-sm">
             <span class="mb-1 block font-medium">{tr('Order note', '订单备注')}{tr(' (optional)', '（选填）')}</span>
-            <textarea name="order_note" rows="3" maxlength="500" aria-invalid={fieldErrors.order_note ? 'true' : undefined} aria-describedby={fieldErrors.order_note ? 'checkout-error-order_note' : undefined} class="w-full rounded-md border border-line px-3 py-2" placeholder={tr('Optional — instructions for the whole order. A wrist size goes on the product page, not here.', '选填 — 针对整个订单的说明。手围尺寸请在商品页填写，不要写在这里。')}>{noteValue}</textarea>
+            <textarea name="order_note" rows="3" maxlength="500" aria-invalid={fieldErrors.order_note ? 'true' : undefined} aria-describedby={fieldErrors.order_note ? 'checkout-error-order_note' : undefined} class="w-full rounded-md border border-line px-3 py-2" placeholder={tr('Optional — instructions for the whole order, such as the name and blessing wording for a blessing service. A wrist size goes on the product page, not here.', '选填 — 针对整个订单的说明，例如祝福服务的名字与祝福语。手围尺寸请在商品页填写，不要写在这里。')}>{noteValue}</textarea>
+            <span class="mt-1 block text-xs text-faint">{tr('Up to 500 characters.', '最多 500 字。')}</span>
             {fieldErrors.order_note && <span id="checkout-error-order_note" class="mt-1 block text-xs text-red-300">{fieldErrors.order_note}</span>}
           </label>
           {carryExtraIds.map((id) => (

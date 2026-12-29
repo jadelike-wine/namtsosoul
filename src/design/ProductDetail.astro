@@ -219,6 +219,7 @@ const shippingFaq: InfoFaq[] = [
                 </li>
               ))}
             </ul>
+            <p class="addon-bar__hint"><Localized en="Adding a blessing service? Write the name and blessing wording in the order note at checkout." zh="加购祝福服务后，请在结账时的订单备注中写下名字与祝福语。" /></p>
             <p class="addon-bar__error" data-addon-error role="alert" hidden></p>
           </section>
         )}
@@ -757,6 +758,7 @@ const shippingFaq: InfoFaq[] = [
   .addon-bar__add:hover:not(:disabled) { background: var(--gold); color: var(--color-on-brand); }
   .addon-bar__add:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
   .addon-bar__add:disabled { cursor: default; border-color: #766958; color: var(--gold); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .addon-bar__hint { margin: .6rem 0 0; color: var(--muted-ink); font-size: .78rem; line-height: 1.45; }
   .addon-bar__error { margin: .6rem 0 0; color: #e8a0a0; font-size: .82rem; }
   @media (max-width: 420px) {
     .addon-bar__item { gap: .65rem; padding: .6rem; }

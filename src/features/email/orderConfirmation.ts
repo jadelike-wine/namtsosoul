@@ -72,6 +72,18 @@ function formatShipAddress(order: Order): string {
     .join('\n');
 }
 
+/** Order-level note lines for the plain-text body, indented under their label
+ *  so they can never be read as an item note. Empty when no note was given. */
+const orderNoteText = (orderNote?: string | null): string[] =>
+  orderNote ? ['', 'Order note:', ...orderNote.split('\n').map((line) => `    ${line}`)] : [];
+
+/** The same note for the HTML body: escaped text, line breaks kept. */
+const orderNoteHtml = (orderNote?: string | null): string =>
+  orderNote
+    ? emailLabel('Order note') +
+      `<p style="margin:0;font-size:14px;line-height:1.6;">${escapeHtml(orderNote).replace(/\n/g, '<br>')}</p>`
+    : '';
+
 /**
  * Build the order-confirmation email for a paid order. `order.email` must be set.
  * `baseUrl` is the site origin (e.g. https://shop.example.com) for the order link.
@@ -84,6 +96,8 @@ export function orderConfirmationEmail(
   imageDelivery: ImageDelivery = 'original',
   /** Tokenized guest link (allowlisted email position); null = omit the link. */
   guestOrderUrl?: string | null,
+  /** The order-level note (checkout_notes); null/absent = none was given. */
+  orderNote?: string | null,
 ): EmailMessage {
   const num = orderReference(order.public_id);
   const money = (cents: number) => formatPrice(cents, order.currency);
@@ -113,6 +127,7 @@ export function orderConfirmationEmail(
     ...(order.discount_cents > 0 ? [`Discount: -${money(order.discount_cents)}`] : []),
     ...(order.tax_cents > 0 ? [`Tax: ${money(order.tax_cents)}`] : []),
     `Total: ${money(order.amount_total_cents)}`,
+    ...orderNoteText(orderNote),
     ...(shipText ? [``, `Ship to:`, shipText] : []),
     ...(hasDigital && orderUrl ? [``, `Your download is ready.`] : []),
     ...(orderUrl ? [``, `View your order: ${orderUrl}`] : []),
@@ -135,6 +150,7 @@ export function orderConfirmationEmail(
         })),
         totalRows(order, items, money),
       ) +
+      orderNoteHtml(orderNote) +
       (shipText
         ? emailLabel('Ship to') +
           `<p style="margin:0;font-size:14px;line-height:1.6;">${escapeHtml(shipText).replace(/\n/g, '<br>')}</p>`
@@ -165,6 +181,8 @@ export function orderNotificationEmail(
   baseUrl: string,
   storeName: string,
   imageDelivery: ImageDelivery = 'original',
+  /** The order-level note (checkout_notes); null/absent = none was given. */
+  orderNote?: string | null,
 ): EmailMessage {
   const publicId = order.public_id ?? '—';
   // ASCII hyphen on purpose: a non-ASCII char anywhere in a header forces RFC
@@ -195,6 +213,7 @@ export function orderNotificationEmail(
     ...(order.discount_cents > 0 ? [`Discount: -${money(order.discount_cents)}`] : []),
     ...(order.tax_cents > 0 ? [`Tax: ${money(order.tax_cents)}`] : []),
     `Total: ${money(order.amount_total_cents)}`,
+    ...orderNoteText(orderNote),
     ``,
     `View in admin: ${adminUrl}`,
   ].join('\n');
@@ -218,6 +237,7 @@ export function orderNotificationEmail(
         })),
         totalRows(order, items, money),
       ) +
+      orderNoteHtml(orderNote) +
       emailButton(adminUrl, 'View in admin'),
   });
 

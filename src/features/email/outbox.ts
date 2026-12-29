@@ -19,6 +19,7 @@ import { getEmailProvider } from './index';
 import { orderConfirmationEmail, orderNotificationEmail, orderShippedEmail } from './orderConfirmation';
 import { guestLinkReissueEmail } from './guestLinkReissue';
 import { guestOrderUrl, getGuestAccess, sweepAbandonedGuestAccess } from '../orders/guestAccess.ts';
+import { getCheckoutNote } from '../orders/checkoutNote';
 import { shouldSendCustomerOrderEmail } from './orderPolicy';
 
 /**
@@ -171,6 +172,10 @@ export async function deliverOrderNotifications(
         continue;
       }
       items ??= await listOrderItemsWithImages(db, orderId);
+      // The order-level note (e.g. the name/blessing wording for a service)
+      // is saved before payment is created, so it is already here at
+      // settlement; both emails echo it, as the confirmation page does.
+      const orderNote = await getCheckoutNote(db, order.public_id);
       const msg =
         kind === 'customer-receipt'
           ? orderConfirmationEmail(
@@ -182,8 +187,9 @@ export async function deliverOrderNotifications(
               // Tokenized guest link — customer email is an allowlisted token
               // position. The owner notification links to admin instead.
               await guestOrderUrl(db, order.public_id, origin),
+              orderNote,
             )
-          : orderNotificationEmail(order, items, notifyTo!, origin, storeName, s.imageDelivery);
+          : orderNotificationEmail(order, items, notifyTo!, origin, storeName, s.imageDelivery, orderNote);
       // Keyed on public_id, not the row id: D1 ids restart per store, so two
       // stores sharing one Resend account would both mint customer-receipt/1 —
       // and Resend 409s a reused key with a different payload, walking the

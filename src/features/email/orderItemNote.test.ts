@@ -92,6 +92,19 @@ describe('order emails with per-line notes', () => {
     expect(message.html).toMatch(/more&lt;\/b&gt; &amp; more|&amp; more/);
   });
 
+  it('echoes the order-level note in both emails, escaped in HTML', () => {
+    const note = 'For Ada — peace & health\n<script>alert(1)</script>';
+    for (const message of [
+      orderConfirmationEmail(order, items, 'https://shop.example', 'Shop', 'original', null, note),
+      orderNotificationEmail(order, items, 'owner@example.com', 'https://shop.example', 'Shop', 'original', note),
+    ]) {
+      expect(message.text).toContain('Order note:\n    For Ada — peace & health');
+      expect(message.html).toContain('Order note');
+      expect(message.html).toContain('For Ada — peace &amp; health');
+      expect(message.html).not.toContain('<script>alert(1)</script>');
+    }
+  });
+
   it('says nothing about notes for an order that has none', () => {
     const plain = [item(1, 'Pouch', null), item(2, 'Old line item', undefined as unknown as null)];
     for (const message of [

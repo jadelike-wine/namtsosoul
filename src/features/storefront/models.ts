@@ -366,6 +366,9 @@ export interface ProductPurchaseModel {
   /** Longest item note (in characters) the cart accepts; a longer one is
    *  refused rather than cut. */
   noteMaxLength: number;
+  /** Blessing/ritual service: the item note is where the name and blessing
+   *  wording go (or the order note at checkout — one place is enough). */
+  serviceProduct?: boolean;
 }
 
 /**

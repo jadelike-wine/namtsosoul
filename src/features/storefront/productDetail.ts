@@ -511,6 +511,7 @@ export async function loadProductDetail(
       // page must not offer a stepper up to 99 that silently becomes 1.
       maxQty: isAddonServiceSlug(product.slug) ? 1 : CART_QTY_MAX,
       noteMaxLength: MAX_ITEM_NOTE_LENGTH,
+      serviceProduct: isServiceProduct(product),
     },
   };
 }

@@ -12,6 +12,9 @@ vi.mock('./orderConfirmation', () => ({
   orderConfirmationEmail: vi.fn(() => ({ to: 'c@x', subject: 'r', html: '', text: '' })),
   orderNotificationEmail: vi.fn(() => ({ to: 'o@x', subject: 'n', html: '', text: '' })),
 }));
+vi.mock('../orders/checkoutNote', () => ({
+  getCheckoutNote: vi.fn(async () => null),
+}));
 vi.mock('../orders/guestAccess.ts', () => ({
   guestOrderUrl: vi.fn(async () => null),
   getGuestAccess: vi.fn(async () => null),
