@@ -73,7 +73,7 @@ const isEmpty = !model.html.trim();
       <p class="mt-12 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line pt-6">
         {model.shopHref && model.shopLabel && (
           <a href={model.shopHref} class="inline-flex min-h-11 items-center font-medium hover:text-brand">
-            {model.shopLabel} →
+            {model.shopLabel} <span aria-hidden="true">→</span>
           </a>
         )}
         {model.shareLabel && (

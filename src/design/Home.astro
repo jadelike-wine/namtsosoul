@@ -20,6 +20,7 @@ interface Props {
 
 const { model } = Astro.props;
 const { hero, collections, products, selection } = model;
+const zh = model.locale === 'zh-CN';
 const productsViewAllHref = model.productsViewAllHref ?? null;
 const selectionViewAllHref = model.selectionViewAllHref ?? null;
 const slides = model.heroSlides ?? [];
@@ -38,8 +39,8 @@ const collectionLabel =
     <section
       class="home-hero home-hero--carousel"
       aria-labelledby="home-title"
-      aria-roledescription="carousel"
-      aria-label="Featured"
+      aria-roledescription={zh ? '轮播' : 'carousel'}
+      aria-label={zh ? '精选' : 'Featured'}
       data-hero-carousel
     >
       <div class="hero-track" data-hero-track>
@@ -47,8 +48,8 @@ const collectionLabel =
           <article
             class:list={['hero-slide', index === 0 && 'is-active']}
             data-hero-slide
-            aria-roledescription="slide"
-            aria-label={`${index + 1} of ${slides.length}`}
+            aria-roledescription={zh ? '幻灯片' : 'slide'}
+            aria-label={zh ? `第 ${index + 1} 张，共 ${slides.length} 张` : `${index + 1} of ${slides.length}`}
             aria-hidden={index === 0 ? undefined : 'true'}
           >
             <div class="hero-media">
@@ -75,9 +76,9 @@ const collectionLabel =
       </div>
       {slides.length > 1 && (
         <>
-          <button type="button" class="hero-arrow hero-arrow--prev" data-hero-prev aria-label="Previous slide">←</button>
-          <button type="button" class="hero-arrow hero-arrow--next" data-hero-next aria-label="Next slide">→</button>
-          <div class="hero-dots" role="group" aria-label="Choose slide">
+          <button type="button" class="hero-arrow hero-arrow--prev" data-hero-prev aria-label={zh ? '上一张' : 'Previous slide'}><span aria-hidden="true">←</span></button>
+          <button type="button" class="hero-arrow hero-arrow--next" data-hero-next aria-label={zh ? '下一张' : 'Next slide'}><span aria-hidden="true">→</span></button>
+          <div class="hero-dots" role="group" aria-label={zh ? '选择幻灯片' : 'Choose slide'}>
             {slides.map((_, index) => (
               <button
                 type="button"
