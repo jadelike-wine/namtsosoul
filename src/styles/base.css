@@ -536,6 +536,11 @@ footer {
 }
 [data-cart-panel] {
   padding-bottom: env(safe-area-inset-bottom);
+  /* Landscape notch: the panel is pinned to the right edge, so without
+     this the line price / Remove sit under the sensor housing. Zero on
+     devices without insets; the children's px-6 stays the design pad. */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 /* ── Print ────────────────────────────────────────────────────────────────
