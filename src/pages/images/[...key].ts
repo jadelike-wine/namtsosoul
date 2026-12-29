@@ -1,6 +1,10 @@
 import type { APIRoute } from 'astro';
 import { getConfig } from '../../config';
-import { imageFallbackUrl, isProxyableMediaType } from '../../features/media/fallback';
+import {
+  imageFallbackUrl,
+  isProxyableMediaType,
+  isPublicImageKey,
+} from '../../features/media/fallback';
 import { getStorage } from '../../features/storage';
 
 export const prerender = false;
@@ -22,7 +26,11 @@ const IMMUTABLE = 'public, max-age=31536000, immutable';
 // uploads. Unset in production — a miss there is a plain 404, as before.
 export const GET: APIRoute = async ({ params, request, locals }) => {
   const key = params.key;
-  if (!key) return new Response('Not found', { status: 404 });
+  // Prefix whitelist before the cache lookup: only the public media library
+  // namespace is served. A private object that ever landed in this bucket
+  // (export ZIPs once did) must 404 here even if an earlier version of this
+  // route edge-cached it.
+  if (!key || !isPublicImageKey(key)) return new Response('Not found', { status: 404 });
 
   // Absent under `astro dev`; src/env.d.ts merges Cloudflare's `.default` onto
   // the browser CacheStorage surface used by Astro's DOM types.
