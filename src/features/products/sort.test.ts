@@ -50,7 +50,14 @@ describe('products orderByClause', () => {
     expect(parseStoreSortQuery(null, null)).toEqual({ sort: 'newest', dir: 'desc' });
     expect(parseStoreSortQuery('price', 'ASC')).toEqual({ sort: 'price', dir: 'asc' });
     expect(parseStoreSortQuery('sold', 'asc')).toEqual({ sort: 'newest', dir: 'asc' });
-    expect(parseStoreSortQuery('name', 'sideways')).toEqual({ sort: 'name', dir: 'desc' });
+    expect(parseStoreSortQuery('name', 'sideways')).toEqual({ sort: 'name', dir: 'asc' });
+  });
+
+  it('bare sort params use the same direction as clicking the field', () => {
+    expect(parseStoreSortQuery('price', null)).toEqual({ sort: 'price', dir: 'asc' });
+    expect(parseStoreSortQuery('name', null)).toEqual({ sort: 'name', dir: 'asc' });
+    expect(parseStoreSortQuery('newest', null)).toEqual({ sort: 'newest', dir: 'desc' });
+    expect(parseStoreSortQuery('price', 'desc')).toEqual({ sort: 'price', dir: 'desc' });
   });
 });
 

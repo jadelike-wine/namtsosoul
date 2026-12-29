@@ -33,8 +33,16 @@ const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
     </div>
     <p class="catalog-total" data-catalog-total>
       <Localized
-        en={`${model.total} ${model.total === 1 ? 'product' : 'products'}`}
-        zh={`${model.total} 件商品`}
+        en={
+          model.total === 0
+            ? '0 products'
+            : `Showing ${model.resultFrom}–${model.resultTo} of ${model.total} ${model.total === 1 ? 'product' : 'products'}`
+        }
+        zh={
+          model.total === 0
+            ? '0 件商品'
+            : `显示第 ${model.resultFrom}–${model.resultTo} 件，共 ${model.total} 件商品`
+        }
       />
     </p>
   </header>
@@ -47,7 +55,13 @@ const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
           aria-label={zh ? '商品分类' : 'Product categories'}
         >
           {model.categories.map((category) => (
-            <a href={category.href}>{category.text}</a>
+            <a
+              href={category.href}
+              aria-current={category.current ? 'page' : undefined}
+              class={category.current ? 'catalog-cat--current' : undefined}
+            >
+              {category.text} <span class="tabular-nums">({category.count})</span>
+            </a>
           ))}
         </nav>
       )
@@ -163,6 +177,10 @@ const zh = Astro.cookies.get('locale')?.value === 'zh-CN';
     transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
   }
   .catalog-cats a:hover {
+    border-color: var(--color-brand);
+    color: var(--color-brand);
+  }
+  .catalog-cats a.catalog-cat--current {
     border-color: var(--color-brand);
     color: var(--color-brand);
   }

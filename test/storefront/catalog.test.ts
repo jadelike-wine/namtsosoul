@@ -38,7 +38,12 @@ const model = (overrides: Partial<CatalogPageModel> = {}): CatalogPageModel => (
   eyebrow: 'Shop',
   heading: 'All products',
   total: 2,
-  categories: [{ text: 'Apparel', href: '/categories/apparel' }],
+  resultFrom: 1,
+  resultTo: 2,
+  categories: [
+    { text: 'All', href: '/products', count: 2, current: true },
+    { text: 'Apparel', href: '/categories/apparel', count: 2, current: false },
+  ],
   // Mirrors the loader: only the first card is the page's likely LCP image.
   products: [product(1), product(2)].map((p, i) => buildProductCard(p, { currency: 'usd', priority: i === 0 })),
   sort: buildSortModel('/products', 'newest', 'desc'),
