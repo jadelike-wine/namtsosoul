@@ -65,7 +65,7 @@ const current = (href: string) =>
               href={link.href}
               title={link.text}
               aria-current={current(link.href)}
-              class:list={['min-w-0 truncate hover:text-brand', current(link.href) && 'font-semibold text-brand']}
+              class:list={['min-w-0 truncate underline-offset-8 hover:text-brand hover:underline', current(link.href) && 'font-semibold text-brand underline']}
             >
               {link.text}
             </a>
@@ -81,8 +81,8 @@ const current = (href: string) =>
               title={link.text}
               aria-current={current(link.href)}
               class:list={[
-                'inline-flex min-w-0 items-center gap-1.5 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
-                current(link.href) && 'font-semibold text-brand',
+                'inline-flex min-w-0 items-center gap-1.5 underline-offset-8 hover:text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+                current(link.href) && 'font-semibold text-brand underline',
               ]}
             >
               <span class="min-w-0 truncate">{link.text}</span>
@@ -105,7 +105,7 @@ const current = (href: string) =>
                 `invisible` keeps the panel out of the tab order until its
                 trigger is hovered or focused — then focus-within keeps it open
                 while a child link has focus. */}
-            <div class="nav-dropdown invisible absolute inset-x-0 top-full z-30 opacity-0 transition-opacity duration-150 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+            <div class="nav-dropdown invisible absolute inset-x-0 top-full z-30 opacity-0 transition-opacity duration-200 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
               <div class="nav-dropdown-surface border-b border-line bg-paper text-ink shadow-xl">
                 <div class="nav-columns flex flex-wrap items-start gap-x-10 gap-y-8 px-6 py-8">
                   {dropdown.columns.map((column) => (
@@ -195,7 +195,7 @@ const current = (href: string) =>
                 <a
                   href={link.href}
                   aria-current={current(link.href)}
-                  class:list={['hover:text-brand', current(link.href) && 'font-semibold text-brand']}
+                  class:list={['hover:text-brand', current(link.href) && 'font-semibold text-brand underline']}
                 >
                   {link.text}
                 </a>

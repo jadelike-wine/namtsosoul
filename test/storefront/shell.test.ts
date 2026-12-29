@@ -171,7 +171,7 @@ describe('the store-owned header', () => {
     expect(html.match(/href="\/pages\/about"/g)?.length).toBe(2);
   });
 
-  it('adds a desktop quick-link row from the published page directory', async () => {
+  it('folds the policy quick links into a one-line brand dropdown', async () => {
     const html = await render(
       Header,
       buildShellModel(
@@ -181,23 +181,24 @@ describe('the store-owned header', () => {
             menuItem('Contact Us', '/pages/contact'),
             menuItem('About Us', '/pages/about'),
             menuItem('Shipping & Payment', '/pages/shipping-payment'),
+            menuItem('Return & Warranty', '/pages/return-warranty'),
           ],
         }),
       ),
     );
-    const quickRow = html.slice(html.indexOf('data-quick-links'), html.indexOf('</header>'));
 
-    expect(quickRow).toContain('aria-label="Quick links"');
-    expect([...quickRow.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual([
-      '/pages/about',
-      '/pages/shipping-payment',
-      '/pages/contact',
-    ]);
-    // Desktop-only: the phone keeps the primary menu disclosure as its nav.
-    expect(html).toMatch(/data-quick-links[^>]*class="[^"]*hidden[^"]*lg:block/);
+    // No second deck: the links live in the primary row's brand dropdown
+    // (desktop panel + mobile disclosure), trigger pointing at About.
+    expect(html).not.toContain('data-quick-links');
+    expect(html).toContain('Our Brand');
+    for (const href of ['/pages/about', '/pages/shipping-payment', '/pages/return-warranty', '/pages/contact']) {
+      expect(html.match(new RegExp(`href="${href}"`, 'g'))?.length).toBeGreaterThanOrEqual(2);
+    }
+    // One labelled primary landmark, not a separate quick-links nav.
+    expect(labelledNavs(html)).toEqual(['Primary']);
   });
 
-  it('never invents a quick link for a page the merchant has not published', async () => {
+  it('never invents a brand dropdown for pages the merchant has not published', async () => {
     const html = await render(
       Header,
       buildShellModel(
@@ -208,10 +209,11 @@ describe('the store-owned header', () => {
       ),
     );
 
+    expect(html).not.toContain('Our Brand');
     expect(html).not.toContain('data-quick-links');
   });
 
-  it('localizes the quick-link row from the shell locale', async () => {
+  it('localizes the brand dropdown from the shell locale', async () => {
     const html = await render(
       Header,
       buildShellModel(
@@ -227,10 +229,29 @@ describe('the store-owned header', () => {
       ),
     );
 
-    expect(html).toContain('aria-label="快捷链接"');
-    for (const label of ['品牌故事', '配送与支付', '退换与保修', '联系我们']) {
-      expect(html).toContain(`>${label}</a>`);
+    for (const label of ['品牌', '品牌故事', '配送与支付', '退换与保修', '联系我们']) {
+      expect(html).toContain(label);
     }
+  });
+
+  it('marks the header as hero-overlay only when asked', async () => {
+    const model = buildShellModel(input({ announcement: 'Sale' }));
+    const plain = await render(Header, model);
+    const container = await AstroContainer.create();
+    const overlay = await container.renderToString(Header as never, {
+      props: { model, overHero: true },
+    });
+
+    expect(plain).not.toContain('site-header--overlay');
+    expect(overlay).toContain('site-header--overlay');
+    expect(overlay).toContain('header-sticky--overlay');
+    // Announcement rides inside the sticky stack in both states.
+    expect(overlay.indexOf('data-announcement')).toBeGreaterThan(
+      overlay.indexOf('header-sticky'),
+    );
+    expect(overlay.indexOf('data-announcement')).toBeLessThan(
+      overlay.indexOf('data-site-header'),
+    );
   });
 
   it('keeps the search form a real GET form with the q field', async () => {
