@@ -30,6 +30,8 @@ export interface CategoryOption {
   name: string;
   slug: string;
   depth: number;
+  /** Active products in the whole subtree (storefront count), when loaded. */
+  product_count?: number;
 }
 
 export interface CategoryFields {
@@ -531,7 +533,14 @@ export function flattenTree(nodes: CategoryNode[]): CategoryOption[] {
   const out: CategoryOption[] = [];
   const walk = (ns: CategoryNode[]) => {
     for (const n of ns) {
-      out.push({ id: n.id, public_id: n.public_id, name: n.name, slug: n.slug, depth: n.depth });
+      out.push({
+        id: n.id,
+        public_id: n.public_id,
+        name: n.name,
+        slug: n.slug,
+        depth: n.depth,
+        product_count: n.product_count,
+      });
       walk(n.children);
     }
   };
