@@ -32,6 +32,7 @@ const purchase = (): ProductPurchaseModel => ({
 
 const detail = (overrides: Partial<ProductDetailModel> = {}): ProductDetailModel => ({
   id: 'prod_k7m2qx8vn6',
+  slug: 'test-piece',
   name: 'Sample Bracelet',
   description: 'A bracelet.',
   descriptionHtml: '<p>A bracelet.</p>',

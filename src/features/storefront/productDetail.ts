@@ -357,6 +357,7 @@ export async function loadProductDetail(
     },
     model: {
       id: requirePublicId(product.public_id, product.id, 'product'),
+      slug: product.slug,
       name: options.locale === 'zh-CN' ? product.name_zh?.trim() || product.name : product.name,
       // Blessing-service add-on bar under the buy buttons. Prices and images
       // come from the service rows (short card copy per ADDON_BAR_COPY); a
