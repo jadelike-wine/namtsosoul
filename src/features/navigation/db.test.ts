@@ -5,6 +5,7 @@ import {
   groupMenus,
   visibleItems,
   normalizeLabel,
+  isLabelTooLong,
   isMenuLocation,
   isMenuTargetType,
   isSingleton,
@@ -85,6 +86,14 @@ describe('normalizeLabel', () => {
   it('trims and bounds the length', () => {
     expect(normalizeLabel('  Shop  ')).toBe('Shop');
     expect(normalizeLabel('x'.repeat(200))).toHaveLength(MAX_MENU_LABEL);
+  });
+
+  it('flags overlong labels for refusal instead of silent truncation', () => {
+    expect(isLabelTooLong('x'.repeat(MAX_MENU_LABEL))).toBe(false);
+    expect(isLabelTooLong('x'.repeat(MAX_MENU_LABEL + 1))).toBe(true);
+    expect(isLabelTooLong(`  ${'x'.repeat(MAX_MENU_LABEL)}  `)).toBe(false);
+    expect(isLabelTooLong('')).toBe(false);
+    expect(isLabelTooLong(null)).toBe(false);
   });
 });
 

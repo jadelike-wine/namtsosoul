@@ -150,6 +150,13 @@ const stockOptions = PRODUCT_STOCK_OPTIONS.map((o) => ({
                   class="h-10 w-10 rounded object-cover"
                 />
                 <span class="font-medium">{p.name}</span>
+                {
+                  !p.name_zh?.trim() && (
+                    <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[0.65rem] font-medium text-amber-800">
+                      {adminChinese ? '缺中文名' : 'No Chinese name'}
+                    </span>
+                  )
+                }
               </a>
             </td>
             <td data-label={adminChinese ? '价格' : 'Price'} class="py-3 pr-4 tabular-nums">{formatPrice(p.price_cents)}</td>

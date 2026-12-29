@@ -7,6 +7,8 @@ import {
   removeMenuItem,
   setMenuItemLabel,
   normalizeLabel,
+  isLabelTooLong,
+  MAX_MENU_LABEL,
   isMenuLocation,
   isMenuTargetType,
   isSingleton,
@@ -148,6 +150,13 @@ export const POST: APIRoute = async ({ request, redirect, cookies }) => {
     else params.set('saved', '1');
     return redirect(withAdminWarnings(`/admin/navigation?${params}`, warn ? [warn] : []), 303);
   };
+  const labelTooLong = () =>
+    back(
+      tr(
+        `Menu labels are limited to ${MAX_MENU_LABEL} characters. Shorten it and save again — nothing was saved.`,
+        `菜单标签最多 ${MAX_MENU_LABEL} 个字符，请缩短后重新保存（本次未保存）。`,
+      ),
+    );
   const saved = async () => {
     // The menu rows are written by now, so the purge reports instead of throwing;
     // a cache miss becomes a warning on the page the merchant lands on.
@@ -191,6 +200,7 @@ export const POST: APIRoute = async ({ request, redirect, cookies }) => {
       if (targetId === null) return back(tr('Choose a target first.', '请先选择目标。'));
     }
 
+    if (isLabelTooLong(form.get('label'))) return labelTooLong();
     const result = await addMenuItem(env.DB, {
       location,
       targetType,
@@ -259,6 +269,7 @@ export const POST: APIRoute = async ({ request, redirect, cookies }) => {
   }
 
   if (action === 'label') {
+    if (isLabelTooLong(form.get('label'))) return labelTooLong();
     await setMenuItemLabel(env.DB, id, normalizeLabel(form.get('label')));
     return saved();
   }
