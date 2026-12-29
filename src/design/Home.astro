@@ -84,7 +84,7 @@ const collectionLabel =
                 type="button"
                 class:list={['hero-dot', index === 0 && 'is-active']}
                 data-hero-dot
-                aria-label={`Go to slide ${index + 1}`}
+                aria-label={zh ? `转到第 ${index + 1} 张` : `Go to slide ${index + 1}`}
                 aria-current={index === 0 ? 'true' : undefined}
               />
             ))}

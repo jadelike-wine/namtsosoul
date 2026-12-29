@@ -296,9 +296,9 @@ const label = (path: string) => `text-xs uppercase tracking-widest text-gray-500
         )}
         {savedPrices && (
           <li>{adminChinese ? (
-            <span>运费或免运费门槛已更改 — 请同步检查 <a href="/admin/pages" class="underline">Shipping &amp; Returns 政策页面</a> 中引用的金额，避免文案与结账不一致。</span>
+            <span>运费或免运费门槛已更改 — 请同步检查 <a href="/admin/pages" class="underline">Shipping &amp; Returns 政策页面</a> 与 <a href="/admin/settings" class="underline">设置页公告栏</a> 中引用的金额，避免文案与结账不一致。</span>
           ) : (
-            <span>Rates or the free-shipping threshold changed — check the amounts quoted on the <a href="/admin/pages" class="underline">Shipping &amp; Returns policy page</a> so the copy matches checkout.</span>
+            <span>Rates or the free-shipping threshold changed — check the amounts quoted on the <a href="/admin/pages" class="underline">Shipping &amp; Returns policy page</a> and in the <a href="/admin/settings" class="underline">announcement bar (Settings)</a> so the copy matches checkout.</span>
           )}</li>
         )}
       </ul>
@@ -644,9 +644,9 @@ const label = (path: string) => `text-xs uppercase tracking-widest text-gray-500
           : 'Stripe shows the rates for the country chosen in the cart; the final address is confirmed on its hosted page. Other rails collect the address before payment.'}
         {' '}
         {adminChinese ? (
-          <span>改价或改免运费门槛后，请同步 <a href="/admin/pages" class="underline">Shipping &amp; Returns 政策文案</a>。</span>
+          <span>改价或改免运费门槛后，请同步 <a href="/admin/pages" class="underline">Shipping &amp; Returns 政策文案</a> 与<a href="/admin/settings" class="underline">公告栏</a>。</span>
         ) : (
-          <span>After changing rates or the free-shipping threshold, sync the <a href="/admin/pages" class="underline">Shipping &amp; Returns policy copy</a>.</span>
+          <span>After changing rates or the free-shipping threshold, sync the <a href="/admin/pages" class="underline">Shipping &amp; Returns policy copy</a> and the <a href="/admin/settings" class="underline">announcement bar</a>.</span>
         )}
       </p>
     </div>

@@ -833,7 +833,7 @@ const sections = [
             name="announcement"
             value={announcement}
             maxlength="200"
-            placeholder={adminChinese ? '例如：满 50 美元免运费' : 'e.g. Free shipping on orders over $50'}
+            placeholder={adminChinese ? '例如：满额免运费，详见配送政策' : 'e.g. Free shipping on qualifying orders — see Shipping & Returns'}
             class="w-80 max-w-full rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
           />
         </label>
@@ -850,8 +850,8 @@ const sections = [
       </div>
       <p class="mt-3 text-xs text-gray-500">
         {adminChinese
-          ? '显示在每个商店页面的页头上方。留空即可隐藏公告栏。'
-          : 'Shown above the header on every storefront page. Leave the message empty to hide the bar.'}
+          ? '显示在每个商店页面的页头上方。留空即可隐藏公告栏。公告是自由文案、不会随运费设置自动更新：在配送页改免运费门槛或费率后，请同步检查这里的金额说法。'
+          : 'Shown above the header on every storefront page. Leave the message empty to hide the bar. The announcement is free text and does not follow shipping settings — after changing the free-shipping threshold or rates, update any amounts quoted here to match.'}
       </p>
       <button
         type="submit"
