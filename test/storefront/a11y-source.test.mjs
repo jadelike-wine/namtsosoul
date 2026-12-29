@@ -108,3 +108,15 @@ describe('form error focus and input hints', () => {
     }
   });
 });
+
+describe('admin accessibility hooks', () => {
+  it('renders a skip link as the first tab stop, targeting admin <main>', () => {
+    const admin = readFileSync('src/layouts/AdminLayout.astro', 'utf8');
+    expect(admin).toContain('href="#admin-main-content"');
+    expect(admin).toContain('Skip to main content');
+    expect(admin).toContain('跳到主要内容');
+    expect(admin).toContain('id="admin-main-content"');
+    // Skip link must precede the sidebar nav in DOM order.
+    expect(admin.indexOf('href="#admin-main-content"')).toBeLessThan(admin.indexOf('id="admin-nav"'));
+  });
+});

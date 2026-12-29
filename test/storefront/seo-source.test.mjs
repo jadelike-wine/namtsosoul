@@ -29,6 +29,11 @@ describe('SEO metadata wiring', () => {
     expect(layout).toContain('og:price:currency');
   });
 
+  it('social images carry alt text from the page title', () => {
+    expect(layout).toContain('<meta property="og:image:alt" content={pageTitle} />');
+    expect(layout).toContain('<meta name="twitter:image:alt" content={pageTitle} />');
+  });
+
   it('product pages declare og:type=product with price and breadcrumb', () => {
     expect(productPage).toContain('ogType="product"');
     expect(productPage).toContain('ogPrice={seo.ogPrice}');
