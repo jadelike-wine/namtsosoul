@@ -27,6 +27,7 @@ export function accountOrdersPageHref(page: number): string {
 
 export interface AccountOrderStatusInput {
   status: string;
+  fulfillment_status?: string | null;
   amount_total_cents: number;
   refunded_cents: number;
 }
@@ -41,6 +42,10 @@ export interface AccountOrderStatusInput {
 export function accountOrderStatus(order: AccountOrderStatusInput, locale: Locale): string {
   if (order.refunded_cents > 0 && order.refunded_cents < order.amount_total_cents) {
     return locale === 'zh-CN' ? '部分退款' : 'Partially refunded';
+  }
+  // Shipped is the state the buyer is waiting on; plain "paid" hides it.
+  if (order.fulfillment_status === 'fulfilled' && order.refunded_cents === 0) {
+    return locale === 'zh-CN' ? '已发货' : 'Shipped';
   }
   return orderStatus(locale, order.status);
 }
