@@ -33,7 +33,7 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
 <AdminLayout title={email} active="customers">
   <a
     href="/admin/customers"
-    class="text-xs uppercase tracking-widest text-gray-400 hover:text-brand"
+    class="text-xs uppercase tracking-widest text-gray-500 hover:text-brand"
   >
     &larr; {adminChinese ? '返回客户列表' : 'Back to customers'}
   </a>
@@ -46,7 +46,7 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
 
   <table class="admin-table w-full text-left text-sm">
     <thead>
-      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
+      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-500">
         <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '订单' : 'Order'}</th>
         <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '总计' : 'Total'}</th>
         <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '状态' : 'Status'}</th>

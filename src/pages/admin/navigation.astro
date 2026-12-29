@@ -404,7 +404,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
         <section class="min-w-0">
           <div class="mb-1 flex items-baseline justify-between">
             <h2 class="font-serif text-xl tracking-tight">{loc.title}</h2>
-            <span class="text-xs text-gray-400">
+            <span class="text-xs text-gray-500">
               {menus[loc.key].length} / {MENU_CAPS[loc.key]}
             </span>
           </div>
@@ -468,7 +468,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                       {reason ? (
                         <p class="mt-1 text-xs text-amber-700">{reason}</p>
                       ) : (
-                        <p class="mt-1 truncate text-xs text-gray-400">{item.href}</p>
+                        <p class="mt-1 truncate text-xs text-gray-500">{item.href}</p>
                       )}
 
                       {/* Renaming is folded away behind a disclosure. An always-on
@@ -556,7 +556,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                                 {childReason ? (
                                   <p class="mt-0.5 text-xs text-amber-700">{childReason}</p>
                                 ) : (
-                                  <p class="mt-0.5 truncate text-[10px] text-gray-400">{child.href}</p>
+                                  <p class="mt-0.5 truncate text-[10px] text-gray-500">{child.href}</p>
                                 )}
                                 <details class="admin-rename mt-0.5">
                                   <summary class="inline-flex cursor-pointer list-none text-xs text-gray-500 hover:text-brand">
@@ -605,7 +605,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                                     data-move="up"
                                     aria-label={adminChinese ? '上移' : 'Move up'}
                                     disabled={childIndex === 0}
-                                    class="px-1 text-gray-400 hover:text-brand disabled:invisible"
+                                    class="px-1 text-gray-500 hover:text-brand disabled:invisible"
                                   >
                                     ↑
                                   </button>
@@ -619,7 +619,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                                     data-move="down"
                                     aria-label={adminChinese ? '下移' : 'Move down'}
                                     disabled={childIndex === item.children.length - 1}
-                                    class="px-1 text-gray-400 hover:text-brand disabled:invisible"
+                                    class="px-1 text-gray-500 hover:text-brand disabled:invisible"
                                   >
                                     ↓
                                   </button>
@@ -643,7 +643,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                                         ? `移除 ${child.text || '子项'}`
                                         : `Remove ${child.text || 'child'}`
                                     }
-                                    class="px-1 text-gray-400 hover:text-red-600"
+                                    class="px-1 text-gray-500 hover:text-red-600"
                                   >
                                     ×
                                   </button>
@@ -667,7 +667,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                           data-move="up"
                           aria-label={adminChinese ? '上移' : 'Move up'}
                           disabled={index === 0}
-                          class="px-1 text-gray-400 hover:text-brand disabled:invisible"
+                          class="px-1 text-gray-500 hover:text-brand disabled:invisible"
                         >
                           ↑
                         </button>
@@ -681,7 +681,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                           data-move="down"
                           aria-label={adminChinese ? '下移' : 'Move down'}
                           disabled={index === menus[loc.key].length - 1}
-                          class="px-1 text-gray-400 hover:text-brand disabled:invisible"
+                          class="px-1 text-gray-500 hover:text-brand disabled:invisible"
                         >
                           ↓
                         </button>
@@ -708,7 +708,7 @@ const locations: { key: MenuLocation; title: string; note: string }[] = [
                               ? `移除 ${item.text || '项目'}`
                               : `Remove ${item.text || 'item'}`
                           }
-                          class="px-1 text-gray-400 hover:text-red-600"
+                          class="px-1 text-gray-500 hover:text-red-600"
                         >
                           ×
                         </button>

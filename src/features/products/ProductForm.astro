@@ -187,7 +187,7 @@ const tagLines = product ? materialTagList(product.tags) : [];
       {
         [...specRows, null].map((s) => (
           <div data-spec-row data-blank={s ? undefined : ''} class="flex flex-wrap items-center gap-2">
-            <span class="flex shrink-0 flex-col leading-none text-gray-400">
+            <span class="flex shrink-0 flex-col leading-none text-gray-500">
               <button type="button" data-spec-up aria-label={storeChinese ? '上移' : 'Move up'} class="hidden px-1 hover:text-brand">↑</button>
               <button type="button" data-spec-down aria-label={storeChinese ? '下移' : 'Move down'} class="hidden px-1 hover:text-brand">↓</button>
             </span>

@@ -143,7 +143,7 @@ const tools = [
 
   <form method="POST" action={`/api/admin/pages/${page.public_id}`} data-page-form>
     <div class="flex flex-wrap gap-4">
-      <label class="block flex-1 text-xs uppercase tracking-widest text-gray-400">
+      <label class="block flex-1 text-xs uppercase tracking-widest text-gray-500">
         {adminChinese ? '标题' : 'Title'}
         <input
           type="text"
@@ -154,7 +154,7 @@ const tools = [
           class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
         />
       </label>
-      <label class="block flex-1 text-xs uppercase tracking-widest text-gray-400">
+      <label class="block flex-1 text-xs uppercase tracking-widest text-gray-500">
         {adminChinese ? '网址标识' : 'Slug'}
         <input
           type="text"
@@ -262,7 +262,7 @@ const tools = [
             hidden so a no-JS editor shows the textarea alone. */}
         <div data-pane="preview" hidden class="min-w-0 border-t border-line lg:border-t-0">
           <div
-            class="flex h-11 items-center justify-between border-b border-line px-4 text-xs uppercase tracking-widest text-gray-400"
+            class="flex h-11 items-center justify-between border-b border-line px-4 text-xs uppercase tracking-widest text-gray-500"
           >
             <span>{adminChinese ? '预览' : 'Preview'} <span class="normal-case tracking-normal">{adminChinese ? '· 点击可定位到源码位置' : '· click to find the source'}</span></span>
             {/* Reserved space, so the row doesn't reflow each time it renders. */}
@@ -281,10 +281,10 @@ const tools = [
         the storefront falls back to the English text when either field is
         blank. */}
     <fieldset class="mt-6 rounded-md border border-line p-4">
-      <legend class="px-1 text-xs uppercase tracking-widest text-gray-400">
+      <legend class="px-1 text-xs uppercase tracking-widest text-gray-500">
         {adminChinese ? '简体中文内容' : 'Simplified Chinese content'}
       </legend>
-      <label class="block text-xs uppercase tracking-widest text-gray-400">
+      <label class="block text-xs uppercase tracking-widest text-gray-500">
         {adminChinese ? '中文标题' : 'Chinese title'}
         <input
           type="text"
@@ -294,7 +294,7 @@ const tools = [
           class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
         />
       </label>
-      <label class="mt-4 block text-xs uppercase tracking-widest text-gray-400">
+      <label class="mt-4 block text-xs uppercase tracking-widest text-gray-500">
         {adminChinese ? '中文正文（Markdown）' : 'Chinese body (Markdown)'}
         <textarea
           name="body_markdown_zh"
@@ -305,7 +305,7 @@ const tools = [
           >{page.body_markdown_zh ?? ''}</textarea
         >
       </label>
-      <p class="mt-2 text-xs text-gray-400">
+      <p class="mt-2 text-xs text-gray-500">
         {adminChinese
           ? '访客切换到简体中文时显示这些内容；留空则显示英文内容。'
           : 'Shown when a visitor switches to 简体中文; leave blank to show the English content.'}
@@ -314,7 +314,7 @@ const tools = [
 
     {/* Options are generated from features/pages/layouts.ts — adding a preset
         there adds it here with no change to this file. */}
-    <label class="mt-6 block max-w-sm text-xs uppercase tracking-widest text-gray-400">
+    <label class="mt-6 block max-w-sm text-xs uppercase tracking-widest text-gray-500">
       {adminChinese ? '版式' : 'Layout'}
       <select
         name="layout"
@@ -333,7 +333,7 @@ const tools = [
           ))
         }
       </select>
-      <span data-layout-hint class="mt-1 block normal-case tracking-normal text-gray-400">
+      <span data-layout-hint class="mt-1 block normal-case tracking-normal text-gray-500">
         {layoutOptions.find((o) => o.key === currentLayout)?.hint}
       </span>
     </label>
@@ -349,7 +349,7 @@ const tools = [
       >
         {adminChinese ? '保存' : 'Save'}
       </button>
-      <span class="text-xs text-gray-400">
+      <span class="text-xs text-gray-500">
         {adminChinese ? '已发布的页面会出现在页脚和站点地图中。店铺前台有缓存，因此更改最多可能需要一分钟才会显示。' : 'Published pages appear in the footer and sitemap. Storefront caching means a change can take up to a minute to appear.'}
       </span>
     </div>

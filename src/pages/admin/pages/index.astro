@@ -53,7 +53,7 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
       <div class="sm:overflow-x-auto">
         <table class="admin-table w-full text-left text-sm sm:min-w-[40rem]">
           <thead>
-            <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
+            <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-500">
               <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '标题' : 'Title'}</th>
               <th scope="col" class="py-3 pr-4 font-normal">URL</th>
               <th scope="col" class="py-3 pr-4 font-normal">{adminChinese ? '状态' : 'Status'}</th>
@@ -74,7 +74,7 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
                   {page.published ? (
                     <span class="text-gray-600">{adminChinese ? '已发布' : 'Published'}</span>
                   ) : (
-                    <span class="text-gray-400">{adminChinese ? '草稿' : 'Draft'}</span>
+                    <span class="text-gray-500">{adminChinese ? '草稿' : 'Draft'}</span>
                   )}
                 </td>
                 <td data-label={adminChinese ? '更新时间' : 'Updated'} class="py-3 pr-4 text-gray-500">
