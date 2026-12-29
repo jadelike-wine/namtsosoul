@@ -184,21 +184,28 @@ const shippingFaq: InfoFaq[] = [
 
         <div class="product-commerce"><ProductPurchaseForm model={purchase} /></div>
 
-        {/* Blessing add-on bar: one-tap service add-ons under the buy buttons.
-            Each row is its own plain cart form (no JS needed); the script at
-            the foot of this file only paints the already-added state, which
-            the server cannot render into this shared page. */}
+        {/* Blessing add-on bar: toggle cards under the buy buttons. Clicking
+            a card adds the service, clicking again removes it — the card's
+            selected state and the header badge change, the cart drawer
+            stays closed (captain's call, matching the reference store).
+            Each row is its own plain cart form (no JS needed to add); the
+            script at the foot of this file paints the already-added state,
+            which the server cannot render into this shared page, and turns
+            the form into the toggle. */}
         {(model.addonServices ?? []).length > 0 && (
           <section class="addon-bar" aria-label={zh ? '加购祝福服务' : 'Add a blessing service'}>
             <h2 class="addon-bar__title"><Localized en="Sacred Blessing Ritual" zh="神圣祝福仪式" /></h2>
             <ul class="addon-bar__list" role="list">
               {(model.addonServices ?? []).map((service) => (
                 <li class="addon-bar__item" data-addon-item data-addon-slug={service.slug}>
-                  <a class="addon-bar__thumb" href={service.href} tabindex="-1" aria-hidden="true">
+                  {/* No links inside the card: the whole card is the toggle,
+                      so a click anywhere selects/deselects instead of
+                      navigating away mid-selection. */}
+                  <span class="addon-bar__thumb" aria-hidden="true">
                     <StoreImage image={service.image} class="addon-bar__image" fade />
-                  </a>
+                  </span>
                   <div class="addon-bar__text">
-                    <a class="addon-bar__name" href={service.href}>{service.name}</a>
+                    <span class="addon-bar__name">{service.name}</span>
                     {service.subtitle && <p class="addon-bar__subtitle">{service.subtitle}</p>}
                     <p class="addon-bar__price">
                       +{service.formattedPrice}
@@ -215,8 +222,10 @@ const shippingFaq: InfoFaq[] = [
                       type="submit"
                       class="addon-bar__add"
                       data-addon-add
+                      aria-pressed="false"
                       aria-label={zh ? `将${service.name}（+${service.formattedPrice}）加入购物车` : `Add ${service.name} (+${service.formattedPrice}) to cart`}
-                      data-addon-added-label={zh ? `${service.name}（+${service.formattedPrice}）已加入购物车` : `${service.name} (+${service.formattedPrice}) added to cart`}
+                      data-addon-add-label={zh ? `将${service.name}（+${service.formattedPrice}）加入购物车` : `Add ${service.name} (+${service.formattedPrice}) to cart`}
+                      data-addon-remove-label={zh ? `将${service.name}（+${service.formattedPrice}）从购物车移除` : `Remove ${service.name} (+${service.formattedPrice}) from cart`}
                     >
                       <span data-addon-plus aria-hidden="true">+</span>
                       <span data-addon-added hidden aria-hidden="true">✓</span>
@@ -504,85 +513,140 @@ const shippingFaq: InfoFaq[] = [
 </script>
 
 <script>
-  // Blessing add-on bar: paint the already-added state and add without a
-  // page reload. The forms still post natively with no script; the server
-  // also refuses a duplicate service add, so this state is presentation only.
+  // Blessing add-on bar: toggle cards. Clicking a card adds the service,
+  // clicking again removes it; only the card's selected state and the
+  // header badge change — the cart drawer never opens from here (the
+  // captain's call, matching the reference store). The forms still post
+  // natively with no script (add only; the server refuses a duplicate),
+  // and this script takes the submit over so the card flips only after
+  // the server accepts.
   const addonBar = document.querySelector('.addon-bar');
   if (addonBar instanceof HTMLElement) {
-    const markAdded = (item: Element) => {
+    const items = Array.from(addonBar.querySelectorAll('[data-addon-item]'));
+    const error = addonBar.querySelector('[data-addon-error]');
+    const zh = document.documentElement.lang.startsWith('zh');
+
+    // Selected state is not color-only: check mark in the round button,
+    // the card's is-added class, aria-pressed, and an aria-label naming
+    // the action the next click performs.
+    const paint = (item: Element, added: boolean) => {
       const button = item.querySelector('[data-addon-add]');
       if (!(button instanceof HTMLButtonElement)) return;
-      button.disabled = true;
-      button.removeAttribute('aria-busy');
-      // Selected state is not color-only: check mark in the round button,
-      // the card's is-added class, and an aria-label naming the added state.
-      item.classList.add('is-added');
-      const addedLabel = button.getAttribute('data-addon-added-label');
-      if (addedLabel) button.setAttribute('aria-label', addedLabel);
-      button.querySelector('[data-addon-plus]')?.setAttribute('hidden', '');
-      button.querySelector('[data-addon-added]')?.removeAttribute('hidden');
+      item.classList.toggle('is-added', added);
+      button.setAttribute('aria-pressed', String(added));
+      const label = button.getAttribute(
+        added ? 'data-addon-remove-label' : 'data-addon-add-label',
+      );
+      if (label) button.setAttribute('aria-label', label);
+      button.querySelector('[data-addon-plus]')?.toggleAttribute('hidden', added);
+      button.querySelector('[data-addon-added]')?.toggleAttribute('hidden', !added);
     };
-    const items = Array.from(addonBar.querySelectorAll('[data-addon-item]'));
-    // The cart cookie is httpOnly; the drawer partial is the readable truth.
+    const isAdded = (item: Element) => item.classList.contains('is-added');
+
+    // The badge element is its own aria-live region (see StoreCartControl),
+    // so writing the count here announces it. localStorage only fires the
+    // storage event that lets other tabs re-read the count cookie.
+    const paintBadge = (n: number) => {
+      const label = document.querySelector('[data-cart-count-label]');
+      const count = Math.max(0, Number(n) || 0);
+      if (label instanceof HTMLElement) {
+        label.textContent = count > 0 ? (count > 99 ? '99+' : String(count)) : '';
+        label.hidden = count === 0;
+      }
+      try {
+        localStorage.setItem('minshop_cart_count', String(count));
+      } catch {
+        // Storage can be unavailable in restricted browsing modes.
+      }
+    };
+    const countFromCookie = () =>
+      Number(document.cookie.match(/(?:^|; )cart_n=(\d+)/)?.[1] ?? 0);
+
+    // The cart cookie is httpOnly; the drawer partial is the readable
+    // truth for which services are in the cart and the total count. The
+    // partial is parsed, never injected — the drawer refreshes itself
+    // when it next opens.
+    const syncFromCart = async () => {
+      const response = await fetch('/partials/cart', { headers: { 'X-Partial': '1' } });
+      if (!response.ok) throw new Error('cart partial unavailable');
+      const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const inCart = new Set(
+        Array.from(doc.querySelectorAll('a[href^="/products/"]')).map((a) =>
+          a.getAttribute('href')?.slice('/products/'.length),
+        ),
+      );
+      for (const item of items) {
+        paint(item, inCart.has(item.getAttribute('data-addon-slug') ?? ''));
+      }
+      const root = doc.querySelector('[data-cart-count]');
+      paintBadge(root ? Number(root.getAttribute('data-cart-count')) : countFromCookie());
+    };
     // Only ask when the script-readable count says the cart holds anything.
-    const count = Number(document.cookie.match(/(?:^|; )cart_n=(\d+)/)?.[1] ?? 0);
-    if (count > 0) {
-      fetch('/partials/cart', { headers: { 'X-Partial': '1' } })
-        .then((response) => (response.ok ? response.text() : ''))
-        .then((html) => {
-          const doc = new DOMParser().parseFromString(html, 'text/html');
-          const inCart = new Set(
-            Array.from(doc.querySelectorAll('a[href^="/products/"]')).map((a) =>
-              a.getAttribute('href')?.slice('/products/'.length),
-            ),
-          );
-          for (const item of items) {
-            if (inCart.has(item.getAttribute('data-addon-slug') ?? '')) markAdded(item);
-          }
-        })
-        .catch(() => {});
-    }
-    for (const form of addonBar.querySelectorAll('[data-addon-form]')) {
-      form.addEventListener('submit', async (event) => {
-        // Take over from the shell's drawer interceptor so the row can flip
-        // to Added only after the server accepts; then open the drawer the
-        // same way the header cart link does.
+    if (countFromCookie() > 0) syncFromCart().catch(() => {});
+
+    const toggle = async (item: Element, form: HTMLFormElement) => {
+      const button = item.querySelector('[data-addon-add]');
+      if (!(button instanceof HTMLButtonElement)) return;
+      if (button.disabled) return;
+      const removing = isAdded(item);
+      // Pending: one in-flight toggle per card, so a double-tap cannot
+      // add-then-remove (or the reverse) on a slow connection.
+      button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
+      if (error instanceof HTMLElement) error.hidden = true;
+      try {
+        const body = new URLSearchParams(
+          [...new FormData(form).entries()] as [string, string][],
+        );
+        // Removal goes by product: the exact line key may carry a note
+        // digest from the service's own page. The route restricts this
+        // form to add-on services.
+        if (removing) {
+          body.set('_action', 'remove');
+          body.delete('qty');
+        }
+        const response = await fetch('/api/cart', {
+          method: 'POST',
+          headers: { 'X-Partial': '1' },
+          body,
+        });
+        if (!response.ok) throw new Error(await response.text());
+        paint(item, !removing);
+        // Reconcile badge + every card against the server's cart; fall
+        // back to the count cookie the POST just rewrote.
+        await syncFromCart().catch(() => paintBadge(countFromCookie()));
+      } catch (err) {
+        if (error instanceof HTMLElement) {
+          error.textContent =
+            err instanceof Error && err.message
+              ? err.message
+              : zh
+                ? '购物车未更新，请重试。'
+                : 'Your cart was not updated. Please try again.';
+          error.hidden = false;
+        }
+      } finally {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+      }
+    };
+
+    for (const item of items) {
+      const form = item.querySelector('[data-addon-form]');
+      if (!(form instanceof HTMLFormElement)) continue;
+      form.addEventListener('submit', (event) => {
+        // Take over from the shell's drawer interceptor: no drawer, the
+        // card state above is the whole feedback.
         event.preventDefault();
         event.stopPropagation();
-        const item = form.closest('[data-addon-item]');
-        const error = addonBar.querySelector('[data-addon-error]');
-        const button = item?.querySelector('[data-addon-add]');
-        if (button instanceof HTMLButtonElement) {
-          if (button.disabled) return;
-          button.disabled = true;
-          button.setAttribute('aria-busy', 'true');
-        }
-        try {
-          const response = await fetch('/api/cart', {
-            method: 'POST',
-            headers: { 'X-Partial': '1' },
-            body: new URLSearchParams(
-              [...new FormData(form as HTMLFormElement).entries()] as [string, string][],
-            ),
-          });
-          if (!response.ok) throw new Error(await response.text());
-          if (item) markAdded(item);
-          document.querySelector('[data-cart-open]')?.dispatchEvent(
-            new MouseEvent('click', { bubbles: true, cancelable: true }),
-          );
-        } catch (err) {
-          if (button instanceof HTMLButtonElement) {
-            button.disabled = false;
-            button.removeAttribute('aria-busy');
-          }
-          if (error instanceof HTMLElement) {
-            error.textContent =
-              err instanceof Error && err.message
-                ? err.message
-                : 'Could not add this service. Please try again.';
-            error.hidden = false;
-          }
-        }
+        void toggle(item, form);
+      });
+      // The whole card is the toggle, not just the round button. Clicks
+      // on the button submit the form (handled above); clicks anywhere
+      // else on the card toggle directly.
+      item.addEventListener('click', (event) => {
+        if (event.target instanceof Element && event.target.closest('[data-addon-form]')) return;
+        void toggle(item, form);
       });
     }
   }
@@ -758,21 +822,25 @@ const shippingFaq: InfoFaq[] = [
   .addon-bar { margin-top: 1.4rem; padding-top: 1.1rem; border-top: 1px solid var(--rule); }
   .addon-bar__title { margin: 0 0 .8rem; font-size: .72rem; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: #e2d4c0; }
   .addon-bar__list { display: grid; gap: .6rem; margin: 0; padding: 0; list-style: none; }
-  .addon-bar__item { display: flex; align-items: center; gap: .85rem; min-width: 0; padding: .65rem .75rem; border: 1px solid #766958; border-radius: .75rem; background: var(--panel); }
+  .addon-bar__item { display: flex; align-items: center; gap: .85rem; min-width: 0; padding: .65rem .75rem; border: 1px solid #766958; border-radius: .75rem; background: var(--panel); cursor: pointer; transition: border-color .18s ease, background-color .18s ease; }
+  .addon-bar__item:hover { border-color: var(--gold); }
   .addon-bar__item.is-added { border-color: var(--amber); background: #42372a; }
   .addon-bar__thumb { flex: none; width: 3.5rem; height: 3.5rem; overflow: hidden; border-radius: .5rem; background: var(--panel); }
   .addon-bar__image { display: block; width: 100%; height: 100%; object-fit: cover; }
   .addon-bar__text { flex: 1; min-width: 0; }
   .addon-bar__name { display: block; color: var(--color-ink); font-size: .9rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
-  .addon-bar__name:hover { color: var(--gold); }
-  .addon-bar__name:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   .addon-bar__subtitle { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: .25rem 0 0; color: var(--muted-ink); font-size: .78rem; line-height: 1.45; }
   .addon-bar__price { margin: .3rem 0 0; color: var(--amber); font-size: .95rem; font-weight: 600; font-variant-numeric: tabular-nums; }
   .addon-bar__compare { margin-left: .45rem; color: var(--faint-ink); font-size: .85rem; font-weight: 400; }
   .addon-bar__add { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; min-width: 2.75rem; min-height: 2.75rem; padding: 0; border: 1px solid var(--gold); border-radius: 999px; background: transparent; color: var(--color-ink); font-size: 1.25rem; line-height: 1; cursor: pointer; transition: background-color .18s ease, color .18s ease, border-color .18s ease; }
   .addon-bar__add:hover:not(:disabled) { background: var(--gold); color: var(--color-on-brand); }
   .addon-bar__add:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
-  .addon-bar__add:disabled { cursor: default; border-color: var(--amber); color: var(--amber); font-size: 1.1rem; font-weight: 700; }
+  /* Selected: the round button stays clickable (click again removes), so
+     the amber check is keyed to the card state, not :disabled. Disabled
+     only means a toggle is in flight. */
+  .addon-bar__item.is-added .addon-bar__add { border-color: var(--amber); color: var(--amber); font-size: 1.1rem; font-weight: 700; }
+  .addon-bar__item.is-added .addon-bar__add:hover:not(:disabled) { background: var(--amber); color: var(--color-on-brand); }
+  .addon-bar__add:disabled { cursor: progress; opacity: .55; }
   .addon-bar__hint { margin: .6rem 0 0; color: var(--muted-ink); font-size: .78rem; line-height: 1.45; }
   .addon-bar__error { margin: .6rem 0 0; color: #e8a0a0; font-size: .82rem; }
   @media (max-width: 420px) {
