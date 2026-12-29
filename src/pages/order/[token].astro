@@ -198,7 +198,7 @@ const contactPage = await getPublishedPageBySlug(env.DB, 'contact');
           {order.discount_cents > 0 && (
             <div class="flex justify-between gap-4">
               <dt class="text-muted">{storeChinese ? '折扣' : 'Discount'}</dt>
-              <dd class="tabular-nums">-{formatPrice(order.discount_cents, order.currency)}</dd>
+              <dd class="tabular-nums">&minus;{formatPrice(order.discount_cents, order.currency)}</dd>
             </div>
           )}
           {order.tax_cents > 0 && (

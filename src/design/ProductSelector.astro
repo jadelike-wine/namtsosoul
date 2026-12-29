@@ -301,7 +301,11 @@ const slot = (image: StorefrontImage): StorefrontImage => ({
           }
         };
       }
-      if (manual) announce(choices[index]?.getAttribute('aria-label') ?? '');
+      if (manual) {
+        const name = choices[index]?.getAttribute('aria-label') ?? '';
+        const price = panels[index]?.querySelector('.ps-price')?.textContent?.trim() ?? '';
+        announce(price ? `${name}, ${price}` : name);
+      }
       preloadNext();
     }
 

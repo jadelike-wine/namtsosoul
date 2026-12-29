@@ -158,7 +158,7 @@ const shippingFaq: InfoFaq[] = [
         {model.digitalDelivery && <p class="product-digital"><Localized en="Digital download" zh="数字下载" /></p>}
         <div data-style-overview={purchase.styles ? '' : undefined} aria-live={purchase.styles ? 'polite' : undefined}>
         <p class="product-price" data-price-display data-base={model.priceCents} data-currency={model.currency}>
-          {model.priceVaries && <span><Localized en="from " zh="起价 " /></span>}{model.formattedPrice}
+          {model.priceVaries && <span><Localized en="From " zh="起价 " /></span>}{model.formattedPrice}
         </p>
         {model.lowStock && <p data-low-stock class="product-stock"><Localized en="Low stock" zh="库存紧张" /></p>}
         {model.styleStock !== undefined && <p class="product-stock">

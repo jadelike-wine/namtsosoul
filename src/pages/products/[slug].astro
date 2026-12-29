@@ -201,6 +201,13 @@ if (loaded.backfillRelated) {
         update(true);
       });
       update(false);
+      // Announce later variant/extra price changes (styled products already
+      // announce via the overview live region; setting this after the initial
+      // sync avoids announcing the load-time price).
+      if (!styled) {
+        out.setAttribute('aria-live', 'polite');
+        out.setAttribute('aria-atomic', 'true');
+      }
 
       if (styled) {
         // Warm the small set of Style views while the shopper reads the page.

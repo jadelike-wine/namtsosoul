@@ -47,7 +47,7 @@ function setupCheckout(form: HTMLFormElement) {
     const amount = shipping ? selected?.dataset.cost : '0';
     const cents = Number(totals.dataset.subtotal);
     subtotal.textContent = format(cents);
-    shippingCost.textContent = amount === undefined ? tr('Unavailable', '暂不可用') : format(Number(amount));
+    shippingCost.textContent = amount === undefined ? tr('Unavailable', '暂不可用') : Number(amount) === 0 ? tr('Free', '免费') : format(Number(amount));
     total.textContent = amount === undefined ? '—' : format(cents + Number(amount));
     if (estimate) estimate.hidden = !/standard|^free shipping$/i.test(selected?.value ?? '');
   }

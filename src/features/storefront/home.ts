@@ -330,7 +330,7 @@ export async function loadHomeModel(
     const price = {
       formatted: fromPrice
         ? options.locale === 'zh-CN'
-          ? `${card.formattedPrice} 起`
+          ? `起价 ${card.formattedPrice}`
           : `From ${card.formattedPrice}`
         : card.formattedPrice,
       ...(card.compareAtCents != null
