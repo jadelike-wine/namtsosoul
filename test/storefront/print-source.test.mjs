@@ -24,6 +24,12 @@ describe('print stylesheet', () => {
     expect(print).not.toMatch(/^\s*header,/m);
   });
 
+  it('prints only the primary gallery image, without carousel controls', () => {
+    expect(print).toContain('.gallery-slide ~ .gallery-slide');
+    expect(print).toContain('.gallery-dots');
+    expect(print).toContain('.gallery-zoom');
+  });
+
   it('spells out external link targets and avoids orphan headings', () => {
     expect(print).toContain("main a[href^='http']::after");
     expect(print).toContain('break-after: avoid');

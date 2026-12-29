@@ -7,6 +7,7 @@ import AdminLayout from '../../../layouts/AdminLayout.astro';
 import { listPages } from '../../../features/pages/db';
 import { menuReferencesFor } from '../../../features/navigation/admin';
 import { isPolicySlug, policySlugWarning } from '../../../features/pages/policySlugs';
+import { missingChineseVersion } from '../../../features/pages/contentHints';
 
 const pages = await listPages(env.DB);
 // Deleting a page that a menu links to silently shrinks the storefront nav.
@@ -79,6 +80,11 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
                   <a href={`/admin/pages/${page.public_id}/edit`} class="font-medium hover:text-brand">
                     {page.title}
                   </a>
+                  {missingChineseVersion(page) && (
+                    <span class="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
+                      {adminChinese ? '缺中文版' : 'No Chinese version'}
+                    </span>
+                  )}
                 </td>
                 <td data-label="URL" class="py-3 pr-4 text-gray-500">/pages/{page.slug}</td>
                 <td data-label={adminChinese ? '状态' : 'Status'} class="py-3 pr-4">
