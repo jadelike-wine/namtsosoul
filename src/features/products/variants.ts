@@ -377,12 +377,99 @@ export function validateVariantWeights(
   return null;
 }
 
+/**
+ * Reject a mistyped variant/add-on price or stock with nothing written, instead
+ * of silently storing 0 (a typo'd variant price became the card's lowest price).
+ * Blank stays 0, matching the product price field; a non-blank value must be a
+ * non-negative number (stock: a non-negative whole number). A cleared label on
+ * an existing row is likewise an error rather than a silent no-op — Remove is
+ * the delete path. Like validateVariantWeights, routes run this BEFORE their
+ * first write so the whole edit is refused, not half-saved.
+ */
+export function validateVariantForm(
+  form: FormData,
+  tr: (en: string, zh: string) => string = (en) => en,
+): string | null {
+  const str = (name: string) => form.getAll(name).map((v) => String(v));
+  const removed = (name: string) =>
+    new Set(form.getAll(name).map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0));
+  const badPrice = (raw: string | undefined) => {
+    const s = String(raw ?? '').trim();
+    if (!s) return false;
+    const n = Number(s);
+    return !Number.isFinite(n) || n < 0;
+  };
+  const badStock = (raw: string | undefined) => {
+    const s = String(raw ?? '').trim();
+    if (!s) return false;
+    const n = Number(s);
+    return !Number.isInteger(n) || n < 0;
+  };
+
+  const vRemove = removed('v_remove');
+  const vIds = str('v_id');
+  const vLabels = str('v_label');
+  const vPrices = str('v_price');
+  const vStocks = str('v_stock');
+  for (let i = 0; i < vLabels.length; i++) {
+    const id = Number(vIds[i]);
+    if (Number.isInteger(id) && vRemove.has(id)) continue;
+    if (!(vLabels[i] ?? '').trim()) {
+      if (Number.isInteger(id) && id > 0) {
+        return tr(
+          `Variant ${i + 1}: label cannot be blank — use Remove to delete it.`,
+          `第 ${i + 1} 个规格：名称不能为空，删除请用「移除」。`,
+        );
+      }
+      continue; // blank new row: ignored, its other fields with it
+    }
+    if (badPrice(vPrices[i])) {
+      return tr(
+        `Variant ${i + 1}: price must be a non-negative number.`,
+        `第 ${i + 1} 个规格：价格必须是非负数字。`,
+      );
+    }
+    if (badStock(vStocks[i])) {
+      return tr(
+        `Variant ${i + 1}: stock must be a non-negative whole number.`,
+        `第 ${i + 1} 个规格：库存必须是非负整数。`,
+      );
+    }
+  }
+
+  const eRemove = removed('e_remove');
+  const eIds = str('e_id');
+  const eLabels = str('e_label');
+  const ePrices = str('e_price');
+  for (let i = 0; i < eLabels.length; i++) {
+    const id = Number(eIds[i]);
+    if (Number.isInteger(id) && eRemove.has(id)) continue;
+    if (!(eLabels[i] ?? '').trim()) {
+      if (Number.isInteger(id) && id > 0) {
+        return tr(
+          `Add-on ${i + 1}: label cannot be blank — use Remove to delete it.`,
+          `第 ${i + 1} 个附加选项：名称不能为空，删除请用「移除」。`,
+        );
+      }
+      continue;
+    }
+    if (badPrice(ePrices[i])) {
+      return tr(
+        `Add-on ${i + 1}: price must be a non-negative number.`,
+        `第 ${i + 1} 个附加选项：价格必须是非负数字。`,
+      );
+    }
+  }
+  return null;
+}
+
 export async function applyVariantForm(
   db: D1Database,
   productId: number,
   form: FormData,
   currency: string,
   weightUnit: WeightUnit = 'g',
+  tr: (en: string, zh: string) => string = (en) => en,
 ): Promise<{ error?: string }> {
   const str = (name: string) => form.getAll(name).map((v) => String(v));
   const ids = (name: string) =>
@@ -402,9 +489,9 @@ export async function applyVariantForm(
     return parsed.status === 'ok' ? parsed.grams : null;
   };
 
-  // Endpoints must call validateVariantWeights BEFORE their first write; this
-  // recheck only guards direct callers that skipped it.
-  const invalid = validateVariantWeights(form, weightUnit);
+  // Endpoints must call validateVariantWeights/validateVariantForm BEFORE
+  // their first write; this recheck only guards direct callers that skipped it.
+  const invalid = validateVariantWeights(form, weightUnit) ?? validateVariantForm(form, tr);
   if (invalid) return { error: invalid };
 
   const { styles } = await listProductOptions(db, productId);

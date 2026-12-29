@@ -24,6 +24,22 @@ export function assignmentStatements(db:D1Database,productId:number,values:numbe
   return [db.prepare('DELETE FROM product_faq_assignments WHERE product_id=?').bind(productId),
     ...ids.map((id,i)=>db.prepare('INSERT INTO product_faq_assignments(product_id,faq_id,position) VALUES (?,?,?)').bind(productId,id,i))];
 }
+/** How many OTHER FAQs share this question in either language, transitively —
+ *  the rows saveFaq's answer sync overwrites besides the one being edited.
+ *  Lets the editor warn about the blast radius before saving. */
+export async function faqSyncOthers(db:D1Database,id:number|null,question:string,questionZh:string):Promise<number> {
+  const row=await db.prepare(`WITH RECURSIVE faq_group(id) AS (
+    SELECT id FROM product_faqs WHERE (lower(trim(question))=lower(trim(?1))
+      OR (trim(?2)<>'' AND lower(trim(question_zh))=lower(trim(?2))))
+      AND (?3 IS NULL OR EXISTS(SELECT 1 FROM product_faqs WHERE id=?3))
+    UNION
+    SELECT candidate.id FROM faq_group g
+      JOIN product_faqs member ON member.id=g.id
+      JOIN product_faqs candidate ON lower(trim(candidate.question))=lower(trim(member.question))
+        OR (trim(member.question_zh)<>'' AND lower(trim(candidate.question_zh))=lower(trim(member.question_zh)))
+  ) SELECT COUNT(*) AS total FROM faq_group WHERE (?3 IS NULL OR id<>?3)`).bind(question,questionZh,id).first<{total:number}>();
+  return Number(row?.total??0);
+}
 export async function saveFaq(db:D1Database,id:number|null,value:Omit<Faq,'id'>,productIds?:number[],baseUrl='') {
   if(productIds) validIds(productIds);
   const keys=[...new Set([...extractMediaKeys(value.answer_markdown,{baseUrl}),...extractMediaKeys(value.answer_markdown_zh,{baseUrl})])];

@@ -9,7 +9,7 @@ import {
   localizedSpecs,
 } from './form';
 import { toGrams } from '../shipping/weight';
-import { validateVariantWeights } from './variants';
+import { validateVariantForm, validateVariantWeights } from './variants';
 
 function form(data: Record<string, string>): FormData {
   const f = new FormData();
@@ -451,5 +451,53 @@ describe('validateVariantWeights', () => {
   it('parses with the same rules as toGrams', () => {
     expect(toGrams('', 'g')).toEqual({ status: 'blank' });
     expect(toGrams('0', 'g')).toEqual({ status: 'ok', grams: 0 });
+  });
+});
+
+describe('validateVariantForm', () => {
+  const rows = (data: Record<string, string[]>) => {
+    const f = new FormData();
+    for (const [k, vs] of Object.entries(data)) for (const v of vs) f.append(k, v);
+    return f;
+  };
+  it('refuses variant prices/stock that used to silently become 0', () => {
+    expect(validateVariantForm(rows({ v_id: ['1'], v_label: ['Large'], v_price: ['12a'], v_stock: ['3'] })))
+      .toMatch(/^Variant 1: price/);
+    expect(validateVariantForm(rows({ v_id: ['1'], v_label: ['Large'], v_price: ['-5'], v_stock: ['3'] })))
+      .toMatch(/price must be a non-negative number/);
+    expect(validateVariantForm(rows({ v_id: ['1'], v_label: ['Large'], v_price: ['5'], v_stock: ['1.5'] })))
+      .toMatch(/stock must be a non-negative whole number/);
+    expect(validateVariantForm(rows({ v_id: [''], v_label: ['New'], v_price: ['5'], v_stock: ['-2'] })))
+      .toMatch(/stock/);
+  });
+  it('refuses add-on prices that used to silently become 0', () => {
+    expect(validateVariantForm(rows({ e_id: ['2'], e_label: ['Gift wrap'], e_price: ['free'] })))
+      .toMatch(/^Add-on 1: price/);
+    expect(validateVariantForm(rows({ e_id: [''], e_label: ['Gift wrap'], e_price: ['-1'] })))
+      .toMatch(/price/);
+  });
+  it('refuses a cleared label on an existing row instead of ignoring it', () => {
+    expect(validateVariantForm(rows({ v_id: ['1'], v_label: ['  '], v_price: ['5'], v_stock: ['3'] })))
+      .toMatch(/label cannot be blank/);
+    expect(validateVariantForm(rows({ e_id: ['2'], e_label: [''], e_price: ['5'] })))
+      .toMatch(/label cannot be blank/);
+  });
+  it('accepts blank price/stock (stored as 0), zero, and ordinary values', () => {
+    expect(validateVariantForm(rows({
+      v_id: ['1', ''], v_label: ['Large', 'Small'], v_price: ['', '0'], v_stock: ['0', ''],
+      e_id: ['2'], e_label: ['Gift wrap'], e_price: [''],
+    }))).toBeNull();
+    expect(validateVariantForm(new FormData())).toBeNull();
+  });
+  it('ignores blank new rows and rows marked for removal', () => {
+    expect(validateVariantForm(rows({ v_id: [''], v_label: [''], v_price: ['junk'], v_stock: ['junk'] }))).toBeNull();
+    expect(validateVariantForm(rows({
+      v_id: ['1'], v_label: [''], v_price: ['junk'], v_stock: ['junk'], v_remove: ['1'],
+    }))).toBeNull();
+  });
+  it('localizes through the tr callback', () => {
+    const zh = (_en: string, text: string) => text;
+    expect(validateVariantForm(rows({ v_id: ['1'], v_label: ['大号'], v_price: ['x'], v_stock: ['1'] }), zh))
+      .toMatch(/价格必须是非负数字/);
   });
 });
