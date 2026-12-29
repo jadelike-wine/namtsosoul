@@ -354,6 +354,25 @@ const collectionLabel =
   .home {
     width: 100%;
     color: var(--color-ink);
+    /* Captain: home content was too narrow vs kailashenergy (measured at
+       1920px: collections 1339px wide / 283px margins, products 1370px /
+       268px — about 70-71% of the viewport). Widen the home measure to a
+       ~1360px content column: the box cap is content + both gutters.
+       Home-scoped only — catalog/product/content pages keep the global
+       72rem measure. Gutters match the header (desktop 52px, iPad 24px,
+       phone 16px); the full-bleed hero ignores these tokens. */
+    --page-max: calc(85rem + 104px);
+    --page-pad-x: 52px;
+  }
+  @media (max-width: 1279px) {
+    .home {
+      --page-pad-x: 24px;
+    }
+  }
+  @media (max-width: 767px) {
+    .home {
+      --page-pad-x: 16px;
+    }
   }
 
   /* ── Shared section typography ──────────────────────────────────────── */
