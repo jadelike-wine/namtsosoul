@@ -26,6 +26,11 @@ describe('rateLimitBucket', () => {
     expect(rateLimitBucket('POST', '/api/webhook/stripe')).toBeNull();
     expect(rateLimitBucket('POST', '/api/admin/products')).toBeNull();
   });
+
+  it('limits the unauthenticated CSP report sink on the search bucket', () => {
+    expect(rateLimitBucket('POST', '/api/csp-report')).toBe('search');
+    expect(rateLimitBucket('GET', '/api/csp-report')).toBeNull();
+  });
 });
 
 it('scopes anonymous counters to host, route, and connecting client', () => {

@@ -16,6 +16,9 @@ export function rateLimitBucket(
     return 'search';
   }
   if (method !== 'POST') return null;
+  // Unauthenticated CSP report sink: log-only, but still cap the flood
+  // surface on the search bucket rather than adding a binding for it.
+  if (pathname === '/api/csp-report') return 'search';
   if (['/admin/login', '/account/login', '/account/register', '/account/reset-password'].includes(pathname)) {
     return 'auth';
   }

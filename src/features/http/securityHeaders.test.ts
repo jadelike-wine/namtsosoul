@@ -66,4 +66,14 @@ describe('securityHeaders', () => {
     expect(csp).toContain('https://checkout.stripe.com');
     expect(csp).toContain('https://www.paypal.com');
   });
+
+  it('collects report-only violations at /api/csp-report', () => {
+    const h = securityHeaders('https:');
+    const csp = h['content-security-policy-report-only'];
+    expect(csp).toContain('report-uri /api/csp-report');
+    expect(csp).toContain('report-to csp');
+    expect(h['reporting-endpoints']).toBe('csp="/api/csp-report"');
+    // Reporting directives never ride the enforced policy.
+    expect(h['content-security-policy']).not.toContain('report-');
+  });
 });
