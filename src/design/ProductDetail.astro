@@ -62,6 +62,15 @@ const guaranteeFaq: InfoFaq[] = [
     answerZh: '签收后 30 天内报告并经核实的制造缺陷，我们提供免费维修或更换，并承担维修和重新寄送费用。正常磨损、意外损坏、误用、疏忽或未经授权的维修不在保修范围内。适用消费者法律赋予的权利不受影响。',
   },
   {
+    // Captain's caliber (2026-12-30): returns and warranty are separate —
+    // 7-day returns for any reason, 30-day quality warranty. Keep every
+    // surface (policy pages, terms, about, contact) on these two numbers.
+    question: 'Can I return an item if I change my mind?',
+    questionZh: '改变主意可以退货吗？',
+    answer: 'Yes. Unused items in their original packaging can be returned within 7 days of delivery, for any reason; return shipping is at your cost. That window is separate from the 30-day quality warranty above, which covers verified manufacturing defects with a free repair or replacement.',
+    answerZh: '可以。未使用、保持原包装的商品，可在签收后 7 天内无理由退货，退货运费由您承担。这与上面的 30 天质量保修是两回事：保修针对经核实的制造缺陷，提供免费维修或更换。',
+  },
+  {
     question: 'How do I request warranty assistance?',
     questionZh: '如何申请保修帮助？',
     answer: 'Send our support team your order number, the item name, a description of the issue and clear photos. We will review the details and explain the next steps. Please wait for our instructions before sending anything back.',
@@ -200,8 +209,8 @@ const shippingFaq: InfoFaq[] = [
         {/* Buy-box expectation (audit ①㉓): shipping/timing and the rails
             that can actually take money, at the decision point instead of
             only behind the info drawer. Copy is resolved upstream from
-            config; returns stay a policy link (no day count here while
-            the 7-vs-30-day caliber is undecided). */}
+            config; returns stay a policy link (caliber settled
+            2026-12-30: 7-day returns, 30-day quality warranty). */}
         {(model.buyBoxExpectation || (model.paymentMarks ?? []).length > 0) && (
           <div class="product-buybox-note">
             {model.buyBoxExpectation && <p>{model.buyBoxExpectation}</p>}

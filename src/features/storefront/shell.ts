@@ -189,8 +189,11 @@ export function buildShellModel(input: ShellInput): StorefrontShellModel {
           priority: true,
         }
       : null,
-    announcement: input.announcement
-      ? { text: input.announcement, href: input.announcementHref || null }
+    // No announcement configured = no bar at all (captain's call,
+    // 2026-12-30): whitespace-only text counts as empty so a stray
+    // space in settings never renders an empty placeholder bar.
+    announcement: input.announcement.trim()
+      ? { text: input.announcement.trim(), href: input.announcementHref.trim() || null }
       : null,
     headerLinks,
     automaticNavigation: input.headerItems.length === 0,
