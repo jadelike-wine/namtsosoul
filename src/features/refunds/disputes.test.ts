@@ -137,6 +137,52 @@ describe('persistDisputeEvent', () => {
     expect(orphan.order_id).toBeNull();
   });
 
+  it('late under_review after won neither reopens the queue nor overwrites amount', async () => {
+    const { sqlite, db } = fakeDb();
+    await persistDisputeEvent(db, 'stripe', input());
+    await persistDisputeEvent(
+      db,
+      'stripe',
+      input({ eventId: 'evt_2', eventType: 'charge.dispute.closed', status: 'won' }),
+    );
+    const ackedAt = orderRow(sqlite).refund_reviewed_at;
+    expect(ackedAt).not.toBeNull();
+    await persistDisputeEvent(
+      db,
+      'stripe',
+      input({ eventId: 'evt_3', status: 'under_review', amountCents: 9999 }),
+    );
+    const rows = await listDisputesForOrder(db, 1);
+    expect(rows[0]).toMatchObject({ status: 'won', amount_cents: 5000 });
+    expect(orderRow(sqlite).refund_reviewed_at).toBe(ackedAt);
+    expect(orderRow(sqlite).refund_reviewed_by).toBe('provider');
+  });
+
+  it('late under_review after lost keeps amount and does not re-queue as new', async () => {
+    const { sqlite, db } = fakeDb();
+    await persistDisputeEvent(db, 'stripe', input());
+    await persistDisputeEvent(
+      db,
+      'stripe',
+      input({ eventId: 'evt_2', eventType: 'charge.dispute.closed', status: 'lost' }),
+    );
+    // Merchant books the loss and marks reviewed; a late event must not undo it.
+    sqlite.exec(
+      `UPDATE orders SET refund_reviewed_at = '2027-01-20', refund_reviewed_by = 'admin' WHERE id = 1`,
+    );
+    await persistDisputeEvent(
+      db,
+      'stripe',
+      input({ eventId: 'evt_3', status: 'under_review', amountCents: 1 }),
+    );
+    const rows = await listDisputesForOrder(db, 1);
+    expect(rows[0]).toMatchObject({ status: 'lost', amount_cents: 5000 });
+    expect(orderRow(sqlite)).toMatchObject({
+      refund_reviewed_at: '2027-01-20',
+      refund_reviewed_by: 'admin',
+    });
+  });
+
   it('terminal status set matches Stripe vocabulary', () => {
     expect(isTerminalDisputeStatus('won')).toBe(true);
     expect(isTerminalDisputeStatus('lost')).toBe(true);

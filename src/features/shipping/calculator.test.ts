@@ -307,6 +307,21 @@ describe('free shipping eligibility', () => {
   it('still synthesizes for a threshold-only zone with no rates', () => {
     expect(labels(withFree([]), 9999, 'US', null)).toEqual([FREE_SHIPPING_LABEL]);
   });
+  it('threshold is judged on the after-discount subtotal (captain policy)', () => {
+    // $160 of goods with a $20 discount = $140 after discount: below a $150
+    // threshold, so no free shipping. Callers pass the discounted subtotal.
+    const flat = { label: 'Standard', pricing: { type: 'flat' as const, amountCents: 1500 } };
+    const cfg150: ShippingConfig = {
+      enabled: true,
+      zones: [{ countries: ['US'], rates: [flat], freeOverCents: 15000 }],
+    };
+    expect(labels(cfg150, 16000 - 2000, 'US', null)).toEqual(['Standard']);
+    // Blessing services count toward the threshold: $120 goods + $38 ritual
+    // = $158 after discount, which qualifies.
+    expect(labels(cfg150, 12000 + 3800, 'US', null)).toEqual([FREE_SHIPPING_LABEL, 'Standard']);
+    expect(labels(cfg150, 15000, 'US', null)).toEqual([FREE_SHIPPING_LABEL, 'Standard']);
+    expect(labels(cfg150, 14999, 'US', null)).toEqual(['Standard']);
+  });
 });
 
 describe('band coverage (property)', () => {

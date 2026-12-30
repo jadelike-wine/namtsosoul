@@ -274,10 +274,10 @@ const promoHint =
             {freeOver !== null && (
               <p class="mt-1 text-right text-xs text-muted">
                 {subtotalCents >= freeOver
-                  ? tr('Free shipping unlocked.', '已享免邮。')
+                  ? tr('Free shipping unlocked (after discounts; blessing services count toward the threshold).', '已享免邮（按折后小计判定，祝福服务算凑单）。')
                   : tr(
-                      `Add ${formatPrice(freeOver - subtotalCents)} more for free shipping.`,
-                      `再买 ${formatPrice(freeOver - subtotalCents)} 即可免邮。`,
+                      `Add ${formatPrice(freeOver - subtotalCents)} more for free shipping (after discounts; blessing services count).`,
+                      `再买 ${formatPrice(freeOver - subtotalCents)} 即可免邮（按折后小计判定，祝福服务算凑单）。`,
                     )}
               </p>
             )}

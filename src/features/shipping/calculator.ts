@@ -112,6 +112,14 @@ export interface ShippingQuote {
 }
 
 export interface ShippingQuoteInput {
+  /**
+   * After-discount merchandise subtotal, blessing/service lines included
+   * (captain policy, 2026-12-30): the free-shipping threshold is judged on
+   * what the shopper actually pays for goods+services, so a discount that
+   * drops the subtotal below the threshold also drops free shipping.
+   * Note: Stripe-hosted promo codes apply after static shipping options are
+   * fixed, so that rail cannot recompute — in-store quotes use this value.
+   */
   subtotalCents: number;
   country: string;
   /** Resolved item weight (excluding the package allowance), or null if unknown. */

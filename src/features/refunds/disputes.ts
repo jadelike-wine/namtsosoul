@@ -69,7 +69,6 @@ export async function persistDisputeEvent(
         .first<{ id: number }>()
     : null;
   const orderId = order?.id ?? null;
-  const terminal = isTerminalDisputeStatus(input.status) ? 1 : 0;
 
   await db
     .prepare(
@@ -83,7 +82,12 @@ export async function persistDisputeEvent(
          provider_payment_id = COALESCE(excluded.provider_payment_id, payment_disputes.provider_payment_id),
          provider_charge_id  = COALESCE(excluded.provider_charge_id, payment_disputes.provider_charge_id),
          order_id            = COALESCE(payment_disputes.order_id, excluded.order_id),
-         amount_cents        = excluded.amount_cents,
+         amount_cents        = CASE
+                                 WHEN payment_disputes.status IN ('won', 'lost', 'warning_closed', 'charge_refunded')
+                                  AND excluded.status NOT IN ('won', 'lost', 'warning_closed', 'charge_refunded')
+                                 THEN payment_disputes.amount_cents
+                                 ELSE excluded.amount_cents
+                               END,
          currency            = COALESCE(excluded.currency, payment_disputes.currency),
          status              = CASE
                                  WHEN payment_disputes.status IN ('won', 'lost', 'warning_closed', 'charge_refunded')
@@ -115,7 +119,16 @@ export async function persistDisputeEvent(
 
   if (orderId === null) return { orderId };
 
-  if (!terminal) {
+  // Queue decisions follow the STORED status, not the incoming event's: a
+  // late non-terminal event after a terminal close must neither reopen the
+  // queue nor overwrite the amount (guarded in the upsert above).
+  const stored = await db
+    .prepare('SELECT status FROM payment_disputes WHERE provider_dispute_id = ?')
+    .bind(input.providerDisputeId)
+    .first<{ status: string }>();
+  const storedStatus = stored?.status ?? input.status;
+
+  if (!isTerminalDisputeStatus(storedStatus)) {
     // Join the review queue without clobbering a different open review.
     // Reopen our own previously-acknowledged entry: a new dispute (or a
     // dispute moving again) after the merchant marked the last one reviewed
@@ -131,7 +144,7 @@ export async function persistDisputeEvent(
       )
       .bind(orderId)
       .run();
-  } else if (FAVOURABLE_STATUSES.has(input.status)) {
+  } else if (FAVOURABLE_STATUSES.has(storedStatus)) {
     // Won/closed in our favour and nothing else still open on this order:
     // clear the queue entry this dispute opened. A lost dispute keeps it.
     await db
