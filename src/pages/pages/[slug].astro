@@ -6,6 +6,7 @@ import ContentPage from '../../design/ContentPage.astro';
 import { getConfig } from '../../config';
 import { getPublishedPageBySlug, pageSlugExists } from '../../features/pages/db';
 import { localizedPage } from '../../features/pages/localize';
+import { pageUpdatedLabel } from '../../features/pages/contentHints';
 import { pageImageDimensions } from '../../features/media/db';
 import {
   renderMarkdown,
@@ -51,6 +52,7 @@ const html = renderMarkdown(content.bodyMarkdown, {
 const description = markdownExcerpt(content.bodyMarkdown);
 const layout = normalizePageLayout(page.layout);
 const zh = locale === 'zh-CN';
+const updated = pageUpdatedLabel(page.updated_at, zh);
 // Social card image: the body's first stored image, when it has one —
 // content pages previously shared with no og:image at all.
 const firstImageKey = extractMediaKeys(content.bodyMarkdown, {
@@ -81,6 +83,8 @@ const firstImageKey = extractMediaKeys(content.bodyMarkdown, {
       shopHref: '/products',
       shopLabel: zh ? '逛逛全部商品' : 'Explore the collection',
       shareLabel: zh ? '分享' : 'Share',
+      updatedLabel: updated?.label,
+      updatedIso: updated?.iso,
     }}
   />
   <script>

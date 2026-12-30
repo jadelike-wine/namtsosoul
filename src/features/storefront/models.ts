@@ -597,4 +597,8 @@ export interface ContentPageModel {
   shopLabel?: string;
   /** Localized share-button label; omit to hide the button. */
   shareLabel?: string;
+  /** Localized "Last updated …" line; omit to hide it. */
+  updatedLabel?: string;
+  /** ISO date (YYYY-MM-DD) for the updated line's <time datetime>. */
+  updatedIso?: string;
 }

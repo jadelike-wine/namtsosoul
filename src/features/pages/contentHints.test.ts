@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { bodyH1Warning, bodyHasH1, missingChineseVersion } from './contentHints';
+import {
+  bodyH1Warning,
+  bodyHasH1,
+  emptyPublishedBody,
+  footerTruncationWarning,
+  missingChineseVersion,
+  pageUpdatedLabel,
+} from './contentHints';
 
 describe('missingChineseVersion', () => {
   it('flags a missing Chinese title or body', () => {
@@ -31,5 +38,37 @@ describe('bodyHasH1', () => {
   it('warning names the fix in both languages', () => {
     expect(bodyH1Warning(false)).toContain('##');
     expect(bodyH1Warning(true)).toContain('##');
+  });
+});
+
+describe('footerTruncationWarning', () => {
+  it('is silent at or under the cap, counts the hidden pages past it', () => {
+    expect(footerTruncationWarning(50, 50, false)).toBeNull();
+    expect(footerTruncationWarning(3, 50, true)).toBeNull();
+    expect(footerTruncationWarning(53, 50, false)).toContain('3 page(s)');
+    expect(footerTruncationWarning(53, 50, true)).toContain('3 个页面');
+  });
+});
+
+describe('emptyPublishedBody', () => {
+  it('flags only published pages with a blank body', () => {
+    expect(emptyPublishedBody({ published: 1, body_markdown: '  ' })).toBe(true);
+    expect(emptyPublishedBody({ published: 1, body_markdown: 'Text' })).toBe(false);
+    expect(emptyPublishedBody({ published: 0, body_markdown: '' })).toBe(false);
+  });
+});
+
+describe('pageUpdatedLabel', () => {
+  it('formats the stored UTC timestamp in both languages', () => {
+    expect(pageUpdatedLabel('2026-12-30 08:03:34', false)).toEqual({
+      label: 'Last updated Dec 30, 2026',
+      iso: '2026-12-30',
+    });
+    expect(pageUpdatedLabel('2026-12-30 08:03:34', true)?.label).toContain('最后更新');
+  });
+
+  it('never invents a date for missing or malformed values', () => {
+    expect(pageUpdatedLabel(null, false)).toBeNull();
+    expect(pageUpdatedLabel('not-a-date', false)).toBeNull();
   });
 });
