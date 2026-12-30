@@ -22,6 +22,7 @@ vi.mock('../media/MediaPicker.astro', async () => {
   return { default: stub.default };
 });
 vi.mock('./db', () => ({
+  MAX_FOOTER_PAGE_LINKS: 50,
   listPages: mocks.listPages,
   getPageByPublicId: mocks.getPageByPublicId,
 }));

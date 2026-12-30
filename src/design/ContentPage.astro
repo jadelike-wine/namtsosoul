@@ -50,6 +50,13 @@ const isEmpty = !model.html.trim();
   }
   <h1>{model.title}</h1>
   {
+    model.updatedLabel && (
+      <p class="-mt-2 mb-8 text-xs text-faint">
+        <time datetime={model.updatedIso}>{model.updatedLabel}</time>
+      </p>
+    )
+  }
+  {
     showToc && (
       <nav aria-label={model.tocLabel ?? 'On this page'} class="mb-10">
         <p class="mb-2 text-xs font-medium uppercase tracking-[0.18em] text-faint">

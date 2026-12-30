@@ -116,6 +116,7 @@ const shopHref = '/products';
 ---
 
 <Layout
+  noindex={total === 0}
   title={category.name}
   description={description ?? categoryMetaDescription(category.name, storeChinese ? 'zh-CN' : 'en')}
   image={heroImage?.src ?? (products[0]?.image_key ? cards[0]?.image.src : undefined)}
