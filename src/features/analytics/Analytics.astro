@@ -62,6 +62,36 @@ const zh = locale === 'zh-CN';
         };
         let loaded = false;
         let viewItemSent = false;
+        // Consent-delay attribution (mirrors campaign.ts): stash the
+        // landing utm_* tags in sessionStorage — first touch wins for
+        // the tab session, nothing leaves the browser — so consenting
+        // a few pages later still credits the campaign instead of
+        // recording direct. Click ids are never stashed. A stored
+        // decline means no stash at all, and declining clears it.
+        const stashKey = 'minshop-campaign-stash';
+        const utmKeys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+        const currentTags = () => {
+          const tags = {};
+          const params = new URLSearchParams(location.search);
+          for (const k of utmKeys) { const v = params.get(k); if (v) tags[k] = v.slice(0, 200); }
+          return tags;
+        };
+        const readStash = () => {
+          try {
+            const parsed = JSON.parse(sessionStorage.getItem(stashKey) ?? 'null');
+            if (!parsed || typeof parsed !== 'object') return {};
+            const tags = {};
+            for (const k of utmKeys) { const v = parsed[k]; if (typeof v === 'string' && v) tags[k] = v.slice(0, 200); }
+            return tags;
+          } catch { return {}; }
+        };
+        const clearStash = () => { try { sessionStorage.removeItem(stashKey); } catch {} };
+        if (read() !== 'no') {
+          const landing = currentTags();
+          if (Object.keys(landing).length && !Object.keys(readStash()).length) {
+            try { sessionStorage.setItem(stashKey, JSON.stringify(landing)); } catch {}
+          }
+        } else clearStash();
         // GA4 ecommerce for the public pages only (see events.ts): the
         // product template stamps the displayed item as data attributes;
         // the chosen variant/extras prices ride on the form controls.
@@ -126,9 +156,11 @@ const zh = locale === 'zh-CN';
           // GA can attribute the visit to its campaign. Ad click ids
           // stay stripped with everything else.
           const campaign = new URLSearchParams();
-          for (const key of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']) {
-            const value = new URLSearchParams(location.search).get(key);
-            if (value) campaign.set(key, value.slice(0, 200));
+          const now = currentTags();
+          const stashed = readStash();
+          for (const key of utmKeys) {
+            const value = now[key] ?? stashed[key];
+            if (value) campaign.set(key, value);
           }
           const query = campaign.toString();
           gtag('config', root.dataset.analyticsId, { page_location: location.origin + location.pathname + (query ? '?' + query : ''), page_referrer: document.referrer ? new URL(document.referrer).origin : '', send_page_view: true, allow_google_signals: false, allow_ad_personalization_signals: false });
@@ -155,7 +187,7 @@ const zh = locale === 'zh-CN';
         settings.addEventListener('click', () => { reopened = true; panel.hidden = false; panel.focus(); });
         const settle = () => { panel.hidden = true; if (reopened) { reopened = false; settings.focus(); } };
         root.querySelector('[data-analytics-accept]').addEventListener('click', () => { write('yes'); settle(); load(); });
-        root.querySelector('[data-analytics-reject]').addEventListener('click', () => { write('no'); clearGa(); settle(); if (loaded) location.reload(); });
+        root.querySelector('[data-analytics-reject]').addEventListener('click', () => { write('no'); clearGa(); clearStash(); settle(); if (loaded) location.reload(); });
       })();
     </script>
   </div>
