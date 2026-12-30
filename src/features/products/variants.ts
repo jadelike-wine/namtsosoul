@@ -64,6 +64,28 @@ export async function listVariants(
   return results ?? [];
 }
 
+/**
+ * SKUs on this product that also appear on another variant (same product or
+ * elsewhere), case/space-insensitively. SKU has no unique constraint — copies
+ * and typos duplicate it silently — so saves warn instead of blocking.
+ */
+export async function findDuplicateSkus(db: D1Database, productId: number): Promise<string[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT lower(trim(sku)) AS sku FROM product_variants
+        WHERE sku IS NOT NULL AND trim(sku) != ''
+          AND lower(trim(sku)) IN (
+            SELECT lower(trim(sku)) FROM product_variants
+             WHERE product_id = ? AND sku IS NOT NULL AND trim(sku) != ''
+          )
+        GROUP BY lower(trim(sku)) HAVING COUNT(*) > 1
+        ORDER BY sku LIMIT 20`,
+    )
+    .bind(productId)
+    .all<{ sku: string }>();
+  return (results ?? []).map((r) => r.sku);
+}
+
 export async function listProductOptions(db: D1Database, productId: number) {
   const { results } = await db.prepare(`SELECT * FROM product_variants
     WHERE product_id = ? AND (active = 1 OR is_style = 1) ORDER BY position, id`)

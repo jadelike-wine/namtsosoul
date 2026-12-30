@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { slugify } from './slug';
+import { slugWasAdjusted, slugify } from './slug';
 
 describe('slugify', () => {
   it('lowercases and dashes spaces', () => {
@@ -25,5 +25,15 @@ describe('slugify', () => {
 
   it('caps length at 80 characters', () => {
     expect(slugify('a'.repeat(200))).toHaveLength(80);
+  });
+});
+
+describe('slugWasAdjusted', () => {
+  it('is false when the saved slug is exactly the cleaned request', () => {
+    expect(slugWasAdjusted('Sample Tee', 'sample-tee')).toBe(false);
+  });
+  it('is true on collision suffix or fallback', () => {
+    expect(slugWasAdjusted('Sample Tee', 'sample-tee-2')).toBe(true);
+    expect(slugWasAdjusted('!!!', 'product-2')).toBe(true);
   });
 });

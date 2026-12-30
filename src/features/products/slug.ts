@@ -39,3 +39,8 @@ export async function uniqueSlug(
     candidate = `${slug}-${n}`;
   }
 }
+
+/** True when uniqueSlug had to change the requested slug (collision/cleanup). */
+export function slugWasAdjusted(base: string, slug: string): boolean {
+  return slug !== slugify(base);
+}
