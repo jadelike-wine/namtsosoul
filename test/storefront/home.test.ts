@@ -234,7 +234,7 @@ describe('loadHomeModel', () => {
     const rows = Array.from({ length: 16 }, (_, i) => product(i + 1));
     rows[0] = product(1, { stock: 0 });
     rows[1] = product(2, { slug: 'butter-lamps-offered-at-jokhang-temple' });
-    rows[2] = product(3, { requires_shipping: 0 });
+    rows[2] = product(3, { tags: 'service' });
     rows[8] = product(9, { stock: 0, tags: 'featured' });
     mocks.listProducts.mockResolvedValue(rows);
     const model = await loadHomeModel({} as D1Database, options);

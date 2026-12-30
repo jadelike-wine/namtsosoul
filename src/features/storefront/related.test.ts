@@ -31,10 +31,10 @@ describe('selectRelated', () => {
     expect(selectRelated(candidates, 1, new Map(), 4).map((p) => p.id)).toEqual([2, 3]);
   });
 
-  it('excludes service products by slug and by requires_shipping', () => {
+  it('excludes service products by slug and by service tag', () => {
     const candidates = [
       product(2, { slug: 'butter-lamps-offered-at-jokhang-temple' }),
-      product(3, { requires_shipping: 0 }),
+      product(3, { tags: 'service' }),
       product(4),
     ];
     expect(selectRelated(candidates, 1, new Map(), 4).map((p) => p.id)).toEqual([4]);

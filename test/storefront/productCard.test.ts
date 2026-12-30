@@ -71,7 +71,7 @@ describe('buildProductCard', () => {
 
   it('flags service products for the catalog label, physical ones not', () => {
     expect(cardFor(product()).serviceProduct).toBe(false);
-    expect(cardFor(product({ requires_shipping: 0 })).serviceProduct).toBe(true);
+    expect(cardFor(product({ tags: 'service' })).serviceProduct).toBe(true);
     expect(
       cardFor(product({ slug: 'butter-lamps-offered-at-jokhang-temple' })).serviceProduct,
     ).toBe(true);
