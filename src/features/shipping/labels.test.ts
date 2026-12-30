@@ -58,6 +58,17 @@ describe('buildShipmentPayload', () => {
     expect(distanceUnitFor('g')).toBe('cm');
     expect(distanceUnitFor('kg')).toBe('cm');
   });
+  it('passes the recipient phone to the carrier when collected (audit ⑬)', () => {
+    const withPhone = buildShipmentPayload(
+      FROM,
+      { ...TO, phone: ' +1 212 555 0100 ' },
+      { length: 1, width: 1, height: 1, weightGrams: 1 },
+      'g',
+    );
+    expect((withPhone.address_to as { phone?: string }).phone).toBe('+1 212 555 0100');
+    const without = buildShipmentPayload(FROM, TO, { length: 1, width: 1, height: 1, weightGrams: 1 }, 'g');
+    expect('phone' in (without.address_to as object)).toBe(false);
+  });
   it('omits empty street2 rather than sending a blank', () => {
     const payload = buildShipmentPayload(FROM, TO, { length: 1, width: 1, height: 1, weightGrams: 1 }, 'g');
     expect('street2' in (payload.address_to as object)).toBe(false);

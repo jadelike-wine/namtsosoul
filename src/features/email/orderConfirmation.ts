@@ -125,6 +125,9 @@ function formatShipAddress(order: Order): string {
     a.line2,
     [a.city, a.state, a.postal].filter(Boolean).join(', '),
     a.country,
+    // Phone is collected on the PayPal path for carriers/customs; show it
+    // wherever the address is shown so it can actually be used (audit ⑬).
+    a.phone?.trim() ? `Phone: ${a.phone.trim()}` : null,
   ]
     .filter(Boolean)
     .join('\n');

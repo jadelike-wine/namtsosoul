@@ -106,6 +106,7 @@ interface ShippoAddress {
   zip: string;
   country: string;
   email?: string;
+  phone?: string;
 }
 
 export interface OrderShipTo {
@@ -117,6 +118,7 @@ export interface OrderShipTo {
   postal: string;
   country: string;
   email?: string | null;
+  phone?: string | null;
 }
 
 /** Build the create-shipment payload. Pure, so tests can pin the wire shape. */
@@ -144,6 +146,9 @@ export function buildShipmentPayload(
     zip: to.postal,
     country: to.country.toUpperCase(),
     ...(to.email && { email: to.email }),
+    // Carriers/customs ask for the recipient phone; pass the collected
+    // number through instead of dropping it (audit ⑬).
+    ...(to.phone?.trim() && { phone: to.phone.trim() }),
   };
   return {
     address_from: addressFrom,

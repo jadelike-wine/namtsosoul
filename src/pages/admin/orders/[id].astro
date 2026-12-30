@@ -166,7 +166,13 @@ const ship = order.ship_address
       state: string | null;
       postal: string | null;
       country: string | null;
+      phone?: string | null;
     })
+  : null;
+// Collected phone (PayPal path) shown with the address so fulfilment can
+// actually use it (audit ⑬); precomputed — Astro template nesting limits.
+const shipPhoneLine = ship?.phone?.trim()
+  ? `${adminChinese ? '电话' : 'Phone'}: ${ship.phone.trim()}`
   : null;
 // Domestic-only for now: international labels need a customs declaration this
 // flow doesn't collect. Warn on the page only when the saved origin makes the
@@ -334,6 +340,7 @@ const carrierLabel = (code: string | null) =>
               ship.line2,
               [ship.city, ship.state, ship.postal].filter(Boolean).join(', '),
               ship.country,
+              shipPhoneLine,
             ]
               .filter(Boolean)
               .join('\n')}

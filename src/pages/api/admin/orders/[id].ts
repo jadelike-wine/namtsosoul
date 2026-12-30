@@ -530,6 +530,7 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
       postal: raw.postal,
       country: raw.country,
       email: existing.email,
+      phone: raw.phone ?? null,
     };
 
     if (action === 'label_rates') {
