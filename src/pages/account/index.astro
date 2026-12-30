@@ -7,7 +7,9 @@ import { env } from 'cloudflare:workers';
 import Layout from '../../layouts/Layout.astro';
 import { formatPrice, formatDate, getConfig } from '../../config';
 import { customerAuthEmail, getCustomerEmail } from '../../features/auth/customer';
-import { countOrdersByEmail, listOrdersByEmail } from '../../features/orders/db';
+import { countOrdersByEmail, listOrderItemSummaries, listOrdersByEmail } from '../../features/orders/db';
+import { mediaUrl } from '../../features/media/url';
+import { resolveSupportEmail, supportMailto } from '../../features/storefront/supportContact';
 import { orderReference } from '../../features/orders/number';
 import { carrierName, trackingUrl } from '../../features/orders/tracking';
 import { guestOrderUrl } from '../../features/orders/guestAccess.ts';
@@ -17,6 +19,7 @@ import { paginate } from '../../pagination';
 import Pagination from '../../components/Pagination.astro';
 import { catalogPath } from '../../features/settings/home';
 import {
+  accountOrderItemsLabel,
   accountOrderStatus,
   accountOrdersPageHref,
   accountTabHref,
@@ -75,7 +78,19 @@ const orderLinks = new Map(
 // page already echoes the note; the list should not make them open each order
 // to recall what they wrote (e.g. a blessing name).
 const orderNotes = await getCheckoutNotes(env.DB, orders.map((o) => o.public_id));
+// What each order contains, one bounded query for the page — the list should
+// answer "which bracelet was that?" without opening every order.
+const orderItems = await listOrderItemSummaries(env.DB, orders.map((o) => o.id));
+const supportEmail = resolveSupportEmail({
+  settingsReplyTo: Astro.locals.settings?.emailReplyTo,
+  configReplyTo: getConfig().email.replyTo,
+});
 const rows = orders.map((o) => ({
+  itemsLabel: accountOrderItemsLabel(orderItems.get(o.id) ?? [], locale),
+  thumb: (() => {
+    const key = (orderItems.get(o.id) ?? []).find((i) => i.image_key)?.image_key;
+    return key ? mediaUrl(key, getConfig().images.baseUrl) : null;
+  })(),
   note: o.public_id ? (orderNotes.get(o.public_id) ?? null) : null,
   id: o.id,
   reference: orderReference(o.public_id),
@@ -246,6 +261,14 @@ const lastOrder = summary?.last_order
                             </span>
                           </div>
                           <p class="mt-1.5 text-xs text-faint">{row.date}</p>
+                          {row.itemsLabel && (
+                            <p class="mt-1 flex items-center gap-2 text-sm text-muted">
+                              {row.thumb && (
+                                <img src={row.thumb} alt="" width="32" height="32" loading="lazy" class="h-8 w-8 shrink-0 rounded object-cover" />
+                              )}
+                              <span class="min-w-0 break-words">{row.itemsLabel}</span>
+                            </p>
+                          )}
                           {row.note && (
                             <p class="mt-1 whitespace-pre-wrap break-words text-xs text-muted">
                               {storeChinese ? '订单备注' : 'Order note'}: {row.note}
@@ -313,6 +336,12 @@ const lastOrder = summary?.last_order
                   <a href="/account/reset-password" class="mt-3 inline-block text-sm text-accent underline underline-offset-4">
                     {storeChinese ? '重置密码' : 'Reset password'}
                   </a>
+                  <p class="mt-3 text-sm leading-relaxed text-muted">
+                    {storeChinese
+                      ? '界面语言通过页眉的语言切换设置，并保存在此浏览器中。需要帮助时，请联系客服：'
+                      : 'Interface language follows the header language switch and is saved in this browser. Need help? Contact support: '}
+                    <a href={supportMailto(supportEmail, storeChinese ? '账户问题' : 'Account question')} class="font-medium text-accent underline underline-offset-4">{supportEmail}</a>
+                  </p>
                 </div>
                 <div class="border-t border-line px-5 py-5 sm:px-6">
                   <h3 class="text-xs uppercase tracking-widest text-muted">

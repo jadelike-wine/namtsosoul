@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  accountOrderItemsLabel,
   accountOrderStatus,
   accountOrdersPageHref,
   accountTabHref,
@@ -104,5 +105,36 @@ describe('accountTimeZoneLabel', () => {
     expect(accountTimeZoneLabel('  ', 'zh-CN')).toBe('时间按商店时区显示');
     expect(accountTimeZoneLabel(null, 'en')).toBe('Times shown in store time');
     expect(accountTimeZoneLabel(undefined, 'zh-CN')).toBe('时间按商店时区显示');
+  });
+});
+
+describe('accountOrderItemsLabel', () => {
+  it('names the first two items with quantities and counts the rest', () => {
+    expect(
+      accountOrderItemsLabel(
+        [
+          { name: 'Mountain Bracelet', quantity: 2 },
+          { name: 'Ring', quantity: 1 },
+          { name: 'Blessing', quantity: 1 },
+        ],
+        'en',
+      ),
+    ).toBe('Mountain Bracelet \u00d72, Ring, +1 more');
+    expect(
+      accountOrderItemsLabel(
+        [
+          { name: '手串', quantity: 1 },
+          { name: '戒指', quantity: 3 },
+          { name: '祝福', quantity: 1 },
+        ],
+        'zh-CN',
+      ),
+    ).toBe('手串、戒指 \u00d73、等 1 件');
+  });
+
+  it('omits the line when there is nothing honest to show', () => {
+    expect(accountOrderItemsLabel([], 'en')).toBeNull();
+    expect(accountOrderItemsLabel([{ name: '  ', quantity: 1 }], 'en')).toBeNull();
+    expect(accountOrderItemsLabel([{ name: 'Ring', quantity: 1 }], 'en')).toBe('Ring');
   });
 });

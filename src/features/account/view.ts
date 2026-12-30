@@ -69,3 +69,30 @@ export function accountTimeZoneLabel(timeZone: string | null | undefined, locale
     ? `时间按商店时区（${zone}）显示`
     : `Times shown in store time (${zone})`;
 }
+
+export interface AccountOrderItemSummary {
+  name: string;
+  quantity: number;
+}
+
+/**
+ * One-line "what did I buy" caption for an order row: first two item names
+ * (with ×N when quantity > 1), then a localized remainder count. Blank names
+ * are dropped rather than printed; no items yields null so the row simply
+ * omits the line instead of showing an empty label.
+ */
+export function accountOrderItemsLabel(
+  items: AccountOrderItemSummary[],
+  locale: Locale,
+): string | null {
+  const named = items
+    .map((i) => ({ name: i.name?.trim() ?? '', quantity: i.quantity }))
+    .filter((i) => i.name.length > 0);
+  if (named.length === 0) return null;
+  const shown = named
+    .slice(0, 2)
+    .map((i) => (i.quantity > 1 ? `${i.name} \u00d7${i.quantity}` : i.name));
+  const rest = named.length - shown.length;
+  if (rest > 0) shown.push(locale === 'zh-CN' ? `等 ${rest} 件` : `+${rest} more`);
+  return shown.join(locale === 'zh-CN' ? '、' : ', ');
+}

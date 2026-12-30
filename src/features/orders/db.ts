@@ -552,6 +552,43 @@ export async function listOrderItemsWithImages(
   return results ?? [];
 }
 
+export interface OrderItemSummary {
+  order_id: number;
+  name: string;
+  quantity: number;
+  image_key: string | null;
+}
+
+/**
+ * Item name/quantity/thumbnail for a page of orders in ONE bounded query
+ * (account order list). Caller passes at most a page of ids; an empty list
+ * reads nothing. Read-only presentation data — no pricing or state.
+ */
+export async function listOrderItemSummaries(
+  db: D1Database,
+  orderIds: number[],
+): Promise<Map<number, OrderItemSummary[]>> {
+  const byOrder = new Map<number, OrderItemSummary[]>();
+  const ids = [...new Set(orderIds.filter((id) => Number.isInteger(id) && id > 0))];
+  if (ids.length === 0) return byOrder;
+  const placeholders = ids.map(() => '?').join(',');
+  const { results } = await db
+    .prepare(
+      `SELECT oi.order_id, oi.name, oi.quantity, p.image_key
+         FROM order_items oi
+         LEFT JOIN products p ON p.id = oi.product_id
+        WHERE oi.order_id IN (${placeholders}) ORDER BY oi.order_id, oi.id`,
+    )
+    .bind(...ids)
+    .all<OrderItemSummary>();
+  for (const row of results ?? []) {
+    const list = byOrder.get(row.order_id) ?? [];
+    list.push(row);
+    byOrder.set(row.order_id, list);
+  }
+  return byOrder;
+}
+
 /**
  * Record a paid order and write its line items. New real checkouts atomically
  * reserve stock before leaving the store, so settlement consumes that reservation

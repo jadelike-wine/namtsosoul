@@ -39,6 +39,7 @@ import { reservationItems, compactItemsJson } from '../features/orders/reservati
 import { purgeStockProductCache } from '../features/cache/purge';
 import { parseOrderNote, saveCheckoutNote } from '../features/orders/checkoutNote';
 import { isCustomSizeVariant, parseCustomSizeField } from '../features/products/braceletSize';
+import { getCustomerEmail } from '../features/auth/customer';
 
 const cfg = getConfig();
 const isPost = Astro.request.method === 'POST';
@@ -270,8 +271,12 @@ const noteValue = fld('order_note');
 // Order-level note: always optional, and never a stand-in for a wrist size.
 const orderNote = parseOrderNote(form?.get('order_note'));
 const prefill = rail === 'demo' && (!isPost || fromExpress) ? DEMO_ADDRESS : null;
+// Signed-in shoppers should not retype the email their orders link to. This is
+// only an editable form default on the first GET — a submitted value (even an
+// invalid one) is never silently replaced, and demo keeps its sample address.
+const accountEmail = !isPost && !prefill ? await getCustomerEmail(Astro.cookies) : null;
 const addr = {
-  email: fld('email') || (prefill?.email ?? ''),
+  email: fld('email') || (prefill?.email ?? accountEmail ?? ''),
   name: fld('name') || (prefill?.name ?? ''),
   line1: fld('line1') || (prefill?.line1 ?? ''),
   line2: fld('line2') || (prefill?.line2 ?? ''),
