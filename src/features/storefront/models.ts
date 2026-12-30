@@ -536,6 +536,16 @@ export interface ProductDetailModel {
   paymentMarks?: string[];
   /** Printed SKU, set only when every option row agrees on one value. */
   sku?: string | null;
+  /** GA4 view_item/add_to_cart identity: public id, display name and the
+   *  displayed price in MAJOR units, resolved upstream so the template
+   *  only stamps data attributes. Absent = send no ecommerce event. */
+  analytics?: {
+    itemId: string;
+    itemName: string;
+    priceMajor: number;
+    currency: string;
+    decimals: number;
+  };
   /** Low-stock nudge, already gated: never set for a product with variants. */
   lowStock: boolean;
   styleStock?: number;

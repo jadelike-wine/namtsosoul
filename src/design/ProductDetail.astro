@@ -116,7 +116,14 @@ const shippingFaq: InfoFaq[] = [
 ];
 ---
 
-<article class="product-detail">
+<article
+  class="product-detail"
+  data-analytics-item-id={model.analytics?.itemId}
+  data-analytics-item-name={model.analytics?.itemName}
+  data-analytics-price={model.analytics?.priceMajor}
+  data-analytics-currency={model.analytics?.currency}
+  data-analytics-decimals={model.analytics?.decimals}
+>
   <div class="product-container">
     <nav class="product-breadcrumb" aria-label={zh ? '面包屑导航' : 'Breadcrumb'}>
       <a href={model.backHref}><Localized en="Shop" zh="商店" /></a>
