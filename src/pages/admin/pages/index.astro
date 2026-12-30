@@ -4,12 +4,21 @@ const adminChinese = adminLocaleFromCookie(Astro.cookies.get('locale')?.value) =
 
 import { env } from 'cloudflare:workers';
 import AdminLayout from '../../../layouts/AdminLayout.astro';
-import { listPages } from '../../../features/pages/db';
+import { listPages, MAX_FOOTER_PAGE_LINKS } from '../../../features/pages/db';
 import { menuReferencesFor } from '../../../features/navigation/admin';
 import { isPolicySlug, policySlugWarning } from '../../../features/pages/policySlugs';
-import { missingChineseVersion } from '../../../features/pages/contentHints';
+import {
+  emptyPublishedBody,
+  footerTruncationWarning,
+  missingChineseVersion,
+} from '../../../features/pages/contentHints';
 
 const pages = await listPages(env.DB);
+const footerWarning = footerTruncationWarning(
+  pages.filter((p) => p.published !== 0).length,
+  MAX_FOOTER_PAGE_LINKS,
+  adminChinese,
+);
 // Deleting a page that a menu links to silently shrinks the storefront nav.
 // One bounded query for the whole list, so say so before it happens.
 const menuRefs = await menuReferencesFor(
@@ -41,6 +50,14 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
       {adminChinese ? '新建页面' : 'New page'}
     </a>
   </div>
+
+  {
+    footerWarning && (
+      <p class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
+        {footerWarning}
+      </p>
+    )
+  }
 
   {
     pages.length === 0 ? (
@@ -80,6 +97,11 @@ const formatDate = (iso: string) => dateFmt.format(new Date(`${iso.replace(' ', 
                   <a href={`/admin/pages/${page.public_id}/edit`} class="font-medium hover:text-brand">
                     {page.title}
                   </a>
+                  {emptyPublishedBody(page) && (
+                    <span class="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
+                      {adminChinese ? '已发布但正文为空' : 'Published, empty body'}
+                    </span>
+                  )}
                   {missingChineseVersion(page) && (
                     <span class="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-900">
                       {adminChinese ? '缺中文版' : 'No Chinese version'}
