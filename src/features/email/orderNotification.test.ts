@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Order } from '../orders/db';
 import {
   orderConfirmationEmail,
+  orderDateLabel,
   orderNotificationEmail,
   orderShippedEmail,
 } from './orderConfirmation';
@@ -109,6 +110,39 @@ describe('orderConfirmationEmail completeness', () => {
     );
     expect(message.text).not.toContain('Subtotal');
     expect(message.text).not.toContain('Ship to');
+  });
+
+  it('receipt carries order date, unit price, and currency code (audit ㉟)', () => {
+    const message = orderConfirmationEmail(
+      addressed,
+      items,
+      'https://shop.example',
+      'Minshop',
+    );
+    for (const body of [message.text, message.html]) {
+      expect(body).toContain('Order date: July 28, 2026');
+      expect(body).toContain('Total (USD)');
+    }
+    // quantity 2 @ $50.00 reconciles the $100.00 line total in both parts.
+    expect(message.text).toContain('× 2 @ $50.00: $100.00');
+    expect(message.html).toContain('$50.00 each');
+  });
+
+  it('single-quantity lines omit the unit price; malformed dates are not fabricated', () => {
+    const single = [
+      { name: 'Bracelet', quantity: 1, price_cents: 5000, image_key: null, note: null },
+    ] as never[];
+    const message = orderConfirmationEmail(
+      order({ amount_total_cents: 5000, created_at: 'not-a-date' }),
+      single,
+      'https://shop.example',
+      'Minshop',
+    );
+    expect(message.text).not.toContain('@ $');
+    expect(message.html).not.toContain('each');
+    expect(message.text).not.toContain('Order date');
+    expect(orderDateLabel('2026-07-28T23:30:00Z')).toBe('July 28, 2026');
+    expect(orderDateLabel('garbage')).toBeNull();
   });
 
   it('owner notification replies to the buyer', () => {
