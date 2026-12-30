@@ -35,6 +35,64 @@ const thumbCell = (
   return `<td style="width:60px;padding:10px 0;border-bottom:1px solid ${PALETTE.line};"><img src="${escapeHtml(src)}" width="48" height="48" alt="${escapeHtml(alt)}" style="display:block;border-radius:4px;object-fit:cover;background:${PALETTE.paper};" /></td>`;
 };
 
+/** Order date for the receipt (audit ㉟: the confirmation carried no date, so
+ *  it could not serve as a dated record). Stored created_at is UTC
+ *  ('YYYY-MM-DD HH:MM:SS' or ISO); format in UTC so the printed date never
+ *  drifts with the reader's zone. Malformed input returns null — never
+ *  fabricate a date. */
+export function orderDateLabel(createdAt: string): string | null {
+  const ms = Date.parse(createdAt.includes('T') ? createdAt : `${createdAt.replace(' ', 'T')}Z`);
+  if (!Number.isFinite(ms)) return null;
+  return new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(ms);
+}
+
+/** Uppercase ISO code for the total label (audit ㉟: bare '$' left the charged
+ *  currency unstated). Null when the stored value is not a 3-letter code. */
+const currencyCode = (order: Order): string | null => {
+  const code = order.currency?.trim().toUpperCase();
+  return code && /^[A-Z]{3}$/.test(code) ? code : null;
+};
+
+const totalLabel = (order: Order): string => {
+  const code = currencyCode(order);
+  return code ? `Total (${code})` : 'Total';
+};
+
+/** Plain-text receipt lines: unit price appears when quantity > 1 so the line
+ *  total reconciles (audit ㉟); a line's own note follows it, indented, so it
+ *  can never be read as belonging to the item above or to the whole order. */
+const lineRowsText = (
+  items: OrderItemWithImage[],
+  money: (cents: number) => string,
+): string[] =>
+  items.flatMap((it) => [
+    it.quantity > 1
+      ? `${it.name} × ${it.quantity} @ ${money(it.price_cents)}: ${money(it.price_cents * it.quantity)}`
+      : `${it.name} × ${it.quantity}: ${money(it.price_cents * it.quantity)}`,
+    ...(it.note ? [`    Note: ${it.note.replace(/\n/g, '\n    ')}`] : []),
+  ]);
+
+/** HTML line items matching lineRowsText. */
+const lineItemsHtml = (
+  items: OrderItemWithImage[],
+  baseUrl: string,
+  imageDelivery: ImageDelivery,
+  money: (cents: number) => string,
+) =>
+  items.map((it) => ({
+    thumb: thumbCell(it.image_key, baseUrl, imageDelivery, it.name),
+    name: it.name,
+    quantity: it.quantity,
+    amount: money(it.price_cents * it.quantity),
+    unitPrice: it.quantity > 1 ? money(it.price_cents) : null,
+    note: it.note,
+  }));
+
 /** Subtotal / shipping / discount / tax / total, as on a receipt. The
  *  subtotal row appears whenever any adjustment does — without it a customer
  *  cannot reconcile the line items against the total. */
@@ -53,7 +111,7 @@ function totalRows(
       ? [{ label: 'Discount', amount: `&minus;${money(order.discount_cents)}` }]
       : []),
     ...(order.tax_cents > 0 ? [{ label: 'Tax', amount: money(order.tax_cents) }] : []),
-    { label: 'Total', amount: money(order.amount_total_cents), strong: true },
+    { label: totalLabel(order), amount: money(order.amount_total_cents), strong: true },
   ];
 }
 
@@ -104,12 +162,8 @@ export function orderConfirmationEmail(
   const orderUrl = guestOrderUrl ?? null;
   const hasDigital = items.some((item) => Boolean(item.file_key));
 
-  // One row per line; a line's own note follows it, indented, so it can never be
-  // read as belonging to the item above or to the whole order.
-  const rows = items.flatMap((it) => [
-    `${it.name} × ${it.quantity}: ${money(it.price_cents * it.quantity)}`,
-    ...(it.note ? [`    Note: ${it.note.replace(/\n/g, '\n    ')}`] : []),
-  ]);
+  const rows = lineRowsText(items, money);
+  const orderDate = orderDateLabel(order.created_at);
 
   const subtotal = items.reduce((sum, it) => sum + it.price_cents * it.quantity, 0);
   const adjusted =
@@ -120,13 +174,14 @@ export function orderConfirmationEmail(
     `Thanks for your order!`,
     ``,
     `Order #${num}, ${storeName}`,
+    ...(orderDate ? [`Order date: ${orderDate}`] : []),
     ``,
     ...rows,
     ...(adjusted ? [`Subtotal: ${money(subtotal)}`] : []),
     ...(order.shipping_cents > 0 ? [`Shipping: ${money(order.shipping_cents)}`] : []),
     ...(order.discount_cents > 0 ? [`Discount: -${money(order.discount_cents)}`] : []),
     ...(order.tax_cents > 0 ? [`Tax: ${money(order.tax_cents)}`] : []),
-    `Total: ${money(order.amount_total_cents)}`,
+    `${totalLabel(order)}: ${money(order.amount_total_cents)}`,
     ...orderNoteText(orderNote),
     ...(shipText ? [``, `Ship to:`, shipText] : []),
     ...(hasDigital && orderUrl ? [``, `Your download is ready.`] : []),
@@ -141,14 +196,11 @@ export function orderConfirmationEmail(
     heading: 'Thanks for your order',
     subheading: `Order #${num} is confirmed. We'll email you again when it ships.`,
     body:
+      (orderDate
+        ? `<p style="margin:0;font-size:14px;color:${PALETTE.muted};">Order date: ${escapeHtml(orderDate)}</p>`
+        : '') +
       emailItemsTable(
-        items.map((it) => ({
-          thumb: thumbCell(it.image_key, baseUrl, imageDelivery, it.name),
-          name: it.name,
-          quantity: it.quantity,
-          amount: money(it.price_cents * it.quantity),
-          note: it.note,
-        })),
+        lineItemsHtml(items, baseUrl, imageDelivery, money),
         totalRows(order, items, money),
       ) +
       orderNoteHtml(orderNote) +
@@ -194,15 +246,14 @@ export function orderNotificationEmail(
   const shipText = formatShipAddress(order);
   const adminUrl = `${baseUrl}/admin/orders/${order.public_id ?? order.id}`;
 
-  // Same shape as the customer receipt: each line, then that line's own note.
-  const rows = items.flatMap((it) => [
-    `${it.name} × ${it.quantity}: ${money(it.price_cents * it.quantity)}`,
-    ...(it.note ? [`    Note: ${it.note.replace(/\n/g, '\n    ')}`] : []),
-  ]);
+  // Same shape as the customer receipt.
+  const rows = lineRowsText(items, money);
+  const orderDate = orderDateLabel(order.created_at);
 
   const text = [
     `New order #${order.id}`,
     `Public ID: ${publicId}`,
+    ...(orderDate ? [`Order date: ${orderDate}`] : []),
     ``,
     `Customer: ${order.email ?? '-'}`,
     ``,
@@ -213,7 +264,7 @@ export function orderNotificationEmail(
     ...(order.shipping_cents > 0 ? [`Shipping: ${money(order.shipping_cents)}`] : []),
     ...(order.discount_cents > 0 ? [`Discount: -${money(order.discount_cents)}`] : []),
     ...(order.tax_cents > 0 ? [`Tax: ${money(order.tax_cents)}`] : []),
-    `Total: ${money(order.amount_total_cents)}`,
+    `${totalLabel(order)}: ${money(order.amount_total_cents)}`,
     ...orderNoteText(orderNote),
     ``,
     `View in admin: ${adminUrl}`,
@@ -225,17 +276,11 @@ export function orderNotificationEmail(
     subheading: `${money(order.amount_total_cents)} from ${escapeHtml(order.email ?? 'an unknown address')}`,
     body:
       emailLabel('Order identifiers') +
-      `<p style="margin:0;font-size:14px;line-height:1.6;">Order #${order.id}<br><span style="font-family:monospace;">${escapeHtml(publicId)}</span></p>` +
+      `<p style="margin:0;font-size:14px;line-height:1.6;">Order #${order.id}<br><span style="font-family:monospace;">${escapeHtml(publicId)}</span>${orderDate ? `<br>Order date: ${escapeHtml(orderDate)}` : ''}</p>` +
       emailLabel('Ship to') +
       `<p style="margin:0;font-size:14px;line-height:1.6;">${escapeHtml(shipText).replace(/\n/g, '<br>')}</p>` +
       emailItemsTable(
-        items.map((it) => ({
-          thumb: thumbCell(it.image_key, baseUrl, imageDelivery, it.name),
-          name: it.name,
-          quantity: it.quantity,
-          amount: money(it.price_cents * it.quantity),
-          note: it.note,
-        })),
+        lineItemsHtml(items, baseUrl, imageDelivery, money),
         totalRows(order, items, money),
       ) +
       orderNoteHtml(orderNote) +
