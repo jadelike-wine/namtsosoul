@@ -36,6 +36,7 @@ import {
 } from './features/http/securityHeaders';
 import { maskLogPath } from './features/http/logPath';
 import { resolveRequestId } from './features/http/requestId';
+import { adminMutationLog } from './features/http/adminMutationLog';
 import {
   createRequestTiming,
   timingExposed,
@@ -281,6 +282,18 @@ async function route(context: APIContext, next: MiddlewareNext): Promise<Respons
       response.headers.set('cache-control', cacheControl);
     }
   }
+
+  // Accountability record (audit ⑱): one structured line per successful
+  // admin mutation. Actor only when Access verified an identity; password
+  // mode logs none rather than inventing one. See adminMutationLog.ts.
+  const mutation = adminMutationLog({
+    method: context.request.method,
+    pathname: path,
+    status: response.status,
+    requestId: context.locals.requestId,
+    actor: context.locals.adminEmail,
+  });
+  if (mutation) console.log(JSON.stringify(mutation));
 
   const cacheTags = responseCacheTags(path, response.status);
   if (cacheTags.length > 0) {
