@@ -1,3 +1,5 @@
+import { poolStockExpr } from './stock';
+
 // Whitelisted sort columns. The query param `sort` maps to a fixed column name
 // here, so user input is never interpolated into SQL.
 const COLUMNS: Record<string, string> = {
@@ -89,6 +91,16 @@ export function storeOrderByClause(
   const { sort: field, dir: direction } = parseStoreSortQuery(sort, dir);
   const d = direction === 'asc' ? 'ASC' : 'DESC';
   if (field === 'price') return `${cardPriceOrderExpr(alias)} ${d}, ${alias}.id ${d}`;
+  if (field === 'newest' && direction === 'desc') {
+    // Default listing (audit 408): sold-out products sink below purchasable
+    // ones instead of mixing into the front of the grid; within each group
+    // newest-first is unchanged. Purchasability uses the shared inventory
+    // pool expression so the order agrees with the card's sold-out pill.
+    // Services/digital goods (requires_shipping = 0) never sink — they are
+    // not stock-bound. Explicit price/name/oldest sorts keep pure semantics.
+    const soldOut = `(CASE WHEN ${alias}.requires_shipping = 1 AND ${poolStockExpr(alias)} <= 0 THEN 1 ELSE 0 END)`;
+    return `${soldOut} ASC, ${alias}.created_at DESC, ${alias}.id DESC`;
+  }
   return orderByClause(field, direction);
 }
 

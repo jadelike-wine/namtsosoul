@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { DatabaseSync } from 'node:sqlite';
 import { orderByClause, parseStoreSortQuery, STORE_SORTS } from './sort';
 
 describe('products orderByClause', () => {
@@ -74,10 +75,49 @@ describe('storeOrderByClause', () => {
     );
   });
 
-  it('keeps newest/name on the plain whitelisted columns', () => {
-    expect(storeOrderByClause('newest', 'desc', 'p')).toBe('created_at DESC, id DESC');
+  it('keeps explicit name/oldest sorts on the plain whitelisted columns', () => {
     expect(storeOrderByClause('name', 'asc', 'p')).toBe('name COLLATE NOCASE ASC, id ASC');
-    expect(storeOrderByClause('bogus', null, 'p')).toBe('created_at DESC, id DESC');
+    expect(storeOrderByClause('newest', 'asc', 'p')).toBe('created_at ASC, id ASC');
+  });
+
+  it('sinks sold-out products in the default newest-first listing (audit 408)', () => {
+    for (const clause of [
+      storeOrderByClause('newest', 'desc', 'p'),
+      storeOrderByClause(null, null, 'products'),
+      storeOrderByClause('bogus', null, 'p'),
+    ]) {
+      // Sold-out group last, newest-first within each group.
+      expect(clause).toMatch(/END\) ASC, (p|products)\.created_at DESC, (p|products)\.id DESC$/);
+      // Shared inventory-pool purchasability, services exempt.
+      expect(clause).toContain('product_variants');
+      expect(clause).toContain('requires_shipping = 1');
+    }
+    expect(storeOrderByClause('newest', 'desc', 'p')).toContain('p.requires_shipping');
+    // Explicit sorts are untouched by the sink.
+    expect(storeOrderByClause('price', 'asc', 'p')).not.toContain('requires_shipping');
+    expect(storeOrderByClause('name', 'desc', 'p')).not.toContain('requires_shipping');
+  });
+
+  it('orders purchasable and service rows before sold-out in SQL', () => {
+    const sqlite = new DatabaseSync(':memory:');
+    sqlite.exec(`CREATE TABLE products (id INTEGER PRIMARY KEY, stock INTEGER,
+        requires_shipping INTEGER, created_at TEXT);
+      CREATE TABLE product_variants (id INTEGER PRIMARY KEY, product_id INTEGER,
+        stock INTEGER, active INTEGER, is_style INTEGER, stock_shared INTEGER);
+      INSERT INTO products VALUES
+        (1, 5, 1, '2026-01-01'),  -- in stock, oldest
+        (2, 0, 1, '2026-01-04'),  -- sold out, newest
+        (3, 0, 0, '2026-01-03'),  -- service, no stock, never sinks
+        (4, 0, 1, '2026-01-02');  -- product row empty but variant sells
+      INSERT INTO product_variants VALUES (1, 4, 2, 1, 0, 0);`);
+    const ids = (clause: string) =>
+      (sqlite.prepare(`SELECT p.id FROM products p ORDER BY ${clause}`).all() as { id: number }[])
+        .map((row) => row.id);
+    // Default: purchasable/service newest-first, then sold-out.
+    expect(ids(storeOrderByClause(null, null, 'p'))).toEqual([3, 4, 1, 2]);
+    // Explicit oldest-first keeps pure chronological order.
+    expect(ids(storeOrderByClause('newest', 'asc', 'p'))).toEqual([1, 4, 3, 2]);
+    sqlite.close();
   });
 
   it('card price falls back purchasable → active → product row', () => {
