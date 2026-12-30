@@ -81,6 +81,7 @@ describe('orderConfirmationEmail completeness', () => {
       state: 'IL',
       postal: '62701',
       country: 'US',
+      phone: '+1 212 555 0100',
     }),
   });
 
@@ -95,6 +96,8 @@ describe('orderConfirmationEmail completeness', () => {
       expect(body).toContain('Subtotal');
       expect(body).toContain('Ada Lovelace');
       expect(body).toContain('1 Main St');
+      // Collected phone is shown with the address, not dropped (audit ⑬).
+      expect(body).toContain('Phone: +1 212 555 0100');
       expect(body).toContain('Just reply to this email');
     }
     // Thumbnail alt carries the (escaped) product name, not empty.
