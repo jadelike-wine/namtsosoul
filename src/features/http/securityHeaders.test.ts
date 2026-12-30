@@ -5,7 +5,7 @@ describe('securityHeaders', () => {
   it('keeps the original hardening trio', () => {
     const h = securityHeaders('https:');
     expect(h['x-content-type-options']).toBe('nosniff');
-    expect(h['x-frame-options']).toBe('DENY');
+    expect(h['x-frame-options']).toBe('SAMEORIGIN');
     expect(h['strict-transport-security']).toBe(
       'max-age=31536000; includeSubDomains',
     );
@@ -37,7 +37,7 @@ describe('securityHeaders', () => {
 
   it('enforces only the CSP subset that cannot break checkout', () => {
     const csp = securityHeaders('https:')['content-security-policy'];
-    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("frame-ancestors 'self'");
     expect(csp).toContain("base-uri 'self'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain('upgrade-insecure-requests');
@@ -52,7 +52,7 @@ describe('securityHeaders', () => {
   it('omits upgrade-insecure-requests on plain http (local dev)', () => {
     const csp = securityHeaders('http:')['content-security-policy'];
     expect(csp).not.toContain('upgrade-insecure-requests');
-    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("frame-ancestors 'self'");
   });
 
   it('report-only policy covers Turnstile, GA and hosted checkout hosts', () => {

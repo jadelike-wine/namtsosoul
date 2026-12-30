@@ -1,0 +1,29 @@
+---
+// Mobile preview shell: renders any same-origin page inside a 390px-wide
+// iframe so CSS media queries respond to phone width even in a desktop
+// browser (cloud browsers cannot resize their viewport). Usage:
+//   /mobile-preview?path=/products/some-slug
+// Same-origin paths only; anything else falls back to the homepage.
+export const prerender = false;
+const raw = Astro.url.searchParams.get('path') ?? '/';
+const path = raw.startsWith('/') && !raw.startsWith('//') ? raw : '/';
+Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Mobile preview — {path}</title>
+    <style>
+      body { margin: 0; background: #222; display: flex; flex-direction: column; align-items: center; font-family: system-ui, sans-serif; }
+      .bar { color: #ccc; font-size: 13px; padding: 8px; }
+      iframe { width: 390px; height: 844px; border: 0; background: #fff; }
+    </style>
+  </head>
+  <body>
+    <div class="bar">390 × 844 preview of {path}</div>
+    <iframe src={path} title="Mobile preview"></iframe>
+  </body>
+</html>
