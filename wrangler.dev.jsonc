@@ -63,7 +63,8 @@
 		// generation on dev: pages serve /images/media/ originals directly
 		// (uploads are already WebP ≤1600px). Production keeps transforms.
 		"IMAGE_TRANSFORMS_ENABLED": "false",
-		"GA_MEASUREMENT_ID": "G-LYJPQVLKPY",
+		// No GA on dev (captain's call, 2026-12-30): team browsing must not
+		// pollute production analytics. Production keeps GA_MEASUREMENT_ID.
 		"CACHE_ENABLED": "false",
 		"PAYPAL_ENABLED": "false",
 		"PAYPAL_MODE": "sandbox"
