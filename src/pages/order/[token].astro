@@ -23,6 +23,7 @@ import { receiptPromiseAllowed } from '../../features/email/readiness';
 import { shouldSendCustomerOrderEmail } from '../../features/email/orderPolicy';
 import { getStoreSettings } from '../../features/settings/db';
 import { resolveSupportEmail, supportMailto } from '../../features/storefront/supportContact';
+import { estimatedShipWindow, parseWaitAttempts, waitingRefresh } from '../../features/orders/orderPageHints';
 
 // Guest access: orders are addressed ONLY by their otk_ access token (resolved
 // through the registry). A bare ord_ public ID never grants access — same
@@ -114,15 +115,35 @@ const contactPage = await getPublishedPageBySlug(env.DB, 'contact');
 // bare link made the customer retype it, and one omission costs a full
 // 24–48h reply round-trip. Address is the resolved reply-to, same source
 // as the footer.
+const supportEmail = resolveSupportEmail({
+  settingsReplyTo: Astro.locals.settings?.emailReplyTo,
+  configReplyTo: getConfig().email.replyTo,
+});
 const supportHref = order
-  ? supportMailto(
-      resolveSupportEmail({
-        settingsReplyTo: Astro.locals.settings?.emailReplyTo,
-        configReplyTo: getConfig().email.replyTo,
-      }),
-      storeChinese ? `订单咨询 ${orderRef}` : `Help with order ${orderRef}`,
-    )
+  ? supportMailto(supportEmail, storeChinese ? `订单咨询 ${orderRef}` : `Help with order ${orderRef}`)
   : null;
+// Address correction is cheapest before shipment (audit ㉗): the address was
+// shown back with no way to fix it. Only while preparing — after shipment a
+// correction email only creates a false expectation.
+const addressFixHref =
+  order && shipTo && status?.key === 'preparing'
+    ? supportMailto(
+        supportEmail,
+        storeChinese ? `地址更正 ${orderRef}` : `Address correction for order ${orderRef}`,
+      )
+    : null;
+// Concrete ship window from the same 2–5 business-day promise (audit ㉗).
+const shipWindow = order && status?.key === 'preparing' ? estimatedShipWindow(order.created_at) : null;
+const shipWindowLabel = shipWindow
+  ? `${formatDate(shipWindow.from, { dateStyle: 'medium' }, timeZone, locale)} – ${formatDate(shipWindow.to, { dateStyle: 'medium' }, timeZone, locale)}`
+  : null;
+// Waiting state escalates (audit ㉗): fast polling for ~a minute, then slow
+// down and offer a human instead of refreshing every 3s forever.
+const wait = waitingRefresh(parseWaitAttempts(Astro.url.searchParams.get('wait')));
+const waitingSupportHref = supportMailto(
+  supportEmail,
+  storeChinese ? '订单确认等待中' : 'Order confirmation still pending',
+);
 ---
 
 <Layout noindex
@@ -166,6 +187,11 @@ const supportHref = order
                 {storeChinese
                   ? '订单通常在 2–5 个工作日内备好发货，发货后我们会把承运商与追踪单号发到您的邮箱。'
                   : 'Orders are usually prepared within 2–5 business days; we will email the carrier and tracking number once it ships.'}
+                {shipWindowLabel && (
+                  <Fragment>
+                    {' '}{storeChinese ? `预计发货：${shipWindowLabel}。` : `Estimated to ship ${shipWindowLabel}.`}
+                  </Fragment>
+                )}
               </span>
             )}
             {status.key === 'shipped' && order.fulfilled_at && (
@@ -284,6 +310,14 @@ const supportHref = order
                 shipTo.country, shipTo.phone].filter(Boolean).map((part) => <div>{part}</div>)}
             </address>
             {order.shipping_label && <p class="mt-2 text-sm text-muted">{order.shipping_label} · {formatPrice(order.shipping_cents, order.currency)}</p>}
+            {addressFixHref && (
+              <p class="mt-2 text-sm">
+                {storeChinese ? '地址有误？' : 'Address wrong?'}{' '}
+                <a href={addressFixHref} class="text-accent hover:underline">
+                  {storeChinese ? '发货前邮件更正（已带订单号）' : 'Email a correction before it ships (order number included)'}
+                </a>
+              </p>
+            )}
           </section>
         )}
         {paypal?.status === 'reversed' && (
@@ -385,8 +419,9 @@ const supportHref = order
       </Fragment>
     ) : (
       <Fragment>
-        {/* Order not recorded yet — poll until the webhook lands (no JS). */}
-        <meta http-equiv="refresh" content="3" />
+        {/* Order not recorded yet — poll until the webhook lands (no JS).
+            The counter rides the refresh URL so the page can escalate. */}
+        <meta http-equiv="refresh" content={`${wait.delaySeconds}; url=?wait=${wait.nextAttempts}`} />
         <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">
           {storeChinese ? '正在确认您的订单…' : 'Confirming your order…'}
         </h1>
@@ -408,6 +443,17 @@ const supportHref = order
             </Fragment>
           )}
         </p>
+        {wait.escalated && (
+          <p class="mt-4 rounded-md bg-surface p-3 text-sm" role="status">
+            {storeChinese
+              ? '确认比平时慢。请不要重复付款——如果付款已完成，订单只会被记录一次。'
+              : 'This is taking longer than usual. Please do not pay again — a completed payment is recorded exactly once.'}{' '}
+            <a href={waitingSupportHref} class="text-accent hover:underline">
+              {storeChinese ? '邮件联系客服' : 'Email support'}
+            </a>
+            {storeChinese ? '，并附上付款邮箱与金额，我们会帮您核对。' : ' with the email and amount you paid with, and we will check for you.'}
+          </p>
+        )}
       </Fragment>
     )
   }
