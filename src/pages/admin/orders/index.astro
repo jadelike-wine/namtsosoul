@@ -28,6 +28,7 @@ import {
 } from '../../../features/orders/filter';
 import { listUnmatchedRefundEvents } from '../../../features/refunds/db';
 import { orderPublicIdsWithNotes } from '../../../features/orders/checkoutNote';
+import { discountFlagPercent } from '../../../features/orders/discountFlag';
 import { parsePublicId, PUBLIC_ID_TOKEN_LENGTH } from '../../../features/ids/publicId';
 
 // Order lookup: a bare 10-char token or the full ord_<token> public ID. A hit
@@ -102,6 +103,14 @@ const conflictOrders = new Map(
 // Buyer notes (gift messages, custom requests) badge the row so they are
 // visible in the list, not only after opening each order.
 const notedOrders = await orderPublicIdsWithNotes(env.DB, orders);
+// Promo codes live in Stripe and orders record no code identity, so a leaked
+// deep-discount code is only visible as an outsized discount amount. Flag
+// rows discounted past half the subtotal; read-only, never blocks anything.
+const deepDiscounts = new Map(
+  orders
+    .map((o) => [o.id, discountFlagPercent(o)] as const)
+    .filter((entry): entry is readonly [number, number] => entry[1] !== null),
+);
 const listError = Astro.url.searchParams.get('error');
 // Stored refund-event diagnostics are codes. Show a translated label for the
 // ones our own sync writes; keep anything unfamiliar visible.
@@ -394,6 +403,14 @@ const refundErrorLabel = (code: string) =>
                   title={adminChinese ? '买家留了备注（可能含赠言/定制要求），点订单号查看' : 'The buyer left a note (may include a gift message or custom request) — open the order to read it'}
                 >
                   {adminChinese ? '备注' : 'Note'}
+                </span>
+              )}
+              {deepDiscounts.has(o.id) && (
+                <span
+                  class="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs text-red-700 ring-1 ring-red-200"
+                  title={adminChinese ? '折扣超过商品小计的一半。订单不记录所用优惠码，请到 Stripe 控制台核对该码的兑换记录与限制' : 'Discount exceeds half the merchandise subtotal. Orders do not record which code was used — check redemptions and limits in the Stripe Dashboard'}
+                >
+                  {adminChinese ? `大额折扣 −${deepDiscounts.get(o.id)}%` : `Deep discount −${deepDiscounts.get(o.id)}%`}
                 </span>
               )}
             </td>
