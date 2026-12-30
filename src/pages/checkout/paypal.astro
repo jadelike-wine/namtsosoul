@@ -150,7 +150,8 @@ const policies = trustPolicyLinks(
               <img src="https://www.paypalobjects.com/paypal-ui/logos/svg/paypal-wordmark-color.svg"
                 alt="PayPal" width="75" height="20" class="h-5 w-auto" referrerpolicy="no-referrer" />
             </span>
-            <p class="checkout-muted mt-3 text-sm">{tr('You will be redirected to PayPal to complete your payment securely.', '您将被跳转到 PayPal 安全完成支付。')}</p>
+            <p class="checkout-muted mt-3 text-sm">{tr('Pay with PayPal or a debit/credit card — both complete securely through PayPal, no PayPal account needed for card payment.', '可使用 PayPal 或借记卡/信用卡支付——两者都通过 PayPal 安全完成，银行卡支付无需 PayPal 账户。')}</p>
+            <p class="checkout-muted mt-1 text-xs">{tr('Promo codes, when offered, apply on the card payment page only and cannot be combined with PayPal wallet payment.', '优惠码（如有）仅在银行卡支付页可用，不能与 PayPal 钱包支付同时使用。')}</p>
             {!config ? (
               <p class="checkout-notice mt-3 rounded-lg px-3 py-2.5 text-sm">
                 {tr('PayPal checkout is currently being prepared. Live payments are not yet available.', 'PayPal 结账正在准备中，暂未开放真实支付。')}

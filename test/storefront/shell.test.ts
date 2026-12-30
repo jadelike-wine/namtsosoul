@@ -65,6 +65,14 @@ describe('buildShellModel', () => {
     });
   });
 
+  it('treats a whitespace-only announcement as absent and trims real text', () => {
+    expect(buildShellModel(input({ announcement: '   ' })).announcement).toBeNull();
+    expect(buildShellModel(input({ announcement: '  Sale  ', announcementHref: ' /sale ' })).announcement).toEqual({
+      text: 'Sale',
+      href: '/sale',
+    });
+  });
+
   it('normalizes an empty announcement link to null', () => {
     const model = buildShellModel(input({ announcement: 'Sale', announcementHref: '' }));
 
