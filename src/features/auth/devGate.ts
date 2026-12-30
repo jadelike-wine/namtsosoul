@@ -68,6 +68,15 @@ const WEBHOOK_EXEMPT = (pathname: string): boolean =>
   pathname === '/api/paypal/webhook';
 
 /**
+ * CSP violation reports are sent by the browser without credentials
+ * (Reporting API delivery does not carry the gate cookie reliably), so
+ * gating this exact POST would blind dev collection. The endpoint is a
+ * capped, rate-limited, log-only sink — same trust shape as a webhook.
+ */
+const cspReportExempt = (request: Request, pathname: string): boolean =>
+  request.method === 'POST' && pathname === '/api/csp-report';
+
+/**
  * Read-only catalog image under a public prefix: `media/` uploads are
  * exactly one segment; seeded style/gallery images live nested under
  * `products/<slug>/`. No `..`, no percent-encoding tricks (`%` is outside
@@ -308,6 +317,7 @@ export async function handleDevGate(
   // After the fail-closed check on purpose: a dev deployment with no secret
   // configured serves nothing at all, images included.
   if (publicMediaExempt(request, url.pathname)) return null;
+  if (cspReportExempt(request, url.pathname)) return null;
 
   const nowSeconds = options.nowSeconds ?? Math.floor(Date.now() / 1000);
   const basic = parseBasicCredentials(request.headers.get('authorization'));

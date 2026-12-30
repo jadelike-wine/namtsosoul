@@ -13,7 +13,9 @@
  *    external images — enforcing this today would break checkout-adjacent
  *    flows. Report-only surfaces violations in the browser console so the
  *    policy can be tightened (nonces/hashes, pinned image hosts) and then
- *    promoted. There is no report endpoint yet; adding one is a follow-up.
+ *    promoted. Violations are collected at /api/csp-report
+ *    (features/http/cspReport.ts) via report-uri + Reporting API, so the
+ *    tightening above is driven by observed data, not console flashes.
  *  - form-action stays report-only for now: checkout forms POST same-origin
  *    and then redirect to hosted payment pages, and browsers check the
  *    redirect chain against form-action. The known hosted hosts are listed
@@ -49,6 +51,10 @@ const REPORT_ONLY_CSP = [
   "object-src 'none'",
   "frame-ancestors 'none'",
   `form-action ${FORM_ACTION_HOSTS}`,
+  // Both delivery mechanisms: report-uri for older engines, report-to
+  // (Reporting-Endpoints header below) for the Reporting API.
+  'report-uri /api/csp-report',
+  'report-to csp',
 ].join('; ');
 
 /**
@@ -87,6 +93,7 @@ export function securityHeaders(protocol: string): Record<string, string> {
       'accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), usb=()',
     'content-security-policy': enforcedCsp,
     'content-security-policy-report-only': REPORT_ONLY_CSP,
+    'reporting-endpoints': 'csp="/api/csp-report"',
   };
 }
 

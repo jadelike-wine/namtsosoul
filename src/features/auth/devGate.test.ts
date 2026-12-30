@@ -132,6 +132,13 @@ describe('handleDevGate', () => {
     expect((await handleDevGate(req('/api/paypal/checkout'), SECRET, opts))?.status).toBe(401);
   });
 
+  it('exempts only POST /api/csp-report (browser reports carry no gate cookie)', async () => {
+    expect(await handleDevGate(req('/api/csp-report', { method: 'POST' }), SECRET, opts)).toBeNull();
+    expect((await handleDevGate(req('/api/csp-report'), SECRET, opts))?.status).toBe(401);
+    // Fail-closed still wins when no secret is configured.
+    expect((await handleDevGate(req('/api/csp-report', { method: 'POST' }), undefined, opts))?.status).toBe(503);
+  });
+
   it('exempts read-only media images so cdn-cgi transforms can fetch the origin', async () => {
     for (const path of [
       '/images/media/0123456789abcdef0123.webp',
