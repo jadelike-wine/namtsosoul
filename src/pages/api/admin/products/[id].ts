@@ -13,7 +13,7 @@ import {
 import { parseProductForm } from '../../../../features/products/form';
 import { zonesRequireWeight } from '../../../../features/shipping/calculator';
 import { shippingFor } from '../../../../features/shipping/effective';
-import { uniqueSlug } from '../../../../features/products/slug';
+import { slugWasAdjusted, uniqueSlug } from '../../../../features/products/slug';
 import {
   setProductCategories,
   getCategoriesByPublicIds,
@@ -25,6 +25,7 @@ import {
   listVariants,
   listExtras,
   seedBraceletSizes,
+  findDuplicateSkus,
 } from '../../../../features/products/variants';
 import { getFileStorage } from '../../../../features/storage';
 import { uploadDigitalFile, validateDigitalFile } from '../../../../features/products/digitalFile.ts';
@@ -176,7 +177,14 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
     }
     const slug = await uniqueSlug(env.DB, `${existing.slug}-copy`);
     const copy = await duplicateProduct(env.DB, existing, slug);
-    return redirect(`/admin/products/${copy.publicId}/edit`, 303);
+    // The copy inherits variant SKUs verbatim; say so before it is published.
+    const warnings: AdminWarningCode[] = [];
+    try {
+      if ((await findDuplicateSkus(env.DB, copy.id)).length > 0) warnings.push('duplicate-sku');
+    } catch (err) {
+      console.error('Duplicate SKU check (copy) failed:', err);
+    }
+    return redirect(withAdminWarnings(`/admin/products/${copy.publicId}/edit`, warnings), 303);
   }
 
   const fail = (msg: string) =>
@@ -310,5 +318,13 @@ export const POST: APIRoute = async ({ request, params, redirect, locals, cookie
     CACHE_TAG.product(publicId),
   ]);
   if (cache.status === 'failed') incomplete.push('cache-not-refreshed');
+  if (slugWasAdjusted(slugBase, slug)) incomplete.push('slug-adjusted');
+  // SKU duplicates never block a save (copies inherit them), but the merchant
+  // must hear about them before warehouse/export tools key on the wrong row.
+  try {
+    if ((await findDuplicateSkus(env.DB, id)).length > 0) incomplete.push('duplicate-sku');
+  } catch (err) {
+    console.error('Duplicate SKU check failed:', err);
+  }
   return redirect(withAdminWarnings('/admin/products', incomplete), 303);
 };

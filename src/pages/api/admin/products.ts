@@ -13,7 +13,7 @@ import { indexProduct } from '../../../features/search';
 import { parseProductForm } from '../../../features/products/form';
 import { zonesRequireWeight } from '../../../features/shipping/calculator';
 import { shippingFor } from '../../../features/shipping/effective';
-import { uniqueSlug } from '../../../features/products/slug';
+import { slugWasAdjusted, uniqueSlug } from '../../../features/products/slug';
 import { validateImage } from '../../../features/products/image';
 import { optimizeUpload } from '../../../features/products/imageOptimize';
 import { MAX_UPLOAD_FILES, uploadMedia } from '../../../features/media/upload';
@@ -153,6 +153,7 @@ export const POST: APIRoute = async ({ request, redirect, locals }) => {
     ...(created?.public_id ? [CACHE_TAG.product(created.public_id)] : []),
   ]);
   if (cache.status === 'failed') incomplete.push('cache-not-refreshed');
+  if (slugWasAdjusted(slugBase, slug)) incomplete.push('slug-adjusted');
 
   // Send them where the remaining work can be finished: the new product's edit
   // page when a step is outstanding, otherwise the list they came from.

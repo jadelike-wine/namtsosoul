@@ -23,7 +23,9 @@ export type AdminWarningCode =
   | 'saved-without-sizes'
   | 'saved-without-file'
   | 'saved-without-categories'
-  | 'saved-without-image';
+  | 'saved-without-image'
+  | 'slug-adjusted'
+  | 'duplicate-sku';
 
 /**
  * Warnings implied by a content write's cache invalidation outcome.
@@ -95,6 +97,20 @@ const WARNINGS: Record<AdminWarningCode, AdminWarning> = {
       'Reload this page and choose the photo again from the library — do not re-enter the rest of the form.',
     ],
   },
+  'slug-adjusted': {
+    title: 'Saved, but the URL slug was adjusted',
+    detail: [
+      'The slug you entered was already taken or needed cleaning up, so a different slug was saved.',
+      'Check the product URL on this page before sharing it — links using the slug you typed will not reach this product.',
+    ],
+  },
+  'duplicate-sku': {
+    title: 'Saved, but a SKU is used more than once',
+    detail: [
+      'One of this product\'s variant SKUs also appears on another variant (here or on another product).',
+      'Warehouse and export tools key on SKU, so duplicates can pick or ship the wrong item. Give each variant its own SKU.',
+    ],
+  },
   'saved-without-file': {
     title: 'Product saved, but its downloadable file was not saved',
     detail: [
@@ -134,6 +150,14 @@ const ZH_WARNINGS: Record<AdminWarningCode, AdminWarning> = {
   'saved-without-image': {
     title: '商品已保存，但主图未更新',
     detail: ['其他更改已保存。新图片已进入媒体库，但未能设为此商品的主图。', '请刷新页面并从媒体库重新选择图片，无需重新填写其他内容。'],
+  },
+  'slug-adjusted': {
+    title: '已保存，但 URL slug 已被调整',
+    detail: ['填写的 slug 已被占用或需要清理，因此保存了不同的 slug。', '分享前请核对本页的商品 URL——使用原填写 slug 的链接无法到达此商品。'],
+  },
+  'duplicate-sku': {
+    title: '已保存，但有 SKU 重复使用',
+    detail: ['此商品某个变体的 SKU 也出现在其他变体上（本商品内或另一商品）。', '仓库与导出工具以 SKU 为键，重复可能拣错或发错货。请为每个变体设置独立 SKU。'],
   },
   'saved-without-file': {
     title: '商品已保存，但下载文件未保存',
