@@ -49,7 +49,7 @@ const REPORT_ONLY_CSP = [
   "manifest-src 'self'",
   "base-uri 'self'",
   "object-src 'none'",
-  "frame-ancestors 'none'",
+  "frame-ancestors 'self'",
   `form-action ${FORM_ACTION_HOSTS}`,
   // Both delivery mechanisms: report-uri for older engines, report-to
   // (Reporting-Endpoints header below) for the Reporting API.
@@ -68,14 +68,14 @@ const REPORT_ONLY_CSP = [
  */
 export function securityHeaders(protocol: string): Record<string, string> {
   const enforcedCsp = [
-    "frame-ancestors 'none'",
+    "frame-ancestors 'self'",
     "base-uri 'self'",
     "object-src 'none'",
     ...(protocol === 'https:' ? ['upgrade-insecure-requests'] : []),
   ].join('; ');
   return {
     'x-content-type-options': 'nosniff', // don't MIME-sniff responses
-    'x-frame-options': 'DENY', // block framing (clickjacking) — nothing here is meant to be embedded
+    'x-frame-options': 'SAMEORIGIN', // same-origin framing only (mobile-preview shell); external clickjacking still blocked
     // Isolate the browsing-context group from cross-origin openers
     // (Spectre-class window-reference leaks), while still allowing the
     // popups hosted checkout / wallet flows may open to talk back.
