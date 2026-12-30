@@ -172,11 +172,11 @@ describe('the purchase form', () => {
     expect(soldOut).toContain('disabled');
   });
 
-  it('loader does not silently pre-select a size; guide icon is wired', async () => {
+  it('loader pre-selects first in-stock size as on main; guide icon is wired', async () => {
     const { readFileSync } = await import('node:fs');
     const loader = readFileSync('src/features/storefront/productDetail.ts', 'utf8');
-    expect(loader).not.toContain('firstInStockIndex');
-    expect(loader).toContain('defaultSelected: index === requestedVariantIndex');
+    expect(loader).toContain('firstInStockIndex');
+    expect(loader).toContain('defaultSelected: index === firstInStockIndex');
     const detailPage = readFileSync('src/design/ProductDetail.astro', 'utf8');
     expect(detailPage).toContain("sizeGuideHref={hasJewelrySizeGuide ? '#size-guide' : undefined}");
   });
