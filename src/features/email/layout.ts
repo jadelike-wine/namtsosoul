@@ -113,6 +113,9 @@ export interface LineItem {
   name: string;
   quantity: number;
   amount: string;
+  /** Per-unit price, shown only when quantity > 1 (audit ㉟: a receipt line
+   *  total alone cannot be reconciled without it). Null/absent = omit. */
+  unitPrice?: string | null;
   /** The buyer's note for this one line (plain text); null/absent = none. */
   note?: string | null;
 }
@@ -132,6 +135,7 @@ export function emailItemsTable(items: LineItem[], totals: TotalRow[]): string {
       <td style="padding:10px 8px;font-size:14px;line-height:1.4;border-bottom:1px solid ${PALETTE.line};">
         ${escapeHtml(it.name)}
         <span style="color:${PALETTE.muted};">&times; ${it.quantity}</span>
+        ${it.unitPrice ? `<br><span style="color:${PALETTE.muted};font-size:12px;">${escapeHtml(it.unitPrice)} each</span>` : ''}
         ${it.note ? `<br><span style="color:${PALETTE.muted};font-size:12px;">Note: ${escapeHtml(it.note).replace(/\n/g, '<br>')}</span>` : ''}
       </td>
       <td style="padding:10px 0;font-size:14px;text-align:right;white-space:nowrap;border-bottom:1px solid ${PALETTE.line};">${it.amount}</td>
