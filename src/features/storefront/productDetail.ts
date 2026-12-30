@@ -469,6 +469,15 @@ export async function loadProductDetail(
       }),
       paymentMarks: paymentMarkLabels(offered, options.locale === 'zh-CN'),
       sku: displaySku([...styles, ...variants].map((row) => row.sku)),
+      // Same display price the header/JSON-LD announce, in major units for
+      // GA4; the client swaps in the chosen variant's price at submit time.
+      analytics: {
+        itemId: requirePublicId(product.public_id, product.id, 'product'),
+        itemName: options.locale === 'zh-CN' ? product.name_zh?.trim() || product.name : product.name,
+        priceMajor: toMajorUnits(displayPriceCents, options.currency),
+        currency: options.currency.toUpperCase(),
+        decimals: currencyDecimals(options.currency),
+      },
       // Low across every distinct pool (variant/style products included);
       // a selected style already shows its exact count, so no duplicate hint.
       lowStock: !selectedStyle && poolsLowStock(stockPools),

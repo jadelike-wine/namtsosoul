@@ -272,7 +272,7 @@ const buyNowClass =
 
             <div class="flex flex-wrap gap-3">
               {model.showAddToCart && (
-                <button type="submit" class={addToCartClass} disabled={!canBuy} data-style-buy={styles ? '' : undefined}>
+                <button type="submit" class={addToCartClass} disabled={!canBuy} data-style-buy={styles ? '' : undefined} data-analytics-action="add_to_cart">
                   {zh ? '加入购物车' : 'Add to cart'}
                 </button>
               )}
@@ -282,6 +282,7 @@ const buyNowClass =
                   formaction={model.expressAction}
                   formmethod="POST"
                   data-fullpage
+                  data-analytics-action="begin_checkout"
                   disabled={!canBuy}
                   data-style-buy={styles ? '' : undefined}
                   class={buyNowClass}

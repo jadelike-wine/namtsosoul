@@ -35,4 +35,13 @@ describe('analytics consent', () => {
     const chinese = await render({ measurementId: 'G-TEST123', locale: 'zh-CN', path: '/' });
     expect(chinese).toContain('>Cookie 设置</button>');
   });
+
+  it('wires consent-gated GA4 ecommerce events on public pages', async () => {
+    const html = await render({ measurementId: 'G-TEST123', locale: 'en', path: '/products/x' });
+    expect(html).toContain("sendEvent('view_item', pageItem(null))");
+    expect(html).toContain("action !== 'add_to_cart' && action !== 'begin_checkout'");
+    // Notes/custom sizes must never be read into an analytics payload.
+    expect(html).not.toContain('item_note');
+    expect(html).not.toContain('custom_size');
+  });
 });

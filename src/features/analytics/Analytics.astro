@@ -61,11 +61,65 @@ const zh = locale === 'zh-CN';
           }
         };
         let loaded = false;
+        let viewItemSent = false;
+        // GA4 ecommerce for the public pages only (see events.ts): the
+        // product template stamps the displayed item as data attributes;
+        // the chosen variant/extras prices ride on the form controls.
+        // Notes and custom sizes are never read here.
+        const pageItem = (form) => {
+          const el = document.querySelector('[data-analytics-item-id]');
+          if (!el) return null;
+          const decimals = Math.min(3, Math.max(0, Number(el.dataset.analyticsDecimals) || 0));
+          const factor = 10 ** decimals;
+          let price = Number(el.dataset.analyticsPrice);
+          let variant = '';
+          let extras = 0;
+          let quantity = 1;
+          if (form) {
+            const chosen = form.querySelector('input[name="variant_id"]:checked');
+            if (chosen && chosen.dataset.price) {
+              price = Number(chosen.dataset.price) / factor;
+              variant = chosen.dataset.sizeIn || '';
+            }
+            for (const extra of form.querySelectorAll('input[name="extra"]:checked')) {
+              extras += (Number(extra.dataset.price) || 0) / factor;
+            }
+            quantity = Math.min(99, Math.max(1, Math.trunc(Number(form.querySelector('input[name="qty"]')?.value)) || 1));
+          }
+          if (!Number.isFinite(price) || price < 0) return null;
+          const round = (n) => Math.round(n * factor) / factor;
+          const item = {
+            item_id: el.dataset.analyticsItemId,
+            item_name: (el.dataset.analyticsItemName || '').slice(0, 100),
+            price: round(price + extras),
+            quantity,
+          };
+          if (variant) item.item_variant = variant.slice(0, 100);
+          return { currency: el.dataset.analyticsCurrency, value: round(item.price * quantity), items: [item] };
+        };
+        let gtagFn = null;
+        const sendEvent = (name, payload) => {
+          if (!loaded || !gtagFn || !payload || !/^[A-Z]{3}$/.test(payload.currency || '')) return;
+          // Clear any previous ecommerce object first (GA4 guidance), then
+          // the canonical gtag call; both queue in dataLayer until the
+          // library finishes loading.
+          window.dataLayer.push({ ecommerce: null });
+          gtagFn('event', name, payload);
+        };
+        document.addEventListener('submit', (event) => {
+          const action = event.submitter?.dataset?.analyticsAction;
+          if (action !== 'add_to_cart' && action !== 'begin_checkout') return;
+          // Submit only fires after native validation passes, and the
+          // style-choice buttons carry no analytics action, so a size
+          // switch or a refused form never counts as intent.
+          sendEvent(action, pageItem(event.target));
+        });
         const load = () => {
           if (loaded) return;
           loaded = true;
           window.dataLayer = window.dataLayer || [];
           function gtag() { window.dataLayer.push(arguments); }
+          gtagFn = gtag;
           gtag('js', new Date());
           // Query strings, fragments and full referrers may contain personal
           // data — except campaign tags: utm_* (and only utm_*) is kept so
@@ -82,6 +136,12 @@ const zh = locale === 'zh-CN';
           script.async = true;
           script.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(root.dataset.analyticsId);
           document.head.appendChild(script);
+          // Fires on first load only — including the moment a shopper
+          // accepts consent on this page, never before it.
+          if (!viewItemSent) {
+            viewItemSent = true;
+            sendEvent('view_item', pageItem(null));
+          }
         };
         if (read() === 'yes') load();
         else if (read() !== 'no') panel.hidden = false;
