@@ -574,8 +574,8 @@ const baseFeatureRows: { key: string; label: string; desc: string; on: boolean }
     key: 'discounts_enabled',
     label: adminChinese ? '优惠码' : 'Discount codes',
     desc: adminChinese
-      ? '仅 Stripe 银行卡结账页显示优惠码输入框（PayPal、闪电网络、OpenNode、演示结账不支持）。优惠码在 Stripe 控制台 Products → Coupons → Promotion codes 中创建。'
-      : 'Shows the promo-code field on the Stripe card checkout page only (PayPal / Lightning / OpenNode / demo checkout cannot take codes). Create codes in the Stripe Dashboard under Products → Coupons → Promotion codes.',
+      ? '仅 Stripe 银行卡结账页显示优惠码输入框（PayPal、闪电网络、OpenNode、演示结账不支持）。优惠码在 Stripe 控制台 Products → Coupons → Promotion codes 中创建。防滥用清单：每个码必设总兑换次数上限与过期时间、加随机后缀不要用可猜的词（如 WELCOME10）、按需设最低消费金额；百分比码对全部行打折，包括仪式服务加购，无法排除单品；测试与正式环境的码互不通用。没有在发放的码时请关闭此开关，否则购物车会主动提示顾客去找码。'
+      : 'Shows the promo-code field on the Stripe card checkout page only (PayPal / Lightning / OpenNode / demo checkout cannot take codes). Create codes in the Stripe Dashboard under Products → Coupons → Promotion codes. Anti-abuse checklist: always set a max-redemptions cap and an expiry, add a random suffix instead of a guessable word (e.g. WELCOME10), and set a minimum amount where needed; percentage codes discount every line including blessing-service add-ons and cannot exclude items; test-mode and live codes do not carry over. Turn this off when no code is actually issued, or the cart invites shoppers to go hunting for one.',
     on: settings.discountsEnabled ?? cfg.discounts.enabled,
   },
   {
