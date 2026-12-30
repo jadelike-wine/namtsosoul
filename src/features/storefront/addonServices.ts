@@ -67,18 +67,29 @@ export function isAddonServiceSlug(slug: string): boolean {
 }
 
 /**
- * Short-term service/digital rule shared by the home selector sections and
- * the product page's information tabs: the known blessing-service slugs, plus
- * anything that does not ship (`requires_shipping = 0` — services and digital
- * goods). Borrowing `requires_shipping` can misclassify a physical product
- * whose shipping flag was switched off; a dedicated is_service flag is a
- * future migration, deliberately not done here.
+ * Service/digital rule shared by the home selector sections and the product
+ * page's information tabs (captain's call, 2026-12-30: distinguish by product
+ * type/tag like Shopify, not by shipping flag). A product is a service when
+ * its tags carry `service` (or `digital` for downloads), or it is one of the
+ * known blessing-service slugs (kept so existing services classify before
+ * their tags are backfilled in the admin). `requires_shipping` only says
+ * whether a parcel ships — a physical product with shipping switched off is
+ * no longer misclassified as a service.
  */
+export const SERVICE_TAGS = ['service', 'digital'] as const;
+
+export function hasServiceTag(tags: string | null | undefined): boolean {
+  if (!tags) return false;
+  const set = new Set(tags.split(',').map((t) => t.trim().toLowerCase()).filter(Boolean));
+  return SERVICE_TAGS.some((t) => set.has(t));
+}
+
 export function isServiceProduct(product: {
   slug: string;
-  requires_shipping: number;
+  requires_shipping?: number;
+  tags?: string | null;
 }): boolean {
-  return isAddonServiceSlug(product.slug) || product.requires_shipping === 0;
+  return isAddonServiceSlug(product.slug) || hasServiceTag(product.tags);
 }
 
 /** The slice of a product row the add-on bar selection needs. */

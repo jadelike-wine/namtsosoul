@@ -169,8 +169,14 @@ describe('isServiceProduct', () => {
     ).toBe(true);
   });
 
-  it('matches anything that does not ship (services and digital goods)', () => {
-    expect(isServiceProduct({ slug: 'some-ritual', requires_shipping: 0 })).toBe(true);
+  it('matches the service/digital tags (Shopify-style type tag)', () => {
+    expect(isServiceProduct({ slug: 'some-ritual', tags: 'service' })).toBe(true);
+    expect(isServiceProduct({ slug: 'wallpaper-pack', tags: 'Art, Digital' })).toBe(true);
+    expect(isServiceProduct({ slug: 'some-ritual', tags: 'services' })).toBe(false);
+  });
+
+  it('no longer borrows the shipping flag', () => {
+    expect(isServiceProduct({ slug: 'some-bracelet', requires_shipping: 0 })).toBe(false);
   });
 
   it('leaves ordinary physical products alone', () => {

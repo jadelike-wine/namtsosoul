@@ -87,6 +87,9 @@ export function materialTagList(raw: string | null | undefined): string[] {
  */
 export const NON_MATERIAL_TAGS = new Set([
   'featured', 'selection', '精选', 'new', '新品', 'new arrival', 'new arrivals',
+  // Type markers (captain's call, 2026-12-30): service/digital products are
+  // distinguished by tag, Shopify-style — see isServiceProduct.
+  'service', 'digital',
 ]);
 
 /**

@@ -138,7 +138,7 @@ const tagLines = product ? materialTagList(product.tags) : [];
     <p class="mt-1 text-xs text-gray-500">{storeChinese ? (
       <span>每行一个标签（也可用逗号分隔），显示为短简介下方的小标签，同时作为 Shopify 标签导出。留空则不显示。保留标记词不会显示为小标签：<code>featured</code> / <code>selection</code> / <code>精选</code> 表示进入首页 KAILASH SELECTION 精选池（排在后台精选位之后），删除即退出标记精选池；<code>new</code> / <code>新品</code> 等仅为保留词，NEW DROPS 的新品徽章按上架日期自动显示，与标签无关。</span>
     ) : (
-      <span>One tag per line (commas also split), shown as chips under the short description and exported as Shopify tags. Leave blank to hide. Reserved markers never render as chips: <code>featured</code> / <code>selection</code> / <code>精选</code> put the product in the home KAILASH SELECTION pool (after admin picks) — removing the tag takes it out of the tagged pool; <code>new</code> / <code>新品</code> are reserved words only, and the NEW DROPS badge follows the listing date, not tags.</span>
+      <span>One tag per line (commas also split), shown as chips under the short description and exported as Shopify tags. Leave blank to hide. Reserved markers never render as chips: <code>featured</code> / <code>selection</code> / <code>精选</code> put the product in the home KAILASH SELECTION pool (after admin picks) — removing the tag takes it out of the tagged pool; <code>service</code> / <code>digital</code> mark a service or digital product (no size guide, no shipping sections); <code>new</code> / <code>新品</code> are reserved words only, and the NEW DROPS badge follows the listing date, not tags.</span>
     )}</p>
   </div>
 
