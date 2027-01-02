@@ -647,6 +647,48 @@ const carrierLabel = (code: string | null) =>
               )}
             </div>
           )}
+        {/* Two-stage journey, leg 1 (Tibet -> Hangzhou): no tracking exists,
+            each step emails the customer. Leg 2 is the fulfill form below. */}
+        <div class="rounded-md border border-line bg-white/60 p-4 text-sm">
+          <p class="mb-2 text-xs uppercase tracking-widest text-gray-500">
+            {adminChinese ? '两阶段物流 · 第一阶段（西藏 → 杭州）' : 'Two-stage journey · leg 1 (Tibet → Hangzhou)'}
+          </p>
+          <ol class="mb-3 space-y-1 text-gray-700">
+            <li>
+              {order.journey_stage === 'preparing' ? '○' : '✓'}{' '}
+              {adminChinese ? '西藏发货（发邮件，无单号）' : 'Shipped from Tibet (email only, no tracking)'}
+              {order.tibet_shipped_at && (
+                <span class="text-gray-500"> · {formatDate(order.tibet_shipped_at, undefined, timeZone, adminChinese ? 'zh-CN' : 'en')}</span>
+              )}
+            </li>
+            <li>
+              {order.journey_stage === 'hangzhou_received' ? '✓' : '○'}{' '}
+              {adminChinese ? '杭州收货（发邮件）' : 'Received in Hangzhou (email)'}
+              {order.hangzhou_received_at && (
+                <span class="text-gray-500"> · {formatDate(order.hangzhou_received_at, undefined, timeZone, adminChinese ? 'zh-CN' : 'en')}</span>
+              )}
+            </li>
+            <li>
+              ○ {adminChinese ? '杭州发货到客户（下方填国际单号）' : 'Shipped from Hangzhou to customer (tracking below)'}
+            </li>
+          </ol>
+          {order.journey_stage === 'preparing' && (
+            <form method="POST" action={`/api/admin/orders/${order.public_id}`}>
+              <input type="hidden" name="_action" value="journey_tibet_shipped" />
+              <button type="submit" class="rounded-md bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover">
+                {adminChinese ? '标记西藏发货并通知客户' : 'Mark shipped from Tibet & email customer'}
+              </button>
+            </form>
+          )}
+          {order.journey_stage === 'tibet_shipped' && (
+            <form method="POST" action={`/api/admin/orders/${order.public_id}`}>
+              <input type="hidden" name="_action" value="journey_hangzhou_received" />
+              <button type="submit" class="rounded-md bg-brand px-5 py-2 font-medium text-white hover:bg-brand-hover">
+                {adminChinese ? '标记杭州收货并通知客户' : 'Mark received in Hangzhou & email customer'}
+              </button>
+            </form>
+          )}
+        </div>
         <form
           method="POST"
           action={`/api/admin/orders/${order.public_id}`}

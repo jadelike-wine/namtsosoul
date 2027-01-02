@@ -7,6 +7,7 @@ import Layout from '../../layouts/Layout.astro';
 import { formatDate, formatPrice, getConfig } from '../../config';
 import { getOrderByPublicId, listOrderItems } from '../../features/orders/db';
 import { customerOrderStatus } from '../../features/orders/customerStatus';
+import { journeyStage, journeySteps } from '../../features/orders/journey';
 import { getPublishedPageBySlug } from '../../features/pages/db';
 import { getCheckoutNote } from '../../features/orders/checkoutNote';
 import { orderReference } from '../../features/orders/number';
@@ -90,6 +91,13 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
 const locale = storeChinese ? 'zh-CN' : 'en';
 const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
 const status = order ? customerOrderStatus(order, locale) : null;
+// Two-stage journey progress (Tibet -> Hangzhou -> customer). Only for paid
+// delivery orders that are not refunded; leg 1 has no tracking, so this
+// timeline plus the emails are the customer's visibility.
+const journey =
+  order && order.status === 'paid' && order.delivery_method !== 'pickup'
+    ? journeySteps(journeyStage(order))
+    : null;
 // Receipt arithmetic, mirroring the confirmation email: line items alone do
 // not add up to the total once shipping/discount/tax exist, so show the rows.
 const subtotalCents = items.reduce((sum, it) => sum + it.price_cents * it.quantity, 0);
@@ -202,6 +210,34 @@ const waitingSupportHref = supportMailto(
           </p>
         )}
 
+        {journey && (
+          <div class="mb-6 rounded-lg border border-line bg-surface p-4">
+            <h2 class="mb-3 text-xs uppercase tracking-widest text-muted">
+              {storeChinese ? '包裹旅程' : 'Your parcel’s journey'}
+            </h2>
+            <ol class="space-y-2 text-sm">
+              {journey.map((step) => (
+                <li class={step.state === 'upcoming' ? 'text-muted' : ''}>
+                  <span aria-hidden="true">{step.state === 'done' ? '✓' : step.state === 'current' ? '●' : '○'}</span>{' '}
+                  <span class={step.state === 'current' ? 'font-medium' : ''}>
+                    {storeChinese ? step.labelZh : step.labelEn}
+                  </span>
+                  {step.key === 'tibet_shipped' && order.tibet_shipped_at && (
+                    <span class="text-muted"> · {formatDate(order.tibet_shipped_at, undefined, timeZone, locale)}</span>
+                  )}
+                  {step.key === 'hangzhou_received' && order.hangzhou_received_at && (
+                    <span class="text-muted"> · {formatDate(order.hangzhou_received_at, undefined, timeZone, locale)}</span>
+                  )}
+                </li>
+              ))}
+            </ol>
+            <p class="mt-3 text-xs text-muted">
+              {storeChinese
+                ? '第一段（西藏 → 杭州）没有物流单号，我们会在每个节点发邮件通知您；杭州发货后，国际物流单号会发到您的邮箱。'
+                : 'The first leg (Tibet → Hangzhou) has no tracking number — we email you at each step. Once it leaves Hangzhou, your international tracking number arrives by email.'}
+            </p>
+          </div>
+        )}
         {sandbox && (
           <p class="mb-4 rounded-md bg-surface p-3 text-sm">
             {storeChinese ? '沙盒测试订单，不会真实扣款或发货。' : 'Sandbox test order. No real payment or shipment.'}

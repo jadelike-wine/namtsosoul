@@ -43,6 +43,10 @@ export interface Order {
   refund_reviewed_by: string | null;
   refunded_cents: number; // total refunded (0 = none; = amount_total_cents when fully refunded)
   fulfillment_status: string; // 'unfulfilled' | 'fulfilled'
+  /** Two-stage journey leg 1: 'preparing' | 'tibet_shipped' | 'hangzhou_received'. */
+  journey_stage: string;
+  tibet_shipped_at: string | null;
+  hangzhou_received_at: string | null;
   tracking_carrier: string | null;
   tracking_number: string | null;
   fulfilled_at: string | null;
@@ -500,6 +504,42 @@ export async function fulfillOrder(
     .bind(carrier, trackingNumber, id)
     .run();
   return (result.meta?.changes ?? 0) > 0;
+}
+
+/**
+ * Advance the Tibet -> Hangzhou leg by exactly one step. The guarded UPDATE
+ * is the state machine: only the expected previous stage matches, only a
+ * paid, not-fully-refunded, not-yet-fulfilled order may move, so a double
+ * click, a skipped step, or a refund landing mid-request all refuse. The
+ * notification row queues in the same batch, so the email can never be lost
+ * between the state change and the queue insert.
+ */
+export async function advanceJourney(
+  db: D1Database,
+  id: number,
+  action: 'tibet_shipped' | 'hangzhou_received',
+): Promise<boolean> {
+  const from = action === 'tibet_shipped' ? 'preparing' : 'tibet_shipped';
+  const stamp = action === 'tibet_shipped' ? 'tibet_shipped_at' : 'hangzhou_received_at';
+  const kind = action === 'tibet_shipped' ? 'journey-tibet-shipped' : 'journey-hangzhou-received';
+  const results = await db.batch([
+    db
+      .prepare(
+        `UPDATE orders
+           SET journey_stage = ?, ${stamp} = datetime('now')
+         WHERE id = ? AND journey_stage = ?
+           AND fulfillment_status = 'unfulfilled'
+           AND ${FULFILLABLE_ORDER_SQL}`,
+      )
+      .bind(action, id, from),
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO order_notifications (order_id, kind)
+         SELECT id, ? FROM orders WHERE id = ? AND journey_stage = ?`,
+      )
+      .bind(kind, id, action),
+  ]);
+  return (results[0].meta?.changes ?? 0) > 0;
 }
 
 /** Revert an order to unfulfilled, clearing tracking. */

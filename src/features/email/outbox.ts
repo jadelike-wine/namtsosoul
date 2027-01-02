@@ -17,6 +17,7 @@ import { getSetting, setSetting, getStoreSettings, type StoreSettings } from '..
 import { getOrder, listOrderItemsWithImages } from '../orders/db';
 import { getEmailProvider } from './index';
 import { orderConfirmationEmail, orderNotificationEmail, orderShippedEmail } from './orderConfirmation';
+import { tibetShippedEmail, hangzhouReceivedEmail } from './journeyEmail';
 import { guestLinkReissueEmail } from './guestLinkReissue';
 import { guestOrderUrl, getGuestAccess, sweepAbandonedGuestAccess } from '../orders/guestAccess.ts';
 import { getCheckoutNote } from '../orders/checkoutNote';
@@ -140,6 +141,28 @@ export async function deliverOrderNotifications(
         // Customer email is an allowlisted token position (the ONLY delivery
         // path for a reissued credential — admin output never shows it).
         const msg = guestLinkReissueEmail(order, storeName, `${origin}/order/${access.access_token}`);
+        await emailer.send({ ...msg, idempotencyKey: `${kind}/${order.public_id}` });
+        await markSent(db, orderId, kind, attempts);
+        continue;
+      }
+
+      // Journey leg-1 notices (Tibet -> Hangzhou, no tracking). Applicable
+      // only while the order is still on that leg: if the merchant advanced
+      // past it (or fulfilled) before delivery, the later email supersedes
+      // this one, so skip rather than send stale news out of order.
+      if (kind === 'journey-tibet-shipped' || kind === 'journey-hangzhou-received') {
+        const stage = kind === 'journey-tibet-shipped' ? 'tibet_shipped' : 'hangzhou_received';
+        const applicable =
+          Boolean(order.email) &&
+          shouldSendCustomerOrderEmail(order.payment_method) &&
+          order.fulfillment_status !== 'fulfilled' &&
+          order.journey_stage === stage;
+        if (!applicable) {
+          await markSkipped(db, orderId, kind, attempts);
+          continue;
+        }
+        const build = kind === 'journey-tibet-shipped' ? tibetShippedEmail : hangzhouReceivedEmail;
+        const msg = build(order, storeName, await guestOrderUrl(db, order.public_id, origin));
         await emailer.send({ ...msg, idempotencyKey: `${kind}/${order.public_id}` });
         await markSent(db, orderId, kind, attempts);
         continue;

@@ -9,7 +9,15 @@ import type { D1Database } from '@cloudflare/workers-types';
  * ordering pass unnoticed.
  */
 
-export const NOTIFICATION_KINDS = ['customer-receipt', 'owner-notification', 'order-shipped'] as const;
+export const NOTIFICATION_KINDS = [
+  'customer-receipt',
+  'owner-notification',
+  'order-shipped',
+  // Two-stage journey, leg 1 (Tibet -> Hangzhou): no tracking exists for
+  // this leg, so these emails ARE the customer's only visibility.
+  'journey-tibet-shipped',
+  'journey-hangzhou-received',
+] as const;
 
 /**
  * Versioned-kind family for guest-link reissue (see the public-ID plan): each

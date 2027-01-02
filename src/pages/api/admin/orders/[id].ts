@@ -6,6 +6,7 @@ import {
   getOrderByPublicId,
   fulfillOrder,
   unfulfillOrder,
+  advanceJourney,
   type ShippingAddress,
   resolveInventoryException,
 } from '../../../../features/orders/db';
@@ -74,6 +75,37 @@ export const POST: APIRoute = async ({ request, params, redirect, cookies }) => 
   if (action === 'unfulfill') {
     await unfulfillOrder(env.DB, id);
     return back;
+  }
+
+  // Two-stage journey, leg 1: Tibet -> Hangzhou. Each step queues the
+  // customer email in the same batch as the state change (advanceJourney),
+  // then delivery is attempted now; the outbox sweep retries failures.
+  if (action === 'journey_tibet_shipped' || action === 'journey_hangzhou_received') {
+    const step = action === 'journey_tibet_shipped' ? 'tibet_shipped' : 'hangzhou_received';
+    if (!(await advanceJourney(env.DB, id, step))) {
+      return redirect(
+        `/admin/orders/${publicId}?error=${encodeURIComponent(
+          tr(
+            'That journey step is not available for this order (already done, out of order, unpaid, refunded, or already shipped). Nothing was changed.',
+            '该订单不能执行这一步（已完成、顺序不对、未付款、已退款或已发货）。未做任何修改。',
+          ),
+        )}`,
+        303,
+      );
+    }
+    try {
+      await deliverOrderNotifications(env.DB, id, new URL(request.url).origin);
+    } catch (err) {
+      console.error('Journey-notification delivery failed:', err);
+    }
+    return redirect(
+      `/admin/orders/${publicId}?notice=${encodeURIComponent(
+        step === 'tibet_shipped'
+          ? tr('Marked as shipped from Tibet. The customer email has been queued.', '已标记西藏发货，客户邮件已加入队列。')
+          : tr('Marked as received in Hangzhou. The customer email has been queued.', '已标记杭州收货，客户邮件已加入队列。'),
+      )}`,
+      303,
+    );
   }
 
   const fail = (msg: string) =>
